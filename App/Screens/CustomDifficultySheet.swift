@@ -1,0 +1,157 @@
+import SwiftUI
+import SudokuCore
+
+/// Custom difficulty: classic (clues, highest technique) or killer (max cage size, given digits).
+struct CustomDifficultySheet: View {
+    let mode: GameMode
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var clues: Int
+    @State private var technique: Int
+    @State private var maxCage: Int
+    @State private var givens: Int
+
+    init(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) {
+        self.mode = mode
+        let c = classic.clamped
+        let k = killer.clamped
+        _clues = State(initialValue: c.clues)
+        _technique = State(initialValue: c.maxTechnique)
+        _maxCage = State(initialValue: k.maxCageSize)
+        _givens = State(initialValue: k.givens)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                header
+                controls
+                startButton
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 28)
+            .padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(S.custom)
+                .font(.title2.weight(.bold))
+            Text(S.modeName(mode))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        switch mode {
+        case .classic:
+            classicControls
+        case .killer:
+            killerControls
+        }
+    }
+
+    // MARK: - Classic
+
+    private var cluesBinding: Binding<Double> {
+        return Binding<Double>(
+            get: { Double(clues) },
+            set: { newValue in clues = Int(newValue.rounded()) }
+        )
+    }
+
+    private var cluesRange: ClosedRange<Double> {
+        return Double(ClassicCustom.cluesRange.lowerBound)...Double(ClassicCustom.cluesRange.upperBound)
+    }
+
+    private var classicControls: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                valueRow(S.customClues, value: clues)
+                Slider(value: cluesBinding, in: cluesRange, step: 1)
+                    .accessibilityLabel(S.customClues)
+                    .accessibilityValue(String(clues))
+                    .accessibilityIdentifier("custom_clues")
+            }
+            HStack(spacing: 8) {
+                Text(S.customTechnique)
+                Spacer(minLength: 4)
+                Picker(S.customTechnique, selection: $technique) {
+                    ForEach(Array(ClassicCustom.techniqueRange), id: \.self) { level in
+                        Text(S.technique(level)).tag(level)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .accessibilityIdentifier("custom_technique")
+            }
+        }
+    }
+
+    // MARK: - Killer
+
+    private var givensBinding: Binding<Double> {
+        return Binding<Double>(
+            get: { Double(givens) },
+            set: { newValue in givens = Int(newValue.rounded()) }
+        )
+    }
+
+    private var givensRange: ClosedRange<Double> {
+        return Double(KillerCustom.givensRange.lowerBound)...Double(KillerCustom.givensRange.upperBound)
+    }
+
+    private var killerControls: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Stepper(value: $maxCage, in: KillerCustom.cageRange) {
+                valueRow(S.customMaxCage, value: maxCage)
+            }
+            .accessibilityIdentifier("custom_cage")
+            VStack(alignment: .leading, spacing: 6) {
+                valueRow(S.customGivens, value: givens)
+                Slider(value: givensBinding, in: givensRange, step: 1)
+                    .accessibilityLabel(S.customGivens)
+                    .accessibilityValue(String(givens))
+                    .accessibilityIdentifier("custom_givens")
+            }
+        }
+    }
+
+    // MARK: - Shared
+
+    private func valueRow(_ title: String, value: Int) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+            Spacer(minLength: 4)
+            Text(verbatim: String(value))
+                .font(.body.monospacedDigit().weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+        }
+    }
+
+    private var startButton: some View {
+        Button {
+            start()
+        } label: {
+            Text(S.start)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        .primaryGlassButton()
+        .accessibilityIdentifier("custom_start")
+    }
+
+    private func start() {
+        let classic = ClassicCustom(clues: clues, maxTechnique: technique)
+        let killer = KillerCustom(maxCageSize: maxCage, givens: givens)
+        dismiss()
+        app.startCustom(mode: mode, classic: classic, killer: killer)
+    }
+}

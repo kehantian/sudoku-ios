@@ -1,0 +1,118 @@
+import Foundation
+import SudokuCore
+
+/// Every user-visible Chinese string of the app (no String Catalog, PLAN D4).
+enum S {
+    static let appTitle = "数独"
+    static let modeClassic = "经典"
+    static let modeKiller = "杀手数独"
+    static let easy = "简单"
+    static let medium = "中等"
+    static let hard = "困难"
+    static let expert = "专家"
+    static let custom = "自定义"
+    static let levels = "关卡"
+    static let newGame = "新游戏"
+    static let randomGame = "随机新游戏"
+    static let resume = "继续"
+    static let nextLevel = "下一关"
+    static let playAgain = "再来一局"
+    static let back = "返回"
+    static let start = "开始"
+    static let notes = "笔记"
+    static let undo = "撤销"
+    static let erase = "擦除"
+    static let hint = "提示"
+    static let generating = "生成中"
+    static let completedTitle = "恭喜完成"
+    static let done = "完成"
+    static let time = "用时"
+    static let hintsUsed = "提示"
+    static let mistakes = "错误"
+    static let errorHighlight = "错误提示"
+    static let restart = "重新开始"
+    static let random = "随机"
+    static let customClues = "提示数"
+    static let customTechnique = "最高技巧"
+    static let customMaxCage = "最大笼"
+    static let customGivens = "已知数"
+    static let cellEmpty = "空"
+    static let cellNotes = "笔记"
+    static let completed = "已完成"
+    static let played = "已玩过"
+    static let more = "更多"
+
+    /// Technique names for levels 1...7.
+    static let techniques: [String] = ["唯余", "排除", "区块", "数对", "数组", "X翼", "不限"]
+
+    static func technique(_ level: Int) -> String {
+        let i = min(max(level, 1), techniques.count) - 1
+        return techniques[i]
+    }
+
+    static func levelTitle(_ n: Int) -> String {
+        return "关卡 \(n)"
+    }
+
+    static func modeName(_ mode: GameMode) -> String {
+        switch mode {
+        case .classic:
+            return modeClassic
+        case .killer:
+            return modeKiller
+        }
+    }
+
+    static func presetName(_ preset: Preset) -> String {
+        switch preset {
+        case .easy:
+            return easy
+        case .medium:
+            return medium
+        case .hard:
+            return hard
+        case .expert:
+            return expert
+        }
+    }
+
+    /// "第3行第5列，7" / "第3行第5列，空" (+ "，笔记 1 2 3"). Row and column are 1-based.
+    static func cellLabel(row: Int, col: Int, value: Int, notes: [Int]) -> String {
+        var text = "第\(row)行第\(col)列，"
+        if value > 0 {
+            text += String(value)
+        } else {
+            text += cellEmpty
+        }
+        if !notes.isEmpty {
+            let list = notes.map { String($0) }.joined(separator: " ")
+            text += "，" + cellNotes + " " + list
+        }
+        return text
+    }
+
+    /// Short game title: "简单 · 12", "简单 · 随机", "自定义".
+    static func gameTitle(_ request: GenerationRequest) -> String {
+        switch request.difficulty {
+        case .preset(let preset):
+            switch request.source {
+            case .level(let n):
+                return presetName(preset) + " · " + String(n)
+            case .random:
+                return presetName(preset) + " · " + random
+            }
+        case .customClassic, .customKiller:
+            return custom
+        }
+    }
+
+    /// Difficulty name only: "简单" or "自定义".
+    static func difficultyName(_ difficulty: Difficulty) -> String {
+        switch difficulty {
+        case .preset(let preset):
+            return presetName(preset)
+        case .customClassic, .customKiller:
+            return custom
+        }
+    }
+}

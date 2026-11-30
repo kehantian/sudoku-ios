@@ -43,9 +43,9 @@ jobs:
           if-no-files-found: warn
 
   app:
-    name: App build + unit tests (simulator)
+    name: App build, unit tests and UI tests (4 simulators)
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 90
     env:
       DEVICE: "iPhone 17"
       FALLBACKS: "iPhone 17 Pro|iPhone Air"
@@ -59,134 +59,123 @@ jobs:
           xcodegen --version || true
       - name: Generate project
         run: xcodegen generate
-      - name: Pick simulator
+      - name: Pick build simulator
         run: |
           xcrun simctl list runtimes
+          xcrun simctl list devices available
           UDID=$(./scripts/pick-simulator.sh "$DEVICE" "$FALLBACKS")
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
-      - name: Build for testing
-        timeout-minutes: 25
+      - name: Build for testing (once)
+        id: build
+        timeout-minutes: 20
         run: |
           set -o pipefail
           mkdir -p logs
           xcodebuild build-for-testing -project Sudoku.xcodeproj -scheme Sudoku \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 | tee logs/build.log | grep -E "error:|warning: unre|\*\* " || true
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ENABLE_ONLY_ACTIVE_RESOURCES=NO 2>&1 | tee logs/build.log | grep -E "error:|warning: unre|\*\* " || true
           grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log
-      - name: Unit tests
-        timeout-minutes: 20
+      - name: Unit tests (iPhone 17)
+        id: unit
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 8
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Sudoku.xcodeproj -scheme Sudoku \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
             -only-testing:SudokuCoreTests -parallel-testing-enabled NO \
-            -resultBundlePath build/app.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee logs/unit-test.log | grep -E "Test Case|error:|\*\* " || true
+            -resultBundlePath build/unit.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee logs/unit-test.log | grep -E "Test Case .*failed|error:|\[perf\]|\*\* " || true
           grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/unit-test.log
-      - name: Print errors
-        if: failure()
-        run: grep -hn -E "error:|failed|XCTAssert" logs/*.log | head -200 || true
+      - name: UI tests (iPhone 17)
+        id: ui_iphone17
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 13
+        run: ./scripts/run-ui-tests.sh "iPhone 17" "iPhone 17 Pro|iPhone Air" "iPhone-17"
+      - name: UI tests (iPhone 17e)
+        id: ui_iphone17e
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 13
+        run: ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e|iPhone 17" "iPhone-17e"
+      - name: UI tests (iPhone 17 Pro Max)
+        id: ui_iphone17promax
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 13
+        run: ./scripts/run-ui-tests.sh "iPhone 17 Pro Max" "iPhone 17 Pro" "iPhone-17-Pro-Max"
+      - name: UI tests (iPad Pro 13-inch (M5))
+        id: ui_ipad
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 13
+        run: ./scripts/run-ui-tests.sh "iPad Pro 13-inch (M5)" "iPad (A16)|iPad Air 13-inch (M4)" "iPad-Pro-13-inch-M5"
+      - name: Upload screenshots (folder per device)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: warn
       - name: Upload logs
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: logs-app
           path: logs
           if-no-files-found: warn
-      - name: Upload xcresult
-        if: failure()
+      - name: Upload unit-test xcresult
+        if: ${{ !cancelled() && steps.unit.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
-          name: xcresult-app
-          path: build/app.xcresult
+          name: xcresult-unit
+          path: build/unit.xcresult
           if-no-files-found: ignore
-
-  ui:
-    name: UI tests (${{ matrix.device }})
-    runs-on: macos-26
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - device: "iPhone 17"
-            slug: "iPhone-17"
-            fallbacks: "iPhone 17 Pro|iPhone Air"
-          - device: "iPhone 17e"
-            slug: "iPhone-17e"
-            fallbacks: "iPhone 16e|iPhone 17"
-          - device: "iPhone 17 Pro Max"
-            slug: "iPhone-17-Pro-Max"
-            fallbacks: "iPhone 17 Pro"
-          - device: "iPad Pro 13-inch (M5)"
-            slug: "iPad-Pro-13-inch-M5"
-            fallbacks: "iPad (A16)|iPad Air 13-inch (M4)"
-    env:
-      DEVICE: ${{ matrix.device }}
-      FALLBACKS: ${{ matrix.fallbacks }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Select Xcode
-        run: ./scripts/select-xcode.sh
-      - name: Install XcodeGen
-        run: |
-          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
-          xcodegen --version || true
-      - name: Generate project
-        run: xcodegen generate
-      - name: Pick simulator
-        run: |
-          xcrun simctl list runtimes
-          UDID=$(./scripts/pick-simulator.sh "$DEVICE" "$FALLBACKS")
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b
-      - name: Build for testing
-        timeout-minutes: 25
-        run: |
-          set -o pipefail
-          mkdir -p logs
-          xcodebuild build-for-testing -project Sudoku.xcodeproj -scheme Sudoku \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 | tee logs/build.log | grep -E "error:|warning: unre|\*\* " || true
-          grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log
-      - name: UI tests
-        timeout-minutes: 25
+      - name: Upload xcresult (iPhone 17)
+        if: ${{ !cancelled() && steps.ui_iphone17.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcresult-iPhone-17
+          path: build/xcresults/iPhone-17.xcresult
+          if-no-files-found: ignore
+      - name: Upload xcresult (iPhone 17e)
+        if: ${{ !cancelled() && steps.ui_iphone17e.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcresult-iPhone-17e
+          path: build/xcresults/iPhone-17e.xcresult
+          if-no-files-found: ignore
+      - name: Upload xcresult (iPhone 17 Pro Max)
+        if: ${{ !cancelled() && steps.ui_iphone17promax.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcresult-iPhone-17-Pro-Max
+          path: build/xcresults/iPhone-17-Pro-Max.xcresult
+          if-no-files-found: ignore
+      - name: Upload xcresult (iPad Pro 13-inch (M5))
+        if: ${{ !cancelled() && steps.ui_ipad.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcresult-iPad-Pro-13-inch-M5
+          path: build/xcresults/iPad-Pro-13-inch-M5.xcresult
+          if-no-files-found: ignore
+      - name: Result gate
+        if: ${{ always() }}
         env:
-          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/shots/direct
+          BUILD: ${{ steps.build.outcome }}
+          UNIT: ${{ steps.unit.outcome }}
+          UI_IPHONE17: ${{ steps.ui_iphone17.outcome }}
+          UI_IPHONE17E: ${{ steps.ui_iphone17e.outcome }}
+          UI_IPHONE17PROMAX: ${{ steps.ui_iphone17promax.outcome }}
+          UI_IPAD: ${{ steps.ui_ipad.outcome }}
         run: |
-          set -o pipefail
-          mkdir -p shots/direct
-          xcodebuild test-without-building -project Sudoku.xcodeproj -scheme Sudoku \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
-            -only-testing:SudokuUITests -parallel-testing-enabled NO \
-            -resultBundlePath build/ui.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee logs/ui-test.log | grep -E "Test Case|error:|\*\* " || true
-          grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/ui-test.log
-      - name: Export screenshots
-        if: always()
-        run: ./scripts/export-screenshots.sh build/ui.xcresult shots || true
-      - name: Print errors
-        if: failure()
-        run: grep -hn -E "error:|failed|XCTAssert" logs/*.log | head -200 || true
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots-${{ matrix.slug }}
-          path: shots
-          if-no-files-found: warn
-      - name: Upload logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: logs-${{ matrix.slug }}
-          path: logs
-          if-no-files-found: warn
-      - name: Upload xcresult
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xcresult-${{ matrix.slug }}
-          path: build/ui.xcresult
-          if-no-files-found: ignore
+          echo "build=$BUILD unit=$UNIT iPhone-17=$UI_IPHONE17 iPhone-17e=$UI_IPHONE17E iPhone-17-Pro-Max=$UI_IPHONE17PROMAX iPad=$UI_IPAD"
+          grep -hn -E "error:|failed|XCTAssert" logs/*.log 2>/dev/null | head -200 || true
+          FAIL=0
+          for o in "$BUILD" "$UNIT" "$UI_IPHONE17" "$UI_IPHONE17E" "$UI_IPHONE17PROMAX" "$UI_IPAD"; do
+            if [ "$o" != "success" ]; then FAIL=1; fi
+          done
+          exit $FAIL

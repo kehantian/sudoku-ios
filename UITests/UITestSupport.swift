@@ -5,6 +5,12 @@ import UIKit
 enum UITestSupport {
     static let appearances: [String] = ["light", "dark"]
     static let defaultTimeout: TimeInterval = 15
+    /// Pre-seeded progress (classic/easy 1-7 completed, killer/easy 1-2).
+    static let progressArguments: [String] = ["-uitest-progress", "1"]
+
+    static func fixtureArguments(_ name: String) -> [String] {
+        return ["-uitest-fixture", name]
+    }
 }
 
 extension XCTestCase {
