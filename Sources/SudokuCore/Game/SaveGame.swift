@@ -1,0 +1,78 @@
+import Foundation
+
+/// The single saved game (`current.json`).
+public struct SaveGame: Codable, Hashable, Sendable {
+    public var schemaVersion: Int
+    public var request: GenerationRequest
+    /// 16 upper-case hex digits (avoids 64-bit JSON number pitfalls).
+    public var baseSeedHex: String
+    public var state: GameState
+    public var elapsedSeconds: Int
+    public var noteMode: Bool
+    public var selectedCell: Int?
+
+    public init(request: GenerationRequest, baseSeed: UInt64, state: GameState, elapsedSeconds: Int,
+                noteMode: Bool = false, selectedCell: Int? = nil, schemaVersion: Int = SaveCodec.currentVersion) {
+        self.schemaVersion = schemaVersion
+        self.request = request
+        self.baseSeedHex = SaveGame.hex(baseSeed)
+        self.state = state
+        self.elapsedSeconds = elapsedSeconds
+        self.noteMode = noteMode
+        self.selectedCell = selectedCell
+    }
+
+    /// The base seed parsed from `baseSeedHex`.
+    public var baseSeed: UInt64? {
+        return UInt64(baseSeedHex, radix: 16)
+    }
+
+    /// 16-digit, zero-padded, upper-case hex.
+    public static func hex(_ value: UInt64) -> String {
+        let digits = String(value, radix: 16, uppercase: true)
+        return String(repeating: "0", count: max(0, 16 - digits.count)) + digits
+    }
+}
+
+/// Versioned JSON codec for `SaveGame`. Invalid or corrupt data decodes to nil ("no saved game").
+public enum SaveCodec {
+    public static let currentVersion: Int = 1
+
+    public static func encode(_ save: SaveGame) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(save)
+    }
+
+    public static func decode(_ data: Data) -> SaveGame? {
+        guard let save = try? JSONDecoder().decode(SaveGame.self, from: data) else { return nil }
+        return isValid(save) ? save : nil
+    }
+
+    /// Structural validation of a decoded save.
+    public static func isValid(_ save: SaveGame) -> Bool {
+        guard save.schemaVersion == currentVersion else { return false }
+        guard save.elapsedSeconds >= 0 else { return false }
+        guard save.baseSeedHex.count >= 1 && save.baseSeedHex.count <= 16, save.baseSeed != nil else { return false }
+        if let selected = save.selectedCell, selected < 0 || selected >= 81 { return false }
+        let state = save.state
+        let puzzle = state.puzzle
+        guard puzzle.mode == save.request.mode, puzzle.validate() else { return false }
+        guard state.cells.count == 81 else { return false }
+        guard state.hintsUsed >= 0, state.mistakes >= 0 else { return false }
+        for i in 0..<81 {
+            let cell = state.cells[i]
+            if cell.value > 9 || cell.notes > Board.allDigits { return false }
+            let given = puzzle.givens[i]
+            if cell.isGiven != (given != 0) { return false }
+            if cell.isGiven && cell.value != given { return false }
+        }
+        for entry in state.undoStack {
+            for change in entry.changes {
+                if change.index < 0 || change.index >= 81 { return false }
+                if change.oldValue > 9 || change.oldNotes > Board.allDigits { return false }
+            }
+        }
+        return true
+    }
+}
