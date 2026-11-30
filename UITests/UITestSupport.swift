@@ -1,0 +1,72 @@
+import XCTest
+import UIKit
+
+/// Shared helpers for the screenshot UI tests.
+enum UITestSupport {
+    static let appearances: [String] = ["light", "dark"]
+    static let defaultTimeout: TimeInterval = 15
+}
+
+extension XCTestCase {
+    /// Launches a fresh app instance in hermetic UI-test mode with the given appearance.
+    @MainActor
+    func launchApp(appearance: String, extraArguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        var args: [String] = ["-uitest", "1", "-uitest-appearance", appearance]
+        args.append(contentsOf: extraArguments)
+        app.launchArguments = args
+        app.launch()
+        return app
+    }
+
+    /// Any element with the given accessibility identifier.
+    @MainActor
+    func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        return app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// Waits for an element and fails the test if it does not appear.
+    @MainActor
+    @discardableResult
+    func waitFor(_ app: XCUIApplication, _ identifier: String,
+                 timeout: TimeInterval = UITestSupport.defaultTimeout) -> XCUIElement {
+        let el = element(app, identifier)
+        let found = el.waitForExistence(timeout: timeout)
+        XCTAssertTrue(found, "Element '\(identifier)' did not appear within \(timeout) s")
+        return el
+    }
+
+    /// Waits for an element, then taps it.
+    @MainActor
+    func tap(_ app: XCUIApplication, _ identifier: String,
+             timeout: TimeInterval = UITestSupport.defaultTimeout) {
+        let el = waitFor(app, identifier, timeout: timeout)
+        el.tap()
+    }
+
+    /// Attaches a full-screen screenshot named "<appearance>-<name>" (kept always) and,
+    /// when SCREENSHOT_DIR is set in the runner environment, also writes it as a PNG there.
+    @MainActor
+    func snap(_ name: String, appearance: String) {
+        let fullName = "\(appearance)-\(name)"
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = fullName
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        let env = ProcessInfo.processInfo.environment
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let dirURL = URL(fileURLWithPath: dir, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+            let fileURL = dirURL.appendingPathComponent("\(fullName).png")
+            try? screenshot.pngRepresentation.write(to: fileURL, options: .atomic)
+        }
+    }
+
+    /// True when the tests run on an iPad simulator.
+    @MainActor
+    var isPad: Bool {
+        return UIDevice.current.userInterfaceIdiom == .pad
+    }
+}

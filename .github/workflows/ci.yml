@@ -1,0 +1,192 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core (swift test)
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: ./scripts/select-xcode.sh
+      - name: Swift version
+        run: |
+          mkdir -p logs
+          swift --version
+      - name: Build (release)
+        run: |
+          set -o pipefail
+          swift build -c release 2>&1 | tee logs/swift-build.log
+      - name: Test (release)
+        run: |
+          set -o pipefail
+          swift test -c release 2>&1 | tee logs/swift-test.log
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-core
+          path: logs
+          if-no-files-found: warn
+
+  app:
+    name: App build + unit tests (simulator)
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DEVICE: "iPhone 17"
+      FALLBACKS: "iPhone 17 Pro|iPhone Air"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: ./scripts/select-xcode.sh
+      - name: Install XcodeGen
+        run: |
+          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          xcodegen --version
+      - name: Generate project
+        run: xcodegen generate
+      - name: Pick simulator
+        run: |
+          xcrun simctl list runtimes
+          UDID=$(./scripts/pick-simulator.sh "$DEVICE" "$FALLBACKS")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build for testing
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          mkdir -p logs
+          xcodebuild build-for-testing -project Sudoku.xcodeproj -scheme Sudoku \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 | tee logs/build.log | grep -E "error:|warning: unre|\*\* " || true
+          grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log
+      - name: Unit tests
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Sudoku.xcodeproj -scheme Sudoku \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
+            -only-testing:SudokuCoreTests -parallel-testing-enabled NO \
+            -resultBundlePath build/app.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee logs/unit-test.log | grep -E "Test Case|error:|\*\* " || true
+          grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/unit-test.log
+      - name: Print errors
+        if: failure()
+        run: grep -hn -E "error:|failed|XCTAssert" logs/*.log | head -200 || true
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-app
+          path: logs
+          if-no-files-found: warn
+      - name: Upload xcresult
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcresult-app
+          path: build/app.xcresult
+          if-no-files-found: ignore
+
+  ui:
+    name: UI tests (${{ matrix.device }})
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: "iPhone 17"
+            slug: "iPhone-17"
+            fallbacks: "iPhone 17 Pro|iPhone Air"
+          - device: "iPhone 17e"
+            slug: "iPhone-17e"
+            fallbacks: "iPhone 16e|iPhone 17"
+          - device: "iPhone 17 Pro Max"
+            slug: "iPhone-17-Pro-Max"
+            fallbacks: "iPhone 17 Pro"
+          - device: "iPad Pro 13-inch (M5)"
+            slug: "iPad-Pro-13-inch-M5"
+            fallbacks: "iPad (A16)|iPad Air 13-inch (M4)"
+    env:
+      DEVICE: ${{ matrix.device }}
+      FALLBACKS: ${{ matrix.fallbacks }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: ./scripts/select-xcode.sh
+      - name: Install XcodeGen
+        run: |
+          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          xcodegen --version
+      - name: Generate project
+        run: xcodegen generate
+      - name: Pick simulator
+        run: |
+          xcrun simctl list runtimes
+          UDID=$(./scripts/pick-simulator.sh "$DEVICE" "$FALLBACKS")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build for testing
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          mkdir -p logs
+          xcodebuild build-for-testing -project Sudoku.xcodeproj -scheme Sudoku \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 | tee logs/build.log | grep -E "error:|warning: unre|\*\* " || true
+          grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log
+      - name: UI tests
+        timeout-minutes: 25
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/shots/direct
+        run: |
+          set -o pipefail
+          mkdir -p shots/direct
+          xcodebuild test-without-building -project Sudoku.xcodeproj -scheme Sudoku \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
+            -only-testing:SudokuUITests -parallel-testing-enabled NO \
+            -resultBundlePath build/ui.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee logs/ui-test.log | grep -E "Test Case|error:|\*\* " || true
+          grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/ui-test.log
+      - name: Export screenshots
+        if: always()
+        run: ./scripts/export-screenshots.sh build/ui.xcresult shots || true
+      - name: Print errors
+        if: failure()
+        run: grep -hn -E "error:|failed|XCTAssert" logs/*.log | head -200 || true
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.slug }}
+          path: shots
+          if-no-files-found: warn
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.slug }}
+          path: logs
+          if-no-files-found: warn
+      - name: Upload xcresult
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcresult-${{ matrix.slug }}
+          path: build/ui.xcresult
+          if-no-files-found: ignore
