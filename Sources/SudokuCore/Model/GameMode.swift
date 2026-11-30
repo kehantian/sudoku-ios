@@ -1,0 +1,149 @@
+import Foundation
+
+/// Game mode: classic sudoku or killer sudoku.
+public enum GameMode: String, Codable, Sendable, CaseIterable {
+    case classic
+    case killer
+}
+
+/// Difficulty presets that own a numbered level list.
+public enum Preset: String, Codable, Sendable, CaseIterable {
+    case easy
+    case medium
+    case hard
+    case expert
+}
+
+/// Clamps `value` into `range`.
+func clampInt(_ value: Int, _ range: ClosedRange<Int>) -> Int {
+    return min(max(value, range.lowerBound), range.upperBound)
+}
+
+/// Custom classic difficulty: target clue count and highest allowed technique level.
+public struct ClassicCustom: Codable, Hashable, Sendable {
+    public static let cluesRange: ClosedRange<Int> = 22...50
+    public static let techniqueRange: ClosedRange<Int> = 1...7
+    public static let defaultClues: Int = 32
+    public static let defaultTechnique: Int = 3
+
+    public var clues: Int
+    public var maxTechnique: Int
+
+    public init(clues: Int = ClassicCustom.defaultClues, maxTechnique: Int = ClassicCustom.defaultTechnique) {
+        self.clues = clampInt(clues, ClassicCustom.cluesRange)
+        self.maxTechnique = clampInt(maxTechnique, ClassicCustom.techniqueRange)
+    }
+
+    /// The same values clamped into their ranges (decoded values are not clamped automatically).
+    public var clamped: ClassicCustom {
+        return ClassicCustom(clues: clues, maxTechnique: maxTechnique)
+    }
+}
+
+/// Custom killer difficulty: maximum cage size and number of revealed digits.
+public struct KillerCustom: Codable, Hashable, Sendable {
+    public static let cageRange: ClosedRange<Int> = 2...5
+    public static let givensRange: ClosedRange<Int> = 0...20
+    public static let defaultMaxCageSize: Int = 4
+    public static let defaultGivens: Int = 0
+
+    public var maxCageSize: Int
+    public var givens: Int
+
+    public init(maxCageSize: Int = KillerCustom.defaultMaxCageSize, givens: Int = KillerCustom.defaultGivens) {
+        self.maxCageSize = clampInt(maxCageSize, KillerCustom.cageRange)
+        self.givens = clampInt(givens, KillerCustom.givensRange)
+    }
+
+    public var clamped: KillerCustom {
+        return KillerCustom(maxCageSize: maxCageSize, givens: givens)
+    }
+}
+
+/// Difficulty of a game: a preset or a custom parameter set.
+public enum Difficulty: Codable, Hashable, Sendable {
+    case preset(Preset)
+    case customClassic(ClassicCustom)
+    case customKiller(KillerCustom)
+
+    /// Stable key used in seed strings: "easy" | ... | "custom-c32-t3" | "custom-m4-g0".
+    public var key: String {
+        switch self {
+        case .preset(let preset):
+            return preset.rawValue
+        case .customClassic(let custom):
+            let c = custom.clamped
+            return "custom-c\(c.clues)-t\(c.maxTechnique)"
+        case .customKiller(let custom):
+            let c = custom.clamped
+            return "custom-m\(c.maxCageSize)-g\(c.givens)"
+        }
+    }
+
+    /// The preset, or nil for custom difficulties.
+    public var preset: Preset? {
+        switch self {
+        case .preset(let preset):
+            return preset
+        case .customClassic:
+            return nil
+        case .customKiller:
+            return nil
+        }
+    }
+}
+
+/// Where the seed of a generated game comes from.
+/// Encoded by hand so that 64-bit random seeds survive JSON as hex strings.
+public enum SeedSource: Codable, Hashable, Sendable {
+    case level(Int)
+    case random(UInt64)
+
+    private enum CodingKeys: String, CodingKey {
+        case kind
+        case level
+        case seed
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let kind = try container.decode(String.self, forKey: .kind)
+        if kind == "level" {
+            let n = try container.decode(Int.self, forKey: .level)
+            self = .level(n)
+        } else if kind == "random" {
+            let hex = try container.decode(String.self, forKey: .seed)
+            guard let value = UInt64(hex, radix: 16) else {
+                throw DecodingError.dataCorruptedError(forKey: .seed, in: container, debugDescription: "bad seed")
+            }
+            self = .random(value)
+        } else {
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: container, debugDescription: "bad kind")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .level(let n):
+            try container.encode("level", forKey: .kind)
+            try container.encode(n, forKey: .level)
+        case .random(let seed):
+            try container.encode("random", forKey: .kind)
+            try container.encode(String(seed, radix: 16), forKey: .seed)
+        }
+    }
+}
+
+/// Everything needed to (re)generate a puzzle deterministically.
+public struct GenerationRequest: Codable, Hashable, Sendable {
+    public var mode: GameMode
+    public var difficulty: Difficulty
+    public var source: SeedSource
+
+    public init(mode: GameMode, difficulty: Difficulty, source: SeedSource) {
+        self.mode = mode
+        self.difficulty = difficulty
+        self.source = source
+    }
+}
