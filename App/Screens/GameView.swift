@@ -177,9 +177,11 @@ struct GameContent: View {
 /// mm:ss clock in the toolbar, refreshed once per second.
 struct TimerLabel: View {
     let model: GameModel
+    /// Fixed tick phase, so re-evaluating `body` (taps, digit entry) does not restart the schedule.
+    @State private var anchor: Date = Date()
 
     var body: some View {
-        TimelineView(.periodic(from: Date(), by: 1.0)) { context in
+        TimelineView(.periodic(from: anchor, by: 1.0)) { context in
             Text(verbatim: TimeFormat.clock(model.elapsed(at: context.date)))
                 .font(.body.monospacedDigit())
         }

@@ -142,6 +142,49 @@ final class SaveCodecTests: XCTestCase {
         XCTAssertNil(SaveCodec.decode(data))
     }
 
+    /// Replaces keys of one encoded cell.
+    private func tamperCell(_ save: SaveGame, at index: Int, _ fields: [String: Any]) throws -> Data {
+        return try tamper(save) { root in
+            guard var state = root["state"] as? [String: Any], var cells = state["cells"] as? [Any],
+                  index >= 0, index < cells.count, var cell = cells[index] as? [String: Any] else { return }
+            for (key, value) in fields {
+                cell[key] = value
+            }
+            cells[index] = cell
+            state["cells"] = cells
+            root["state"] = state
+        }
+    }
+
+    /// F7: hinted cells must be non-given and show their solution digit.
+    func testInvalidHintedCellsDecodeToNil() throws {
+        let save = classicMidGame()
+        let puzzle = save.state.puzzle
+        var hinted = -1
+        var given = -1
+        for i in 0..<81 {
+            if hinted < 0 && save.state.cells[i].isHinted { hinted = i }
+            if given < 0 && save.state.cells[i].isGiven { given = i }
+        }
+        XCTAssertGreaterThanOrEqual(hinted, 0)
+        XCTAssertGreaterThanOrEqual(given, 0)
+        guard hinted >= 0, given >= 0 else { return }
+
+        // The valid hinted cell survives a plain re-serialisation.
+        XCTAssertEqual(SaveCodec.decode(try tamperCell(save, at: hinted, [:])), save)
+
+        let right = Int(puzzle.solution[hinted])
+        let wrong: Int = right == 9 ? 1 : right + 1
+        let wrongValue = try tamperCell(save, at: hinted, ["value": wrong])
+        XCTAssertNil(SaveCodec.decode(wrongValue))
+
+        let emptied = try tamperCell(save, at: hinted, ["value": 0])
+        XCTAssertNil(SaveCodec.decode(emptied))
+
+        let hintedGiven = try tamperCell(save, at: given, ["isHinted": true])
+        XCTAssertNil(SaveCodec.decode(hintedGiven))
+    }
+
     func testMissingKeyDecodesToNil() throws {
         let data = try tamper(classicMidGame()) { root in
             root.removeValue(forKey: "state")

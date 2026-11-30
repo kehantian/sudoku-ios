@@ -66,6 +66,8 @@ public enum SaveCodec {
             let given = puzzle.givens[i]
             if cell.isGiven != (given != 0) { return false }
             if cell.isGiven && cell.value != given { return false }
+            // Hints only ever fill a non-given cell with its solution digit.
+            if cell.isHinted && (cell.isGiven || cell.value != puzzle.solution[i]) { return false }
         }
         for entry in state.undoStack {
             for change in entry.changes {

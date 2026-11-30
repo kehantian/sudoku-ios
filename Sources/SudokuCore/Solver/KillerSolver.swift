@@ -114,6 +114,10 @@ struct KillerSearch {
             if used & bit != 0 { return false }
             put(i, Int(v) - 1)
         }
+        // A cage completely filled by givens must hit its sum exactly; `rec()` skips full cages.
+        for k in 0..<cageCount where cageEmpty[k] == 0 && cageRem[k] != 0 {
+            return false
+        }
         return true
     }
 

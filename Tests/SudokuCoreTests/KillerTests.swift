@@ -106,6 +106,43 @@ final class KillerTests: XCTestCase {
         XCTAssertEqual(r.count, 1)
     }
 
+    /// F1: cages filled entirely by givens must match their sum, otherwise there is no solution.
+    func testInconsistentFullCageGivensHaveNoSolution() {
+        let p = SamplePuzzles.killerFixture
+
+        // Control: the full solution as givens with the real cages is one solution.
+        let full = KillerSolver.solve(cages: p.cages, givens: p.solution, nodeCap: 100_000)
+        XCTAssertEqual(full.count, 1)
+        XCTAssertFalse(full.capped)
+
+        // Same givens, one cage sum off by one: every cage is full, so only `load` can reject it.
+        var wrongSum = p.cages
+        let first = wrongSum[0]
+        wrongSum[0] = Cage(cells: first.cells, sum: first.sum + 1)
+        let r = KillerSolver.solve(cages: wrongSum, givens: p.solution, nodeCap: 100_000)
+        XCTAssertEqual(r.count, 0)
+        XCTAssertEqual(r.nodes, 0)
+        XCTAssertFalse(r.capped)
+        XCTAssertTrue(r.solutions.isEmpty)
+
+        // A single-cell cage given a digit other than its sum.
+        var singleCell = -1
+        for cage in p.cages where cage.cells.count == 1 {
+            singleCell = cage.cells[0]
+            break
+        }
+        XCTAssertGreaterThanOrEqual(singleCell, 0)
+        if singleCell >= 0 {
+            var givens = [UInt8](repeating: 0, count: 81)
+            let right = p.solution[singleCell]
+            givens[singleCell] = right == 9 ? 1 : right + 1
+            let s = KillerSolver.solve(cages: p.cages, givens: givens, nodeCap: 100_000)
+            XCTAssertEqual(s.count, 0)
+            XCTAssertEqual(s.nodes, 0)
+            XCTAssertFalse(s.capped)
+        }
+    }
+
     // MARK: - Partition
 
     private func assertValidPartition(_ cages: [Cage], solution: [UInt8], maxCage: Int,

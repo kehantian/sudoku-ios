@@ -19,7 +19,7 @@ struct BoardOverlay: View {
         .accessibilityHidden(true)
     }
 
-    static func drawGrid(in context: inout GraphicsContext, side: CGFloat) {
+    nonisolated static func drawGrid(in context: inout GraphicsContext, side: CGFloat) {
         let total: CGFloat = side * 9
         var thin = Path()
         var thick = Path()
@@ -41,13 +41,13 @@ struct BoardOverlay: View {
         context.stroke(thick, with: GraphicsContext.Shading.color(Theme.boxLine), lineWidth: 1.5)
     }
 
-    private static func segment(_ path: inout Path, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
+    private nonisolated static func segment(_ path: inout Path, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
         if abs(x1 - x0) < 0.5 && abs(y1 - y0) < 0.5 { return }
         path.move(to: CGPoint(x: x0, y: y0))
         path.addLine(to: CGPoint(x: x1, y: y1))
     }
 
-    static func drawCages(in context: inout GraphicsContext, cages: [Cage], cageOf: [Int], side: CGFloat) {
+    nonisolated static func drawCages(in context: inout GraphicsContext, cages: [Cage], cageOf: [Int], side: CGFloat) {
         let e: CGFloat = side * 0.07
         let fontSize: CGFloat = max(6, side * 0.21)
         let labelX: CGFloat = e * 0.7
@@ -128,9 +128,9 @@ struct BoardOverlay: View {
             guard let first = cage.cells.first, first >= 0, first < 81 else { continue }
             let x: CGFloat = CGFloat(first % 9) * side + labelX
             let y: CGFloat = CGFloat(first / 9) * side + labelY
-            let label = Text(verbatim: String(cage.sum))
+            let label: Text = Text(verbatim: String(cage.sum))
                 .font(.system(size: fontSize, weight: .semibold, design: .rounded))
-                .foregroundColor(Color.secondary)
+                .foregroundStyle(Color.secondary)
             context.draw(label, at: CGPoint(x: x, y: y), anchor: .topLeading)
         }
     }
