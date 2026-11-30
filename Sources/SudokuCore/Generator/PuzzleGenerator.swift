@@ -43,8 +43,13 @@ public enum PuzzleGenerator {
             return GeneratedPuzzle(request: request, puzzle: puzzle, grade: r.grade, baseSeed: seed.baseSeed,
                                    subSeed: seed.subSeed, attempts: r.attempts, inBand: r.inBand, workNodes: r.nodes)
         case .killer:
-            // Killer generation lands in batch 4.
-            return nil
+            let config = Tuning.killerConfig(for: request.difficulty)
+            guard let r = KillerGenerator.generate(baseSeed: seed.baseSeed, config: config, isCancelled: isCancelled) else {
+                return nil
+            }
+            let puzzle = Puzzle(mode: .killer, givens: r.givens, solution: r.solution, cages: r.cages)
+            return GeneratedPuzzle(request: request, puzzle: puzzle, grade: r.grade, baseSeed: seed.baseSeed,
+                                   subSeed: seed.subSeed, attempts: r.attempts, inBand: r.inBand, workNodes: r.nodes)
         }
     }
 

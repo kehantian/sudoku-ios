@@ -19,6 +19,16 @@ final class LevelCatalogTests: XCTestCase {
         }
     }
 
+    func testKillerLevelsAreDeterministic() {
+        let cases: [(Preset, Int)] = [(.easy, 2), (.expert, 1)]
+        for (preset, level) in cases {
+            let a = PuzzleGenerator.generate(request(.killer, preset, level))
+            let b = PuzzleGenerator.generate(request(.killer, preset, level))
+            XCTAssertNotNil(a)
+            XCTAssertEqual(a, b, "killer \(preset.rawValue) level \(level) must be identical twice")
+        }
+    }
+
     func testDifferentLevelsDiffer() {
         let a = PuzzleGenerator.generate(request(.classic, .easy, 1))
         let b = PuzzleGenerator.generate(request(.classic, .easy, 2))
@@ -73,6 +83,29 @@ final class LevelCatalogTests: XCTestCase {
             let ms = Int(Date().timeIntervalSince(start) * 1000)
             print("[perf] classic \(preset.rawValue) levels 1-30: \(ms) ms, nodes \(nodes), inBand \(inBand)/30")
             XCTAssertEqual(fps.count, 30, "classic \(preset.rawValue)")
+        }
+    }
+
+    func testKillerFirst10PuzzlesDistinct() {
+        for preset in Preset.allCases {
+            let start = Date()
+            var fps = Set<UInt64>()
+            var nodes = 0
+            var maxNodes = 0
+            var inBand = 0
+            for level in 1...10 {
+                guard let gp = PuzzleGenerator.generate(request(.killer, preset, level)) else {
+                    XCTFail("nil for killer \(preset.rawValue) level \(level)")
+                    continue
+                }
+                fps.insert(Fingerprint.puzzle(gp.puzzle))
+                nodes += gp.workNodes
+                maxNodes = max(maxNodes, gp.workNodes)
+                if gp.inBand { inBand += 1 }
+            }
+            let ms = Int(Date().timeIntervalSince(start) * 1000)
+            print("[perf] killer \(preset.rawValue) levels 1-10: \(ms) ms, nodes \(nodes), max \(maxNodes), inBand \(inBand)/10")
+            XCTAssertEqual(fps.count, 10, "killer \(preset.rawValue)")
         }
     }
 

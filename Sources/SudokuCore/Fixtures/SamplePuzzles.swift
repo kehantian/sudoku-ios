@@ -48,6 +48,46 @@ public enum SamplePuzzles {
         return Puzzle(mode: .classic, givens: grid(puzzle), solution: grid(solution), cages: [])
     }
 
+    // MARK: - Killer
+
+    /// Cage map of `killerFixture`: one letter per cell, equal letters = same cage,
+    /// cage order = order of first appearance. 30 cages, 2 one-cell cages, unique without givens.
+    public static let killerMap = "ABCDDDEEEABCFFGGHIJKLMMMGHIKKLLLNGOOPKQRRNNSOPTQQRUVSSWTTTXUVYZWWabXccYZddaXXccYY"
+    public static let killerSolution = "985274163241638957367519284732986541154327896896145372573491628419862735628753419"
+    public static let killerSums: [Int] = [11, 12, 6, 13, 10, 9, 24, 13, 11, 3, 21, 26, 15, 21, 11,
+                                           9, 11, 9, 18, 23, 6, 9, 10, 27, 15, 13, 17, 8, 16, 8]
+    /// Same solution, a layout with exactly two solutions.
+    public static let killerNonUniqueMap = "ABCDDDEEEABCFFGGHIJKLMMMGHIJKLLLNGOOJKPQQNNROJSPPQTURRVSSSWTUXYVZabWccXYZZaWWccXX"
+
+    /// Builds a killer puzzle (no givens) from a cage map and a solution; sums come from the solution.
+    public static func killer(map: String, solution: String) -> Puzzle {
+        let sol = grid(solution)
+        let chars: [UInt8] = Array(map.utf8)
+        var ids: [UInt8] = []
+        var lists: [[Int]] = []
+        for i in 0..<min(81, chars.count) {
+            let ch = chars[i]
+            if let k = ids.firstIndex(of: ch) {
+                lists[k].append(i)
+            } else {
+                ids.append(ch)
+                lists.append([i])
+            }
+        }
+        var cages: [Cage] = []
+        for cells in lists {
+            var sum = 0
+            for c in cells where c < sol.count { sum += Int(sol[c]) }
+            cages.append(Cage(cells: cells, sum: sum))
+        }
+        return Puzzle(mode: .killer, givens: [UInt8](repeating: 0, count: 81), solution: sol, cages: cages)
+    }
+
+    /// Killer puzzle used by tests and UI fixtures.
+    public static var killerFixture: Puzzle {
+        return killer(map: killerMap, solution: killerSolution)
+    }
+
     /// Grade-2 classic puzzle used by UI fixtures.
     public static var classicFixture: Puzzle {
         return classic(puzzle: g2Puzzle, solution: s1)
