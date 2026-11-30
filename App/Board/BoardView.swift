@@ -1,0 +1,72 @@
+import SwiftUI
+import SudokuCore
+
+/// 81 cell buttons plus the Canvas overlay (grid lines, killer cages).
+struct BoardView: View {
+    let model: GameModel
+    /// Side of the whole board.
+    let boardSide: CGFloat
+    let highlightErrors: Bool
+
+    var body: some View {
+        let side: CGFloat = floor(boardSide / 9 * 2) / 2
+        let total: CGFloat = side * 9
+        let displays: [CellDisplay] = model.displays(highlightErrors: highlightErrors)
+        let killer: Bool = model.isKiller
+        ZStack(alignment: .topLeading) {
+            Theme.boardBackground
+            VStack(spacing: 0) {
+                ForEach(0..<9, id: \.self) { r in
+                    HStack(spacing: 0) {
+                        ForEach(0..<9, id: \.self) { c in
+                            cellView(displays, index: r * 9 + c, side: side, killer: killer)
+                        }
+                    }
+                }
+            }
+            BoardOverlay(cages: model.state.puzzle.cages, cageOf: model.cageOf, side: side)
+                .frame(width: total, height: total)
+        }
+        .frame(width: total, height: total)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.boardCornerRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.boardCornerRadius, style: .continuous)
+                .strokeBorder(Theme.boxLine, lineWidth: 2)
+                .allowsHitTesting(false)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("board")
+    }
+
+    @ViewBuilder
+    private func cellView(_ displays: [CellDisplay], index: Int, side: CGFloat, killer: Bool) -> some View {
+        if index < displays.count {
+            CellView(display: displays[index], side: side, isKiller: killer, model: model)
+        } else {
+            Color.clear.frame(width: side, height: side)
+        }
+    }
+}
+
+/// Empty board shown while a puzzle is generated (no cell identifiers, so UI tests wait for the real board).
+struct BoardPlaceholder: View {
+    let boardSide: CGFloat
+
+    var body: some View {
+        let side: CGFloat = floor(boardSide / 9 * 2) / 2
+        let total: CGFloat = side * 9
+        ZStack(alignment: .topLeading) {
+            Theme.boardBackground
+            BoardOverlay(cages: [], cageOf: [], side: side)
+                .frame(width: total, height: total)
+        }
+        .frame(width: total, height: total)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.boardCornerRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.boardCornerRadius, style: .continuous)
+                .strokeBorder(Theme.boxLine, lineWidth: 2)
+        }
+        .opacity(0.5)
+        .accessibilityHidden(true)
+    }
+}

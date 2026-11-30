@@ -54,4 +54,93 @@ final class ScreenshotTests: XCTestCase {
             killerApp.terminate()
         }
     }
+
+    // MARK: - Batch 7: game screen
+
+    @MainActor
+    func test04_ClassicBoard() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchApp(appearance: appearance,
+                                extraArguments: UITestSupport.fixtureArguments("classic-progress"))
+            waitFor(app, "cell_5_4")
+            waitFor(app, "pad_9")
+            snap("06-classic-board", appearance: appearance)
+            if isPad {
+                snapLandscape(app, "06-classic-board-landscape", appearance: appearance, waitIdentifier: "cell_5_4")
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func test05_Notes() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchApp(appearance: appearance,
+                                extraArguments: UITestSupport.fixtureArguments("classic-notes"))
+            waitFor(app, "action_notes")
+            tap(app, "cell_5_5")
+            tap(app, "pad_1")
+            waitFor(app, "cell_5_5")
+            snap("07-classic-notes", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func test06_KillerBoard() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchApp(appearance: appearance,
+                                extraArguments: UITestSupport.fixtureArguments("killer-progress"))
+            waitFor(app, "cell_4_4")
+            waitFor(app, "pad_9")
+            snap("08-killer-board", appearance: appearance)
+            if isPad {
+                snapLandscape(app, "08-killer-board-landscape", appearance: appearance, waitIdentifier: "cell_4_4")
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func test07_Completion() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchApp(appearance: appearance,
+                                extraArguments: UITestSupport.fixtureArguments("classic-almost"))
+            tap(app, "cell_9_1")
+            tap(app, "pad_9")
+            waitFor(app, "completion_title")
+            waitFor(app, "completion_next")
+            snap("09-completion", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func test08_GenerateClassic() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchApp(appearance: appearance)
+            tap(app, "mode_classic")
+            tap(app, "difficulty_expert")
+            tap(app, "level_1")
+            waitFor(app, "cell_1_1", timeout: 30)
+            tap(app, "cell_1_1")
+            waitFor(app, "pad_1")
+            snap("10-generated-classic-expert", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func test09_GenerateKiller() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchApp(appearance: appearance)
+            tap(app, "mode_killer")
+            tap(app, "difficulty_expert")
+            tap(app, "level_1")
+            waitFor(app, "cell_1_1", timeout: 60)
+            waitFor(app, "pad_1")
+            snap("11-generated-killer-expert", appearance: appearance)
+            app.terminate()
+        }
+    }
 }

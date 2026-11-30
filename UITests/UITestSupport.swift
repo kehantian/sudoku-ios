@@ -17,6 +17,9 @@ extension XCTestCase {
     /// Launches a fresh app instance in hermetic UI-test mode with the given appearance.
     @MainActor
     func launchApp(appearance: String, extraArguments: [String] = []) -> XCUIApplication {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .portrait
+        }
         let app = XCUIApplication()
         var args: [String] = ["-uitest", "1", "-uitest-appearance", appearance]
         args.append(contentsOf: extraArguments)
@@ -74,5 +77,17 @@ extension XCTestCase {
     @MainActor
     var isPad: Bool {
         return UIDevice.current.userInterfaceIdiom == .pad
+    }
+
+    /// iPad only: rotates to landscape, waits until the element resolves again (the query waits for
+    /// the app to idle after the rotation), snaps, and rotates back to portrait.
+    @MainActor
+    func snapLandscape(_ app: XCUIApplication, _ name: String, appearance: String, waitIdentifier: String) {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let el = waitFor(app, waitIdentifier)
+        XCTAssertFalse(el.frame.isEmpty, "\(waitIdentifier) has no frame after rotation")
+        snap(name, appearance: appearance)
+        XCUIDevice.shared.orientation = .portrait
+        _ = waitFor(app, waitIdentifier).frame
     }
 }
