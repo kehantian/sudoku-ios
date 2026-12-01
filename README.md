@@ -63,8 +63,10 @@ swift test -c release
 | `Sources/SudokuCore` | Pure Swift: seeded PRNG, solvers, graders, classic and killer generators, level catalog, game state, save codec |
 | `Tests/SudokuCoreTests` | XCTest unit tests (run by SwiftPM and by the Xcode scheme) |
 | `App` | SwiftUI app; all Liquid Glass calls live in `App/Support/GlassStyles.swift` |
+| `App/AppIcon.icon` | The app icon: a layered Icon Composer document (`icon.json` + layer SVGs), compiled by Xcode 26 |
+| `design/icon` | Icon source of truth: layer SVGs and the colour table; see [design/icon/README.md](design/icon/README.md) |
 | `UITests` | XCUITest screenshot flows (light and dark) |
-| `scripts` | CI helpers and the app-icon generator (`make_icon.py`) |
+| `scripts` | CI helpers, including the app-icon checks (`verify-icon.sh`) and renders (`render-icon.sh`) |
 
 Generation is deterministic. Budgets are counted in solver work units, never in wall-clock time, so a slow device and a fast one produce the same level.
 
@@ -73,7 +75,7 @@ Generation is deterministic. Budgets are counted in solver work units, never in 
 GitHub Actions (`macos-26`) runs two jobs:
 
 1. **Core:** `swift test -c release` for the core package.
-2. **App:** generates the project, builds once for testing, and runs the unit tests. It then runs the UI screenshot tests one after another on iPhone 17, iPhone 17e, iPhone 17 Pro Max and iPad Pro 13-inch (M5), in light and dark mode.
+2. **App:** generates the project, builds once for testing, checks that the layered app icon is in the built app (`scripts/verify-icon.sh`), renders it with Apple's `ictool` (artifact `icon-renders`), and runs the unit tests. It then runs the UI screenshot tests one after another on iPhone 17, iPhone 17e, iPhone 17 Pro Max and iPad Pro 13-inch (M5), in light and dark mode.
 
 Screenshots are uploaded as a single `screenshots` artifact with one folder per device. Each file is named
 `<light|dark>-<name>.png`:
@@ -90,7 +92,10 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 | `13-settings` | Settings sheet |
 | `14-infinite`, `15-infinite-board` | Infinite picker, a generated infinite puzzle |
 | `16-errors-off` | Game screen with error hints off |
-| `17-infinite-completion` | Completion sheet of an infinite puzzle (streak) | The result bundle of any failing device is uploaded too.
+| `17-infinite-completion` | Completion sheet of an infinite puzzle (streak) |
+| `20-home-screen`, `21-home-icon` | Home screen of the simulator with the app icon, and a crop around the icon (light only) |
+
+The result bundle of any failing device is uploaded too.
 
 ## License
 

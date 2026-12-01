@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- C1 "Nine Beads" v2, layer fg1 (glass): the three large beads (r96) and the three medium beads (r74) of a
+       3x3 Latin square of bead sizes. One opaque fill; the real colour per appearance comes from icon.json. -->
+  <g fill="#FFFFFF">
+    <circle cx="512" cy="282" r="96"/>
+    <circle cx="742" cy="512" r="96"/>
+    <circle cx="282" cy="742" r="96"/>
+    <circle cx="282" cy="282" r="74"/>
+    <circle cx="512" cy="512" r="74"/>
+    <circle cx="742" cy="742" r="74"/>
+  </g>
+</svg>
