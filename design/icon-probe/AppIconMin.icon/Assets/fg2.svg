@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- C1 v2 fg2 (solid): small beads r56. Single opaque fill. -->
+  <g fill="#FFFFFF">
+    <circle cx="742" cy="282" r="56"/>
+    <circle cx="282" cy="512" r="56"/>
+    <circle cx="512" cy="742" r="56"/>
+  </g>
+</svg>
