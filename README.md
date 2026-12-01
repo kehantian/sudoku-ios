@@ -11,10 +11,13 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
   - 经典：提示数 22–50，以及允许使用的最高技巧；
   - 杀手：最大笼的大小，以及已知数的个数。
 - **难度评级**：由逻辑求解器按所需技巧评定。经典模式的技巧依次为唯余、排除、区块、数对、数组、X 翼；杀手模式另有笼子组合与 45 法则。
-- **关卡**：每种模式、每档预设各有 300 个确定性关卡。同一关卡在任何设备上都是同一道题，且关卡之间互不重复。另有随机新游戏。
-- **辅助**：笔记、撤销、擦除、提示；错误高亮（可在菜单中关闭）；选中格所在行、列、宫以及相同数字的高亮。
-- **其他**：数字键盘显示每个数字的剩余个数；计时器在应用进入后台时暂停；游戏自动保存，可随时「继续」；完成后显示成绩。
-- **体验**：浅色与深色模式、动态字体、中文无障碍标签。
+- **关卡**：每种模式、每档预设各有 300 个确定性关卡。同一关卡在任何设备上都是同一道题，且关卡之间互不重复。关卡列表顶部显示进度、最快用时与总用时。
+- **无限**：每种模式、每档难度（含自定义）都有一条源源不断的题目流，题目不重复，也不与关卡重复。记录完成数、连胜与最佳连胜；使用提示或跳过会中断连胜。无限题目与关卡各自保存进度，互不覆盖。
+- **首页**：继续最近的游戏（或开始下一关），切换模式，进入各难度、无限与自定义，并查看总完成数与连胜。
+- **设置**：错误提示（关闭后不标红，错误只在完成时统计）、计时、触感反馈、外观（自动 / 浅色 / 深色）。
+- **辅助**：笔记、撤销、擦除、提示；选中格所在行、列、宫以及相同数字的高亮。
+- **其他**：数字键盘显示每个数字的剩余个数；计时器在应用进入后台时暂停；游戏自动保存；完成后显示用时、提示数、错误数（无限模式显示连胜）。
+- **体验**：Liquid Glass 界面，浅色与深色模式，动态字体，中文无障碍标签。
 
 ## Features
 
@@ -23,10 +26,19 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
   - classic: number of clues (22–50) and the highest technique allowed;
   - killer: maximum cage size and number of given digits.
 - **Grading:** a logic solver rates each puzzle by the techniques it needs: naked and hidden singles, locked candidates, pairs, triples and X-Wing, plus cage combinations and the rule of 45 for killer.
-- **Levels:** 300 deterministic levels per mode and preset. Level N is the same puzzle on every device, and no two levels repeat. Random games are also available.
-- **Help while playing:** notes, undo, erase and hints; error highlighting (can be turned off in the menu); highlights for the selected cell's row, column and box and for equal digits.
-- **Also:** the number pad shows how many of each digit remain; the timer pauses in the background; games auto-save and can be resumed; a completion screen shows the result.
-- **Accessibility and appearance:** light and dark mode, Dynamic Type, and Chinese accessibility labels.
+- **Levels:** 300 deterministic levels per mode and preset. Level N is the same puzzle on every device, and no two levels repeat. The level list shows progress, the fastest time and the total of the best times.
+- **Infinite (无限):** an endless stream of puzzles per mode and difficulty, including custom. Streams never repeat a puzzle and never repeat a level. Each stream tracks puzzles solved, the current streak and the best streak; a hint or a skip ends the streak. Infinite games and level games are saved separately, so starting one never discards the other.
+- **Home:** continue the most recent game (or start the next level), switch modes, open the presets, the infinite picker and custom, and see totals and streaks.
+- **Settings (设置):**
+  - error hints: when off, nothing turns red and mistakes are only counted for the completion screen;
+  - timer, haptics, and appearance (auto, light or dark).
+- **Help while playing:** notes, undo, erase and hints; highlights for the selected cell's row, column and box and for equal digits.
+- **Also:**
+  - the number pad shows how many of each digit remain;
+  - the timer pauses in the background;
+  - games auto-save;
+  - the completion screen shows the time, hints and mistakes, and the streak in infinite mode.
+- **Accessibility and appearance:** Liquid Glass UI, light and dark mode, Dynamic Type, and Chinese accessibility labels.
 
 ## 构建 / Build
 
@@ -63,7 +75,22 @@ GitHub Actions (`macos-26`) runs two jobs:
 1. **Core:** `swift test -c release` for the core package.
 2. **App:** generates the project, builds once for testing, and runs the unit tests. It then runs the UI screenshot tests one after another on iPhone 17, iPhone 17e, iPhone 17 Pro Max and iPad Pro 13-inch (M5), in light and dark mode.
 
-Screenshots are uploaded as a single `screenshots` artifact with one folder per device. The result bundle of any failing device is uploaded too.
+Screenshots are uploaded as a single `screenshots` artifact with one folder per device. Each file is named
+`<light|dark>-<name>.png`:
+
+| Name | Screen |
+|---|---|
+| `01-home`, `02-home-killer` | Home (classic, killer); iPad also `01-home-landscape` |
+| `03-levels` | Level list |
+| `04-custom-classic`, `05-custom-killer` | Custom difficulty sheet |
+| `06-classic-board`, `07-classic-notes`, `08-killer-board` | Game screen; iPad also `06-…-landscape`, `08-…-landscape` |
+| `09-completion` | Completion sheet (level game) |
+| `10-generated-classic-expert`, `11-generated-killer-expert` | Freshly generated expert puzzles |
+| `12-home-continue` | Home with a game to continue; iPad also `12-home-continue-landscape` |
+| `13-settings` | Settings sheet |
+| `14-infinite`, `15-infinite-board` | Infinite picker, a generated infinite puzzle |
+| `16-errors-off` | Game screen with error hints off |
+| `17-infinite-completion` | Completion sheet of an infinite puzzle (streak) | The result bundle of any failing device is uploaded too.
 
 ## License
 
