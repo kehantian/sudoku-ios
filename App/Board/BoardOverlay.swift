@@ -31,7 +31,7 @@ enum CageLabelMetrics {
     static func origin(_ side: CGFloat, cell: Int) -> CGPoint {
         let base: CGPoint = origin(side)
         if cell == 0 {
-            return CGPoint(x: max(base.x, Theme.boardCornerRadius * 1.2), y: base.y)
+            return CGPoint(x: max(base.x, Theme.boardCornerRadius * 0.8), y: base.y)
         }
         return base
     }
