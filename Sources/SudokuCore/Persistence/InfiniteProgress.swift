@@ -37,19 +37,6 @@ public struct InfiniteStats: Codable, Hashable, Sendable {
     }
 }
 
-/// Result of finishing an infinite puzzle.
-public struct InfiniteCompletion: Hashable, Sendable {
-    public var streak: Int
-    public var newBestStreak: Bool
-    public var newBestTime: Bool
-
-    public init(streak: Int, newBestStreak: Bool, newBestTime: Bool) {
-        self.streak = streak
-        self.newBestStreak = newBestStreak
-        self.newBestTime = newBestTime
-    }
-}
-
 /// Progress of the infinite streams (`infinite.json`, PLAN-v2 §7.4).
 ///
 /// Stream key `<mode>/<difficulty.key>` (one cursor per stream); bucket key `<mode>/<preset>` or
@@ -139,9 +126,10 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
 
     /// Finished puzzle `index`: completed += 1, times, streak rule (an assisted puzzle resets the
     /// streak to 0), cursor = max(cursor, index + 1).
+    /// Returns (streakAfter, isNewBestStreak, isNewBestTime).
     @discardableResult
     public mutating func recordCompleted(mode: GameMode, difficulty: Difficulty, index: Int,
-                                         seconds: Int, assisted: Bool) -> InfiniteCompletion {
+                                         seconds: Int, assisted: Bool) -> (streak: Int, newBestStreak: Bool, newBestTime: Bool) {
         let bucket = InfiniteProgress.bucketKey(mode: mode, difficulty: difficulty)
         var s: InfiniteStats = stats[bucket] ?? InfiniteStats()
         let time = max(1, seconds)
@@ -163,7 +151,7 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
         }
         stats[bucket] = s
         advanceCursor(mode: mode, difficulty: difficulty, past: index)
-        return InfiniteCompletion(streak: s.currentStreak, newBestStreak: newBestStreak, newBestTime: newBestTime)
+        return (streak: s.currentStreak, newBestStreak: newBestStreak, newBestTime: newBestTime)
     }
 
     /// Skipped puzzle `index`: streak = 0, cursor = max(cursor, index + 1). Not counted as completed.

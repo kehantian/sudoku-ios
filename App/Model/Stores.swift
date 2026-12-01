@@ -325,10 +325,10 @@ final class InfiniteStore {
 
     @discardableResult
     func recordCompleted(mode: GameMode, difficulty: Difficulty, index: Int, seconds: Int,
-                         assisted: Bool) -> InfiniteCompletion {
+                         assisted: Bool) -> (streak: Int, newBestStreak: Bool, newBestTime: Bool) {
         var updated: InfiniteProgress = progress
-        let result: InfiniteCompletion = updated.recordCompleted(mode: mode, difficulty: difficulty, index: index,
-                                                                 seconds: seconds, assisted: assisted)
+        let result: (streak: Int, newBestStreak: Bool, newBestTime: Bool) =
+            updated.recordCompleted(mode: mode, difficulty: difficulty, index: index, seconds: seconds, assisted: assisted)
         progress = updated
         save()
         return result
