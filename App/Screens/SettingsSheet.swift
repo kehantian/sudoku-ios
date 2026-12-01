@@ -8,11 +8,9 @@ import SudokuCore
 /// The rows stay inside a ScrollView, so a too-small height (large Dynamic Type) scrolls instead of clipping.
 struct SettingsSheet: View {
     @Environment(AppModel.self) private var app
-    /// Measured height of the content (paddings included); the estimate is used until the first measurement.
-    @State private var contentHeight: CGFloat = SettingsSheet.estimatedHeight
-
-    /// Title (about 28) + 12 + four 52-pt rows + three hairlines + paddings 28 / 20.
-    static let estimatedHeight: CGFloat = 300
+    /// Measured height of the content (paddings included). Until the first measurement: the estimate
+    /// title (about 28) + 12 + four 52-pt rows + three hairlines + paddings 28 / 20 ≈ 300.
+    @State private var contentHeight: CGFloat = 300
 
     private var fittedHeight: CGFloat {
         return min(max(contentHeight.rounded(.up), 200), 720)
