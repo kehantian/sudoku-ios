@@ -7,6 +7,8 @@ struct CellView: View {
     let display: CellDisplay
     let side: CGFloat
     let isKiller: Bool
+    /// Killer: this cell carries its cage's sum in the top-left corner.
+    let hasCageSum: Bool
     let model: GameModel
 
     @Environment(\.legibilityWeight) private var legibilityWeight
@@ -31,7 +33,8 @@ struct CellView: View {
                 digit
             } else if display.notes != 0 {
                 NotesView(notes: display.notes, accentDigit: display.accentDigit, side: side,
-                          isKiller: isKiller, bold: legibilityWeight == LegibilityWeight.bold)
+                          isKiller: isKiller, hasCageSum: hasCageSum,
+                          bold: legibilityWeight == LegibilityWeight.bold)
             }
         }
         .frame(width: side, height: side)
@@ -81,27 +84,33 @@ struct CellView: View {
     }
 }
 
-/// 3x3 pencil marks; in killer mode they sit below the cage-sum corner.
+/// 3x3 pencil marks. Killer: kept inside the dashed outline; in the cell that carries the cage sum
+/// the grid starts below the sum (rows squeezed, digits shrunk only as much as needed) so they never overlap.
 struct NotesView: View {
     let notes: UInt16
     let accentDigit: UInt8
     let side: CGFloat
     let isKiller: Bool
+    let hasCageSum: Bool
     let bold: Bool
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        let inset: CGFloat = isKiller ? side * 0.07 + 1 : side * 0.05
-        let top: CGFloat = isKiller ? inset + side * 0.20 : inset
+        let inset: CGFloat = isKiller ? CageLabelMetrics.dashInset(side) + 1.5 : side * 0.06
+        let top: CGFloat = (isKiller && hasCageSum) ? max(inset, CageLabelMetrics.bottom(side)) : inset
         let width: CGFloat = max(1, side - 2 * inset)
         let height: CGFloat = max(1, side - top - inset)
         let cellWidth: CGFloat = width / 3
         let cellHeight: CGFloat = height / 3
-        let fontSize: CGFloat = min(side * 0.23, cellHeight * 0.95)
+        let regularRow: CGFloat = max(1, side - 2 * inset) / 3
+        let fontSize: CGFloat = min(regularRow * 0.92, cellHeight * 1.15, cellWidth * 1.1)
+        let color: Color = Theme.noteText(dark: colorScheme == ColorScheme.dark)
         VStack(spacing: 0) {
             ForEach(0..<3, id: \.self) { r in
                 HStack(spacing: 0) {
                     ForEach(0..<3, id: \.self) { c in
-                        noteMark(r * 3 + c + 1, fontSize: fontSize)
+                        noteMark(r * 3 + c + 1, fontSize: fontSize, color: color)
                             .frame(width: cellWidth, height: cellHeight)
                     }
                 }
@@ -114,14 +123,16 @@ struct NotesView: View {
     }
 
     @ViewBuilder
-    private func noteMark(_ digit: Int, fontSize: CGFloat) -> some View {
+    private func noteMark(_ digit: Int, fontSize: CGFloat, color: Color) -> some View {
         let bit: UInt16 = UInt16(1) << UInt16(digit - 1)
         if notes & bit != 0 {
             let accented: Bool = Int(accentDigit) == digit
             let weight: Font.Weight = (accented || bold) ? Font.Weight.bold : Font.Weight.regular
             Text(verbatim: String(digit))
                 .font(.system(size: fontSize, weight: weight, design: .rounded))
-                .foregroundStyle(accented ? Color.accentColor : Color.secondary)
+                .foregroundStyle(accented ? Color.accentColor : color)
+                .lineLimit(1)
+                .fixedSize()
         } else {
             Color.clear
         }

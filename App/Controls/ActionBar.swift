@@ -73,11 +73,14 @@ struct ActionButton: View {
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
+    /// Icon size at the iPhone bar height (52 pt); follows Dynamic Type and grows with taller bars (iPad).
+    @ScaledMetric(relativeTo: .title3) private var baseIconSize: CGFloat = 20
 
     var body: some View {
+        let iconSize: CGFloat = baseIconSize * max(1, height / 52)
         Button(action: action) {
             Image(systemName: icon)
-                .font(.title3.weight(.semibold))
+                .font(.system(size: iconSize, weight: .semibold))
                 .foregroundStyle(selected ? Color.white : Color.primary)
                 .frame(maxWidth: .infinity)
                 .frame(height: height)

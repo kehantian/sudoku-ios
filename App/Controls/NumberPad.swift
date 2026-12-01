@@ -40,12 +40,17 @@ struct PadButton: View {
     let height: CGFloat
 
     @Environment(\.legibilityWeight) private var legibilityWeight
+    /// Dynamic Type floor for the remaining count.
+    @ScaledMetric(relativeTo: .caption2) private var countFloor: CGFloat = 11
 
     var body: some View {
         let remaining: Int = model.state.remaining(of: UInt8(digit))
         let exhausted: Bool = remaining == 0
         let disabled: Bool = exhausted && !model.noteMode
-        let digitSize: CGFloat = min(min(width, height) * 0.55, 30)
+        let digitSize: CGFloat = min(min(width, height) * 0.55, 48)
+        // Secondary but readable: about half the digit, never below the caption size, and never so
+        // large that digit + count overflow the button.
+        let countSize: CGFloat = min(max(countFloor, digitSize * 0.46), height * 0.28)
         let isBold: Bool = legibilityWeight == LegibilityWeight.bold
         Button {
             model.input(digit: digit)
@@ -55,7 +60,8 @@ struct PadButton: View {
                     .font(.system(size: digitSize, weight: isBold ? Font.Weight.bold : Font.Weight.medium, design: .rounded))
                     .foregroundStyle(Color.accentColor)
                 Text(verbatim: exhausted ? " " : String(remaining))
-                    .font(.system(size: max(8, digitSize * 0.42), weight: .medium, design: .rounded))
+                    .font(.system(size: countSize, weight: isBold ? Font.Weight.semibold : Font.Weight.regular, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(Color.secondary)
             }
             .lineLimit(1)

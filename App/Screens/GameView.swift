@@ -124,8 +124,8 @@ struct GameContent: View {
         if metrics.isWide {
             HStack(spacing: metrics.columnGap) {
                 BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
-                VStack(spacing: 20) {
-                    ActionBar(model: model, columns: 2, height: metrics.actionHeight, spacing: 10)
+                VStack(spacing: metrics.stackSpacing) {
+                    ActionBar(model: model, columns: 2, height: metrics.actionHeight, spacing: metrics.actionSpacing)
                     NumberPad(model: model, columns: 3, buttonWidth: metrics.padButtonWidth,
                               buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing)
                 }
@@ -134,7 +134,7 @@ struct GameContent: View {
         } else {
             VStack(spacing: metrics.stackSpacing) {
                 BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
-                ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: 10)
+                ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing)
                     .frame(width: metrics.controlsWidth)
                 NumberPad(model: model, columns: 9, buttonWidth: metrics.padButtonWidth,
                           buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing)
@@ -204,6 +204,7 @@ struct GeneratingPlaceholder: View {
 }
 
 /// Size-driven layout numbers (PLAN 3.3): tall = board above controls, wide = board left, controls right.
+/// Small tall sizes (iPhone) keep the original numbers; large sizes (iPad) scale board and controls together.
 struct GameMetrics {
     let isWide: Bool
     let boardSide: CGFloat
@@ -212,6 +213,7 @@ struct GameMetrics {
     let padButtonHeight: CGFloat
     let padSpacing: CGFloat
     let actionHeight: CGFloat
+    let actionSpacing: CGFloat
     let stackSpacing: CGFloat
     let columnGap: CGFloat
 
@@ -219,24 +221,31 @@ struct GameMetrics {
         let width: CGFloat = max(size.width, 1)
         let height: CGFloat = max(size.height, 1)
         let wide: Bool = width > height * 1.1
+        let gap: CGFloat = 32
         isWide = wide
-        stackSpacing = 16
-        columnGap = 32
+        columnGap = gap
         if wide {
             let pad: CGFloat = 24
-            let rawSide: CGFloat = min(height - 2 * pad, width * 0.6, 760)
+            let spacing: CGFloat = 12
+            let stack: CGFloat = 20
+            let rawSide: CGFloat = min(height - 2 * pad, width * 0.64, 1000)
             let side: CGFloat = GameMetrics.snap(max(rawSide, 120))
-            let column: CGFloat = max(150, min(width - side - 32 - 2 * pad, 360))
-            let spacing: CGFloat = 10
-            let button: CGFloat = min((column - 2 * spacing) / 3, 96)
+            let column: CGFloat = max(150, min(width - side - gap - 2 * pad, 440))
+            var button: CGFloat = min((column - 2 * spacing) / 3, 128)
+            let firstAction: CGFloat = GameMetrics.wideActionHeight(button)
+            // Two action rows + three pad rows must fit in the height as well.
+            let maxButton: CGFloat = (height - 2 * pad - 2 * firstAction - 3 * spacing - stack) / 3
+            button = max(44, min(button, maxButton))
             boardSide = side
-            controlsWidth = column
+            controlsWidth = 3 * button + 2 * spacing
             padSpacing = spacing
             padButtonWidth = button
             padButtonHeight = button
-            actionHeight = min(64, max(48, button * 0.6))
-        } else {
-            let pad: CGFloat = width >= 700 ? 24 : 12
+            actionHeight = GameMetrics.wideActionHeight(button)
+            actionSpacing = spacing
+            stackSpacing = stack
+        } else if width < 700 {
+            let pad: CGFloat = 12
             let action: CGFloat = 52
             let padGuess: CGFloat = 64
             let rawSide: CGFloat = min(width - 2 * pad, height - action - padGuess - 3 * 16, 720)
@@ -249,7 +258,47 @@ struct GameMetrics {
             padButtonWidth = buttonWidth
             padButtonHeight = min(buttonWidth * 1.45, 64)
             actionHeight = action
+            actionSpacing = 10
+            stackSpacing = 16
+        } else {
+            let pad: CGFloat = 24
+            let spacing: CGFloat = 10
+            let stack: CGFloat = 20
+            var rawSide: CGFloat = min(width - 2 * pad, 1100)
+            let available: CGFloat = height - 2 * stack - pad
+            let firstControls: CGFloat = GameMetrics.tallActionHeight(rawSide)
+                + GameMetrics.tallPadHeight(GameMetrics.tallPadWidth(rawSide, spacing: spacing))
+            if rawSide + firstControls > available {
+                // Controls shrink with the board, so the second pass always fits.
+                rawSide = available - firstControls
+            }
+            let side: CGFloat = GameMetrics.snap(max(rawSide, 120))
+            let buttonWidth: CGFloat = GameMetrics.tallPadWidth(side, spacing: spacing)
+            boardSide = side
+            controlsWidth = side
+            padSpacing = spacing
+            padButtonWidth = buttonWidth
+            padButtonHeight = GameMetrics.tallPadHeight(buttonWidth)
+            actionHeight = GameMetrics.tallActionHeight(side)
+            actionSpacing = spacing
+            stackSpacing = stack
         }
+    }
+
+    private static func wideActionHeight(_ button: CGFloat) -> CGFloat {
+        return min(84, max(48, button * 0.6))
+    }
+
+    private static func tallActionHeight(_ side: CGFloat) -> CGFloat {
+        return min(84, max(52, side * 0.075))
+    }
+
+    private static func tallPadWidth(_ side: CGFloat, spacing: CGFloat) -> CGFloat {
+        return max(20, (side - 8 * spacing) / 9)
+    }
+
+    private static func tallPadHeight(_ buttonWidth: CGFloat) -> CGFloat {
+        return min(buttonWidth * 1.45, max(64, buttonWidth * 0.85))
     }
 
     /// Board side rounded down so that one cell is a multiple of half a point.

@@ -1,18 +1,64 @@
 import SwiftUI
 import SudokuCore
 
+/// Killer cage-sum geometry shared by the Canvas overlay (sums) and the notes grid (which stays below the sum).
+enum CageLabelMetrics {
+    /// Inset of the dashed cage outline from the cell edges.
+    static func dashInset(_ side: CGFloat) -> CGFloat {
+        return side * 0.07
+    }
+
+    static func fontSize(_ side: CGFloat) -> CGFloat {
+        return max(7, side * 0.25)
+    }
+
+    /// Top-left of the sum text inside its cell (clear of the box lines, over the dash corner).
+    static func origin(_ side: CGFloat) -> CGPoint {
+        return CGPoint(x: max(2, side * 0.045), y: max(1.5, side * 0.025))
+    }
+
+    /// Bottom edge of the sum text (plus its backing), measured from the cell top.
+    static func bottom(_ side: CGFloat) -> CGFloat {
+        return origin(side).y + fontSize(side) * 1.2 + 0.5
+    }
+
+    /// The cell that carries a cage's sum: its top-most, then left-most cell.
+    static func labelCell(_ cage: Cage) -> Int? {
+        guard let cell = cage.cells.min(), cell >= 0, cell < 81 else { return nil }
+        return cell
+    }
+
+    /// Per cell: true when the cell carries a cage sum (81 entries; empty input gives all false).
+    static func labelFlags(_ cages: [Cage]) -> [Bool] {
+        var flags = [Bool](repeating: false, count: 81)
+        for cage in cages {
+            if let cell = labelCell(cage) {
+                flags[cell] = true
+            }
+        }
+        return flags
+    }
+}
+
 /// Canvas overlay: cell and box lines; killer cages as dashed outlines inside the cells plus cage sums.
+/// Each sum sits on a small opaque patch (board background + the cell's highlight) that masks the dashes.
 struct BoardOverlay: View {
     let cages: [Cage]
     let cageOf: [Int]
     /// Side of one cell.
     let side: CGFloat
+    /// Highlight per cell (81 entries, or empty), so the sum patch matches the cell underneath.
+    var fills: [CellFill] = []
+    var dark: Bool = false
+    /// Opaque board colour for the sum patches.
+    var patch: Color = Color.white
 
     var body: some View {
         Canvas { context, _ in
             BoardOverlay.drawGrid(in: &context, side: side)
             if !cages.isEmpty && cageOf.count == 81 {
-                BoardOverlay.drawCages(in: &context, cages: cages, cageOf: cageOf, side: side)
+                BoardOverlay.drawCages(in: &context, cages: cages, cageOf: cageOf, side: side,
+                                       fills: fills, dark: dark, patch: patch)
             }
         }
         .allowsHitTesting(false)
@@ -47,20 +93,9 @@ struct BoardOverlay: View {
         path.addLine(to: CGPoint(x: x1, y: y1))
     }
 
-    nonisolated static func drawCages(in context: inout GraphicsContext, cages: [Cage], cageOf: [Int], side: CGFloat) {
-        let e: CGFloat = side * 0.07
-        let fontSize: CGFloat = max(6, side * 0.21)
-        let labelX: CGFloat = e * 0.7
-        let labelY: CGFloat = e * 0.4
-        let labelHeight: CGFloat = fontSize * 1.2
-
-        // Label cell (first cell of each cage) -> cage index.
-        var labelCage = [Int](repeating: -1, count: 81)
-        for (k, cage) in cages.enumerated() {
-            if let first = cage.cells.first, first >= 0, first < 81 {
-                labelCage[first] = k
-            }
-        }
+    nonisolated static func drawCages(in context: inout GraphicsContext, cages: [Cage], cageOf: [Int], side: CGFloat,
+                                      fills: [CellFill], dark: Bool, patch: Color) {
+        let e: CGFloat = CageLabelMetrics.dashInset(side)
 
         var path = Path()
         for i in 0..<81 {
@@ -76,31 +111,22 @@ struct BoardOverlay: View {
             let x1: CGFloat = x0 + side
             let y1: CGFloat = y0 + side
 
-            var topStart: CGFloat = left ? x0 : x0 + e
-            var leftStart: CGFloat = up ? y0 : y0 + e
-            let labelIndex: Int = labelCage[i]
-            if labelIndex >= 0 {
-                let digits: Int = String(cages[labelIndex].sum).count
-                let labelWidth: CGFloat = fontSize * 0.62 * CGFloat(digits)
-                topStart = x0 + labelX + labelWidth + 2
-                leftStart = y0 + labelY + labelHeight + 1
-            }
+            let topStart: CGFloat = left ? x0 : x0 + e
             let topEnd: CGFloat = right ? x1 : x1 - e
-            let bottomStart: CGFloat = left ? x0 : x0 + e
+            let leftStart: CGFloat = up ? y0 : y0 + e
             let leftEnd: CGFloat = down ? y1 : y1 - e
-            let rightStart: CGFloat = up ? y0 : y0 + e
 
-            if !up && topEnd > topStart {
+            if !up {
                 segment(&path, topStart, y0 + e, topEnd, y0 + e)
             }
             if !down {
-                segment(&path, bottomStart, y1 - e, topEnd, y1 - e)
+                segment(&path, topStart, y1 - e, topEnd, y1 - e)
             }
-            if !left && leftEnd > leftStart {
+            if !left {
                 segment(&path, x0 + e, leftStart, x0 + e, leftEnd)
             }
             if !right {
-                segment(&path, x1 - e, rightStart, x1 - e, leftEnd)
+                segment(&path, x1 - e, leftStart, x1 - e, leftEnd)
             }
 
             // Concave corners: both orthogonal neighbours are cage mates, the diagonal one is not.
@@ -121,17 +147,31 @@ struct BoardOverlay: View {
                 segment(&path, x1 - e, y1 - e, x1 - e, y1)
             }
         }
-        let dash = StrokeStyle(lineWidth: 1, dash: [3, 2])
-        context.stroke(path, with: GraphicsContext.Shading.color(Theme.cageLine), style: dash)
+        let lineWidth: CGFloat = min(1.5, max(1, side / 60))
+        let dash = StrokeStyle(lineWidth: lineWidth, dash: [3 * lineWidth, 2 * lineWidth])
+        context.stroke(path, with: GraphicsContext.Shading.color(Theme.cageLine(dark: dark)), style: dash)
 
+        let fontSize: CGFloat = CageLabelMetrics.fontSize(side)
+        let origin: CGPoint = CageLabelMetrics.origin(side)
+        let sumColor: Color = Theme.cageSum(dark: dark)
         for cage in cages {
-            guard let first = cage.cells.first, first >= 0, first < 81 else { continue }
-            let x: CGFloat = CGFloat(first % 9) * side + labelX
-            let y: CGFloat = CGFloat(first / 9) * side + labelY
+            guard let cell = CageLabelMetrics.labelCell(cage) else { continue }
+            let x: CGFloat = CGFloat(cell % 9) * side + origin.x
+            let y: CGFloat = CGFloat(cell / 9) * side + origin.y
             let label: Text = Text(verbatim: String(cage.sum))
                 .font(.system(size: fontSize, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.secondary)
-            context.draw(label, at: CGPoint(x: x, y: y), anchor: .topLeading)
+                .foregroundStyle(sumColor)
+            let resolved: GraphicsContext.ResolvedText = context.resolve(label)
+            let measured: CGSize = resolved.measure(in: CGSize(width: side, height: side))
+            let height: CGFloat = max(measured.height, fontSize)
+            // Opaque patch: covers the dash corner under the sum; same colour as the cell beneath it.
+            let patchRect = CGRect(x: x - 1, y: y - 0.5, width: measured.width + 2.5, height: height + 1)
+            let patchPath = Path(roundedRect: patchRect, cornerRadius: min(3, fontSize * 0.2))
+            context.fill(patchPath, with: GraphicsContext.Shading.color(patch))
+            if cell < fills.count, let highlight = Theme.fillColor(fills[cell]) {
+                context.fill(patchPath, with: GraphicsContext.Shading.color(highlight))
+            }
+            context.draw(resolved, at: CGPoint(x: x, y: y), anchor: .topLeading)
         }
     }
 }

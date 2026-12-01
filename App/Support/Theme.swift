@@ -13,7 +13,42 @@ enum Theme {
 
     static let thinLine: Color = Color.primary.opacity(0.18)
     static let boxLine: Color = Color.primary.opacity(0.85)
-    static let cageLine: Color = Color.primary.opacity(0.55)
+
+    /// Killer cage dashes; brighter in dark mode so they read on black.
+    static func cageLine(dark: Bool) -> Color {
+        return dark ? Color.white.opacity(0.72) : Color.black.opacity(0.55)
+    }
+
+    /// Killer cage sums: secondary to placed digits, but high contrast in both appearances.
+    static func cageSum(dark: Bool) -> Color {
+        return dark ? Color.white.opacity(0.92) : Color.black.opacity(0.72)
+    }
+
+    /// Pencil marks: visibly lighter than placed digits, readable in dark mode.
+    static func noteText(dark: Bool) -> Color {
+        return dark ? Color.white.opacity(0.76) : Color.black.opacity(0.58)
+    }
+
+    /// Opaque board background for the given appearance (for patches drawn inside the Canvas overlay).
+    @MainActor
+    static func solidBoardBackground(dark: Bool) -> Color {
+        let traits = UITraitCollection(userInterfaceStyle: dark ? UIUserInterfaceStyle.dark : UIUserInterfaceStyle.light)
+        return Color(uiColor: UIColor.systemBackground.resolvedColor(with: traits))
+    }
+
+    /// Highlight colour for a cell fill (`nil` = no highlight).
+    static func fillColor(_ fill: CellFill) -> Color? {
+        switch fill {
+        case .selected:
+            return selectedFill
+        case .sameDigit:
+            return sameDigitFill
+        case .peer:
+            return peerFill
+        case .none:
+            return nil
+        }
+    }
 
     static let homeMaxWidth: CGFloat = 520
     static let boardCornerRadius: CGFloat = 10

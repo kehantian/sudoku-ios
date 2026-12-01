@@ -43,9 +43,9 @@ struct CompletionSheet: View {
     }
 
     private func stat(icon: String, text: String, accessibility: String) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             Image(systemName: icon)
-                .font(.subheadline)
+                .font(.title2.weight(.regular))
                 .foregroundStyle(.secondary)
             Text(verbatim: text)
                 .font(.headline.monospacedDigit())
