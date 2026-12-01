@@ -214,7 +214,7 @@ enum TimerPillMetrics {
     /// looks like the two outer margins. Tune this one value if the CI screenshots show otherwise.
     static let gap: CGFloat = 15
     /// Part of `gap` that belongs to the menu's tappable area.
-    static let menuLead: CGFloat = 7
+    static let menuLead: CGFloat = 12
     /// Minimum tappable height of the ⋯ label; stays below the 44-pt capsule so the platter keeps its height.
     static let menuMinHeight: CGFloat = 30
 }
