@@ -3,9 +3,6 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'design/icon-probe/**'
-      - '.github/workflows/icon-probe.yml'
   pull_request:
   workflow_dispatch:
 
@@ -86,6 +83,35 @@ jobs:
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ENABLE_ONLY_ACTIVE_RESOURCES=NO 2>&1 | tee logs/build.log | grep -E "error:|warning: unre|\*\* " || true
           grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log
+      - name: Verify app icon
+        id: icon
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          set -o pipefail
+          APP=$(find build/DerivedData/Build/Products -maxdepth 2 -type d -name Sudoku.app 2>/dev/null | head -1)
+          echo "Built app: ${APP:-not found}"
+          echo "ICON_APP=$APP" >> "$GITHUB_ENV"
+          ./scripts/verify-icon.sh "${APP:-build/DerivedData/Build/Products/Debug-iphonesimulator/Sudoku.app}" \
+            Sudoku.xcodeproj/project.pbxproj logs/build.log 2>&1 | tee logs/verify-icon.log
+      - name: Render app icon (ictool)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          APP="${ICON_APP:-}"
+          if [ -z "$APP" ]; then
+            APP=$(find build/DerivedData/Build/Products -maxdepth 2 -type d -name Sudoku.app 2>/dev/null | head -1)
+          fi
+          ./scripts/render-icon.sh App/AppIcon.icon icon-renders "$APP" || true
+      - name: Upload icon renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: icon-renders
+          path: icon-renders
+          if-no-files-found: warn
       - name: Unit tests (iPhone 17)
         id: unit
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -175,16 +201,17 @@ jobs:
         if: ${{ always() }}
         env:
           BUILD: ${{ steps.build.outcome }}
+          ICON: ${{ steps.icon.outcome }}
           UNIT: ${{ steps.unit.outcome }}
           UI_IPHONE17: ${{ steps.ui_iphone17.outcome }}
           UI_IPHONE17E: ${{ steps.ui_iphone17e.outcome }}
           UI_IPHONE17PROMAX: ${{ steps.ui_iphone17promax.outcome }}
           UI_IPAD: ${{ steps.ui_ipad.outcome }}
         run: |
-          echo "build=$BUILD unit=$UNIT iPhone-17=$UI_IPHONE17 iPhone-17e=$UI_IPHONE17E iPhone-17-Pro-Max=$UI_IPHONE17PROMAX iPad=$UI_IPAD"
+          echo "build=$BUILD icon=$ICON unit=$UNIT iPhone-17=$UI_IPHONE17 iPhone-17e=$UI_IPHONE17E iPhone-17-Pro-Max=$UI_IPHONE17PROMAX iPad=$UI_IPAD"
           grep -hn -E "error:|failed|XCTAssert" logs/*.log 2>/dev/null | head -200 || true
           FAIL=0
-          for o in "$BUILD" "$UNIT" "$UI_IPHONE17" "$UI_IPHONE17E" "$UI_IPHONE17PROMAX" "$UI_IPAD"; do
+          for o in "$BUILD" "$ICON" "$UNIT" "$UI_IPHONE17" "$UI_IPHONE17E" "$UI_IPHONE17PROMAX" "$UI_IPAD"; do
             if [ "$o" != "success" ]; then FAIL=1; fi
           done
           exit $FAIL
