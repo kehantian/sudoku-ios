@@ -8,6 +8,8 @@ struct ActionBar: View {
     let columns: Int
     let height: CGFloat
     let spacing: CGFloat
+    /// Key corner radius (14 on iPad and in the phone `.row` layout; size-driven in the phone grid).
+    let cornerRadius: CGFloat
 
     var body: some View {
         GlassGroup(spacing: spacing) {
@@ -35,7 +37,7 @@ struct ActionBar: View {
 
     private var undoButton: some View {
         ActionButton(icon: "arrow.uturn.backward", label: S.undo, identifier: "action_undo",
-                     selected: false, height: height) {
+                     selected: false, height: height, cornerRadius: cornerRadius) {
             model.undo()
         }
         .disabled(!model.canUndo)
@@ -43,21 +45,21 @@ struct ActionBar: View {
 
     private var eraseButton: some View {
         ActionButton(icon: "eraser", label: S.erase, identifier: "action_erase",
-                     selected: false, height: height) {
+                     selected: false, height: height, cornerRadius: cornerRadius) {
             model.erase()
         }
     }
 
     private var notesButton: some View {
         ActionButton(icon: "pencil", label: S.notes, identifier: "action_notes",
-                     selected: model.noteMode, height: height) {
+                     selected: model.noteMode, height: height, cornerRadius: cornerRadius) {
             model.toggleNotes()
         }
     }
 
     private var hintButton: some View {
         ActionButton(icon: "lightbulb", label: S.hint, identifier: "action_hint",
-                     selected: false, height: height) {
+                     selected: false, height: height, cornerRadius: cornerRadius) {
             model.hint()
         }
         .disabled(model.isCompleted)
@@ -70,6 +72,7 @@ struct ActionButton: View {
     let identifier: String
     let selected: Bool
     let height: CGFloat
+    let cornerRadius: CGFloat
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -85,7 +88,7 @@ struct ActionButton: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
                 .contentShape(Rectangle())
-                .glassControl(selected: selected)
+                .glassKey(selected: selected, cornerRadius: cornerRadius)
                 .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)

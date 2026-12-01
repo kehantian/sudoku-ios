@@ -158,26 +158,30 @@ struct GameContent: View {
         }
     }
 
-    /// Board with the transient notice (drawn above the controls; never intercepts taps). iPhone (top-aligned):
-    /// in the gap just below the board. iPad layouts, whose controls sit close under (or beside) the board:
-    /// inset inside the board's bottom edge.
+    /// Board (with a soft shadow) and the transient notice (drawn above the controls; never intercepts taps).
+    /// iPhone (top-aligned): centred in the board → action row gap. iPad layouts, whose controls sit close
+    /// under (or beside) the board: inset inside the board's bottom edge.
     private func board(_ metrics: GameMetrics, highlight: Bool) -> some View {
         let inside: Bool = !metrics.topAligned || metrics.isWide
+        let gap: CGFloat = metrics.boardToActions
         return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
+            .compositingGroup()
+            .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
             .overlay(alignment: .bottom) {
-                noticeOverlay(inside: inside)
+                noticeOverlay(inside: inside, gap: gap)
             }
             .zIndex(1)
     }
 
     @ViewBuilder
-    private func noticeOverlay(inside: Bool) -> some View {
+    private func noticeOverlay(inside: Bool, gap: CGFloat) -> some View {
         if showsNotice {
             NoticeToast(text: S.stillWrong)
                 .alignmentGuide(VerticalAlignment.bottom) { (d: ViewDimensions) -> CGFloat in
-                    // Below: the toast's top sits 10 pt under the board. Inside: its bottom sits 16 pt above
-                    // the board's bottom edge.
-                    return inside ? d[VerticalAlignment.bottom] + 16 : d[VerticalAlignment.top] - 10
+                    // Below: the toast is centred in the `gap` between board and action row. Inside: its bottom
+                    // sits 16 pt above the board's bottom edge.
+                    let below: CGFloat = (gap - d.height) / 2
+                    return inside ? d[VerticalAlignment.bottom] + 16 : d[VerticalAlignment.top] - below
                 }
                 .allowsHitTesting(false)
                 .transition(.opacity)
@@ -191,33 +195,39 @@ struct GameContent: View {
             HStack(spacing: metrics.columnGap) {
                 board(metrics, highlight: highlight)
                 VStack(spacing: metrics.stackSpacing) {
-                    ActionBar(model: model, columns: 2, height: metrics.actionHeight, spacing: metrics.actionSpacing)
-                    NumberPad(model: model, columns: 3, buttonWidth: metrics.padButtonWidth,
-                              buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing)
+                    ActionBar(model: model, columns: 2, height: metrics.actionHeight, spacing: metrics.actionSpacing,
+                              cornerRadius: metrics.actionCornerRadius)
+                    NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
+                              buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
+                              cornerRadius: metrics.keyCornerRadius)
                 }
                 .frame(width: metrics.controlsWidth)
             }
         } else if metrics.topAligned {
-            // iPhone: board just below the navigation bar; the spare height goes between board and
-            // controls and below the controls.
+            // iPhone: board just below the navigation bar, then the action row and the number pad
+            // (3×3 grid or one row, `GameMetrics.phonePad`); the rest of the height stays below the pad.
             VStack(spacing: 0) {
                 board(metrics, highlight: highlight)
-                ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing)
+                ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing,
+                          cornerRadius: metrics.actionCornerRadius)
                     .frame(width: metrics.controlsWidth)
-                    .padding(.top, metrics.stackSpacing + metrics.controlsGap)
-                NumberPad(model: model, columns: 9, buttonWidth: metrics.padButtonWidth,
-                          buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing)
-                    .padding(.top, metrics.stackSpacing)
+                    .padding(.top, metrics.boardToActions)
+                NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
+                          buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
+                          cornerRadius: metrics.keyCornerRadius)
+                    .padding(.top, metrics.groupGap)
             }
             .padding(.top, metrics.topInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             VStack(spacing: metrics.stackSpacing) {
                 board(metrics, highlight: highlight)
-                ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing)
+                ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing,
+                          cornerRadius: metrics.actionCornerRadius)
                     .frame(width: metrics.controlsWidth)
-                NumberPad(model: model, columns: 9, buttonWidth: metrics.padButtonWidth,
-                          buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing)
+                NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
+                          buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
+                          cornerRadius: metrics.keyCornerRadius)
             }
         }
     }
@@ -370,10 +380,22 @@ struct GeneratingPlaceholder: View {
     }
 }
 
-/// Size-driven layout numbers (PLAN 3.3): tall = board above controls, wide = board left, controls right.
-/// Small tall sizes (iPhone) keep the original sizes, with the board top-aligned under the navigation bar;
-/// large sizes (iPad) scale board and controls together and stay centred.
+/// Size-driven layout numbers (PLAN 3.3, v0.2 §5.2): tall = board above controls, wide = board left, controls right.
+/// Small tall sizes (iPhone) put the board at the top under the navigation bar, then a 4-key action row and a
+/// 3×3 grid of wide digit keys (`phonePad == .grid`; `.row` = the round-3 single row); large sizes (iPad) scale
+/// board and controls together and stay centred.
 struct GameMetrics {
+    /// Arrangement of the iPhone (width < 700) number pad.
+    enum PhonePad {
+        /// Board · action row · 3×3 grid of wide keys (v0.2).
+        case grid
+        /// Round-3 layout: board · action row · one row of 9 keys.
+        case row
+    }
+
+    /// One-constant switch between the two iPhone arrangements.
+    static let phonePad: PhonePad = PhonePad.grid
+
     let isWide: Bool
     let boardSide: CGFloat
     let controlsWidth: CGFloat
@@ -384,11 +406,30 @@ struct GameMetrics {
     let actionSpacing: CGFloat
     let stackSpacing: CGFloat
     let columnGap: CGFloat
-    /// Tall iPhone layout: board at the top (below `topInset`), extra `controlsGap` above the action bar,
+    /// Tall iPhone layout: board at the top (below `topInset`), `boardToActions` above the action bar,
     /// the rest of the spare height below the number pad. Other layouts are centred (both values 0).
     let topAligned: Bool
     let topInset: CGFloat
+    /// Phone grid: the whole board → action row distance. Other layouts: extra space added to `stackSpacing`.
     let controlsGap: CGFloat
+    /// Columns of the number pad: 3 (phone grid, wide) or 9 (phone row, tall iPad).
+    let padColumns: Int
+    /// Action row → number pad distance (12 in the phone grid; `stackSpacing` elsewhere).
+    let groupGap: CGFloat
+    /// Corner radius of the digit keys (and of the action keys in the phone grid).
+    let keyCornerRadius: CGFloat
+    /// Corner radius of the action keys (14 everywhere except the phone grid, which uses `keyCornerRadius`).
+    let actionCornerRadius: CGFloat
+
+    /// Board → action row distance in the top-aligned (iPhone) layout.
+    var boardToActions: CGFloat {
+        switch GameMetrics.phonePad {
+        case .grid:
+            return controlsGap
+        case .row:
+            return stackSpacing + controlsGap
+        }
+    }
 
     init(size: CGSize) {
         let width: CGFloat = max(size.width, 1)
@@ -420,30 +461,92 @@ struct GameMetrics {
             topAligned = false
             topInset = 0
             controlsGap = 0
+            padColumns = 3
+            groupGap = stack
+            keyCornerRadius = min(14, button * 0.3)
+            actionCornerRadius = 14
         } else if width < 700 {
-            let pad: CGFloat = 12
-            let action: CGFloat = 52
-            let padGuess: CGFloat = 64
-            let rawSide: CGFloat = min(width - 2 * pad, height - action - padGuess - 3 * 16, 720)
-            let side: CGFloat = GameMetrics.snap(max(rawSide, 120))
-            let spacing: CGFloat = 6
-            let buttonWidth: CGFloat = max(20, (side - 8 * spacing) / 9)
-            boardSide = side
-            controlsWidth = side
-            padSpacing = spacing
-            padButtonWidth = buttonWidth
-            let buttonHeight: CGFloat = min(buttonWidth * 1.5, 64)
-            padButtonHeight = buttonHeight
-            actionHeight = action
-            actionSpacing = 10
-            stackSpacing = 16
-            // Spare height: a modest gap under the navigation bar, 40 % of the rest (at most 80 pt)
-            // between board and controls, the remainder below the number pad.
-            let spare: CGFloat = max(0, height - (side + action + buttonHeight + 2 * 16))
-            let top: CGFloat = min(16, spare * 0.1)
-            topAligned = true
-            topInset = top
-            controlsGap = min((spare - top) * 0.4, 80)
+            switch GameMetrics.phonePad {
+            case .grid:
+                // v0.2 §5.2 (scratch/plan-v2/layout_v2.py, `v2`): board · action row · 3×3 keys, top-aligned.
+                let pad: CGFloat = 12
+                let topMin: CGFloat = 8
+                let bottomMin: CGFloat = 8
+                let spacing: CGFloat = 8
+                let group: CGFloat = 12
+                let gapMin: CGFloat = 16
+                let gapTarget: CGFloat = 28
+                let minKey: CGFloat = 44
+                let minAction: CGFloat = 44
+                let keyBlockMin: CGFloat = group + 3 * minKey + 2 * spacing
+                let minControls: CGFloat = minAction + keyBlockMin
+                let rawSide: CGFloat = min(width - 2 * pad, height - topMin - bottomMin - gapMin - minControls, 720)
+                let side: CGFloat = GameMetrics.snap(max(rawSide, 120))
+                let free: CGFloat = height - topMin - side - bottomMin
+                let preferredAction: CGFloat = GameMetrics.clamp(side * 0.145, 44, 60)
+                let action: CGFloat = max(minAction, min(preferredAction, free - gapMin - keyBlockMin))
+                let keyMax: CGFloat = max(minKey, min(72, side * 0.175))
+                let key: CGFloat = GameMetrics.clamp((free - gapTarget - action - group - 2 * spacing) / 3,
+                                                     minKey, keyMax)
+                let keyWidth: CGFloat = (side - 2 * spacing) / 3
+                let controls: CGFloat = action + group + 3 * key + 2 * spacing
+                let slack: CGFloat = free - controls
+                var top: CGFloat = topMin
+                var boardGap: CGFloat = max(0, slack)
+                if slack >= gapTarget {
+                    let left: CGFloat = slack - gapTarget
+                    let extraGap: CGFloat = min(left * 0.5, 28)
+                    let extraBottom: CGFloat = min(left - extraGap, 28)
+                    // > 0 only in very tall, narrow windows (iPad slide-over); the stack is top-aligned, so the
+                    // bottom margin is implicitly bottomMin + extraBottom + rest * 0.6.
+                    let rest: CGFloat = left - extraGap - extraBottom
+                    boardGap = gapTarget + extraGap
+                    top = topMin + rest * 0.4
+                }
+                boardSide = side
+                controlsWidth = side
+                padSpacing = spacing
+                padButtonWidth = keyWidth
+                padButtonHeight = key
+                actionHeight = action
+                actionSpacing = spacing
+                stackSpacing = group
+                topAligned = true
+                topInset = top
+                controlsGap = boardGap
+                padColumns = 3
+                groupGap = group
+                keyCornerRadius = min(22, key * 0.34)
+                actionCornerRadius = min(22, key * 0.34)
+            case .row:
+                let pad: CGFloat = 12
+                let action: CGFloat = 52
+                let padGuess: CGFloat = 64
+                let rawSide: CGFloat = min(width - 2 * pad, height - action - padGuess - 3 * 16, 720)
+                let side: CGFloat = GameMetrics.snap(max(rawSide, 120))
+                let spacing: CGFloat = 6
+                let buttonWidth: CGFloat = max(20, (side - 8 * spacing) / 9)
+                boardSide = side
+                controlsWidth = side
+                padSpacing = spacing
+                padButtonWidth = buttonWidth
+                let buttonHeight: CGFloat = min(buttonWidth * 1.5, 64)
+                padButtonHeight = buttonHeight
+                actionHeight = action
+                actionSpacing = 10
+                stackSpacing = 16
+                // Spare height: a modest gap under the navigation bar, 40 % of the rest (at most 80 pt)
+                // between board and controls, the remainder below the number pad.
+                let spare: CGFloat = max(0, height - (side + action + buttonHeight + 2 * 16))
+                let top: CGFloat = min(16, spare * 0.1)
+                topAligned = true
+                topInset = top
+                controlsGap = min((spare - top) * 0.4, 80)
+                padColumns = 9
+                groupGap = 16
+                keyCornerRadius = min(14, buttonWidth * 0.3)
+                actionCornerRadius = 14
+            }
         } else {
             let pad: CGFloat = 24
             let spacing: CGFloat = 10
@@ -469,7 +572,15 @@ struct GameMetrics {
             topAligned = false
             topInset = 0
             controlsGap = 0
+            padColumns = 9
+            groupGap = stack
+            keyCornerRadius = min(14, buttonWidth * 0.3)
+            actionCornerRadius = 14
         }
+    }
+
+    private static func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+        return max(low, min(value, high))
     }
 
     private static func wideActionHeight(_ button: CGFloat) -> CGFloat {

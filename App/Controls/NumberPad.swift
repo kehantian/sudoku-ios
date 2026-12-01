@@ -1,15 +1,16 @@
 import SwiftUI
 import SudokuCore
 
-/// Digits 1-9 with the remaining count under each digit; exhausted digits are dimmed
+/// Digits 1-9 with the remaining count under each digit (or beside it on wide keys); exhausted digits are dimmed
 /// (and disabled unless note mode is on).
 struct NumberPad: View {
     let model: GameModel
-    /// 9 = one row (tall layout), 3 = 3x3 grid (wide layout).
+    /// 9 = one row (tall iPad, phone `.row`), 3 = 3x3 grid (wide layout, phone grid).
     let columns: Int
     let buttonWidth: CGFloat
     let buttonHeight: CGFloat
     let spacing: CGFloat
+    let cornerRadius: CGFloat
 
     private var rows: [[Int]] {
         if columns >= 9 {
@@ -24,7 +25,8 @@ struct NumberPad: View {
                 ForEach(rows, id: \.self) { row in
                     HStack(spacing: spacing) {
                         ForEach(row, id: \.self) { digit in
-                            PadButton(model: model, digit: digit, width: buttonWidth, height: buttonHeight)
+                            PadButton(model: model, digit: digit, width: buttonWidth, height: buttonHeight,
+                                      cornerRadius: cornerRadius)
                         }
                     }
                 }
@@ -38,6 +40,7 @@ struct PadButton: View {
     let digit: Int
     let width: CGFloat
     let height: CGFloat
+    let cornerRadius: CGFloat
 
     @Environment(\.legibilityWeight) private var legibilityWeight
     /// Dynamic Type floor for the remaining count (13 pt at the default size).
@@ -47,33 +50,60 @@ struct PadButton: View {
         let remaining: Int = model.state.remaining(of: UInt8(digit))
         let exhausted: Bool = remaining == 0
         let disabled: Bool = exhausted && !model.noteMode
-        let sizes: (digit: CGFloat, count: CGFloat) = PadButton.fontSizes(width: width, height: height, countFloor: countFloor)
-        let digitSize: CGFloat = sizes.digit
-        let countSize: CGFloat = sizes.count
         let isBold: Bool = legibilityWeight == LegibilityWeight.bold
         Button {
             model.input(digit: digit)
         } label: {
-            VStack(spacing: 0) {
-                Text(verbatim: String(digit))
-                    .font(.system(size: digitSize, weight: isBold ? Font.Weight.bold : Font.Weight.medium, design: .rounded))
-                    .foregroundStyle(Color.accentColor)
-                Text(verbatim: exhausted ? " " : String(remaining))
-                    .font(.system(size: countSize, weight: isBold ? Font.Weight.semibold : Font.Weight.regular, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.secondary)
-            }
-            .lineLimit(1)
-            .frame(width: width, height: height)
-            .contentShape(Rectangle())
-            .glassControl(cornerRadius: min(14, width * 0.3))
-            .opacity(exhausted ? 0.3 : 1)
+            keyLabel(remaining: remaining, exhausted: exhausted, isBold: isBold)
+                .lineLimit(1)
+                .frame(width: width, height: height)
+                .contentShape(Rectangle())
+                .glassKey(cornerRadius: cornerRadius)
+                .opacity(exhausted ? 0.3 : 1)
         }
         .buttonStyle(.plain)
         .disabled(disabled)
         .accessibilityLabel(String(digit))
         .accessibilityValue(String(remaining))
         .accessibilityIdentifier("pad_\(digit)")
+    }
+
+    /// Wide keys (only the iPhone 3×3 grid) put the count beside the digit; all other keys stack them.
+    private var isWideKey: Bool {
+        return width > height * 1.35
+    }
+
+    @ViewBuilder
+    private func keyLabel(remaining: Int, exhausted: Bool, isBold: Bool) -> some View {
+        let digitWeight: Font.Weight = isBold ? Font.Weight.bold : Font.Weight.medium
+        let countWeight: Font.Weight = isBold ? Font.Weight.semibold : Font.Weight.regular
+        if isWideKey {
+            let digitSize: CGFloat = min(height * 0.5, 36)
+            let countSize: CGFloat = max(countFloor, digitSize * 0.45)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(verbatim: String(digit))
+                    .font(.system(size: digitSize, weight: digitWeight, design: .rounded))
+                    .foregroundStyle(Color.accentColor)
+                // Fixed-width slot: an exhausted key keeps an invisible "0", so the digit never shifts.
+                Text(verbatim: String(remaining))
+                    .font(.system(size: countSize, weight: countWeight, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.secondary)
+                    .opacity(exhausted ? 0 : 1)
+            }
+        } else {
+            let sizes: (digit: CGFloat, count: CGFloat) = PadButton.fontSizes(width: width, height: height,
+                                                                              countFloor: countFloor)
+            VStack(spacing: 0) {
+                Text(verbatim: String(digit))
+                    .font(.system(size: sizes.digit, weight: digitWeight, design: .rounded))
+                    .foregroundStyle(Color.accentColor)
+                Text(verbatim: exhausted ? " " : String(remaining))
+                    .font(.system(size: sizes.count, weight: countWeight, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.secondary)
+            }
+        }
     }
 
     /// Digit and remaining-count font sizes. The count is secondary but readable: about two thirds of
