@@ -131,6 +131,20 @@ struct GameContent: View {
                 }
                 .frame(width: metrics.controlsWidth)
             }
+        } else if metrics.topAligned {
+            // iPhone: board just below the navigation bar; the spare height goes between board and
+            // controls and below the controls.
+            VStack(spacing: 0) {
+                BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
+                ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing)
+                    .frame(width: metrics.controlsWidth)
+                    .padding(.top, metrics.stackSpacing + metrics.controlsGap)
+                NumberPad(model: model, columns: 9, buttonWidth: metrics.padButtonWidth,
+                          buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing)
+                    .padding(.top, metrics.stackSpacing)
+            }
+            .padding(.top, metrics.topInset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             VStack(spacing: metrics.stackSpacing) {
                 BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
@@ -198,13 +212,16 @@ struct GeneratingPlaceholder: View {
                 BoardPlaceholder(boardSide: metrics.boardSide)
                 GeneratingOverlay()
             }
-            .frame(width: geo.size.width, height: geo.size.height)
+            .padding(.top, metrics.topInset)
+            .frame(width: geo.size.width, height: geo.size.height,
+                   alignment: metrics.topAligned ? Alignment.top : Alignment.center)
         }
     }
 }
 
 /// Size-driven layout numbers (PLAN 3.3): tall = board above controls, wide = board left, controls right.
-/// Small tall sizes (iPhone) keep the original numbers; large sizes (iPad) scale board and controls together.
+/// Small tall sizes (iPhone) keep the original sizes, with the board top-aligned under the navigation bar;
+/// large sizes (iPad) scale board and controls together and stay centred.
 struct GameMetrics {
     let isWide: Bool
     let boardSide: CGFloat
@@ -216,6 +233,11 @@ struct GameMetrics {
     let actionSpacing: CGFloat
     let stackSpacing: CGFloat
     let columnGap: CGFloat
+    /// Tall iPhone layout: board at the top (below `topInset`), extra `controlsGap` above the action bar,
+    /// the rest of the spare height below the number pad. Other layouts are centred (both values 0).
+    let topAligned: Bool
+    let topInset: CGFloat
+    let controlsGap: CGFloat
 
     init(size: CGSize) {
         let width: CGFloat = max(size.width, 1)
@@ -244,6 +266,9 @@ struct GameMetrics {
             actionHeight = GameMetrics.wideActionHeight(button)
             actionSpacing = spacing
             stackSpacing = stack
+            topAligned = false
+            topInset = 0
+            controlsGap = 0
         } else if width < 700 {
             let pad: CGFloat = 12
             let action: CGFloat = 52
@@ -256,10 +281,18 @@ struct GameMetrics {
             controlsWidth = side
             padSpacing = spacing
             padButtonWidth = buttonWidth
-            padButtonHeight = min(buttonWidth * 1.5, 64)
+            let buttonHeight: CGFloat = min(buttonWidth * 1.5, 64)
+            padButtonHeight = buttonHeight
             actionHeight = action
             actionSpacing = 10
             stackSpacing = 16
+            // Spare height: a modest gap under the navigation bar, 40 % of the rest (at most 80 pt)
+            // between board and controls, the remainder below the number pad.
+            let spare: CGFloat = max(0, height - (side + action + buttonHeight + 2 * 16))
+            let top: CGFloat = min(16, spare * 0.1)
+            topAligned = true
+            topInset = top
+            controlsGap = min((spare - top) * 0.4, 80)
         } else {
             let pad: CGFloat = 24
             let spacing: CGFloat = 10
@@ -282,6 +315,9 @@ struct GameMetrics {
             actionHeight = GameMetrics.tallActionHeight(side)
             actionSpacing = spacing
             stackSpacing = stack
+            topAligned = false
+            topInset = 0
+            controlsGap = 0
         }
     }
 
