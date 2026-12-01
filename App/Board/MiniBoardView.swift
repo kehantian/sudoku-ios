@@ -56,7 +56,7 @@ struct MiniBoardView: View {
             let isGiven: Bool = i < givens.count ? givens[i] : true
             let color: Color
             if muted {
-                color = Color.primary.opacity(0.28)
+                color = Color.primary.opacity(0.45)
             } else {
                 color = isGiven ? Color.primary : Color.accentColor
             }
