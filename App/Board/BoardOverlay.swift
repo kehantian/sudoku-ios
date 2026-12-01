@@ -9,22 +9,46 @@ enum CageLabelMetrics {
     }
 
     static func fontSize(_ side: CGFloat) -> CGFloat {
-        return max(7, side * 0.28)
+        return max(7, side * 0.27)
     }
 
-    /// Top-left of the sum text inside its cell (clear of the box lines, over the dash corner).
+    /// Digit ink of the sum (SF Rounded semibold), as fractions of the font size below the text's top edge.
+    /// Measured on iOS 26 simulator screenshots: tops at 0.27, baselines at 0.98.
+    static let inkTopRatio: CGFloat = 0.27
+    static let inkBottomRatio: CGFloat = 0.98
+
+    /// Top of the sum's digits: level with the top dash (which the patch hides), and clear of the board border.
+    static func inkTop(_ side: CGFloat) -> CGFloat {
+        return max(dashInset(side), 2.8)
+    }
+
+    /// Top-left of the sum text inside its cell.
     static func origin(_ side: CGFloat) -> CGPoint {
-        return CGPoint(x: max(2, side * 0.045), y: max(1.5, side * 0.025))
+        return CGPoint(x: max(2, side * 0.045), y: inkTop(side) - inkTopRatio * fontSize(side))
     }
 
-    /// Height of the opaque patch behind the sum: digits have no descenders, so one font size covers them.
-    static func patchHeight(_ side: CGFloat) -> CGFloat {
-        return fontSize(side) + 1
+    /// Same as `origin(_:)`, but the board's top-left cell moves its sum right, clear of the rounded board corner.
+    static func origin(_ side: CGFloat, cell: Int) -> CGPoint {
+        let base: CGPoint = origin(side)
+        if cell == 0 {
+            return CGPoint(x: max(base.x, Theme.boardCornerRadius * 1.2), y: base.y)
+        }
+        return base
     }
 
-    /// Bottom edge of the sum patch, measured from the cell top.
+    /// Top edge of the opaque patch behind the sum: above the top dash, below the box lines.
+    static func patchTop(_ side: CGFloat) -> CGFloat {
+        return max(1, dashInset(side) - 1.25)
+    }
+
+    /// Bottom edge of the sum patch (just below the digits' baseline), measured from the cell top.
     static func bottom(_ side: CGFloat) -> CGFloat {
-        return origin(side).y - 0.5 + patchHeight(side)
+        return origin(side).y + inkBottomRatio * fontSize(side) + 0.6
+    }
+
+    /// Height of the opaque patch behind the sum.
+    static func patchHeight(_ side: CGFloat) -> CGFloat {
+        return max(1, bottom(side) - patchTop(side))
     }
 
     /// The cell that carries a cage's sum: its top-most, then left-most cell.
@@ -157,20 +181,23 @@ struct BoardOverlay: View {
         context.stroke(path, with: GraphicsContext.Shading.color(Theme.cageLine(dark: dark)), style: dash)
 
         let fontSize: CGFloat = CageLabelMetrics.fontSize(side)
-        let origin: CGPoint = CageLabelMetrics.origin(side)
+        let patchTop: CGFloat = CageLabelMetrics.patchTop(side)
+        let patchHeight: CGFloat = CageLabelMetrics.patchHeight(side)
         let sumColor: Color = Theme.cageSum(dark: dark)
         for cage in cages {
             guard let cell = CageLabelMetrics.labelCell(cage) else { continue }
+            let origin: CGPoint = CageLabelMetrics.origin(side, cell: cell)
+            let cellY: CGFloat = CGFloat(cell / 9) * side
             let x: CGFloat = CGFloat(cell % 9) * side + origin.x
-            let y: CGFloat = CGFloat(cell / 9) * side + origin.y
+            let y: CGFloat = cellY + origin.y
             let label: Text = Text(verbatim: String(cage.sum))
                 .font(.system(size: fontSize, weight: .semibold, design: .rounded))
                 .foregroundStyle(sumColor)
             let resolved: GraphicsContext.ResolvedText = context.resolve(label)
             let measured: CGSize = resolved.measure(in: CGSize(width: side, height: side))
             // Opaque patch: covers the dash corner under the sum; same colour as the cell beneath it.
-            let patchRect = CGRect(x: x - 1, y: y - 0.5, width: measured.width + 2.5,
-                                   height: CageLabelMetrics.patchHeight(side))
+            let patchRect = CGRect(x: x - 1, y: cellY + patchTop, width: measured.width + 2.5,
+                                   height: patchHeight)
             let patchPath = Path(roundedRect: patchRect, cornerRadius: min(3, fontSize * 0.2))
             context.fill(patchPath, with: GraphicsContext.Shading.color(patch))
             if cell < fills.count, let highlight = Theme.fillColor(fills[cell]) {

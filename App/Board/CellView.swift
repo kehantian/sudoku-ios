@@ -84,10 +84,9 @@ struct CellView: View {
     }
 }
 
-/// 3x3 pencil marks, always on an even grid (equal row and column pitch in the cage-sum cell).
-/// Classic: about 0.30 of the cell side. Killer: kept inside the dashed outline. In the cell that
-/// carries the cage sum, the whole grid is scaled down uniformly and centred below the sum, so
-/// no note can overlap it.
+/// 3x3 pencil marks. Classic: about 0.30 of the cell side. Killer: kept inside the dashed outline.
+/// In the cell that carries the cage sum, the columns stay where they are in other cells and the
+/// rows (with a slightly smaller font) move below the sum, so no note can overlap it.
 struct NotesView: View {
     let notes: UInt16
     let accentDigit: UInt8
@@ -160,15 +159,17 @@ struct NotesLayout {
             return NotesLayout(pitchX: pitch, pitchY: pitch, fontSize: font,
                                centerX: s / 2, centerY: s / 2)
         }
-        // Cage-sum cell: glyphs must stay between the bottom of the sum patch and the inner edge of
-        // the bottom dash. A digit glyph spans about 0.35 x font size above and below its centre, so
-        // 2 x pitch + 0.7 x font must fit; with font = 1.05 x pitch that is 2.735 x pitch.
-        let top: CGFloat = CageLabelMetrics.bottom(s) + 0.5
+        // Cage-sum cell: the columns keep the normal pitch, so they line up with the neighbouring cells;
+        // the three rows are squeezed between the sum patch and the inner edge of the bottom dash.
+        // Note digits (measured) reach 0.39 x font above and 0.35 x font below their row centre, so
+        // 2 x pitchY + 0.74 x font must fit; the font shrinks only as far as needed to keep
+        // pitchY >= about 0.93 x font (1.86 + 0.74 = 2.6).
+        let top: CGFloat = CageLabelMetrics.bottom(s) + 0.4
         let bottom: CGFloat = s - inset
         let available: CGFloat = max(1, bottom - top)
-        let smallFont: CGFloat = min(font, available * 1.05 / 2.735)
-        let smallPitch: CGFloat = max(1, min(pitch, (available - 0.7 * smallFont) / 2))
-        return NotesLayout(pitchX: smallPitch, pitchY: smallPitch, fontSize: smallFont,
-                           centerX: s / 2, centerY: (top + bottom) / 2)
+        let smallFont: CGFloat = min(font, available / 2.6)
+        let pitchY: CGFloat = max(1, min(pitch, (available - 0.74 * smallFont) / 2))
+        return NotesLayout(pitchX: pitch, pitchY: pitchY, fontSize: smallFont,
+                           centerX: s / 2, centerY: (top + bottom + 0.04 * smallFont) / 2)
     }
 }
