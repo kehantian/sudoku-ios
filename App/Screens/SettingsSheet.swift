@@ -3,31 +3,53 @@ import SudokuCore
 
 /// Settings (PLAN-v2 §4.1), opened from the home gear: 错误提示, 计时, 触感反馈, 外观.
 /// Plain rows on the system sheet; every control writes through `app.settings` immediately.
+/// The sheet sizes itself to its content (B7 polish): the content's measured height becomes its only detent, so the
+/// partial sheet is not half empty. On iPad (form sheet) the system ignores or honours it; either is fine.
+/// The rows stay inside a ScrollView, so a too-small height (large Dynamic Type) scrolls instead of clipping.
 struct SettingsSheet: View {
     @Environment(AppModel.self) private var app
+    /// Measured height of the content (paddings included); the estimate is used until the first measurement.
+    @State private var contentHeight: CGFloat = SettingsSheet.estimatedHeight
+
+    /// Title (about 28) + 12 + four 52-pt rows + three hairlines + paddings 28 / 20.
+    static let estimatedHeight: CGFloat = 300
+
+    private var fittedHeight: CGFloat {
+        return min(max(contentHeight.rounded(.up), 200), 720)
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(S.settings)
-                    .font(.title2.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("settings_title")
-                    .padding(.bottom, 12)
-                toggleRow(icon: "exclamationmark.triangle", title: S.errorHighlight, isOn: errorsBinding,
-                          identifier: "settings_errors")
-                Divider()
-                toggleRow(icon: "timer", title: S.showTimer, isOn: timerBinding, identifier: "settings_timer")
-                Divider()
-                toggleRow(icon: "hand.tap", title: S.haptics, isOn: hapticsBinding, identifier: "settings_haptics")
-                Divider()
-                appearanceRow
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 28)
-            .padding(.bottom, 16)
+            content
+                .onGeometryChange(for: CGFloat.self, of: { (proxy: GeometryProxy) -> CGFloat in
+                    return proxy.size.height
+                }, action: { (newValue: CGFloat) in
+                    contentHeight = newValue
+                })
         }
         .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([PresentationDetent.height(fittedHeight)])
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(S.settings)
+                .font(.title2.weight(.bold))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("settings_title")
+                .padding(.bottom, 12)
+            toggleRow(icon: "exclamationmark.triangle", title: S.errorHighlight, isOn: errorsBinding,
+                      identifier: "settings_errors")
+            Divider()
+            toggleRow(icon: "timer", title: S.showTimer, isOn: timerBinding, identifier: "settings_timer")
+            Divider()
+            toggleRow(icon: "hand.tap", title: S.haptics, isOn: hapticsBinding, identifier: "settings_haptics")
+            Divider()
+            appearanceRow
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 28)
+        .padding(.bottom, 20)
     }
 
     // MARK: - Rows

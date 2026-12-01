@@ -60,6 +60,20 @@ enum Theme {
     }
 
     static let homeMaxWidth: CGFloat = 520
+
+    /// Deep accent (the light-appearance accent, #2F6FED) for prominent tinted capsules that carry white text
+    /// (home mode thumb, 无限 tile): about 4.5:1 against white in both appearances. The dark-appearance accent
+    /// (#6EA0FF) is too light for white text.
+    static let prominentTint: Color = Color(red: 0x2F / 255.0, green: 0x6F / 255.0, blue: 0xED / 255.0)
+
+    /// Widest single column on iPad-sized (regular) screens: home (tall variant) and the infinite picker share it,
+    /// so cards are not stretched across a 13" iPad.
+    static let regularColumnMaxWidth: CGFloat = 720
+
+    /// Column width for a viewport `width >= 700`: 48-pt margins, at most `regularColumnMaxWidth`.
+    static func regularColumnWidth(_ width: CGFloat) -> CGFloat {
+        return max(0, min(width - 96, regularColumnMaxWidth))
+    }
     static let boardCornerRadius: CGFloat = 10
 }
 

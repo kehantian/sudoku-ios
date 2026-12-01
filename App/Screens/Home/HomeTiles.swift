@@ -120,7 +120,8 @@ struct PresetTile: View {
     }
 }
 
-/// 无限 tile (accent-tinted glass): "∞ 无限", highest current streak and completed puzzles of the mode.
+/// 无限 tile (deep-accent tinted glass, `Theme.prominentTint`, so the white text keeps its contrast in dark mode):
+/// "∞ 无限", highest current streak and completed puzzles of the mode.
 /// Opens the infinite picker.
 struct InfiniteTile: View {
     let streak: Int
@@ -168,7 +169,7 @@ struct InfiniteTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: height)
         .contentShape(shape)
-        .glassCard(cornerRadius: HomeTileStyle.cornerRadius, tint: Color.accentColor, interactive: true)
+        .glassCard(cornerRadius: HomeTileStyle.cornerRadius, tint: Theme.prominentTint, interactive: true)
     }
 
     private func figure(icon: String, value: Int) -> some View {

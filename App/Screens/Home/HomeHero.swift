@@ -2,8 +2,10 @@ import SwiftUI
 import SudokuCore
 
 /// Home hero card (PLAN-v2 §2.1): with a save, a mini board of the most recent slot, "继续", the game line,
-/// elapsed time and fill ring (`home_resume`); without one, an empty decorative grid, "开始" and the line of the
-/// game it starts (`home_start`). Same height in both states. `vertical` (iPad landscape) puts the board on top.
+/// elapsed time and fill ring (`home_resume`); without one, a decorative preview, "开始" and the line of the
+/// game it starts (`home_start`). `vertical` (iPad landscape) puts the board on top.
+/// B7 polish: in the tall variants the start card is shorter (`HomeMetrics.compactHero`), its titles are centred
+/// next to a smaller preview, and the preview shows a faint decorative digit pattern instead of an empty grid.
 struct HomeHero: View {
     /// The most recent save, or nil (start state).
     let summary: SaveSummary?
@@ -72,7 +74,13 @@ struct HomeHero: View {
 
     @ViewBuilder
     private var arrangement: some View {
-        if vertical {
+        if summary == nil && !vertical {
+            HStack(alignment: .center, spacing: large ? 24 : 16) {
+                board
+                titles
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else if vertical {
             VStack(alignment: .center, spacing: 16) {
                 board
                 HStack(alignment: .bottom, spacing: 12) {
@@ -109,10 +117,10 @@ struct HomeHero: View {
     }
 
     private var board: some View {
-        let values: [UInt8] = summary?.values ?? []
+        let values: [UInt8] = summary?.values ?? HomeHero.decorativeValues
         let givens: [Bool] = summary?.givens ?? []
         let badge: CGFloat = badgeSide
-        return MiniBoardView(values: values, givens: givens, side: boardSide)
+        return MiniBoardView(values: values, givens: givens, side: boardSide, muted: summary == nil)
             .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
             .overlay(alignment: .bottomTrailing) {
                 Image(systemName: "play.fill")
@@ -124,6 +132,19 @@ struct HomeHero: View {
                     .accessibilityHidden(true)
             }
     }
+
+    /// Start-state preview: a sparse, symmetric subset of a valid grid (decoration only, not the game it starts).
+    private static let decorativeValues: [UInt8] = [
+        5, 0, 0, 0, 7, 0, 0, 0, 2,
+        0, 7, 0, 1, 0, 0, 0, 0, 0,
+        0, 0, 8, 0, 4, 0, 5, 0, 0,
+        0, 5, 0, 7, 0, 0, 0, 2, 0,
+        4, 0, 0, 0, 5, 0, 0, 0, 1,
+        0, 1, 0, 0, 0, 4, 0, 5, 0,
+        0, 0, 1, 0, 3, 0, 2, 0, 0,
+        0, 0, 0, 0, 0, 9, 0, 3, 0,
+        3, 0, 0, 0, 8, 0, 0, 0, 9
+    ]
 
     private var titles: some View {
         VStack(alignment: .leading, spacing: large ? 6 : 2) {

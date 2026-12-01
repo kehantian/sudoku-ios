@@ -4,6 +4,8 @@ import SudokuCore
 /// Home layout numbers from the viewport (safe-area) size (PLAN-v2 §2.2).
 /// Tall variant (iPhone, iPad portrait, narrow windows): one column; `regular` when `W >= 700`.
 /// Wide variant (iPad landscape): two panes of equal height. Accessibility type sizes: tall, one tile per row.
+/// `compactHero` (no game to continue, tall variants only): a shorter hero; the tiles take most of the height it
+/// frees (B7 polish, see IMPL v2-b7 and `scratch/v2/b7/home_metrics_b7.py`).
 struct HomeMetrics {
     let width: CGFloat
     let height: CGFloat
@@ -38,7 +40,7 @@ struct HomeMetrics {
     let rightPaneWidth: CGFloat
     let paneSpacing: CGFloat
 
-    init(size: CGSize, accessibilitySize: Bool) {
+    init(size: CGSize, accessibilitySize: Bool, compactHero: Bool) {
         let w: CGFloat = max(0, size.width)
         let h: CGFloat = max(0, size.height)
         width = w
@@ -80,11 +82,18 @@ struct HomeMetrics {
 
         let isRegular: Bool = w >= 700
         regular = isRegular
-        contentWidth = isRegular ? min(w - 96, 880) : max(0, min(w - 40, 520))
+        contentWidth = isRegular ? Theme.regularColumnWidth(w) : max(0, min(w - 40, 520))
         let header: CGFloat = isRegular ? 66 : 44
-        let hero: CGFloat = isRegular ? HomeMetrics.clamp(h * 0.26, 260, 360) : HomeMetrics.clamp(h * 0.22, 132, 200)
+        let hero: CGFloat
+        let tile: CGFloat
+        if compactHero {
+            hero = isRegular ? HomeMetrics.clamp(h * 0.17, 180, 240) : HomeMetrics.clamp(h * 0.15, 100, 132)
+            tile = isRegular ? HomeMetrics.clamp(h * 0.13, 120, 184) : HomeMetrics.clamp(h * 0.138, 72, 120)
+        } else {
+            hero = isRegular ? HomeMetrics.clamp(h * 0.26, 260, 360) : HomeMetrics.clamp(h * 0.22, 132, 200)
+            tile = isRegular ? HomeMetrics.clamp(h * 0.115, 120, 160) : HomeMetrics.clamp(h * 0.118, 72, 104)
+        }
         let modeSwitch: CGFloat = isRegular ? 60 : 48
-        let tile: CGFloat = isRegular ? HomeMetrics.clamp(h * 0.115, 120, 160) : HomeMetrics.clamp(h * 0.118, 72, 104)
         let gapBetweenRows: CGFloat = isRegular ? 16 : 12
         let stats: CGFloat = isRegular ? 80 : 56
         let rows: CGFloat = accessibilitySize ? 6 : 3
@@ -132,7 +141,8 @@ struct HomeView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let metrics = HomeMetrics(size: geo.size, accessibilitySize: dynamicTypeSize.isAccessibilitySize)
+            let metrics = HomeMetrics(size: geo.size, accessibilitySize: dynamicTypeSize.isAccessibilitySize,
+                                      compactHero: app.recent == nil)
             ScrollView {
                 page(metrics)
             }
@@ -211,10 +221,10 @@ struct HomeView: View {
             .presentationDetents([.medium, .large])
     }
 
+    /// The sheet sizes itself to its content (`SettingsSheet` sets its own fitted height detent).
     private var settingsSheet: some View {
         SettingsSheet()
             .environment(app)
-            .presentationDetents([.medium])
     }
 
     // MARK: - Header
@@ -257,20 +267,48 @@ struct HomeView: View {
 
     // MARK: - Mode switch
 
-    /// Translucent track with one tinted glass thumb that morphs between the two segments.
+    /// Translucent track with one tinted glass thumb that morphs between the two segments. The thumb track is a
+    /// background layer and the segment labels sit above it, outside the `GlassGroup`: a label inside the group
+    /// was drawn under the tinted glass (invisible selected label in the B6 screenshots).
     private func modeSwitch(_ m: HomeMetrics) -> some View {
         let thumbHeight: CGFloat = m.switchHeight - 8
-        return GlassGroup(spacing: 0) {
-            HStack(spacing: 0) {
-                modeSegment(GameMode.classic, height: thumbHeight, large: m.regular)
-                modeSegment(GameMode.killer, height: thumbHeight, large: m.regular)
-            }
-            .padding(4)
-            .background {
-                Capsule().fill(Color.primary.opacity(0.06))
-            }
+        return HStack(spacing: 0) {
+            modeSegment(GameMode.classic, height: thumbHeight, large: m.regular)
+            modeSegment(GameMode.killer, height: thumbHeight, large: m.regular)
+        }
+        .padding(4)
+        .background {
+            modeTrack(thumbHeight: thumbHeight)
         }
         .frame(height: m.switchHeight)
+    }
+
+    private func modeTrack(thumbHeight: CGFloat) -> some View {
+        GlassGroup(spacing: 0) {
+            HStack(spacing: 0) {
+                modeThumbSlot(GameMode.classic, height: thumbHeight)
+                modeThumbSlot(GameMode.killer, height: thumbHeight)
+            }
+            .padding(4)
+        }
+        .background {
+            Capsule().fill(Color.primary.opacity(0.06))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func modeThumbSlot(_ mode: GameMode, height: CGFloat) -> some View {
+        let selected: Bool = app.selectedMode == mode
+        return Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .background {
+                if selected {
+                    Color.clear
+                        .glassCard(cornerRadius: height / 2, tint: Theme.prominentTint, interactive: false)
+                        .glassMorphID("mode_thumb", in: modeNamespace)
+                }
+            }
     }
 
     private func modeSegment(_ mode: GameMode, height: CGFloat, large: Bool) -> some View {
@@ -289,13 +327,6 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
                 .contentShape(Capsule())
-                .background {
-                    if selected {
-                        Color.clear
-                            .glassControl(selected: true, cornerRadius: height / 2)
-                            .glassMorphID("mode_thumb", in: modeNamespace)
-                    }
-                }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)

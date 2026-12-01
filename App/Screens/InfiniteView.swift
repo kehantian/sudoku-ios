@@ -15,8 +15,11 @@ struct InfiniteView: View {
     var body: some View {
         GeometryReader { geo in
             let regular: Bool = geo.size.width >= 700
-            let rowHeight: CGFloat = min(max(geo.size.height * 0.11, 72), 96)
-            let contentWidth: CGFloat = regular ? min(geo.size.width - 96, 640) : max(0, geo.size.width - 40)
+            let rowHeight: CGFloat = regular ? min(max(geo.size.height * 0.085, 96), 120)
+                                             : min(max(geo.size.height * 0.11, 72), 96)
+            // iPad: the same column as home (B7 polish; was min(W - 96, 640)).
+            let contentWidth: CGFloat = regular ? Theme.regularColumnWidth(geo.size.width)
+                                                : max(0, geo.size.width - 40)
             let listHeight: CGFloat = rowHeight * 5 + InfiniteView.rowSpacing * 4
             let topInset: CGFloat = regular ? max(16, (geo.size.height - listHeight) / 2) : 16
             ScrollView {
