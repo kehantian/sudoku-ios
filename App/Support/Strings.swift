@@ -41,6 +41,10 @@ enum S {
     static let completed = "已完成"
     static let played = "已玩过"
     static let more = "更多"
+    static let infinite = "无限"
+    static let infiniteMode = "无限模式"
+    static let nextPuzzle = "下一题"
+    static let infinitySymbol = "∞"
 
     /// Technique names for levels 1...7.
     static let techniques: [String] = ["唯余", "排除", "区块", "数对", "数组", "X翼", "不限"]
@@ -91,7 +95,7 @@ enum S {
         return text
     }
 
-    /// Short game title: "简单 · 12", "简单 · 随机", "自定义".
+    /// Short game title: "简单 · 12", "简单 · 随机", "自定义", "简单 · ∞", "自定义 · ∞".
     static func gameTitle(_ request: GenerationRequest) -> String {
         switch request.difficulty {
         case .preset(let preset):
@@ -100,9 +104,16 @@ enum S {
                 return presetName(preset) + " · " + String(n)
             case .random:
                 return presetName(preset) + " · " + random
+            case .infinite:
+                return presetName(preset) + " · " + infinitySymbol
             }
         case .customClassic, .customKiller:
-            return custom
+            switch request.source {
+            case .level, .random:
+                return custom
+            case .infinite:
+                return custom + " · " + infinitySymbol
+            }
         }
     }
 

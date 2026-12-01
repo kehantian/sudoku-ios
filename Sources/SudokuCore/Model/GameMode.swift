@@ -97,12 +97,16 @@ public enum Difficulty: Codable, Hashable, Sendable {
 /// Encoded by hand so that 64-bit random seeds survive JSON as hex strings.
 public enum SeedSource: Codable, Hashable, Sendable {
     case level(Int)
+    /// Legacy v0.1 random/custom games; no longer created by the UI but still decodable and playable.
     case random(UInt64)
+    /// 1-based index in the infinite stream of (mode, difficulty.key). JSON: {"kind":"infinite","index":12}.
+    case infinite(Int)
 
     private enum CodingKeys: String, CodingKey {
         case kind
         case level
         case seed
+        case index
     }
 
     public init(from decoder: Decoder) throws {
@@ -117,6 +121,9 @@ public enum SeedSource: Codable, Hashable, Sendable {
                 throw DecodingError.dataCorruptedError(forKey: .seed, in: container, debugDescription: "bad seed")
             }
             self = .random(value)
+        } else if kind == "infinite" {
+            let n = try container.decode(Int.self, forKey: .index)
+            self = .infinite(n)
         } else {
             throw DecodingError.dataCorruptedError(forKey: .kind, in: container, debugDescription: "bad kind")
         }
@@ -131,6 +138,9 @@ public enum SeedSource: Codable, Hashable, Sendable {
         case .random(let seed):
             try container.encode("random", forKey: .kind)
             try container.encode(String(seed, radix: 16), forKey: .seed)
+        case .infinite(let n):
+            try container.encode("infinite", forKey: .kind)
+            try container.encode(n, forKey: .index)
         }
     }
 }

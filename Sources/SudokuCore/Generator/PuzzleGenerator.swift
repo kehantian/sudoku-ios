@@ -6,7 +6,7 @@ public struct GeneratedPuzzle: Codable, Hashable, Sendable {
     public let puzzle: Puzzle
     public let grade: Grade
     public let baseSeed: UInt64
-    /// Dedupe sub-seed k (0 for random and custom games).
+    /// Dedupe sub-seed k (levels and infinite streams; 0 for random games and custom levels).
     public let subSeed: Int
     /// Attempts consumed.
     public let attempts: Int
@@ -53,7 +53,7 @@ public enum PuzzleGenerator {
         }
     }
 
-    /// Base seed and sub-seed of a request (PLAN 2.3 / 2.9).
+    /// Base seed and sub-seed of a request (PLAN 2.3 / 2.9, PLAN-v2 §7.3).
     public static func seeds(for request: GenerationRequest) -> (baseSeed: UInt64, subSeed: Int) {
         switch request.source {
         case .level(let n):
@@ -71,6 +71,9 @@ public enum PuzzleGenerator {
             let key = SeedDerivation.randomKey(mode: request.mode.rawValue, difficultyKey: request.difficulty.key,
                                                randomSeed: value)
             return (SeedDerivation.baseSeed(forKey: key), 0)
+        case .infinite(let n):
+            let resolved = InfiniteCatalog.baseSeed(mode: request.mode, difficulty: request.difficulty, index: max(1, n))
+            return (resolved.seed, resolved.subSeed)
         }
     }
 }

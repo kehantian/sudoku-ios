@@ -148,6 +148,25 @@ final class PRNGTests: XCTestCase {
         XCTAssertEqual(SeedDerivation.baseSeed(forKey: maxKey), 0x84F1_2061_4F77_A416)
     }
 
+    func testInfiniteKey() {
+        let key = SeedDerivation.infiniteKey(mode: "classic", difficultyKey: "easy", index: 12, sub: 0)
+        XCTAssertEqual(key, "sudoku-v1|inf|classic|easy|12|0")
+        XCTAssertEqual(SeedDerivation.baseSeed(forKey: key), 0x484D_7B59_A5A3_1E00)
+        let customKey = SeedDerivation.infiniteKey(mode: "killer", difficultyKey: "custom-m4-g0", index: 3, sub: 1)
+        XCTAssertEqual(customKey, "sudoku-v1|inf|killer|custom-m4-g0|3|1")
+        XCTAssertEqual(SeedDerivation.baseSeed(forKey: customKey), 0xC7C4_21BE_04DC_71BA)
+
+        let levelKey = SeedDerivation.levelKey(mode: "classic", difficultyKey: "easy", level: 12, sub: 0)
+        XCTAssertNotEqual(key, levelKey)
+        XCTAssertNotEqual(SeedDerivation.baseSeed(forKey: key), SeedDerivation.baseSeed(forKey: levelKey))
+
+        let fields: [String] = key.components(separatedBy: "|")
+        XCTAssertEqual(fields.count, 6)
+        XCTAssertEqual(fields[0], SeedDerivation.version)
+        XCTAssertEqual(fields[1], "inf")
+        XCTAssertEqual(levelKey.components(separatedBy: "|").count, 5)
+    }
+
     func testAttemptSeeds() {
         let base: UInt64 = 0x82B8_8646_D893_744D
         let expected: [UInt64] = [0x8E37_F6BF_1424_7660, 0x80D6_890B_24D6_F0AF, 0x8979_646C_2697_0601]

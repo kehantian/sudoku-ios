@@ -62,6 +62,8 @@ struct CompletionSheet: View {
             return n < LevelCatalog.levelCount
         case .random:
             return true
+        case .infinite:
+            return true
         }
     }
 
@@ -71,6 +73,8 @@ struct CompletionSheet: View {
             return S.nextLevel
         case .random:
             return S.playAgain
+        case .infinite:
+            return S.nextPuzzle
         }
     }
 

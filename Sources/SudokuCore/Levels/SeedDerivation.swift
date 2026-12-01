@@ -1,11 +1,15 @@
 import Foundation
 
-/// Seed formula for levels and random games. Callers pass `mode.rawValue` and `difficulty.key`.
+/// Seed formula for levels, random games and infinite streams. Callers pass `mode.rawValue` and `difficulty.key`.
 ///
-///     levelKey  = "sudoku-v1|<mode>|<difficultyKey>|<level>|<sub>"
-///     randomKey = "sudoku-v1|<mode>|<difficultyKey>|r<randomSeed>|0"
-///     baseSeed  = mix64(fnv1a64(key))
-///     attempt a = mix64(baseSeed &+ UInt64(a + 1) &* 0xD1B54A32D192ED03)
+///     levelKey    = "sudoku-v1|<mode>|<difficultyKey>|<level>|<sub>"
+///     randomKey   = "sudoku-v1|<mode>|<difficultyKey>|r<randomSeed>|0"
+///     infiniteKey = "sudoku-v1|inf|<mode>|<difficultyKey>|<index>|<sub>"
+///     baseSeed    = mix64(fnv1a64(key))
+///     attempt a   = mix64(baseSeed &+ UInt64(a + 1) &* 0xD1B54A32D192ED03)
+///
+/// Level and random keys have five fields with a mode name in field 2; infinite keys have six
+/// fields with the literal `inf` in field 2, so the key domains never overlap.
 ///
 /// Any change that alters generated content must bump `version`.
 public enum SeedDerivation {
@@ -18,6 +22,10 @@ public enum SeedDerivation {
 
     public static func randomKey(mode: String, difficultyKey: String, randomSeed: UInt64) -> String {
         return "\(version)|\(mode)|\(difficultyKey)|r\(randomSeed)|0"
+    }
+
+    public static func infiniteKey(mode: String, difficultyKey: String, index: Int, sub: Int) -> String {
+        return "\(version)|inf|\(mode)|\(difficultyKey)|\(index)|\(sub)"
     }
 
     public static func baseSeed(forKey key: String) -> UInt64 {

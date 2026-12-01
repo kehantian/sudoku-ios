@@ -102,7 +102,8 @@ final class AppModel {
         path.append(Route.game(GameLaunch.generate(next)))
     }
 
-    /// Next level (nil after the last level), or a new random game for random/custom games.
+    /// Next level (nil after the last level), a new random game for legacy random games,
+    /// or the next index of an infinite stream.
     func nextRequest(after request: GenerationRequest) -> GenerationRequest? {
         switch request.source {
         case .level(let n):
@@ -111,6 +112,9 @@ final class AppModel {
         case .random:
             return GenerationRequest(mode: request.mode, difficulty: request.difficulty,
                                      source: SeedSource.random(nextRandomSeed()))
+        case .infinite(let n):
+            return GenerationRequest(mode: request.mode, difficulty: request.difficulty,
+                                     source: SeedSource.infinite(max(1, n) + 1))
         }
     }
 
