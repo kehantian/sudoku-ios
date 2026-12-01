@@ -91,18 +91,27 @@ extension XCTestCase {
 
     /// Attaches a full-screen screenshot named "<appearance>-<name>" (kept always) and,
     /// when SCREENSHOT_DIR is set in the runner environment, also writes it as a PNG there.
-    /// In landscape the simulator returns the portrait framebuffer, so the PNG is rotated upright first.
+    /// `landscape`: the orientation the device was put in; the simulator still returns the portrait
+    /// framebuffer then, so the PNG is rotated upright first.
     @MainActor
-    func snap(_ name: String, appearance: String) {
+    func snap(_ name: String, appearance: String, landscape: UIDeviceOrientation? = nil) {
         let fullName = "\(appearance)-\(name)"
         let screenshot = XCUIScreen.main.screenshot()
         let original: Data = screenshot.pngRepresentation
-        let orientation: UIDeviceOrientation = XCUIDevice.shared.orientation
-        let png: Data = UITestSupport.uprightPNG(original, orientation: orientation) ?? original
-        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        var rotated: Data? = nil
+        if let orientation = landscape {
+            rotated = UITestSupport.uprightPNG(original, orientation: orientation)
+        }
+        let attachment: XCTAttachment
+        if let upright = rotated {
+            attachment = XCTAttachment(data: upright, uniformTypeIdentifier: "public.png")
+        } else {
+            attachment = XCTAttachment(screenshot: screenshot)
+        }
         attachment.name = fullName
         attachment.lifetime = .keepAlways
         add(attachment)
+        let png: Data = rotated ?? original
 
         let env = ProcessInfo.processInfo.environment
         if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
@@ -126,7 +135,7 @@ extension XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let el = waitFor(app, waitIdentifier)
         XCTAssertFalse(el.frame.isEmpty, "\(waitIdentifier) has no frame after rotation")
-        snap(name, appearance: appearance)
+        snap(name, appearance: appearance, landscape: .landscapeLeft)
         XCUIDevice.shared.orientation = .portrait
         _ = waitFor(app, waitIdentifier).frame
     }

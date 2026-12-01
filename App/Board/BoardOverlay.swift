@@ -9,7 +9,7 @@ enum CageLabelMetrics {
     }
 
     static func fontSize(_ side: CGFloat) -> CGFloat {
-        return max(7, side * 0.25)
+        return max(7, side * 0.28)
     }
 
     /// Top-left of the sum text inside its cell (clear of the box lines, over the dash corner).
@@ -17,9 +17,14 @@ enum CageLabelMetrics {
         return CGPoint(x: max(2, side * 0.045), y: max(1.5, side * 0.025))
     }
 
-    /// Bottom edge of the sum text (plus its backing), measured from the cell top.
+    /// Height of the opaque patch behind the sum: digits have no descenders, so one font size covers them.
+    static func patchHeight(_ side: CGFloat) -> CGFloat {
+        return fontSize(side) + 1
+    }
+
+    /// Bottom edge of the sum patch, measured from the cell top.
     static func bottom(_ side: CGFloat) -> CGFloat {
-        return origin(side).y + fontSize(side) * 1.2 + 0.5
+        return origin(side).y - 0.5 + patchHeight(side)
     }
 
     /// The cell that carries a cage's sum: its top-most, then left-most cell.
@@ -163,9 +168,9 @@ struct BoardOverlay: View {
                 .foregroundStyle(sumColor)
             let resolved: GraphicsContext.ResolvedText = context.resolve(label)
             let measured: CGSize = resolved.measure(in: CGSize(width: side, height: side))
-            let height: CGFloat = max(measured.height, fontSize)
             // Opaque patch: covers the dash corner under the sum; same colour as the cell beneath it.
-            let patchRect = CGRect(x: x - 1, y: y - 0.5, width: measured.width + 2.5, height: height + 1)
+            let patchRect = CGRect(x: x - 1, y: y - 0.5, width: measured.width + 2.5,
+                                   height: CageLabelMetrics.patchHeight(side))
             let patchPath = Path(roundedRect: patchRect, cornerRadius: min(3, fontSize * 0.2))
             context.fill(patchPath, with: GraphicsContext.Shading.color(patch))
             if cell < fills.count, let highlight = Theme.fillColor(fills[cell]) {

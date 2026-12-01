@@ -104,7 +104,7 @@ struct NotesView: View {
         let cellWidth: CGFloat = width / 3
         let cellHeight: CGFloat = height / 3
         let regularRow: CGFloat = max(1, side - 2 * inset) / 3
-        let fontSize: CGFloat = min(regularRow * 0.92, cellHeight * 1.15, cellWidth * 1.1)
+        let fontSize: CGFloat = min(regularRow * 0.96, cellHeight * 1.15, cellWidth * 1.1)
         let color: Color = Theme.noteText(dark: colorScheme == ColorScheme.dark)
         VStack(spacing: 0) {
             ForEach(0..<3, id: \.self) { r in
