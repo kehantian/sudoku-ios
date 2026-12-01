@@ -13,7 +13,8 @@ ICON="${1:-App/AppIcon.icon}"
 OUT="${2:-icon-renders}"
 APP="${3:-}"
 SIZE=1024
-PER_CALL_SECONDS=90
+# Up to 13 ictool calls must fit the 6-minute CI step: 13 x 20 s = 260 s.
+PER_CALL_SECONDS=20
 # Tint for the tinted renditions. The usage text shows a single number (--tint-color 0.25 --tint-strength 0.75);
 # assumed to be a hue in 0-1, so 0.61 is about the app's accent blue (#2F6FED, hue 220 degrees).
 TINT_COLOR="0.61"
@@ -23,8 +24,10 @@ mkdir -p "$OUT"
 LOG="$OUT/render.log"
 README="$OUT/README.txt"
 : >"$LOG"
-LINES=""
-note() { LINES="${LINES}$1"$'\n'; echo "render-icon: $1"; }
+# Report lines for README.txt (not LINES: bash may reset that from the terminal size).
+NOTES=""
+# note <text>: records a result and rewrites README.txt at once, so a step timeout still leaves a README.
+note() { NOTES="${NOTES}$1"$'\n'; echo "render-icon: $1"; write_readme; }
 
 write_readme() {
   {
@@ -33,7 +36,7 @@ write_readme() {
     echo "ictool: ${ICTOOL:-not found}"
     echo "Size: ${SIZE}x${SIZE} px, scale 1, platform iOS. Tinted renditions: --tint-color $TINT_COLOR --tint-strength $TINT_STRENGTH (if accepted)."
     echo
-    printf '%s' "$LINES"
+    printf '%s' "$NOTES"
     echo
     echo "ok = ictool wrote a non-empty PNG. 'same as Default' = byte-identical to icon-Default.png, so the"
     echo "rendition name was probably not recognised. Full command output: render.log."

@@ -62,7 +62,9 @@ fi
 # 2. Build log (optional).
 if [ -n "$BUILD_LOG" ]; then
   if [ -f "$BUILD_LOG" ]; then
-    if grep -E '^(CompileAssetCatalog|CompileAssetCatalogVariant|LinkAssetCatalog)' "$BUILD_LOG" | grep -q 'AppIcon\.icon'; then
+    # grep -c reads all its input (grep -q could exit early and make the pipe fail with SIGPIPE under pipefail).
+    CATALOG_TASKS=$(grep -E '^(CompileAssetCatalog|CompileAssetCatalogVariant|LinkAssetCatalog)' "$BUILD_LOG" | grep -c 'AppIcon\.icon' || true)
+    if [ "${CATALOG_TASKS:-0}" -gt 0 ] 2>/dev/null; then
       ok "build log: an asset-catalog task compiled AppIcon.icon"
     else
       bad "build log: no CompileAssetCatalog/LinkAssetCatalog task names AppIcon.icon ($BUILD_LOG)"
