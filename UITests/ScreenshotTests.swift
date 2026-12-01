@@ -143,4 +143,40 @@ final class ScreenshotTests: XCTestCase {
             app.terminate()
         }
     }
+
+    // MARK: - v0.2 B4: error-hints off, infinite completion
+
+    /// 错误提示 off: the wrong 5 at r5c2 of the `classic-progress` fixture is not red.
+    @MainActor
+    func test13_ErrorsOff() throws {
+        for appearance in UITestSupport.appearances {
+            var args: [String] = UITestSupport.fixtureArguments("classic-progress")
+            args.append(contentsOf: UITestSupport.errorsOffArguments)
+            let app = launchApp(appearance: appearance, extraArguments: args)
+            waitFor(app, "cell_5_2")
+            waitFor(app, "pad_9")
+            snap("16-errors-off", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    /// Finishing infinite puzzle 13 shows the streak chip; 下一题 replaces the game with a generated puzzle.
+    @MainActor
+    func test14_InfiniteCompletion() throws {
+        for appearance in UITestSupport.appearances {
+            var args: [String] = UITestSupport.fixtureArguments("infinite-almost")
+            args.append(contentsOf: UITestSupport.infiniteArguments)
+            let app = launchApp(appearance: appearance, extraArguments: args)
+            tap(app, "cell_9_1")
+            tap(app, "pad_9")
+            waitFor(app, "completion_title")
+            waitFor(app, "completion_streak")
+            snap("17-infinite-completion", appearance: appearance)
+            tap(app, "completion_next")
+            // The fixture board also has cell_1_1: first make sure the sheet (and the finished game) is gone.
+            waitForDisappearance(app, "completion_title")
+            waitFor(app, "cell_1_1", timeout: 30)
+            app.terminate()
+        }
+    }
 }

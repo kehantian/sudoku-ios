@@ -2,25 +2,75 @@ import Foundation
 import Observation
 import SudokuCore
 
-/// App-wide state: navigation path, stores, the single saved game.
+/// What the home screen needs of the most recently written save slot (no full `GameState`).
+struct SaveSummary: Equatable {
+    let slot: String
+    let request: GenerationRequest
+    let elapsedSeconds: Int
+    /// 81 cell values (0 = empty).
+    let values: [UInt8]
+    /// 81 flags: the cell is a given.
+    let givens: [Bool]
+    /// Number of non-empty cells.
+    let filled: Int
+
+    init(slot: String, save: SaveGame) {
+        let cells: [CellState] = save.state.cells
+        var values: [UInt8] = []
+        var givens: [Bool] = []
+        var filled = 0
+        values.reserveCapacity(cells.count)
+        givens.reserveCapacity(cells.count)
+        for cell in cells {
+            values.append(cell.value)
+            givens.append(cell.isGiven)
+            if cell.value != 0 {
+                filled += 1
+            }
+        }
+        self.slot = slot
+        self.request = save.request
+        self.elapsedSeconds = save.elapsedSeconds
+        self.values = values
+        self.givens = givens
+        self.filled = filled
+    }
+}
+
+/// Result of finishing a game, computed once at completion (the completion sheet reads only this).
+struct CompletionSummary: Equatable {
+    let seconds: Int
+    let hints: Int
+    let mistakes: Int
+    /// First completion of a level, or a faster time than the stored best (level or infinite bucket).
+    let isNewBestTime: Bool
+    /// Streak after this puzzle (infinite games only; nil for level and legacy random games).
+    let streak: Int?
+    let isNewBestStreak: Bool
+}
+
+/// App-wide state: navigation path, stores, save slots (PLAN-v2 §7.4, §8.4).
 @MainActor
 @Observable
 final class AppModel {
-    private static let saveFileName = SaveSlot.mainFileName
-
     var path: [Route] = []
     private(set) var selectedMode: GameMode
-    /// Request of the saved game (observable; changes only when another game is saved).
-    private(set) var savedRequest: GenerationRequest? = nil
+
+    /// Keys of the slot files on disk ("main", "inf-<mode>-<difficulty>"). Observable.
+    private(set) var slotKeys: Set<String> = []
+    /// The most recently written slot (home's continue button). Refreshed when the slot or request changes and on
+    /// pause/leave, not after every move.
+    private(set) var recent: SaveSummary? = nil
+    /// Request of the game in the main slot (level grid ring). Observable.
+    private(set) var mainRequest: GenerationRequest? = nil
 
     let config: UITestConfig
     let progress: ProgressStore
     let settings: SettingsStore
     let infinite: InfiniteStore
 
-    /// The full saved game; not observed (it changes after every move).
-    @ObservationIgnored private(set) var savedGame: SaveGame? = nil
-    @ObservationIgnored private var randomCounter: UInt64 = 0
+    /// Decoded saves by slot key; not observed (the active game's entry changes after every move).
+    @ObservationIgnored private var slotCache: [String: SaveGame] = [:]
     private let files: FileStore
 
     init(config: UITestConfig) {
@@ -35,12 +85,16 @@ final class AppModel {
         self.infinite = InfiniteStore(files: store)
         self.selectedMode = settingsStore.lastMode
 
-        if let data = store.read(AppModel.saveFileName), let save = SaveCodec.decode(data) {
-            savedGame = save
-            savedRequest = save.request
-        }
+        loadSlots()
+
         if config.seedProgress {
             progress.seedForUITests()
+        }
+        if config.errorsOff {
+            settings.setErrorsForUITests(false)
+        }
+        if config.seedInfinite || config.seedSave {
+            seedSavesForUITests()
         }
         if let name = config.fixture {
             path = [Route.game(GameLaunch.fixture(name))]
@@ -64,26 +118,21 @@ final class AppModel {
         path.append(Route.game(GameLaunch.generate(AppModel.levelRequest(mode: mode, preset: preset, level: level))))
     }
 
-    func startRandom(mode: GameMode, difficulty: Difficulty) {
-        let request = GenerationRequest(mode: mode, difficulty: difficulty, source: SeedSource.random(nextRandomSeed()))
-        path.append(Route.game(GameLaunch.generate(request)))
+    /// Resumes the stream's in-progress puzzle, or generates the puzzle at its cursor.
+    func startInfinite(mode: GameMode, difficulty: Difficulty) {
+        path.append(Route.game(infiniteLaunch(mode: mode, difficulty: difficulty)))
     }
 
-    func startCustom(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) {
+    /// Custom sheet: remembers the values, then starts (or resumes) the stream of exactly these parameters.
+    func startCustomInfinite(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) {
         settings.setCustom(classic: classic, killer: killer)
-        let difficulty: Difficulty
-        switch mode {
-        case .classic:
-            difficulty = Difficulty.customClassic(classic.clamped)
-        case .killer:
-            difficulty = Difficulty.customKiller(killer.clamped)
-        }
-        startRandom(mode: mode, difficulty: difficulty)
+        startInfinite(mode: mode, difficulty: AppModel.customDifficulty(mode: mode, classic: classic, killer: killer))
     }
 
-    func resumeSaved() {
-        guard savedGame != nil else { return }
-        path.append(Route.game(GameLaunch.resume))
+    /// Home's continue button: the most recently written slot.
+    func resumeRecent() {
+        guard let summary = recent else { return }
+        path.append(Route.game(GameLaunch.resume(summary.slot)))
     }
 
     /// Leaves the game screen (back to the level grid, or home).
@@ -93,32 +142,64 @@ final class AppModel {
         }
     }
 
-    /// Replaces the game screen on top of the stack with the game that follows `request`
-    /// (next level, or another random game with the same difficulty).
-    func playNext(after request: GenerationRequest) {
-        guard let next = nextRequest(after: request) else {
-            leaveGame()
-            return
-        }
+    /// Replaces the game screen on top of the stack (`RouteView` gives it a fresh identity per launch).
+    func replaceTop(with launch: GameLaunch) {
         if !path.isEmpty {
             path.removeLast()
         }
-        path.append(Route.game(GameLaunch.generate(next)))
+        path.append(Route.game(launch))
     }
 
-    /// Next level (nil after the last level), a new random game for legacy random games,
-    /// or the next index of an infinite stream.
+    /// Completion sheet's primary button: the next level; for infinite and legacy random games the stream's
+    /// in-progress puzzle or its next index (the cursor is already past the finished puzzle).
+    func playNext(after request: GenerationRequest) {
+        switch request.source {
+        case .level:
+            guard let next = nextRequest(after: request) else {
+                leaveGame()
+                return
+            }
+            replaceTop(with: GameLaunch.generate(next))
+        case .random, .infinite:
+            replaceTop(with: infiniteLaunch(mode: request.mode, difficulty: request.difficulty))
+        }
+    }
+
+    /// 跳过 (infinite games only): breaks the streak, advances the cursor, clears the slot and replaces the game
+    /// with the stream's next puzzle. The caller closes its `GameModel` first (a closed game never saves).
+    /// `record == false` (fixtures) only replaces the game.
+    func skipInfinite(_ request: GenerationRequest, record: Bool) {
+        guard case .infinite(let n) = request.source else { return }
+        if record {
+            infinite.recordSkipped(mode: request.mode, difficulty: request.difficulty, index: n)
+            clearSave(for: request)
+        }
+        replaceTop(with: infiniteLaunch(mode: request.mode, difficulty: request.difficulty))
+    }
+
+    /// `.resume(slot)` if the stream has a readable in-progress puzzle, else `.generate(.infinite(cursor))`.
+    /// Called from actions only (it may decode, and quarantine, the slot file).
+    func infiniteLaunch(mode: GameMode, difficulty: Difficulty) -> GameLaunch {
+        let slot: String = AppModel.infiniteSlot(mode: mode, difficulty: difficulty)
+        if slotKeys.contains(slot), loadSave(slot) != nil {
+            return GameLaunch.resume(slot)
+        }
+        let index: Int = infinite.cursor(mode: mode, difficulty: difficulty)
+        let request = GenerationRequest(mode: mode, difficulty: difficulty, source: SeedSource.infinite(index))
+        return GameLaunch.generate(request)
+    }
+
+    /// Next level (nil after the last level). Infinite and legacy random games continue through
+    /// `infiniteLaunch` instead (see `playNext`).
     func nextRequest(after request: GenerationRequest) -> GenerationRequest? {
         switch request.source {
         case .level(let n):
             if n >= LevelCatalog.levelCount { return nil }
             return GenerationRequest(mode: request.mode, difficulty: request.difficulty, source: SeedSource.level(n + 1))
         case .random:
-            return GenerationRequest(mode: request.mode, difficulty: request.difficulty,
-                                     source: SeedSource.random(nextRandomSeed()))
-        case .infinite(let n):
-            return GenerationRequest(mode: request.mode, difficulty: request.difficulty,
-                                     source: SeedSource.infinite(max(1, n) + 1))
+            return nil
+        case .infinite:
+            return nil
         }
     }
 
@@ -126,39 +207,169 @@ final class AppModel {
         return GenerationRequest(mode: mode, difficulty: Difficulty.preset(preset), source: SeedSource.level(level))
     }
 
-    /// Random seed for new random games (`-uitest-seed` makes it deterministic).
-    func nextRandomSeed() -> UInt64 {
-        if let base = config.seed {
-            let value = base &+ randomCounter
-            randomCounter &+= 1
-            return value
+    /// The (clamped) custom difficulty of `mode` for the given sheet values.
+    static func customDifficulty(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) -> Difficulty {
+        switch mode {
+        case .classic:
+            return Difficulty.customClassic(classic.clamped)
+        case .killer:
+            return Difficulty.customKiller(killer.clamped)
         }
-        return UInt64.random(in: UInt64.min...UInt64.max)
     }
 
-    // MARK: - Saved game
-
-    func storeSave(_ save: SaveGame) {
-        savedGame = save
-        if savedRequest != save.request {
-            savedRequest = save.request
-        }
-        guard let data = try? SaveCodec.encode(save) else { return }
-        files.write(data, to: AppModel.saveFileName)
+    /// Slot key of the infinite stream (mode, difficulty).
+    static func infiniteSlot(mode: GameMode, difficulty: Difficulty) -> String {
+        let request = GenerationRequest(mode: mode, difficulty: difficulty, source: SeedSource.infinite(1))
+        return SaveSlot.key(for: request)
     }
 
-    func clearSave() {
-        savedGame = nil
-        if savedRequest != nil {
-            savedRequest = nil
+    // MARK: - Save slots
+
+    /// The save of `slot`: from the cache, else decoded from its file. A file that is missing or cannot be used
+    /// is dropped (an unreadable one is renamed to `<name>.unreadable`, §8.2 rule 5); if it was the home's
+    /// `recent`, that is recomputed from the newest remaining valid slot. Not for view bodies.
+    func loadSave(_ slot: String) -> SaveGame? {
+        if let save = readSlot(slot) {
+            return save
         }
-        files.delete(AppModel.saveFileName)
+        if recent?.slot == slot {
+            setRecent(newestValidSummary())
+        }
+        return nil
     }
 
-    /// True if the saved game is level `level` of (mode, preset).
+    /// Writes `save` to the slot of its request. `recent` follows when the slot or request changed, or when
+    /// `refreshRecent` is set (pause / leave), so the home board is current without re-rendering on every move.
+    func storeSave(_ save: SaveGame, refreshRecent: Bool) {
+        let slot: String = SaveSlot.key(for: save.request)
+        slotCache[slot] = save
+        if !slotKeys.contains(slot) {
+            slotKeys.insert(slot)
+        }
+        if slot == SaveSlot.main && mainRequest != save.request {
+            mainRequest = save.request
+        }
+        if let data = try? SaveCodec.encode(save) {
+            files.write(data, to: SaveSlot.fileName(slot))
+        }
+        let current: SaveSummary? = recent
+        if refreshRecent || current?.slot != slot || current?.request != save.request {
+            setRecent(SaveSummary(slot: slot, save: save))
+        }
+    }
+
+    /// Deletes the slot of `request` (finished or skipped game). F2: the slot also leaves `slotKeys` and the
+    /// cache, `mainRequest` is cleared for the main slot, and `recent` falls back to the newest remaining
+    /// valid slot (or nil) when it pointed at this slot.
+    func clearSave(for request: GenerationRequest) {
+        let slot: String = SaveSlot.key(for: request)
+        files.delete(SaveSlot.fileName(slot))
+        dropSlot(slot)
+        if recent?.slot == slot {
+            setRecent(newestValidSummary())
+        }
+    }
+
+    /// True if the infinite stream (mode, difficulty) has an in-progress puzzle on disk. Pure read.
+    func hasSave(mode: GameMode, difficulty: Difficulty) -> Bool {
+        return slotKeys.contains(AppModel.infiniteSlot(mode: mode, difficulty: difficulty))
+    }
+
+    /// Request stored in `slot` if it is already known (no file access; safe in view bodies).
+    func knownRequest(slot: String) -> GenerationRequest? {
+        if let summary = recent, summary.slot == slot {
+            return summary.request
+        }
+        if slot == SaveSlot.main, let request = mainRequest {
+            return request
+        }
+        return slotCache[slot]?.request
+    }
+
+    /// True if the main slot holds level `level` of (mode, preset).
     func isSavedLevel(mode: GameMode, preset: Preset, level: Int) -> Bool {
-        guard let request = savedRequest else { return false }
+        guard let request = mainRequest else { return false }
         return request == AppModel.levelRequest(mode: mode, preset: preset, level: level)
+    }
+
+    /// Launch scan (F5): slot files newest first, decoded until one is valid (unreadable ones are quarantined);
+    /// that one becomes `recent`. The main slot is then read for `mainRequest` (also quarantining an unreadable
+    /// v0.1 `current.json`). Other slot files are decoded lazily.
+    private func loadSlots() {
+        var keys: Set<String> = []
+        for name in files.list() {
+            if let key = SaveSlot.key(fromFileName: name) {
+                keys.insert(key)
+            }
+        }
+        slotKeys = keys
+        setRecent(newestValidSummary())
+        if slotKeys.contains(SaveSlot.main) {
+            _ = readSlot(SaveSlot.main)
+        }
+    }
+
+    /// Cache, else file. On failure the slot is dropped (and an unreadable, non-empty file quarantined).
+    /// Never touches `recent`.
+    private func readSlot(_ slot: String) -> SaveGame? {
+        if let cached = slotCache[slot] {
+            return cached
+        }
+        let name: String = SaveSlot.fileName(slot)
+        guard let data = files.read(name) else {
+            dropSlot(slot)
+            return nil
+        }
+        if let save = SaveCodec.decode(data), SaveSlot.key(for: save.request) == slot {
+            slotCache[slot] = save
+            if !slotKeys.contains(slot) {
+                slotKeys.insert(slot)
+            }
+            if slot == SaveSlot.main && mainRequest != save.request {
+                mainRequest = save.request
+            }
+            return save
+        }
+        files.quarantine(name)
+        dropSlot(slot)
+        return nil
+    }
+
+    private func dropSlot(_ slot: String) {
+        slotCache[slot] = nil
+        if slotKeys.contains(slot) {
+            slotKeys.remove(slot)
+        }
+        if slot == SaveSlot.main && mainRequest != nil {
+            mainRequest = nil
+        }
+    }
+
+    /// Newest slot file (modification date, ties by key) whose save is valid; invalid ones are dropped on the way.
+    private func newestValidSummary() -> SaveSummary? {
+        var dated: [(key: String, date: Date)] = []
+        for key in slotKeys {
+            let date: Date = files.modificationDate(SaveSlot.fileName(key)) ?? Date.distantPast
+            dated.append((key: key, date: date))
+        }
+        dated.sort { (a: (key: String, date: Date), b: (key: String, date: Date)) -> Bool in
+            if a.date != b.date {
+                return a.date > b.date
+            }
+            return a.key < b.key
+        }
+        for entry in dated {
+            if let save = readSlot(entry.key) {
+                return SaveSummary(slot: entry.key, save: save)
+            }
+        }
+        return nil
+    }
+
+    private func setRecent(_ summary: SaveSummary?) {
+        if recent != summary {
+            recent = summary
+        }
     }
 
     // MARK: - Progress
@@ -170,10 +381,80 @@ final class AppModel {
         }
     }
 
-    func recordCompleted(_ request: GenerationRequest, seconds: Int, hints: Int) {
-        guard let preset = request.difficulty.preset else { return }
-        if case .level(let n) = request.source {
-            progress.markCompleted(mode: request.mode, preset: preset, level: n, seconds: seconds, hints: hints)
+    /// Records a finished game and returns what the completion sheet shows. Level: progress (best time);
+    /// infinite: stats, streak (`assisted` breaks it) and cursor; legacy random: nothing is recorded.
+    func recordCompleted(_ request: GenerationRequest, seconds: Int, hints: Int, mistakes: Int,
+                         assisted: Bool) -> CompletionSummary {
+        switch request.source {
+        case .level(let n):
+            var newBest = false
+            if let preset = request.difficulty.preset {
+                newBest = progress.markCompleted(mode: request.mode, preset: preset, level: n,
+                                                 seconds: seconds, hints: hints)
+            }
+            return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: newBest,
+                                     streak: nil, isNewBestStreak: false)
+        case .random:
+            return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: false,
+                                     streak: nil, isNewBestStreak: false)
+        case .infinite(let n):
+            let result: (streak: Int, newBestStreak: Bool, newBestTime: Bool) =
+                infinite.recordCompleted(mode: request.mode, difficulty: request.difficulty, index: n,
+                                         seconds: seconds, assisted: assisted)
+            return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes,
+                                     isNewBestTime: result.newBestTime, streak: result.streak,
+                                     isNewBestStreak: result.newBestStreak)
+        }
+    }
+
+    /// The summary `recordCompleted` would return, computed on copies of the stores; nothing is written
+    /// (fixtures).
+    func previewSummary(_ request: GenerationRequest, seconds: Int, hints: Int, mistakes: Int,
+                        assisted: Bool) -> CompletionSummary {
+        switch request.source {
+        case .level(let n):
+            var newBest = false
+            if let preset = request.difficulty.preset {
+                var copy: LevelProgress = progress.progress
+                newBest = copy.markCompleted(mode: request.mode, preset: preset, level: n,
+                                             seconds: seconds, hints: hints)
+            }
+            return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: newBest,
+                                     streak: nil, isNewBestStreak: false)
+        case .random:
+            return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: false,
+                                     streak: nil, isNewBestStreak: false)
+        case .infinite(let n):
+            var copy: InfiniteProgress = infinite.progress
+            let result: (streak: Int, newBestStreak: Bool, newBestTime: Bool) =
+                copy.recordCompleted(mode: request.mode, difficulty: request.difficulty, index: n,
+                                     seconds: seconds, assisted: assisted)
+            return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes,
+                                     isNewBestTime: result.newBestTime, streak: result.streak,
+                                     isNewBestStreak: result.newBestStreak)
+        }
+    }
+
+    // MARK: - UI-test seeding (PLAN-v2 §9.2)
+
+    /// `-uitest-infinite 1` seeds the infinite stats/cursors and writes an in-progress classic 中等 puzzle (index 4);
+    /// `-uitest-save 1` writes a main-slot level game. The infinite slot is written first and the main slot last,
+    /// and `recent` is then set to the main slot explicitly (no reliance on modification-date ties).
+    private func seedSavesForUITests() {
+        if config.seedInfinite {
+            infinite.seedForUITests()
+            let request = GenerationRequest(mode: GameMode.classic, difficulty: Difficulty.preset(Preset.medium),
+                                            source: SeedSource.infinite(4))
+            let save = SaveGame(request: request, baseSeed: 0, state: UITestFixtures.classicNotesState(),
+                                elapsedSeconds: 128, noteMode: false, selectedCell: nil, assisted: false)
+            storeSave(save, refreshRecent: true)
+        }
+        if config.seedSave {
+            let request = AppModel.levelRequest(mode: GameMode.classic, preset: Preset.easy, level: 12)
+            let save = SaveGame(request: request, baseSeed: 0, state: UITestFixtures.classicProgressState(),
+                                elapsedSeconds: 312, noteMode: false, selectedCell: nil, assisted: false)
+            storeSave(save, refreshRecent: true)
+            setRecent(SaveSummary(slot: SaveSlot.main, save: save))
         }
     }
 }

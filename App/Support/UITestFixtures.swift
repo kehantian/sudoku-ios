@@ -2,10 +2,12 @@ import Foundation
 import SudokuCore
 
 /// Deterministic game states for UI tests (`-uitest-fixture <name>`, PLAN 4.2).
-/// Labelled as classic 简单 level 3 / killer 简单 level 2; frozen clock; never saved.
+/// Labelled as classic 简单 level 3 / killer 简单 level 2 (`infinite-almost`: classic 简单 infinite index 13);
+/// frozen clock; never saved.
 @MainActor
 enum UITestFixtures {
-    static let names: [String] = ["classic-progress", "classic-notes", "killer-progress", "classic-almost"]
+    static let names: [String] = ["classic-progress", "classic-notes", "killer-progress", "classic-almost",
+                                  "infinite-almost"]
 
     static func model(named name: String, app: AppModel) -> GameModel? {
         switch name {
@@ -17,6 +19,8 @@ enum UITestFixtures {
             return killerProgress(app: app)
         case "classic-almost":
             return classicAlmost(app: app)
+        case "infinite-almost":
+            return infiniteAlmost(app: app)
         default:
             return nil
         }
@@ -45,22 +49,22 @@ enum UITestFixtures {
                              noteMode: Bool, selected: Int?, app: AppModel) -> GameModel {
         let request = AppModel.levelRequest(mode: mode, preset: Preset.easy, level: level)
         return GameModel(state: state, request: request, baseSeed: 0, elapsedSeconds: elapsed,
-                         noteMode: noteMode, selected: selected, frozenClock: true, persists: false, app: app)
+                         noteMode: noteMode, selected: selected, frozenClock: true, persists: false,
+                         assisted: false, app: app)
     }
 
-    /// Rows 1-4 filled except r2c2; r5c2 holds a wrong 5 (mistakes 1); r5c4 (given 6) selected; 312 s.
-    static func classicProgress(app: AppModel) -> GameModel {
+    /// Rows 1-4 filled except r2c2; r5c2 holds a wrong 5 (mistakes 1). Also the state of the `-uitest-save` slot.
+    static func classicProgressState() -> GameState {
         let puzzle = SamplePuzzles.classicFixture
         var state = GameState(puzzle: puzzle)
         state.fillCorrect(emptyCells(puzzle, rows: 1...4, except: [cell(2, 2)]))
         state.setValue(5, at: cell(5, 2), countMistake: true)
-        return make(state, mode: GameMode.classic, level: 3, elapsed: 312, noteMode: false,
-                    selected: cell(5, 4), app: app)
+        return state
     }
 
-    /// Rows 1-2 filled; every empty cell of rows 4-6 carries its candidates as notes; note mode on;
-    /// r5c5 selected; 97 s.
-    static func classicNotes(app: AppModel) -> GameModel {
+    /// Rows 1-2 filled; every empty cell of rows 4-6 carries its candidates as notes. Also the state of the
+    /// `-uitest-infinite` classic 中等 slot.
+    static func classicNotesState() -> GameState {
         let puzzle = SamplePuzzles.classicFixture
         var state = GameState(puzzle: puzzle)
         state.fillCorrect(emptyCells(puzzle, rows: 1...2, except: []))
@@ -69,7 +73,27 @@ enum UITestFixtures {
             let mask: UInt16 = state.candidates(at: i)
             state.setNotes(mask, at: i)
         }
-        return make(state, mode: GameMode.classic, level: 3, elapsed: 97, noteMode: true,
+        return state
+    }
+
+    /// Everything correct except r9c1 (solution 9); one hint used (r9c3).
+    static func classicAlmostState() -> GameState {
+        let puzzle = SamplePuzzles.classicFixture
+        var state = GameState(puzzle: puzzle)
+        _ = state.hint(preferred: cell(9, 3))
+        state.fillCorrect(emptyCells(puzzle, rows: 1...9, except: [cell(9, 1), cell(9, 3)]))
+        return state
+    }
+
+    /// `classicProgressState`; r5c4 (given 6) selected; 312 s.
+    static func classicProgress(app: AppModel) -> GameModel {
+        return make(classicProgressState(), mode: GameMode.classic, level: 3, elapsed: 312, noteMode: false,
+                    selected: cell(5, 4), app: app)
+    }
+
+    /// `classicNotesState`; note mode on; r5c5 selected; 97 s.
+    static func classicNotes(app: AppModel) -> GameModel {
+        return make(classicNotesState(), mode: GameMode.classic, level: 3, elapsed: 97, noteMode: true,
                     selected: cell(5, 5), app: app)
     }
 
@@ -87,13 +111,19 @@ enum UITestFixtures {
                     selected: cell(4, 4), app: app)
     }
 
-    /// Everything correct except r9c1 (solution 9); one hint used (r9c3); 754 s.
+    /// `classicAlmostState`; 754 s.
     static func classicAlmost(app: AppModel) -> GameModel {
-        let puzzle = SamplePuzzles.classicFixture
-        var state = GameState(puzzle: puzzle)
-        _ = state.hint(preferred: cell(9, 3))
-        state.fillCorrect(emptyCells(puzzle, rows: 1...9, except: [cell(9, 1), cell(9, 3)]))
-        return make(state, mode: GameMode.classic, level: 3, elapsed: 754, noteMode: false,
+        return make(classicAlmostState(), mode: GameMode.classic, level: 3, elapsed: 754, noteMode: false,
                     selected: nil, app: app)
+    }
+
+    /// `classicAlmostState` as classic 简单 infinite index 13 (`assisted: false` like every fixture, so the
+    /// completion sheet shows the seeded streak + 1); 754 s. Not persisted: the summary is a preview.
+    static func infiniteAlmost(app: AppModel) -> GameModel {
+        let request = GenerationRequest(mode: GameMode.classic, difficulty: Difficulty.preset(Preset.easy),
+                                        source: SeedSource.infinite(13))
+        return GameModel(state: classicAlmostState(), request: request, baseSeed: 0, elapsedSeconds: 754,
+                         noteMode: false, selected: nil, frozenClock: true, persists: false,
+                         assisted: false, app: app)
     }
 }

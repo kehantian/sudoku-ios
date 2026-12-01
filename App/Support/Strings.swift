@@ -45,6 +45,18 @@ enum S {
     static let infiniteMode = "无限模式"
     static let nextPuzzle = "下一题"
     static let infinitySymbol = "∞"
+    static let skip = "跳过"
+    static let stillWrong = "还有错误"
+    static let cellError = "错误"
+    static let streak = "连胜"
+    static let bestStreak = "最佳连胜"
+    static let settings = "设置"
+    static let showTimer = "计时"
+    static let haptics = "触感反馈"
+    static let appearance = "外观"
+    static let appearanceAuto = "自动"
+    static let appearanceLight = "浅色"
+    static let appearanceDark = "深色"
 
     /// Technique names for levels 1...7.
     static let techniques: [String] = ["唯余", "排除", "区块", "数对", "数组", "X翼", "不限"]
@@ -80,11 +92,15 @@ enum S {
         }
     }
 
-    /// "第3行第5列，7" / "第3行第5列，空" (+ "，笔记 1 2 3"). Row and column are 1-based.
-    static func cellLabel(row: Int, col: Int, value: Int, notes: [Int]) -> String {
+    /// "第3行第5列，7" / "第3行第5列，空" (+ "，笔记 1 2 3"); "第3行第5列，7，错误" when the digit is shown red.
+    /// Row and column are 1-based.
+    static func cellLabel(row: Int, col: Int, value: Int, notes: [Int], isError: Bool = false) -> String {
         var text = "第\(row)行第\(col)列，"
         if value > 0 {
             text += String(value)
+            if isError {
+                text += "，" + cellError
+            }
         } else {
             text += cellEmpty
         }

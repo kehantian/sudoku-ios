@@ -8,6 +8,13 @@ enum UITestSupport {
     /// Pre-seeded progress (classic/easy 1-7 completed, killer/easy 1-2).
     static let progressArguments: [String] = ["-uitest-progress", "1"]
 
+    /// Seeded infinite stats/cursors plus an in-progress classic 中等 slot (PLAN-v2 §9.2).
+    static let infiniteArguments: [String] = ["-uitest-infinite", "1"]
+    /// A main-slot level save (classic 简单 12).
+    static let saveArguments: [String] = ["-uitest-save", "1"]
+    /// 错误提示 off.
+    static let errorsOffArguments: [String] = ["-uitest-errors", "off"]
+
     static func fixtureArguments(_ name: String) -> [String] {
         return ["-uitest-fixture", name]
     }
@@ -79,6 +86,18 @@ extension XCTestCase {
         let found = el.waitForExistence(timeout: timeout)
         XCTAssertTrue(found, "Element '\(identifier)' did not appear within \(timeout) s")
         return el
+    }
+
+    /// Waits until no element with the identifier exists any more; fails the test otherwise.
+    @MainActor
+    func waitForDisappearance(_ app: XCUIApplication, _ identifier: String,
+                              timeout: TimeInterval = UITestSupport.defaultTimeout) {
+        let el = element(app, identifier)
+        let predicate = NSPredicate(format: "exists == false")
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        let result = XCTWaiter().wait(for: [expectation], timeout: timeout)
+        XCTAssertEqual(result, XCTWaiter.Result.completed,
+                       "Element '\(identifier)' still exists after \(timeout) s")
     }
 
     /// Waits for an element, then taps it.

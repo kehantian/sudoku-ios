@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Launch arguments understood by the app (PLAN 4.2):
-/// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1`, `-uitest-fixture <name>`.
+/// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1`, `-uitest-fixture <name>`,
+/// and since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`.
 struct UITestConfig {
     /// Any `-uitest*` argument present: hermetic storage, animations off.
     var isUITest: Bool = false
@@ -9,6 +10,12 @@ struct UITestConfig {
     var seed: UInt64? = nil
     var seedProgress: Bool = false
     var fixture: String? = nil
+    /// `-uitest-save 1`: a main-slot save (classic 简单 level 12, `classic-progress` state, 312 s).
+    var seedSave: Bool = false
+    /// `-uitest-infinite 1`: seeded infinite stats/cursors plus an in-progress classic 中等 slot (index 4).
+    var seedInfinite: Bool = false
+    /// `-uitest-errors off`: settings `highlightErrors = false`.
+    var errorsOff: Bool = false
 
     init() {}
 
@@ -30,6 +37,19 @@ struct UITestConfig {
         if let value = UITestConfig.value(after: "-uitest-fixture", in: args), !value.isEmpty {
             fixture = value
         }
+        if let value = UITestConfig.value(after: "-uitest-save", in: args) {
+            seedSave = UITestConfig.isOn(value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-infinite", in: args) {
+            seedInfinite = UITestConfig.isOn(value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-errors", in: args) {
+            errorsOff = value == "off" || value == "0" || value == "NO" || value == "false"
+        }
+    }
+
+    private static func isOn(_ value: String) -> Bool {
+        return value == "1" || value == "YES" || value == "true"
     }
 
     static func fromProcess() -> UITestConfig {

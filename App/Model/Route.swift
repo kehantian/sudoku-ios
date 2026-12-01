@@ -9,10 +9,10 @@ enum Route: Hashable {
 
 /// How a game screen obtains its game.
 enum GameLaunch: Hashable {
-    /// Level, random or custom game generated off the main thread.
+    /// Level game or infinite puzzle generated off the main thread.
     case generate(GenerationRequest)
-    /// The saved game (`AppModel.savedGame`).
-    case resume
+    /// The in-progress game of a save slot (`SaveSlot` key: "main" or "inf-<mode>-<difficulty>").
+    case resume(String)
     /// Deterministic UI-test fixture (frozen clock).
     case fixture(String)
 }

@@ -1,7 +1,8 @@
 import SwiftUI
 import SudokuCore
 
-/// "恭喜完成": time, difficulty·level / hints / mistakes, next level (or play again) and back.
+/// "恭喜完成": time, difficulty·level (infinite: streak) / hints / mistakes, next level (next puzzle, play again)
+/// and back. Values come from `model.summary`, computed once at completion.
 struct CompletionSheet: View {
     let model: GameModel
 
@@ -13,12 +14,12 @@ struct CompletionSheet: View {
                 Text(S.completedTitle)
                     .font(.title.weight(.bold))
                     .accessibilityIdentifier("completion_title")
-                Text(verbatim: TimeFormat.clock(model.finalSeconds))
+                Text(verbatim: TimeFormat.clock(seconds))
                     .font(.system(size: 52, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .accessibilityLabel(S.time + " " + TimeFormat.clock(model.finalSeconds))
+                    .accessibilityLabel(S.time + " " + TimeFormat.clock(seconds))
                 stats
                 buttons
             }
@@ -31,14 +32,45 @@ struct CompletionSheet: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
+    private var seconds: Int {
+        return model.summary?.seconds ?? model.finalSeconds
+    }
+
+    private var hints: Int {
+        return model.summary?.hints ?? model.state.hintsUsed
+    }
+
+    private var mistakes: Int {
+        return model.summary?.mistakes ?? model.state.mistakes
+    }
+
+    /// Mistakes are shown in both 错误提示 modes (post-game, PLAN-v2 §6).
     private var stats: some View {
         HStack(spacing: 28) {
+            firstStat
+            stat(icon: "lightbulb", text: String(hints),
+                 accessibility: S.hintsUsed + " " + String(hints))
+            stat(icon: "xmark", text: String(mistakes),
+                 accessibility: S.mistakes + " " + String(mistakes))
+        }
+    }
+
+    /// Filled flame for a new best streak (restyled in B7).
+    private var streakIcon: String {
+        let isBest: Bool = model.summary?.isNewBestStreak ?? false
+        return isBest ? "flame.fill" : "flame"
+    }
+
+    /// Infinite games: the streak after this puzzle (`completion_streak`); otherwise difficulty · level.
+    @ViewBuilder
+    private var firstStat: some View {
+        if let streak = model.summary?.streak {
+            stat(icon: streakIcon, text: String(streak),
+                 accessibility: S.streak + " " + String(streak))
+                .accessibilityIdentifier("completion_streak")
+        } else {
             stat(icon: "square.grid.3x3", text: S.gameTitle(model.request),
                  accessibility: S.gameTitle(model.request))
-            stat(icon: "lightbulb", text: String(model.state.hintsUsed),
-                 accessibility: S.hintsUsed + " " + String(model.state.hintsUsed))
-            stat(icon: "xmark", text: String(model.state.mistakes),
-                 accessibility: S.mistakes + " " + String(model.state.mistakes))
         }
     }
 

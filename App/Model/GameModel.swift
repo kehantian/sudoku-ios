@@ -52,6 +52,18 @@ final class GameModel {
     private(set) var elapsedBase: TimeInterval
     private(set) var runningSince: Date? = nil
     private(set) var finalSeconds: Int = 0
+    /// Sticky per-puzzle "a hint was used" flag: set by `hint()`, kept by `restart()`, persisted (streak rule D4).
+    private(set) var assisted: Bool
+    /// Computed once in `complete()`; the completion sheet reads only this.
+    private(set) var summary: CompletionSummary? = nil
+    /// +1 whenever a placed digit fills the board while it is still wrong and 错误提示 is off (toast "还有错误").
+    private(set) var noticeToken: Int = 0
+    /// +1 per successful number-pad entry or erase (selection haptic).
+    private(set) var inputTick: Int = 0
+    /// +1 when the game is completed (success haptic).
+    private(set) var completionTick: Int = 0
+    /// A closed game (skipped or finished) never saves and never restarts its clock (PLAN-v2 §7.5).
+    private(set) var isClosed: Bool = false
 
     let request: GenerationRequest
     let baseSeed: UInt64
@@ -66,8 +78,9 @@ final class GameModel {
     @ObservationIgnored private weak var app: AppModel?
 
     init(state: GameState, request: GenerationRequest, baseSeed: UInt64, elapsedSeconds: Int,
-         noteMode: Bool, selected: Int?, frozenClock: Bool, persists: Bool, app: AppModel?) {
+         noteMode: Bool, selected: Int?, frozenClock: Bool, persists: Bool, assisted: Bool, app: AppModel?) {
         self.state = state
+        self.assisted = assisted
         self.request = request
         self.baseSeed = baseSeed
         self.elapsedBase = TimeInterval(max(0, elapsedSeconds))
@@ -87,13 +100,13 @@ final class GameModel {
     static func fromGenerated(_ generated: GeneratedPuzzle, app: AppModel) -> GameModel {
         return GameModel(state: GameState(puzzle: generated.puzzle), request: generated.request,
                          baseSeed: generated.baseSeed, elapsedSeconds: 0, noteMode: false, selected: nil,
-                         frozenClock: false, persists: true, app: app)
+                         frozenClock: false, persists: true, assisted: false, app: app)
     }
 
     static func fromSave(_ save: SaveGame, app: AppModel) -> GameModel {
         return GameModel(state: save.state, request: save.request, baseSeed: save.baseSeed ?? 0,
                          elapsedSeconds: save.elapsedSeconds, noteMode: save.noteMode, selected: save.selectedCell,
-                         frozenClock: false, persists: true, app: app)
+                         frozenClock: false, persists: true, assisted: save.isAssisted, app: app)
     }
 
     var isKiller: Bool {
@@ -102,6 +115,14 @@ final class GameModel {
 
     private var highlightErrors: Bool {
         return app?.settings.highlightErrors ?? true
+    }
+
+    /// Infinite puzzles can be skipped (⋯ menu).
+    var isInfinite: Bool {
+        if case .infinite = request.source {
+            return true
+        }
+        return false
     }
 
     // MARK: - Input
@@ -114,23 +135,29 @@ final class GameModel {
     }
 
     /// Number-pad tap: note toggle in note mode, otherwise set (or clear) the digit.
+    /// Mistakes are always counted (silently when 错误提示 is off, PLAN-v2 §6).
     func input(digit: Int) {
         guard !isCompleted, let i = selected, digit >= 1, digit <= 9 else { return }
         let d = UInt8(digit)
+        let notes: Bool = noteMode
         let changed: Bool
-        if noteMode {
+        if notes {
             changed = state.toggleNote(d, at: i)
         } else {
-            changed = state.setValue(d, at: i, countMistake: highlightErrors)
+            changed = state.setValue(d, at: i, countMistake: true)
         }
         if changed {
-            afterMutation()
+            inputTick &+= 1
+            // A real digit entry: not a note, and not the same digit toggled off.
+            let placed: Bool = !notes && i < state.cells.count && state.cells[i].value != 0
+            afterMutation(placedDigit: placed)
         }
     }
 
     func erase() {
         guard !isCompleted, let i = selected else { return }
         if state.erase(at: i) {
+            inputTick &+= 1
             afterMutation()
         }
     }
@@ -147,6 +174,7 @@ final class GameModel {
         guard !isCompleted else { return }
         if let i = state.hint(preferred: selected) {
             selected = i
+            assisted = true
             afterMutation()
         }
     }
@@ -186,13 +214,20 @@ final class GameModel {
     }
 
     func resume() {
-        guard !frozenClock, !isCompleted, runningSince == nil else { return }
+        guard !frozenClock, !isCompleted, !isClosed, runningSince == nil else { return }
         runningSince = Date()
     }
 
+    /// Disappear / backgrounding: stops the clock and saves, refreshing home's `recent` board.
     func pause() {
         foldClock()
-        save()
+        persist(refreshRecent: true)
+    }
+
+    /// Stops the clock; from now on the game never saves (skip). Call before its slot is cleared.
+    func close() {
+        foldClock()
+        isClosed = true
     }
 
     private func foldClock() {
@@ -212,31 +247,56 @@ final class GameModel {
         save()
     }
 
-    private func afterMutation() {
+    /// `placedDigit` is true only for a real digit entry (number pad, not note mode, digit left in the cell):
+    /// then a full but wrong board raises the "还有错误" notice when 错误提示 is off (F3). Erase, undo and hint
+    /// never raise it.
+    private func afterMutation(placedDigit: Bool = false) {
         if state.isComplete {
             complete()
-        } else {
-            save()
+            return
         }
+        if placedDigit && state.isFull && !highlightErrors {
+            noticeToken &+= 1
+        }
+        save()
     }
 
     private func complete() {
         foldClock()
         isCompleted = true
         finalSeconds = Int(elapsedBase)
-        if persists, let app = app {
-            app.recordCompleted(request, seconds: finalSeconds, hints: state.hintsUsed)
-            app.clearSave()
+        let hints: Int = state.hintsUsed
+        let mistakes: Int = state.mistakes
+        if let app = app {
+            if persists {
+                summary = app.recordCompleted(request, seconds: finalSeconds, hints: hints, mistakes: mistakes,
+                                              assisted: assisted)
+                app.clearSave(for: request)
+            } else {
+                summary = app.previewSummary(request, seconds: finalSeconds, hints: hints, mistakes: mistakes,
+                                             assisted: assisted)
+            }
+        } else {
+            summary = CompletionSummary(seconds: finalSeconds, hints: hints, mistakes: mistakes, isNewBestTime: false,
+                                        streak: nil, isNewBestStreak: false)
         }
+        isClosed = true
+        completionTick &+= 1
         showsCompletion = true
     }
 
-    /// Writes the single save slot (not for fixtures or finished games).
+    /// Writes this game's save slot (not for fixtures, finished or closed games). `recent` is not refreshed
+    /// unless the slot changed (see `AppModel.storeSave`).
     func save() {
-        guard persists, !isCompleted, let app = app else { return }
+        persist(refreshRecent: false)
+    }
+
+    private func persist(refreshRecent: Bool) {
+        guard persists, !isCompleted, !isClosed, let app = app else { return }
         let snapshot = SaveGame(request: request, baseSeed: baseSeed, state: state,
-                                elapsedSeconds: elapsed(at: Date()), noteMode: noteMode, selectedCell: selected)
-        app.storeSave(snapshot)
+                                elapsedSeconds: elapsed(at: Date()), noteMode: noteMode, selectedCell: selected,
+                                assisted: assisted)
+        app.storeSave(snapshot, refreshRecent: refreshRecent)
     }
 
     // MARK: - Presentation
@@ -248,7 +308,6 @@ final class GameModel {
         if let s = sel, s < cells.count {
             selectedValue = cells[s].value
         }
-        let conflicts: [Bool] = showWrong ? [] : state.conflictMask()
         var result: [CellDisplay] = []
         result.reserveCapacity(81)
         for i in 0..<min(81, cells.count) {
@@ -261,13 +320,10 @@ final class GameModel {
             } else {
                 style = DigitStyle.user
             }
+            // 错误提示 off = paper mode: nothing is red, not even rule conflicts (PLAN-v2 §6).
             var isError = false
-            if cell.value != 0 && !cell.isGiven && !cell.isHinted {
-                if showWrong {
-                    isError = state.isWrong(i)
-                } else if i < conflicts.count {
-                    isError = conflicts[i]
-                }
+            if showWrong && cell.value != 0 && !cell.isGiven && !cell.isHinted {
+                isError = state.isWrong(i)
             }
             let fill = fillFor(i, selected: sel, selectedValue: selectedValue, value: cell.value)
             result.append(CellDisplay(index: i, value: cell.value, notes: cell.notes, style: style,

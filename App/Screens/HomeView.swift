@@ -151,9 +151,9 @@ struct HomeView: View {
 
     @ViewBuilder
     private var resumeButton: some View {
-        if let request = app.savedRequest {
+        if let request = app.recent?.request {
             Button {
-                app.resumeSaved()
+                app.resumeRecent()
             } label: {
                 VStack(spacing: 2) {
                     Text(S.resume)

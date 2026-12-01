@@ -140,7 +140,7 @@ struct CustomDifficultySheet: View {
         Button {
             start()
         } label: {
-            Text(S.start)
+            Text(startTitle)
                 .font(.headline)
                 .frame(maxWidth: .infinity)
         }
@@ -148,10 +148,25 @@ struct CustomDifficultySheet: View {
         .accessibilityIdentifier("custom_start")
     }
 
+    /// 继续 when the infinite stream of the selected values has an in-progress puzzle, else 开始.
+    private var startTitle: String {
+        let difficulty: Difficulty = AppModel.customDifficulty(mode: mode, classic: currentClassic,
+                                                               killer: currentKiller)
+        return app.hasSave(mode: mode, difficulty: difficulty) ? S.resume : S.start
+    }
+
+    private var currentClassic: ClassicCustom {
+        return ClassicCustom(clues: clues, maxTechnique: technique)
+    }
+
+    private var currentKiller: KillerCustom {
+        return KillerCustom(maxCageSize: maxCage, givens: givens)
+    }
+
     private func start() {
-        let classic = ClassicCustom(clues: clues, maxTechnique: technique)
-        let killer = KillerCustom(maxCageSize: maxCage, givens: givens)
+        let classic: ClassicCustom = currentClassic
+        let killer: KillerCustom = currentKiller
         dismiss()
-        app.startCustom(mode: mode, classic: classic, killer: killer)
+        app.startCustomInfinite(mode: mode, classic: classic, killer: killer)
     }
 }

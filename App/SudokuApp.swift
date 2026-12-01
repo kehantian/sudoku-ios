@@ -19,7 +19,7 @@ struct SudokuApp: App {
         WindowGroup {
             RootView(app: app)
                 .environment(app)
-                .preferredColorScheme(app.config.colorScheme)
+                .preferredColorScheme(app.config.colorScheme ?? app.settings.colorScheme)
         }
     }
 }
@@ -47,7 +47,9 @@ struct RouteView: View {
         case .levels(let mode, let preset):
             LevelGridView(mode: mode, preset: preset)
         case .game(let launch):
+            // A replaced game route always gets a fresh GameView (and model), never the finished one's state.
             GameView(launch: launch)
+                .id(launch)
         }
     }
 }

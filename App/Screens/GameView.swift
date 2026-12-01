@@ -44,8 +44,8 @@ struct GameView: View {
         switch launch {
         case .generate(let request):
             return request.mode
-        case .resume:
-            return app.savedRequest?.mode ?? app.selectedMode
+        case .resume(let slot):
+            return app.knownRequest(slot: slot)?.mode ?? app.selectedMode
         case .fixture:
             return app.selectedMode
         }
@@ -58,8 +58,8 @@ struct GameView: View {
         switch launch {
         case .generate(let request):
             return S.gameTitle(request)
-        case .resume:
-            if let request = app.savedRequest {
+        case .resume(let slot):
+            if let request = app.knownRequest(slot: slot) {
                 return S.gameTitle(request)
             }
             return ""
@@ -93,8 +93,8 @@ struct GameView: View {
             model = game
             game.didStart()
             startClockIfActive(game)
-        case .resume:
-            guard let save = app.savedGame else {
+        case .resume(let slot):
+            guard let save = app.loadSave(slot) else {
                 app.leaveGame()
                 return
             }
@@ -113,12 +113,17 @@ struct GameContent: View {
     @Bindable var model: GameModel
 
     @Environment(AppModel.self) private var app
+    /// The "还有错误" notice is visible (driven by `model.noticeToken`).
+    @State private var showsNotice: Bool = false
 
     var body: some View {
         GeometryReader { geo in
             let metrics = GameMetrics(size: geo.size)
             layout(metrics)
                 .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .background {
+            hapticsProbe
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -128,6 +133,55 @@ struct GameContent: View {
         .sheet(isPresented: $model.showsCompletion) {
             completionSheet
         }
+        .task(id: model.noticeToken) {
+            await showNotice(token: model.noticeToken)
+        }
+    }
+
+    /// Shows the notice for 2.5 s per new token (token 0 = never). A newer token cancels this task; a cancelled
+    /// task leaves the flag to its successor.
+    private func showNotice(token: Int) async {
+        guard token > 0 else { return }
+        showsNotice = true
+        try? await Task.sleep(for: .seconds(2.5))
+        if Task.isCancelled { return }
+        showsNotice = false
+    }
+
+    /// Haptics live on an invisible background view that exists only while the setting is on, so turning the
+    /// setting off removes them without changing the identity of the game content.
+    @ViewBuilder
+    private var hapticsProbe: some View {
+        if app.settings.haptics {
+            GameHaptics(inputTick: model.inputTick, noticeToken: model.noticeToken,
+                        completionTick: model.completionTick)
+        }
+    }
+
+    /// Board with the transient notice (drawn above the controls; never intercepts taps). iPhone (top-aligned):
+    /// in the gap just below the board. iPad layouts, whose controls sit close under (or beside) the board:
+    /// inset inside the board's bottom edge.
+    private func board(_ metrics: GameMetrics, highlight: Bool) -> some View {
+        let inside: Bool = !metrics.topAligned || metrics.isWide
+        return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
+            .overlay(alignment: .bottom) {
+                noticeOverlay(inside: inside)
+            }
+            .zIndex(1)
+    }
+
+    @ViewBuilder
+    private func noticeOverlay(inside: Bool) -> some View {
+        if showsNotice {
+            NoticeToast(text: S.stillWrong)
+                .alignmentGuide(VerticalAlignment.bottom) { (d: ViewDimensions) -> CGFloat in
+                    // Below: the toast's top sits 10 pt under the board. Inside: its bottom sits 16 pt above
+                    // the board's bottom edge.
+                    return inside ? d[VerticalAlignment.bottom] + 16 : d[VerticalAlignment.top] - 10
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
+        }
     }
 
     @ViewBuilder
@@ -135,7 +189,7 @@ struct GameContent: View {
         let highlight: Bool = app.settings.highlightErrors
         if metrics.isWide {
             HStack(spacing: metrics.columnGap) {
-                BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
+                board(metrics, highlight: highlight)
                 VStack(spacing: metrics.stackSpacing) {
                     ActionBar(model: model, columns: 2, height: metrics.actionHeight, spacing: metrics.actionSpacing)
                     NumberPad(model: model, columns: 3, buttonWidth: metrics.padButtonWidth,
@@ -147,7 +201,7 @@ struct GameContent: View {
             // iPhone: board just below the navigation bar; the spare height goes between board and
             // controls and below the controls.
             VStack(spacing: 0) {
-                BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
+                board(metrics, highlight: highlight)
                 ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing)
                     .frame(width: metrics.controlsWidth)
                     .padding(.top, metrics.stackSpacing + metrics.controlsGap)
@@ -159,7 +213,7 @@ struct GameContent: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             VStack(spacing: metrics.stackSpacing) {
-                BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
+                board(metrics, highlight: highlight)
                 ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing)
                     .frame(width: metrics.controlsWidth)
                 NumberPad(model: model, columns: 9, buttonWidth: metrics.padButtonWidth,
@@ -178,11 +232,14 @@ struct GameContent: View {
     /// Timer and ⋯ menu share one toolbar item, so one system glass capsule holds both and the spacing is ours:
     /// the same padding before the timer and after the dots (equal by construction), and a gap between them that
     /// adds the platter's own inset so it reads the same. Height stays the system's (matches the back button).
+    /// With 计时 off only the clock text goes; the capsule keeps the menu (time is still measured).
     private var timerAndMenu: some View {
         HStack(alignment: .center, spacing: 0) {
-            TimerLabel(model: model)
-                .padding(.leading, TimerPillMetrics.side)
-                .padding(.trailing, TimerPillMetrics.gap - TimerPillMetrics.menuLead)
+            if app.settings.showTimer {
+                TimerLabel(model: model)
+                    .padding(.leading, TimerPillMetrics.side)
+                    .padding(.trailing, TimerPillMetrics.gap - TimerPillMetrics.menuLead)
+            }
             menu
         }
         .fixedSize()
@@ -199,6 +256,14 @@ struct GameContent: View {
             } label: {
                 Label(S.restart, systemImage: "arrow.counterclockwise")
             }
+            if model.isInfinite && !model.isCompleted {
+                Button(role: .destructive) {
+                    skip()
+                } label: {
+                    Label(S.skip, systemImage: "forward.end")
+                }
+                .accessibilityIdentifier("game_skip")
+            }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.medium))
@@ -213,11 +278,50 @@ struct GameContent: View {
         .accessibilityIdentifier("game_menu")
     }
 
+    /// 跳过: close first (a closed game never writes itself back into the slot), then record + replace.
+    private func skip() {
+        let request: GenerationRequest = model.request
+        let record: Bool = model.persists
+        model.close()
+        app.skipInfinite(request, record: record)
+    }
+
     private var completionSheet: some View {
         CompletionSheet(model: model)
             .environment(app)
             .presentationDetents([.medium, .large])
             .interactiveDismissDisabled()
+    }
+}
+
+/// Transient glass capsule below the board ("还有错误"); names no cell.
+struct NoticeToast: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .glassSurface()
+            .accessibilityIdentifier("game_notice")
+    }
+}
+
+/// Invisible carrier of the game's haptics (present only while the 触感反馈 setting is on):
+/// selection per entry, warning with the "还有错误" notice, success on completion.
+struct GameHaptics: View {
+    let inputTick: Int
+    let noticeToken: Int
+    let completionTick: Int
+
+    var body: some View {
+        Color.clear
+            .sensoryFeedback(SensoryFeedback.selection, trigger: inputTick)
+            .sensoryFeedback(SensoryFeedback.warning, trigger: noticeToken)
+            .sensoryFeedback(SensoryFeedback.success, trigger: completionTick)
+            .accessibilityHidden(true)
     }
 }
 

@@ -28,11 +28,11 @@ struct LevelGridView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    app.startRandom(mode: mode, difficulty: Difficulty.preset(preset))
+                    app.startInfinite(mode: mode, difficulty: Difficulty.preset(preset))
                 } label: {
-                    Image(systemName: "dice")
+                    Image(systemName: "infinity")
                 }
-                .accessibilityLabel(S.randomGame)
+                .accessibilityLabel(S.infiniteMode)
                 .accessibilityIdentifier("levels_random")
             }
         }

@@ -80,7 +80,8 @@ struct CellView: View {
     }
 
     private var accessibilityText: String {
-        return S.cellLabel(row: display.row, col: display.col, value: Int(display.value), notes: display.noteDigits)
+        return S.cellLabel(row: display.row, col: display.col, value: Int(display.value), notes: display.noteDigits,
+                           isError: display.isError)
     }
 }
 
