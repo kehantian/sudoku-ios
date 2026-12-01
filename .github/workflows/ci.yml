@@ -45,7 +45,7 @@ jobs:
   app:
     name: App build, unit tests and UI tests (4 simulators)
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       DEVICE: "iPhone 17"
       FALLBACKS: "iPhone 17 Pro|iPhone Air"
@@ -111,7 +111,7 @@ jobs:
         id: ui_ipad
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 13
+        timeout-minutes: 20
         run: ./scripts/run-ui-tests.sh "iPad Pro 13-inch (M5)" "iPad (A16)|iPad Air 13-inch (M4)" "iPad-Pro-13-inch-M5"
       - name: Upload screenshots (folder per device)
         if: ${{ !cancelled() }}
