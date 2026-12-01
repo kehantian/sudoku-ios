@@ -26,7 +26,7 @@ enum Theme {
 
     /// Pencil marks: visibly lighter than placed digits, readable in dark mode.
     static func noteText(dark: Bool) -> Color {
-        return dark ? Color.white.opacity(0.85) : Color.black.opacity(0.72)
+        return dark ? Color.white.opacity(0.80) : Color.black.opacity(0.65)
     }
 
     /// Opaque board background for the given appearance (for patches drawn inside the Canvas overlay).

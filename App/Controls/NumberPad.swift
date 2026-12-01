@@ -77,11 +77,11 @@ struct PadButton: View {
     }
 
     /// Digit and remaining-count font sizes. The count is secondary but readable: about two thirds of
-    /// the digit, at least the caption floor, at most 22 pt. Both lines (about 1.19 x font size each)
+    /// the digit, at least the caption floor, at most 0.8 x digit and 22 pt. Both lines (about 1.19 x font size each)
     /// must fit in 94% of the button height; the digit gives way first, then the count.
     static func fontSizes(width: CGFloat, height: CGFloat, countFloor: CGFloat) -> (digit: CGFloat, count: CGFloat) {
         var digit: CGFloat = min(min(width, height) * 0.55, 48)
-        var count: CGFloat = min(max(countFloor, digit * 0.68), 22)
+        var count: CGFloat = min(max(countFloor, digit * 0.68), digit * 0.8, 22)
         let available: CGFloat = max(1, height * 0.94 / 1.19)
         if digit + count > available {
             digit = max(count * 1.4, available - count)
