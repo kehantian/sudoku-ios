@@ -107,10 +107,7 @@ struct GameContent: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                TimerLabel(model: model)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                menu
+                timerAndMenu
             }
         }
         .sheet(isPresented: $model.showsCompletion) {
@@ -163,6 +160,20 @@ struct GameContent: View {
         )
     }
 
+    /// Timer and ⋯ menu share one toolbar item, so one system glass capsule holds both and the spacing is ours:
+    /// the same padding before the timer and after the dots (equal by construction), and a gap between them that
+    /// adds the platter's own inset so it reads the same. Height stays the system's (matches the back button).
+    private var timerAndMenu: some View {
+        HStack(alignment: .center, spacing: 0) {
+            TimerLabel(model: model)
+                .padding(.leading, TimerPillMetrics.side)
+                .padding(.trailing, TimerPillMetrics.gap - TimerPillMetrics.menuLead)
+            menu
+        }
+        .fixedSize()
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
     private var menu: some View {
         Menu {
             Toggle(isOn: errorBinding) {
@@ -175,7 +186,14 @@ struct GameContent: View {
             }
         } label: {
             Image(systemName: "ellipsis")
+                .font(.body.weight(.medium))
+                .foregroundStyle(.primary)
+                .padding(.leading, TimerPillMetrics.menuLead)
+                .padding(.trailing, TimerPillMetrics.side)
+                .frame(minHeight: TimerPillMetrics.menuMinHeight)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(S.more)
         .accessibilityIdentifier("game_menu")
     }
@@ -188,6 +206,19 @@ struct GameContent: View {
     }
 }
 
+/// Horizontal spacing inside the toolbar's timer + menu capsule (points).
+enum TimerPillMetrics {
+    /// Padding before the timer text and after the ⋯ icon (the system platter adds its own inset on both sides).
+    static let side: CGFloat = 10
+    /// Space between timer text and ⋯ icon: `side` plus the platter's measured inset (about 5 pt), so the gap
+    /// looks like the two outer margins. Tune this one value if the CI screenshots show otherwise.
+    static let gap: CGFloat = 15
+    /// Part of `gap` that belongs to the menu's tappable area.
+    static let menuLead: CGFloat = 7
+    /// Minimum tappable height of the ⋯ label; stays below the 44-pt capsule so the platter keeps its height.
+    static let menuMinHeight: CGFloat = 30
+}
+
 /// mm:ss clock in the toolbar, refreshed once per second.
 struct TimerLabel: View {
     let model: GameModel
@@ -198,6 +229,7 @@ struct TimerLabel: View {
         TimelineView(.periodic(from: anchor, by: 1.0)) { context in
             Text(verbatim: TimeFormat.clock(model.elapsed(at: context.date)))
                 .font(.body.monospacedDigit())
+                .lineLimit(1)
         }
         .accessibilityIdentifier("game_timer")
     }
