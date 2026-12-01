@@ -8,8 +8,8 @@
 # - the simulator is booted and waited for (`simctl bootstatus -b`) before testing;
 # - a failed test is retried once inside the same run (-retry-tests-on-failure -test-iterations 2), and a hung
 #   test is stopped by XCTest after its execution time allowance (the rest of the run continues);
-# - if xcodebuild fails before any test case ran, the simulator is rebooted and the run is attempted once more
-#   (without the retry/timeout options if xcodebuild rejected them);
+# - if xcodebuild fails before any test case ran (a launch flake, or an xcodebuild that rejects the options
+#   above), the simulator is rebooted and the run is attempted once more without those options;
 # - with a deadline (4th argument, minutes; 0 or empty = none), a one-shot watchdog stops xcodebuild when the
 #   deadline is reached, so the export and the shutdown below still run inside the CI step's own timeout.
 set -uo pipefail
@@ -113,16 +113,11 @@ run_tests 1
 snapshot_attempt
 
 if [ "$XC_STATUS" -ne 0 ] && [ "$WATCHDOG_FIRED" -eq 0 ] && ! grep -q "Test Case '" "$ATTEMPT_FILE"; then
-  USE_EXTRA=1
-  if grep -qiE "invalid option|unknown option|unrecognized option" "$ATTEMPT_FILE"; then
-    USE_EXTRA=0
-    echo "run-ui-tests: xcodebuild rejected the retry/timeout options; retrying without them" | tee -a "$LOG"
-  else
-    echo "run-ui-tests: xcodebuild failed before any test ran (status $XC_STATUS); rebooting the simulator and retrying once" | tee -a "$LOG"
-  fi
+  # Always without the retry/timeout options: the failure may be xcodebuild rejecting them, whatever its wording.
+  echo "run-ui-tests: xcodebuild failed before any test ran (status $XC_STATUS); rebooting the simulator and retrying once without the retry/timeout options" | tee -a "$LOG"
   xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
   boot_simulator
-  run_tests "$USE_EXTRA"
+  run_tests 0
   snapshot_attempt
 fi
 
