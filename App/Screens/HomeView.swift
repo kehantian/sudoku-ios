@@ -22,7 +22,7 @@ struct HomeView: View {
             .frame(maxWidth: Theme.homeMaxWidth)
             .frame(maxWidth: .infinity)
         }
-        .background { PageBackground() }
+        .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.home) }
         .navigationTitle(S.appTitle)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showsCustom) {

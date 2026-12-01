@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import SudokuCore
 
 /// Semantic colours and metrics (light + dark via system colours only).
 enum Theme {
@@ -50,18 +51,30 @@ enum Theme {
         }
     }
 
+    /// Level tile fill (PLAN-v2 §3.2): completed = accent 14 %; otherwise primary 6 % (light) / white 8 % (dark).
+    static func levelTileFill(completed: Bool, dark: Bool) -> Color {
+        if completed {
+            return Color.accentColor.opacity(0.14)
+        }
+        return dark ? Color.white.opacity(0.08) : Color.primary.opacity(0.06)
+    }
+
     static let homeMaxWidth: CGFloat = 520
     static let boardCornerRadius: CGFloat = 10
 }
 
-/// Grouped background with a faint accent gradient so glass controls have something to refract.
+/// Page background: the static, mode-tinted mesh of `Backgrounds.swift` (fills the safe area).
+/// Call sites pass the mode explicitly (home: selected mode, levels: list mode, game: the game's mode).
 struct PageBackground: View {
+    let mode: GameMode
+    let style: BackgroundStyle
+
+    init(mode: GameMode, style: BackgroundStyle) {
+        self.mode = mode
+        self.style = style
+    }
+
     var body: some View {
-        ZStack {
-            Theme.groupedBackground
-            LinearGradient(colors: [Color.accentColor.opacity(0.10), Color.clear],
-                           startPoint: .top, endPoint: .bottom)
-        }
-        .ignoresSafeArea()
+        MeshBackground(mode: mode, style: style)
     }
 }

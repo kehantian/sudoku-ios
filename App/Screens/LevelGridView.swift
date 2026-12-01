@@ -22,7 +22,7 @@ struct LevelGridView: View {
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
         }
-        .background { PageBackground() }
+        .background { PageBackground(mode: mode, style: BackgroundStyle.list) }
         .navigationTitle(S.modeName(mode) + " · " + S.presetName(preset))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

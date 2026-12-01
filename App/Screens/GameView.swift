@@ -12,7 +12,7 @@ struct GameView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { PageBackground() }
+            .background { PageBackground(mode: backgroundMode, style: BackgroundStyle.game) }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -33,6 +33,21 @@ struct GameView: View {
             GameContent(model: model)
         } else {
             GeneratingPlaceholder()
+        }
+    }
+
+    /// Mode that tints the background: the loaded game's, else the launch's, else the home selection.
+    private var backgroundMode: GameMode {
+        if let model = model {
+            return model.request.mode
+        }
+        switch launch {
+        case .generate(let request):
+            return request.mode
+        case .resume:
+            return app.savedRequest?.mode ?? app.selectedMode
+        case .fixture:
+            return app.selectedMode
         }
     }
 
