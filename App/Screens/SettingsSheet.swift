@@ -99,12 +99,12 @@ struct SettingsSheet: View {
     /// Segmented picker tags are plain `Int`s (PLAN-v2 §1.3): 0 自动, 1 浅色, 2 深色.
     private var appearanceBinding: Binding<Int> {
         return Binding<Int>(
-            get: { SettingsSheet.tag(for: app.settings.appearance) },
+            get: { SettingsSheet.pickerTag(for: app.settings.appearance) },
             set: { value in app.settings.setAppearance(SettingsSheet.appearance(forTag: value)) }
         )
     }
 
-    static func tag(for appearance: AppearanceSetting) -> Int {
+    static func pickerTag(for appearance: AppearanceSetting) -> Int {
         switch appearance {
         case .system:
             return 0

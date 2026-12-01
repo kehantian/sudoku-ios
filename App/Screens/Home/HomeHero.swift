@@ -28,7 +28,7 @@ struct HomeHero: View {
 
     private static let cornerRadius: CGFloat = 28
 
-    private var padding: CGFloat {
+    private var cardPadding: CGFloat {
         return large ? 24 : 16
     }
 
@@ -63,7 +63,7 @@ struct HomeHero: View {
     private var card: some View {
         let shape = RoundedRectangle(cornerRadius: HomeHero.cornerRadius, style: .continuous)
         return arrangement
-            .padding(padding)
+            .padding(cardPadding)
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .contentShape(shape)
