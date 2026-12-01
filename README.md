@@ -89,7 +89,7 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 | `09-completion` | Completion sheet (level game) |
 | `10-generated-classic-expert`, `11-generated-killer-expert` | Freshly generated expert puzzles |
 | `12-home-continue` | Home with a game to continue; iPad also `12-home-continue-landscape` |
-| `13-settings` | Settings sheet |
+| `13-more` | 「更多」 tab (settings and version) |
 | `14-infinite`, `15-infinite-board` | Infinite picker, a generated infinite puzzle |
 | `16-errors-off` | Game screen with error hints off |
 | `17-infinite-completion` | Completion sheet of an infinite puzzle (streak) |

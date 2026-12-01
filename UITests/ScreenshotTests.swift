@@ -114,6 +114,9 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "completion_title")
             waitFor(app, "completion_next")
             snap("09-completion", appearance: appearance)
+            // Back to the root: home with the tab bar again.
+            tap(app, "completion_back")
+            waitFor(app, "home_title")
             app.terminate()
         }
     }
@@ -169,15 +172,20 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The settings sheet opened from the home gear.
+    /// The tabs through real tab-bar taps: 「更多」 (settings rows, version), 「记录」 (empty state), back to 「游戏」.
     @MainActor
     func test11_Settings() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance)
-            tap(app, "home_settings")
+            tapTab(app, identifier: "tab_more", title: UITestSupport.tabMoreTitle)
             waitFor(app, "settings_errors")
             waitFor(app, "settings_timer")
-            snap("13-settings", appearance: appearance)
+            snap("13-more", appearance: appearance)
+            tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
+            waitFor(app, "history_empty")
+            snap("18-history-empty", appearance: appearance)
+            tapTab(app, identifier: "tab_play", title: UITestSupport.tabPlayTitle)
+            waitFor(app, "home_title")
             app.terminate()
         }
     }

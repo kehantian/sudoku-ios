@@ -15,6 +15,11 @@ enum UITestSupport {
     /// 错误提示 off.
     static let errorsOffArguments: [String] = ["-uitest-errors", "off"]
 
+    /// Tab titles, equal to `S.tabPlay`, `S.tabHistory`, `S.more` in the app (UI tests cannot import `S`).
+    static let tabPlayTitle: String = "游戏"
+    static let tabHistoryTitle: String = "记录"
+    static let tabMoreTitle: String = "更多"
+
     static func fixtureArguments(_ name: String) -> [String] {
         return ["-uitest-fixture", name]
     }
@@ -106,6 +111,26 @@ extension XCTestCase {
              timeout: TimeInterval = UITestSupport.defaultTimeout) {
         let el = waitFor(app, identifier, timeout: timeout)
         el.tap()
+    }
+
+    /// Taps a root tab (PLAN-tabbar §6.1): the tab's identifier first (3 s), then the tab bar button with the
+    /// title, then any button with the title. Only for root screens (the in-game ⋯ menu is also labelled 「更多」).
+    @MainActor
+    func tapTab(_ app: XCUIApplication, identifier: String, title: String) {
+        let byIdentifier: XCUIElement = element(app, identifier)
+        if byIdentifier.waitForExistence(timeout: 3) && byIdentifier.isHittable {
+            byIdentifier.tap()
+            return
+        }
+        let barButton: XCUIElement = app.tabBars.buttons[title]
+        if barButton.waitForExistence(timeout: 3) && barButton.isHittable {
+            barButton.tap()
+            return
+        }
+        let anyButton: XCUIElement = app.buttons[title]
+        let found: Bool = anyButton.waitForExistence(timeout: UITestSupport.defaultTimeout)
+        XCTAssertTrue(found, "Tab '\(identifier)' / '\(title)' did not appear within \(UITestSupport.defaultTimeout) s")
+        anyButton.tap()
     }
 
     /// Attaches a full-screen screenshot named "<appearance>-<name>" (kept always) and,

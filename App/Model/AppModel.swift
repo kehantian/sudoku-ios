@@ -49,10 +49,13 @@ struct CompletionSummary: Equatable {
     let isNewBestStreak: Bool
 }
 
-/// App-wide state: navigation path, stores, save slots (PLAN-v2 §7.4, §8.4).
+/// App-wide state: selected tab, navigation path, stores, save slots (PLAN-v2 §7.4, §8.4).
 @MainActor
 @Observable
 final class AppModel {
+    /// Selected root tab; in memory only, so a cold start opens 「游戏」 (PLAN-tabbar D5).
+    var selectedTab: AppTab = AppTab.play
+    /// Navigation path of the 「游戏」 tab.
     var path: [Route] = []
     private(set) var selectedMode: GameMode
 
@@ -97,7 +100,11 @@ final class AppModel {
             seedSavesForUITests()
         }
         if let name = config.fixture {
-            path = [Route.game(GameLaunch.fixture(name))]
+            // Fixture launches always show the game of tab 1 (path is empty here, so this pre-populates it).
+            selectedTab = AppTab.play
+            pushGame(GameLaunch.fixture(name))
+        } else {
+            selectedTab = config.initialTab ?? AppTab.play
         }
     }
 
@@ -120,12 +127,12 @@ final class AppModel {
     }
 
     func startLevel(mode: GameMode, preset: Preset, level: Int) {
-        path.append(Route.game(GameLaunch.generate(AppModel.levelRequest(mode: mode, preset: preset, level: level))))
+        pushGame(GameLaunch.generate(AppModel.levelRequest(mode: mode, preset: preset, level: level)))
     }
 
     /// Resumes the stream's in-progress puzzle, or generates the puzzle at its cursor.
     func startInfinite(mode: GameMode, difficulty: Difficulty) {
-        path.append(Route.game(infiniteLaunch(mode: mode, difficulty: difficulty)))
+        pushGame(infiniteLaunch(mode: mode, difficulty: difficulty))
     }
 
     /// Custom sheet: remembers the values, then starts (or resumes) the stream of exactly these parameters.
@@ -137,7 +144,7 @@ final class AppModel {
     /// Home's continue button: the most recently written slot.
     func resumeRecent() {
         guard let summary = recent else { return }
-        path.append(Route.game(GameLaunch.resume(summary.slot)))
+        pushGame(GameLaunch.resume(summary.slot))
     }
 
     /// What the home hero starts when there is no save: the first unfinished level of the selected mode
@@ -168,13 +175,13 @@ final class AppModel {
             if let preset = request.difficulty.preset {
                 startLevel(mode: request.mode, preset: preset, level: n)
             } else {
-                path.append(Route.game(GameLaunch.generate(request)))
+                pushGame(GameLaunch.generate(request))
             }
         case .infinite:
             // F7: every level of the mode is done -> the mode's 简单 infinite stream (resumes its slot if any).
             startInfinite(mode: request.mode, difficulty: request.difficulty)
         case .random:
-            path.append(Route.game(GameLaunch.generate(request)))
+            pushGame(GameLaunch.generate(request))
         }
     }
 
@@ -190,6 +197,12 @@ final class AppModel {
         if !path.isEmpty {
             path.removeLast()
         }
+        pushGame(launch)
+    }
+
+    /// The single place where a game screen is pushed onto tab 1's stack (PLAN-tabbar §1.3; fallback F2 of §3
+    /// would present the game here instead).
+    private func pushGame(_ launch: GameLaunch) {
         path.append(Route.game(launch))
     }
 

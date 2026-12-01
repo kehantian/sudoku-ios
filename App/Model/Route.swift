@@ -1,6 +1,13 @@
 import Foundation
 import SudokuCore
 
+/// Tabs of the root `TabView` (PLAN-tabbar §1.3). Raw values are the `-uitest-tab` argument values.
+enum AppTab: String, Hashable, CaseIterable {
+    case play
+    case history
+    case more
+}
+
 /// Navigation stack values.
 enum Route: Hashable {
     case levels(GameMode, Preset)

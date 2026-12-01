@@ -24,25 +24,55 @@ struct SudokuApp: App {
     }
 }
 
-/// Root navigation stack: home → level grid / infinite picker → game.
+/// Root tab view (PLAN-tabbar §1.3): 「游戏」 (home → level grid / infinite picker → game on `app.path`),
+/// 「记录」 and 「更多」, each in its own NavigationStack. System Liquid Glass tab bar; iPad uses the system placement.
 struct RootView: View {
     @Bindable var app: AppModel
 
     var body: some View {
+        TabView(selection: $app.selectedTab) {
+            Tab(S.tabPlay, systemImage: "square.grid.3x3", value: AppTab.play) {
+                playStack
+            }
+            .accessibilityIdentifier("tab_play", isEnabled: true)
+            Tab(S.tabHistory, systemImage: "clock", value: AppTab.history) {
+                NavigationStack {
+                    HistoryView()
+                }
+            }
+            .accessibilityIdentifier("tab_history", isEnabled: true)
+            Tab(S.more, systemImage: "ellipsis.circle", value: AppTab.more) {
+                NavigationStack {
+                    MoreView()
+                }
+            }
+            .accessibilityIdentifier("tab_more", isEnabled: true)
+        }
+        .tabViewStyle(.tabBarOnly)
+    }
+
+    private var playStack: some View {
         NavigationStack(path: $app.path) {
             HomeView()
-                .navigationDestination(for: Route.self) { route in
+                .navigationDestination(for: Route.self) { (route: Route) in
                     RouteView(route: route)
                 }
         }
     }
 }
 
-/// Destination for a navigation value.
+/// Destination for a navigation value. Every pushed screen hides the tab bar (PLAN-tabbar D3, §3), so the level
+/// list, the infinite picker and the game keep their v0.2 layout. Fallback F1: `.toolbar(.hidden, for: .tabBar)`.
 struct RouteView: View {
     let route: Route
 
     var body: some View {
+        destination
+            .toolbarVisibility(.hidden, for: .tabBar)
+    }
+
+    @ViewBuilder
+    private var destination: some View {
         switch route {
         case .levels(let mode, let preset):
             LevelGridView(mode: mode, preset: preset)

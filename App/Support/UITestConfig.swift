@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Launch arguments understood by the app (PLAN 4.2):
 /// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1`, `-uitest-fixture <name>`,
-/// and since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`.
+/// since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`,
+/// and since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|more`.
 struct UITestConfig {
     /// Any `-uitest*` argument present: hermetic storage, animations off.
     var isUITest: Bool = false
@@ -16,6 +17,8 @@ struct UITestConfig {
     var seedInfinite: Bool = false
     /// `-uitest-errors off`: settings `highlightErrors = false`.
     var errorsOff: Bool = false
+    /// `-uitest-tab play|history|more`: the tab selected at launch (ignored with `-uitest-fixture`).
+    var initialTab: AppTab? = nil
 
     init() {}
 
@@ -45,6 +48,9 @@ struct UITestConfig {
         }
         if let value = UITestConfig.value(after: "-uitest-errors", in: args) {
             errorsOff = value == "off" || value == "0" || value == "NO" || value == "false"
+        }
+        if let value = UITestConfig.value(after: "-uitest-tab", in: args) {
+            initialTab = AppTab(rawValue: value)
         }
     }
 

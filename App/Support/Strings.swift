@@ -59,6 +59,17 @@ enum S {
     static let appearanceDark = "深色"
     static let fastest = "最快"
     static let totalTime = "总用时"
+    /// Tab labels (PLAN-tabbar, Tab naming); tab 3 reuses `more`. `tabHistory` is also that screen's large title.
+    static let tabPlay = "游戏"
+    static let tabHistory = "记录"
+    static let historyEmpty = "暂无记录"
+    /// 「更多」 easter egg (seven quick taps on the version line).
+    static let moreEgg = "\u{2764}\u{FE0F}兽王"
+
+    /// Version caption on 「更多」, e.g. "数独 0.2.0 (2)".
+    static func versionCaption(version: String, build: String) -> String {
+        return appTitle + " " + version + " (" + build + ")"
+    }
 
     /// Technique names for levels 1...7.
     static let techniques: [String] = ["唯余", "排除", "区块", "数对", "数组", "X翼", "不限"]

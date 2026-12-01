@@ -130,14 +130,14 @@ struct HomeMetrics {
     }
 }
 
-/// Home (PLAN-v2 §2): header with settings, hero card, mode switch, 2×3 tiles, stats strip.
+/// Home (PLAN-v2 §2), the root of the 「游戏」 tab: header 「数独」, hero card, mode switch, 2×3 tiles, stats strip.
+/// Settings live in the 「更多」 tab (PLAN-tabbar §2.4).
 /// Plain stacks inside one ScrollView (no lazy containers), so every identifier exists for UI tests.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Namespace private var modeNamespace
     @State private var showsCustom: Bool = false
-    @State private var showsSettings: Bool = false
 
     var body: some View {
         GeometryReader { geo in
@@ -153,9 +153,6 @@ struct HomeView: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showsCustom) {
             customSheet
-        }
-        .sheet(isPresented: $showsSettings) {
-            settingsSheet
         }
     }
 
@@ -221,12 +218,6 @@ struct HomeView: View {
             .presentationDetents([.medium, .large])
     }
 
-    /// The sheet sizes itself to its content (`SettingsSheet` sets its own fitted height detent).
-    private var settingsSheet: some View {
-        SettingsSheet()
-            .environment(app)
-    }
-
     // MARK: - Header
 
     private func header(_ m: HomeMetrics) -> some View {
@@ -237,15 +228,6 @@ struct HomeView: View {
                 .accessibilityIdentifier("home_title")
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            Button {
-                showsSettings = true
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(m.regular ? Font.title2 : Font.title3)
-            }
-            .glassCircleButton()
-            .accessibilityLabel(S.settings)
-            .accessibilityIdentifier("home_settings")
         }
         .frame(height: m.headerHeight)
     }
