@@ -11,8 +11,8 @@ struct CompletionSheet: View {
     /// Changed once on appear so the seal bounces once.
     @State private var sealBounce: Int = 0
 
-    /// Layout budget (17e, `.medium` ≈ 440 pt): 24 + seal 44 + 8 + title 28 + time 62 + 16 + chips 72 + 20
-    /// + buttons 2 × 48 + 12 + 16 ≈ 400 pt (scratch/v2/b7, IMPL v2-b7).
+    /// Layout budget (17e, `.medium` ≈ 427 pt): 20 + seal 40 + 6 + title 28 + time 62 + 16 + chips 72 + 20
+    /// + buttons 2 × 48 + 12 + 16 ≈ 388 pt (scratch/v2/b7/completion_budget.py, IMPL v2-b7).
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
@@ -21,7 +21,7 @@ struct CompletionSheet: View {
                     .font(.title2.weight(.bold))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("completion_title")
-                    .padding(.top, 8)
+                    .padding(.top, 6)
                 timeRow
                 stats
                     .padding(.top, 16)
@@ -29,7 +29,7 @@ struct CompletionSheet: View {
                     .padding(.top, 20)
             }
             .padding(.horizontal, 24)
-            .padding(.top, 24)
+            .padding(.top, 20)
             .padding(.bottom, 16)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
@@ -58,7 +58,7 @@ struct CompletionSheet: View {
 
     private var seal: some View {
         Image(systemName: "checkmark.seal.fill")
-            .font(.system(size: 44, weight: .regular))
+            .font(.system(size: 40, weight: .regular))
             .foregroundStyle(Color.accentColor)
             .symbolEffect(.bounce, value: sealBounce)
             .accessibilityHidden(true)
