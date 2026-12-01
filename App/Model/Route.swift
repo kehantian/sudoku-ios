@@ -4,6 +4,8 @@ import SudokuCore
 /// Navigation stack values.
 enum Route: Hashable {
     case levels(GameMode, Preset)
+    /// Infinite picker of one mode (PLAN-v2 §3.1).
+    case infinite(GameMode)
     case game(GameLaunch)
 }
 

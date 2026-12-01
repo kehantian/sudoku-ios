@@ -1,0 +1,72 @@
+import SwiftUI
+
+/// Home stats strip (PLAN-v2 §2.1): total solved, highest current streak, best streak ever. Icons and numbers
+/// only; each segment is its own accessibility element with a Chinese label. F1: every segment carries its own
+/// glass surface and the three are joined into one glass bar (`glassUnion`) inside one `GlassGroup`.
+struct HomeStats: View {
+    let solved: Int
+    let streak: Int
+    let best: Int
+    let height: CGFloat
+    let large: Bool
+
+    @Namespace private var statsNamespace
+
+    init(solved: Int, streak: Int, best: Int, height: CGFloat, large: Bool) {
+        self.solved = solved
+        self.streak = streak
+        self.best = best
+        self.height = height
+        self.large = large
+    }
+
+    private var cornerRadius: CGFloat {
+        return min(20, height * 0.32)
+    }
+
+    var body: some View {
+        GlassGroup(spacing: 0) {
+            HStack(spacing: 0) {
+                segment(icon: "checkmark.circle", tint: Color.accentColor, value: solved,
+                        label: S.solvedCount(solved), identifier: "home_stat_solved", divider: true)
+                segment(icon: "flame", tint: Color.orange, value: streak,
+                        label: S.streakCount(streak), identifier: "home_stat_streak", divider: true)
+                segment(icon: "trophy", tint: Color.accentColor, value: best,
+                        label: S.bestStreakCount(best), identifier: "home_stat_best", divider: false)
+            }
+        }
+        .frame(height: height)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home_stats")
+    }
+
+    private func segment(icon: String, tint: Color, value: Int, label: String, identifier: String,
+                         divider: Bool) -> some View {
+        let lineHeight: CGFloat = height * 0.4
+        return HStack(spacing: large ? 10 : 6) {
+            Image(systemName: icon)
+                .foregroundStyle(tint)
+            Text(verbatim: String(value))
+                .monospacedDigit()
+                .foregroundStyle(Color.primary)
+                .contentTransition(.numericText())
+        }
+        .font(large ? Font.title2.weight(.semibold) : Font.headline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .trailing) {
+            if divider {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.12))
+                    .frame(width: 1, height: lineHeight)
+            }
+        }
+        .glassSurface(cornerRadius: cornerRadius)
+        .glassUnion("stats", in: statsNamespace)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+}

@@ -16,6 +16,9 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "home_title")
             waitFor(app, "difficulty_easy")
             snap("01-home", appearance: appearance)
+            if isPad {
+                snapLandscape(app, "01-home-landscape", appearance: appearance, waitIdentifier: "home_title")
+            }
             tap(app, "mode_killer")
             waitFor(app, "difficulty_expert")
             snap("02-home-killer", appearance: appearance)
@@ -140,6 +143,60 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "cell_1_1", timeout: 60)
             waitFor(app, "pad_1")
             snap("11-generated-killer-expert", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    // MARK: - v0.2 B6: home continue card, settings, infinite picker
+
+    /// Home with a level save, seeded progress and infinite stats: continue card with the mini board, 无限 tile,
+    /// stats strip.
+    @MainActor
+    func test10_HomeContinue() throws {
+        for appearance in UITestSupport.appearances {
+            var args: [String] = UITestSupport.progressArguments
+            args.append(contentsOf: UITestSupport.saveArguments)
+            args.append(contentsOf: UITestSupport.infiniteArguments)
+            let app = launchApp(appearance: appearance, extraArguments: args)
+            waitFor(app, "home_resume")
+            waitFor(app, "home_infinite")
+            waitFor(app, "home_stat_solved")
+            snap("12-home-continue", appearance: appearance)
+            if isPad {
+                snapLandscape(app, "12-home-continue-landscape", appearance: appearance, waitIdentifier: "home_resume")
+            }
+            app.terminate()
+        }
+    }
+
+    /// The settings sheet opened from the home gear.
+    @MainActor
+    func test11_Settings() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchApp(appearance: appearance)
+            tap(app, "home_settings")
+            waitFor(app, "settings_errors")
+            waitFor(app, "settings_timer")
+            snap("13-settings", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    /// The infinite picker of classic mode; 简单 starts the stream's next puzzle (classic easy index 13).
+    @MainActor
+    func test12_InfinitePicker() throws {
+        for appearance in UITestSupport.appearances {
+            var args: [String] = UITestSupport.progressArguments
+            args.append(contentsOf: UITestSupport.infiniteArguments)
+            let app = launchApp(appearance: appearance, extraArguments: args)
+            tap(app, "home_infinite")
+            waitFor(app, "infinite_easy")
+            waitFor(app, "infinite_custom")
+            snap("14-infinite", appearance: appearance)
+            tap(app, "infinite_easy")
+            waitFor(app, "cell_1_1", timeout: 30)
+            waitFor(app, "pad_1")
+            snap("15-infinite-board", appearance: appearance)
             app.terminate()
         }
     }

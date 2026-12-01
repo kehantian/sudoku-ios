@@ -133,6 +133,66 @@ enum S {
         }
     }
 
+    // MARK: - Home, infinite picker (accessibility phrases; the screens show icons + numbers only)
+
+    /// "经典 · 无限" (infinite picker title).
+    static func infiniteTitle(_ mode: GameMode) -> String {
+        return modeName(mode) + " · " + infinite
+    }
+
+    /// "已完成 128".
+    static func solvedCount(_ n: Int) -> String {
+        return completed + " " + String(n)
+    }
+
+    /// "连胜 4".
+    static func streakCount(_ n: Int) -> String {
+        return streak + " " + String(n)
+    }
+
+    /// "最佳连胜 9".
+    static func bestStreakCount(_ n: Int) -> String {
+        return bestStreak + " " + String(n)
+    }
+
+    /// "62%".
+    static func percent(_ fraction: Double) -> String {
+        let value = Int((min(max(fraction, 0), 1) * 100).rounded())
+        return String(value) + "%"
+    }
+
+    /// Home preset tile: "简单，已完成 7/300".
+    static func presetTileLabel(_ preset: Preset, done: Int, total: Int) -> String {
+        return presetName(preset) + "，" + completed + " " + String(done) + "/" + String(total)
+    }
+
+    /// Home 无限 tile: "无限，连胜 4，已完成 17".
+    static func infiniteTileLabel(streak current: Int, completed count: Int) -> String {
+        return infinite + "，" + streakCount(current) + "，" + solvedCount(count)
+    }
+
+    /// Infinite picker row: "简单，已完成 12，连胜 4，最佳连胜 7" (+ "，继续" when a puzzle is in progress).
+    static func infiniteRowLabel(_ name: String, completed count: Int, streak current: Int, best: Int,
+                                 inProgress: Bool) -> String {
+        var text = name + "，" + solvedCount(count) + "，" + streakCount(current) + "，" + bestStreakCount(best)
+        if inProgress {
+            text += "，" + resume
+        }
+        return text
+    }
+
+    /// Home hero: "继续，经典 · 简单 · 12，05:12，62%" / "开始，经典 · 简单 · 1".
+    static func heroLabel(action: String, line: String, clock: String?, percentText: String?) -> String {
+        var text = action + "，" + line
+        if let value = clock {
+            text += "，" + time + " " + value
+        }
+        if let value = percentText {
+            text += "，" + value
+        }
+        return text
+    }
+
     /// Difficulty name only: "简单" or "自定义".
     static func difficultyName(_ difficulty: Difficulty) -> String {
         switch difficulty {

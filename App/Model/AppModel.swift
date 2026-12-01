@@ -114,6 +114,11 @@ final class AppModel {
         path.append(Route.levels(selectedMode, preset))
     }
 
+    /// Home's 无限 tile: the infinite picker of the selected mode.
+    func openInfinite() {
+        path.append(Route.infinite(selectedMode))
+    }
+
     func startLevel(mode: GameMode, preset: Preset, level: Int) {
         path.append(Route.game(GameLaunch.generate(AppModel.levelRequest(mode: mode, preset: preset, level: level))))
     }
@@ -133,6 +138,44 @@ final class AppModel {
     func resumeRecent() {
         guard let summary = recent else { return }
         path.append(Route.game(GameLaunch.resume(summary.slot)))
+    }
+
+    /// What the home hero starts when there is no save: the first unfinished level of the selected mode
+    /// (简单 first, then the next preset with an unfinished level); when every level of the mode is done (F7),
+    /// the mode's 简单 infinite stream at its cursor. The hero's text and `startHero()` both use this value.
+    /// Pure read (safe in view bodies).
+    func heroStartRequest() -> GenerationRequest {
+        let mode: GameMode = selectedMode
+        for preset in Preset.allCases {
+            if let level = progress.nextLevel(mode: mode, preset: preset) {
+                return AppModel.levelRequest(mode: mode, preset: preset, level: level)
+            }
+        }
+        let easy = Difficulty.preset(Preset.easy)
+        let index: Int = infinite.cursor(mode: mode, difficulty: easy)
+        return GenerationRequest(mode: mode, difficulty: easy, source: SeedSource.infinite(index))
+    }
+
+    /// Home hero: resume the most recent slot, else start `heroStartRequest()`.
+    func startHero() {
+        if recent != nil {
+            resumeRecent()
+            return
+        }
+        let request: GenerationRequest = heroStartRequest()
+        switch request.source {
+        case .level(let n):
+            if let preset = request.difficulty.preset {
+                startLevel(mode: request.mode, preset: preset, level: n)
+            } else {
+                path.append(Route.game(GameLaunch.generate(request)))
+            }
+        case .infinite:
+            // F7: every level of the mode is done -> the mode's 简单 infinite stream (resumes its slot if any).
+            startInfinite(mode: request.mode, difficulty: request.difficulty)
+        case .random:
+            path.append(Route.game(GameLaunch.generate(request)))
+        }
     }
 
     /// Leaves the game screen (back to the level grid, or home).
@@ -370,6 +413,23 @@ final class AppModel {
         if recent != summary {
             recent = summary
         }
+    }
+
+    // MARK: - Home aggregates (stats strip)
+
+    /// Completed levels plus completed infinite puzzles, both modes.
+    var totalSolved: Int {
+        return progress.totalCompleted() + infinite.totalCompleted
+    }
+
+    /// Highest current infinite streak over every bucket of both modes.
+    var highestCurrentStreak: Int {
+        return infinite.highestCurrentStreak
+    }
+
+    /// Best infinite streak ever over every bucket of both modes.
+    var bestStreakEver: Int {
+        return infinite.bestStreakEver
     }
 
     // MARK: - Progress

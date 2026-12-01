@@ -24,7 +24,7 @@ struct SudokuApp: App {
     }
 }
 
-/// Root navigation stack: home → level grid → game.
+/// Root navigation stack: home → level grid / infinite picker → game.
 struct RootView: View {
     @Bindable var app: AppModel
 
@@ -46,6 +46,8 @@ struct RouteView: View {
         switch route {
         case .levels(let mode, let preset):
             LevelGridView(mode: mode, preset: preset)
+        case .infinite(let mode):
+            InfiniteView(mode: mode)
         case .game(let launch):
             // A replaced game route always gets a fresh GameView (and model), never the finished one's state.
             GameView(launch: launch)
