@@ -6,7 +6,7 @@ import SudokuCore
 @MainActor
 @Observable
 final class AppModel {
-    private static let saveFileName = "current.json"
+    private static let saveFileName = SaveSlot.mainFileName
 
     var path: [Route] = []
     private(set) var selectedMode: GameMode
@@ -16,6 +16,7 @@ final class AppModel {
     let config: UITestConfig
     let progress: ProgressStore
     let settings: SettingsStore
+    let infinite: InfiniteStore
 
     /// The full saved game; not observed (it changes after every move).
     @ObservationIgnored private(set) var savedGame: SaveGame? = nil
@@ -24,11 +25,14 @@ final class AppModel {
 
     init(config: UITestConfig) {
         let store: FileStore = config.isUITest ? FileStore.temporary() : FileStore.standard()
+        // One-time v0.1 -> v0.2 step (backup-v1/, store.json) before any store reads its file.
+        StoreMigration.run(directory: store.directory)
         let settingsStore = SettingsStore(files: store)
         self.config = config
         self.files = store
         self.progress = ProgressStore(files: store)
         self.settings = settingsStore
+        self.infinite = InfiniteStore(files: store)
         self.selectedMode = settingsStore.lastMode
 
         if let data = store.read(AppModel.saveFileName), let save = SaveCodec.decode(data) {

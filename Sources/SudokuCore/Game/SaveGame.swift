@@ -1,6 +1,7 @@
 import Foundation
 
-/// The single saved game (`current.json`).
+/// A saved game in progress: the main slot (`current.json`) or an infinite stream's slot.
+/// Schema 2 adds the optional `assisted` flag; schema-1 files (v0.1) still decode.
 public struct SaveGame: Codable, Hashable, Sendable {
     public var schemaVersion: Int
     public var request: GenerationRequest
@@ -10,9 +11,12 @@ public struct SaveGame: Codable, Hashable, Sendable {
     public var elapsedSeconds: Int
     public var noteMode: Bool
     public var selectedCell: Int?
+    /// Sticky "a hint was used on this puzzle" flag (survives restart). nil in schema-1 saves.
+    public var assisted: Bool?
 
     public init(request: GenerationRequest, baseSeed: UInt64, state: GameState, elapsedSeconds: Int,
-                noteMode: Bool = false, selectedCell: Int? = nil, schemaVersion: Int = SaveCodec.currentVersion) {
+                noteMode: Bool = false, selectedCell: Int? = nil, assisted: Bool = false,
+                schemaVersion: Int = SaveCodec.currentVersion) {
         self.schemaVersion = schemaVersion
         self.request = request
         self.baseSeedHex = SaveGame.hex(baseSeed)
@@ -20,6 +24,12 @@ public struct SaveGame: Codable, Hashable, Sendable {
         self.elapsedSeconds = elapsedSeconds
         self.noteMode = noteMode
         self.selectedCell = selectedCell
+        self.assisted = assisted
+    }
+
+    /// `assisted`, or for a schema-1 save whether any hint was used.
+    public var isAssisted: Bool {
+        return assisted ?? (state.hintsUsed > 0)
     }
 
     /// The base seed parsed from `baseSeedHex`.
@@ -35,8 +45,10 @@ public struct SaveGame: Codable, Hashable, Sendable {
 }
 
 /// Versioned JSON codec for `SaveGame`. Invalid or corrupt data decodes to nil ("no saved game").
+/// Schema 1 (v0.1) and 2 are read; a decoded save always reports `currentVersion` and is written as such.
 public enum SaveCodec {
-    public static let currentVersion: Int = 1
+    public static let currentVersion: Int = 2
+    public static let supportedVersions: ClosedRange<Int> = 1...2
 
     public static func encode(_ save: SaveGame) throws -> Data {
         let encoder = JSONEncoder()
@@ -45,14 +57,17 @@ public enum SaveCodec {
     }
 
     public static func decode(_ data: Data) -> SaveGame? {
-        guard let save = try? JSONDecoder().decode(SaveGame.self, from: data) else { return nil }
-        return isValid(save) ? save : nil
+        guard var save = try? JSONDecoder().decode(SaveGame.self, from: data) else { return nil }
+        guard isValid(save) else { return nil }
+        save.schemaVersion = currentVersion
+        return save
     }
 
     /// Structural validation of a decoded save.
     public static func isValid(_ save: SaveGame) -> Bool {
-        guard save.schemaVersion == currentVersion else { return false }
+        guard supportedVersions.contains(save.schemaVersion) else { return false }
         guard save.elapsedSeconds >= 0 else { return false }
+        if case .infinite(let n) = save.request.source, n < 1 { return false }
         guard save.baseSeedHex.count >= 1 && save.baseSeedHex.count <= 16, save.baseSeed != nil else { return false }
         if let selected = save.selectedCell, selected < 0 || selected >= 81 { return false }
         let state = save.state

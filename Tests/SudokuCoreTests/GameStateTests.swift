@@ -441,4 +441,28 @@ final class GameStateTests: XCTestCase {
         XCTAssertEqual(s.mistakes, 0)
         XCTAssertEqual(s.hintsUsed, 0)
     }
+
+    func testIsFull() {
+        let p = classic
+        var s = GameState(puzzle: p)
+        XCTAssertFalse(s.isFull)
+        let empties = emptyCells(p)
+        // Every empty cell gets a wrong digit: full, but not complete.
+        for i in empties {
+            s.setValue(wrongDigit(p, i), at: i, countMistake: false)
+        }
+        XCTAssertTrue(s.isFull)
+        XCTAssertFalse(s.isComplete)
+        s.erase(at: empties[0])
+        XCTAssertFalse(s.isFull)
+        s.fillCorrect(empties)
+        XCTAssertTrue(s.isFull)
+        XCTAssertTrue(s.isComplete)
+
+        // Notes do not count as digits.
+        var n = GameState(puzzle: p)
+        n.fillCorrect(Array(empties.dropFirst()))
+        n.setNotes(0b111, at: empties[0])
+        XCTAssertFalse(n.isFull)
+    }
 }

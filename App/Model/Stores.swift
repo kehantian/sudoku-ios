@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import SudokuCore
 
 /// JSON files in `Application Support/Sudoku/` (or a fresh temporary directory for UI tests).
@@ -41,6 +42,45 @@ final class FileStore {
         try? FileManager.default.removeItem(at: url(name))
     }
 
+    func exists(_ name: String) -> Bool {
+        return FileManager.default.fileExists(atPath: url(name).path)
+    }
+
+    /// File names in the directory (no subdirectory contents); [] if it cannot be listed.
+    func list() -> [String] {
+        let names: [String]? = try? FileManager.default.contentsOfDirectory(atPath: directory.path)
+        return names ?? []
+    }
+
+    func modificationDate(_ name: String) -> Date? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url(name).path) else { return nil }
+        return attributes[FileAttributeKey.modificationDate] as? Date
+    }
+
+    /// Copies `name` into `<directory>/<subdirectory>/` unless a file of that name is already there.
+    func copy(_ name: String, toSubdirectory subdirectory: String) {
+        let folder = directory.appendingPathComponent(subdirectory, isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let target = folder.appendingPathComponent(name, isDirectory: false)
+        if FileManager.default.fileExists(atPath: target.path) { return }
+        try? FileManager.default.copyItem(at: url(name), to: target)
+    }
+
+    /// Renames `name` to `newName`, replacing an existing `newName`.
+    func rename(_ name: String, to newName: String) {
+        let target = url(newName)
+        if FileManager.default.fileExists(atPath: target.path) {
+            try? FileManager.default.removeItem(at: target)
+        }
+        try? FileManager.default.moveItem(at: url(name), to: target)
+    }
+
+    /// Rule 5 of PLAN-v2 §8.2: a file that exists, is non-empty and failed to decode is renamed to
+    /// `<name>.unreadable` before its store starts with defaults (so it is never overwritten).
+    func quarantine(_ name: String) {
+        StoreMigration.quarantine(name, in: directory)
+    }
+
     func readJSON<T: Decodable>(_ type: T.Type, from name: String) -> T? {
         guard let data = read(name) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
@@ -54,74 +94,80 @@ final class FileStore {
     }
 }
 
-/// Per-level progress record (`progress.json`, key "<mode>/<preset>/<level>").
-struct LevelRecord: Codable, Hashable {
-    var completed: Bool
-    /// 0 until the first completion.
-    var bestSeconds: Int
-    var hints: Int
-}
-
 @MainActor
 @Observable
 final class ProgressStore {
     private static let fileName = "progress.json"
 
-    private(set) var records: [String: LevelRecord] = [:]
+    /// Level records (Core `LevelProgress`, persisted as the bare v0.1 dictionary).
+    private(set) var progress: LevelProgress
     private let files: FileStore
 
     init(files: FileStore) {
         self.files = files
-        if let loaded = files.readJSON([String: LevelRecord].self, from: ProgressStore.fileName) {
-            records = loaded
+        self.progress = ProgressStore.load(files: files)
+    }
+
+    private static func load(files: FileStore) -> LevelProgress {
+        guard let data = files.read(ProgressStore.fileName) else { return LevelProgress() }
+        if let loaded = LevelProgress.decode(data) {
+            return loaded
         }
+        files.quarantine(ProgressStore.fileName)
+        return LevelProgress()
+    }
+
+    var records: [String: LevelRecord] {
+        return progress.records
     }
 
     static func key(mode: GameMode, preset: Preset, level: Int) -> String {
-        return mode.rawValue + "/" + preset.rawValue + "/" + String(level)
+        return LevelProgress.key(mode: mode, preset: preset, level: level)
     }
 
     func record(mode: GameMode, preset: Preset, level: Int) -> LevelRecord? {
-        return records[ProgressStore.key(mode: mode, preset: preset, level: level)]
+        return progress.record(mode: mode, preset: preset, level: level)
     }
 
     func completedCount(mode: GameMode, preset: Preset) -> Int {
-        let prefix = mode.rawValue + "/" + preset.rawValue + "/"
-        var n = 0
-        for (key, value) in records where value.completed && key.hasPrefix(prefix) {
-            n += 1
-        }
-        return n
+        return progress.completedCount(mode: mode, preset: preset)
+    }
+
+    /// Completed levels over every mode and preset.
+    func totalCompleted() -> Int {
+        return progress.totalCompleted()
     }
 
     /// Lowest level that is not completed yet, nil if every level is done.
     func nextLevel(mode: GameMode, preset: Preset) -> Int? {
-        for level in 1...LevelCatalog.levelCount {
-            let done = record(mode: mode, preset: preset, level: level)?.completed ?? false
-            if !done { return level }
-        }
-        return nil
+        return progress.nextLevel(mode: mode, preset: preset)
+    }
+
+    func fastestSeconds(mode: GameMode, preset: Preset) -> Int? {
+        return progress.fastestSeconds(mode: mode, preset: preset)
+    }
+
+    func sumBestSeconds(mode: GameMode, preset: Preset) -> Int {
+        return progress.sumBestSeconds(mode: mode, preset: preset)
     }
 
     /// A level game was started ("played").
     func markPlayed(mode: GameMode, preset: Preset, level: Int) {
-        let key = ProgressStore.key(mode: mode, preset: preset, level: level)
-        if records[key] != nil { return }
-        records[key] = LevelRecord(completed: false, bestSeconds: 0, hints: 0)
-        save()
+        var updated: LevelProgress = progress
+        if updated.markPlayed(mode: mode, preset: preset, level: level) {
+            progress = updated
+            save()
+        }
     }
 
-    func markCompleted(mode: GameMode, preset: Preset, level: Int, seconds: Int, hints: Int) {
-        let key = ProgressStore.key(mode: mode, preset: preset, level: level)
-        let time = max(1, seconds)
-        var record = records[key] ?? LevelRecord(completed: false, bestSeconds: 0, hints: hints)
-        if !record.completed || record.bestSeconds <= 0 || time < record.bestSeconds {
-            record.bestSeconds = time
-            record.hints = hints
-        }
-        record.completed = true
-        records[key] = record
+    /// Returns true for the first completion or a new best time.
+    @discardableResult
+    func markCompleted(mode: GameMode, preset: Preset, level: Int, seconds: Int, hints: Int) -> Bool {
+        var updated: LevelProgress = progress
+        let isNewBest: Bool = updated.markCompleted(mode: mode, preset: preset, level: level, seconds: seconds, hints: hints)
+        progress = updated
         save()
+        return isNewBest
     }
 
     /// `-uitest-progress 1`: classic/easy 1-7 completed (185...431 s), level 8 played; killer/easy 1-2 completed.
@@ -138,24 +184,14 @@ final class ProgressStore {
             LevelRecord(completed: true, bestSeconds: 512, hints: 0)
         seeded[ProgressStore.key(mode: .killer, preset: .easy, level: 2)] =
             LevelRecord(completed: true, bestSeconds: 689, hints: 1)
-        records = seeded
+        progress = LevelProgress(records: seeded)
         save()
     }
 
     private func save() {
-        files.writeJSON(records, to: ProgressStore.fileName)
+        guard let data = progress.encoded() else { return }
+        files.write(data, to: ProgressStore.fileName)
     }
-}
-
-/// Persisted settings (`settings.json`).
-struct SettingsData: Codable, Hashable {
-    var highlightErrors: Bool
-    var lastMode: GameMode
-    var classicCustom: ClassicCustom
-    var killerCustom: KillerCustom
-
-    static let defaults = SettingsData(highlightErrors: true, lastMode: .classic,
-                                       classicCustom: ClassicCustom(), killerCustom: KillerCustom())
 }
 
 @MainActor
@@ -163,22 +199,50 @@ struct SettingsData: Codable, Hashable {
 final class SettingsStore {
     private static let fileName = "settings.json"
 
+    /// Core `SettingsData` (v0.1 files decode field by field, new fields take their defaults).
     private(set) var data: SettingsData
     private let files: FileStore
 
     init(files: FileStore) {
         self.files = files
-        let loaded = files.readJSON(SettingsData.self, from: SettingsStore.fileName) ?? SettingsData.defaults
-        self.data = SettingsData(highlightErrors: loaded.highlightErrors,
-                                 lastMode: loaded.lastMode,
-                                 classicCustom: loaded.classicCustom.clamped,
-                                 killerCustom: loaded.killerCustom.clamped)
+        self.data = SettingsStore.load(files: files)
+    }
+
+    private static func load(files: FileStore) -> SettingsData {
+        var loaded: SettingsData = SettingsData.defaults
+        if let raw = files.read(SettingsStore.fileName) {
+            if let decoded = SettingsData.decode(raw) {
+                loaded = decoded
+            } else {
+                files.quarantine(SettingsStore.fileName)
+            }
+        }
+        // Decoded custom values are not clamped automatically.
+        loaded.classicCustom = loaded.classicCustom.clamped
+        loaded.killerCustom = loaded.killerCustom.clamped
+        loaded.schemaVersion = SettingsData.currentVersion
+        return loaded
     }
 
     var highlightErrors: Bool { return data.highlightErrors }
     var lastMode: GameMode { return data.lastMode }
     var classicCustom: ClassicCustom { return data.classicCustom }
     var killerCustom: KillerCustom { return data.killerCustom }
+    var showTimer: Bool { return data.showTimer }
+    var haptics: Bool { return data.haptics }
+    var appearance: AppearanceSetting { return data.appearance }
+
+    /// The scheme to force, or nil to follow the system.
+    var colorScheme: ColorScheme? {
+        switch data.appearance {
+        case .system:
+            return nil
+        case .light:
+            return ColorScheme.light
+        case .dark:
+            return ColorScheme.dark
+        }
+    }
 
     func setHighlightErrors(_ value: Bool) {
         if data.highlightErrors == value { return }
@@ -198,7 +262,156 @@ final class SettingsStore {
         save()
     }
 
+    func setShowTimer(_ value: Bool) {
+        if data.showTimer == value { return }
+        data.showTimer = value
+        save()
+    }
+
+    func setHaptics(_ value: Bool) {
+        if data.haptics == value { return }
+        data.haptics = value
+        save()
+    }
+
+    func setAppearance(_ value: AppearanceSetting) {
+        if data.appearance == value { return }
+        data.appearance = value
+        save()
+    }
+
+    /// `-uitest-errors off` (hermetic store; written like any other change).
+    func setErrorsForUITests(_ value: Bool) {
+        setHighlightErrors(value)
+    }
+
     private func save() {
-        files.writeJSON(data, to: SettingsStore.fileName)
+        guard let encoded = data.encoded() else { return }
+        files.write(encoded, to: SettingsStore.fileName)
+    }
+}
+
+/// Progress of the infinite streams (`infinite.json`): stats per bucket, cursor per stream.
+@MainActor
+@Observable
+final class InfiniteStore {
+    private static let fileName = "infinite.json"
+
+    private(set) var progress: InfiniteProgress
+    private let files: FileStore
+
+    init(files: FileStore) {
+        self.files = files
+        self.progress = InfiniteStore.load(files: files)
+    }
+
+    private static func load(files: FileStore) -> InfiniteProgress {
+        guard let data = files.read(InfiniteStore.fileName) else { return InfiniteProgress() }
+        if let loaded = InfiniteProgress.decode(data) {
+            return loaded
+        }
+        files.quarantine(InfiniteStore.fileName)
+        return InfiniteProgress()
+    }
+
+    /// Index of the next puzzle of the stream (>= 1).
+    func cursor(mode: GameMode, difficulty: Difficulty) -> Int {
+        return progress.cursor(mode: mode, difficulty: difficulty)
+    }
+
+    func stats(mode: GameMode, difficulty: Difficulty) -> InfiniteStats {
+        return progress.stats(mode: mode, difficulty: difficulty)
+    }
+
+    @discardableResult
+    func recordCompleted(mode: GameMode, difficulty: Difficulty, index: Int, seconds: Int,
+                         assisted: Bool) -> InfiniteCompletion {
+        var updated: InfiniteProgress = progress
+        let result: InfiniteCompletion = updated.recordCompleted(mode: mode, difficulty: difficulty, index: index,
+                                                                 seconds: seconds, assisted: assisted)
+        progress = updated
+        save()
+        return result
+    }
+
+    func recordSkipped(mode: GameMode, difficulty: Difficulty, index: Int) {
+        var updated: InfiniteProgress = progress
+        updated.recordSkipped(mode: mode, difficulty: difficulty, index: index)
+        progress = updated
+        save()
+    }
+
+    // MARK: - Aggregates for home
+
+    /// Infinite puzzles completed in `mode` (all buckets).
+    func completed(mode: GameMode) -> Int {
+        var n = 0
+        for s in progress.buckets(mode: mode) {
+            n += s.completed
+        }
+        return n
+    }
+
+    /// Highest current streak among the buckets of `mode`.
+    func bestCurrentStreak(mode: GameMode) -> Int {
+        var best = 0
+        for s in progress.buckets(mode: mode) {
+            best = max(best, s.currentStreak)
+        }
+        return best
+    }
+
+    var totalCompleted: Int {
+        var n = 0
+        for (_, s) in progress.stats {
+            n += s.completed
+        }
+        return n
+    }
+
+    var highestCurrentStreak: Int {
+        var best = 0
+        for (_, s) in progress.stats {
+            best = max(best, s.currentStreak)
+        }
+        return best
+    }
+
+    var bestStreakEver: Int {
+        var best = 0
+        for (_, s) in progress.stats {
+            best = max(best, s.bestStreak)
+        }
+        return best
+    }
+
+    /// `-uitest-infinite 1` (PLAN-v2 §9.2): classic easy 12 done / streak 4 / best 7, classic medium 3 / 1 / 2,
+    /// classic custom 5 / 2 / 3, killer easy 2 / 2 / 2; cursors one past the completed count, except classic
+    /// medium whose cursor 4 is the in-progress slot seeded by the app model.
+    func seedForUITests() {
+        var seeded = InfiniteProgress()
+        let classicEasy = Difficulty.preset(Preset.easy)
+        let classicMedium = Difficulty.preset(Preset.medium)
+        let classicCustom = Difficulty.customClassic(ClassicCustom())
+        let killerEasy = Difficulty.preset(Preset.easy)
+        seeded.stats[InfiniteProgress.bucketKey(mode: .classic, difficulty: classicEasy)] =
+            InfiniteStats(completed: 12, currentStreak: 4, bestStreak: 7, bestSeconds: 141, totalSeconds: 12 * 236)
+        seeded.stats[InfiniteProgress.bucketKey(mode: .classic, difficulty: classicMedium)] =
+            InfiniteStats(completed: 3, currentStreak: 1, bestStreak: 2, bestSeconds: 352, totalSeconds: 3 * 418)
+        seeded.stats[InfiniteProgress.bucketKey(mode: .classic, difficulty: classicCustom)] =
+            InfiniteStats(completed: 5, currentStreak: 2, bestStreak: 3, bestSeconds: 288, totalSeconds: 5 * 340)
+        seeded.stats[InfiniteProgress.bucketKey(mode: .killer, difficulty: killerEasy)] =
+            InfiniteStats(completed: 2, currentStreak: 2, bestStreak: 2, bestSeconds: 604, totalSeconds: 2 * 655)
+        seeded.cursors[InfiniteProgress.streamKey(mode: .classic, difficulty: classicEasy)] = 13
+        seeded.cursors[InfiniteProgress.streamKey(mode: .classic, difficulty: classicMedium)] = 4
+        seeded.cursors[InfiniteProgress.streamKey(mode: .classic, difficulty: classicCustom)] = 6
+        seeded.cursors[InfiniteProgress.streamKey(mode: .killer, difficulty: killerEasy)] = 3
+        progress = seeded
+        save()
+    }
+
+    private func save() {
+        guard let data = progress.encoded() else { return }
+        files.write(data, to: InfiniteStore.fileName)
     }
 }

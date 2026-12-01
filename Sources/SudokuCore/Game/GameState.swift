@@ -74,6 +74,15 @@ public struct GameState: Codable, Hashable, Sendable {
         return true
     }
 
+    /// Every cell shows a digit (right or wrong).
+    public var isFull: Bool {
+        guard cells.count == 81 else { return false }
+        for cell in cells where cell.value == 0 {
+            return false
+        }
+        return true
+    }
+
     public func isEditable(_ i: Int) -> Bool {
         guard isIndex(i) else { return false }
         return !cells[i].isGiven && !cells[i].isHinted
