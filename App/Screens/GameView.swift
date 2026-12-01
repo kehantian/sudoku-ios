@@ -256,7 +256,7 @@ struct GameMetrics {
             controlsWidth = side
             padSpacing = spacing
             padButtonWidth = buttonWidth
-            padButtonHeight = min(buttonWidth * 1.45, 64)
+            padButtonHeight = min(buttonWidth * 1.5, 64)
             actionHeight = action
             actionSpacing = 10
             stackSpacing = 16

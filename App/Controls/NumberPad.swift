@@ -40,17 +40,16 @@ struct PadButton: View {
     let height: CGFloat
 
     @Environment(\.legibilityWeight) private var legibilityWeight
-    /// Dynamic Type floor for the remaining count.
-    @ScaledMetric(relativeTo: .caption2) private var countFloor: CGFloat = 11
+    /// Dynamic Type floor for the remaining count (13 pt at the default size).
+    @ScaledMetric(relativeTo: .caption2) private var countFloor: CGFloat = 13
 
     var body: some View {
         let remaining: Int = model.state.remaining(of: UInt8(digit))
         let exhausted: Bool = remaining == 0
         let disabled: Bool = exhausted && !model.noteMode
-        let digitSize: CGFloat = min(min(width, height) * 0.55, 48)
-        // Secondary but readable: about half the digit, never below the caption size, and never so
-        // large that digit + count overflow the button.
-        let countSize: CGFloat = min(max(countFloor, digitSize * 0.46), height * 0.28)
+        let sizes: (digit: CGFloat, count: CGFloat) = PadButton.fontSizes(width: width, height: height, countFloor: countFloor)
+        let digitSize: CGFloat = sizes.digit
+        let countSize: CGFloat = sizes.count
         let isBold: Bool = legibilityWeight == LegibilityWeight.bold
         Button {
             model.input(digit: digit)
@@ -75,5 +74,23 @@ struct PadButton: View {
         .accessibilityLabel(String(digit))
         .accessibilityValue(String(remaining))
         .accessibilityIdentifier("pad_\(digit)")
+    }
+
+    /// Digit and remaining-count font sizes. The count is secondary but readable: about two thirds of
+    /// the digit, at least the caption floor, at most 22 pt. Both lines (about 1.19 x font size each)
+    /// must fit in 94% of the button height; the digit gives way first, then the count.
+    static func fontSizes(width: CGFloat, height: CGFloat, countFloor: CGFloat) -> (digit: CGFloat, count: CGFloat) {
+        var digit: CGFloat = min(min(width, height) * 0.55, 48)
+        var count: CGFloat = min(max(countFloor, digit * 0.68), 22)
+        let available: CGFloat = max(1, height * 0.94 / 1.19)
+        if digit + count > available {
+            digit = max(count * 1.4, available - count)
+        }
+        if digit + count > available {
+            // Very large Dynamic Type: share the height 60 / 40.
+            digit = available * 0.6
+            count = available * 0.4
+        }
+        return (digit: max(1, digit), count: max(1, count))
     }
 }

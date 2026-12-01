@@ -84,8 +84,10 @@ struct CellView: View {
     }
 }
 
-/// 3x3 pencil marks. Killer: kept inside the dashed outline; in the cell that carries the cage sum
-/// the grid starts below the sum (rows squeezed, digits shrunk only as much as needed) so they never overlap.
+/// 3x3 pencil marks, always on an even grid (equal row and column pitch in the cage-sum cell).
+/// Classic: about 0.30 of the cell side. Killer: kept inside the dashed outline. In the cell that
+/// carries the cage sum, the whole grid is scaled down uniformly and centred below the sum, so
+/// no note can overlap it.
 struct NotesView: View {
     let notes: UInt16
     let accentDigit: UInt8
@@ -97,28 +99,21 @@ struct NotesView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let inset: CGFloat = isKiller ? CageLabelMetrics.dashInset(side) + 1.5 : side * 0.06
-        let top: CGFloat = (isKiller && hasCageSum) ? max(inset, CageLabelMetrics.bottom(side)) : inset
-        let width: CGFloat = max(1, side - 2 * inset)
-        let height: CGFloat = max(1, side - top - inset)
-        let cellWidth: CGFloat = width / 3
-        let cellHeight: CGFloat = height / 3
-        let regularRow: CGFloat = max(1, side - 2 * inset) / 3
-        let fontSize: CGFloat = min(regularRow * 0.96, cellHeight * 1.15, cellWidth * 1.1)
+        let layout: NotesLayout = NotesLayout.make(side: side, isKiller: isKiller, hasCageSum: hasCageSum)
         let color: Color = Theme.noteText(dark: colorScheme == ColorScheme.dark)
         VStack(spacing: 0) {
             ForEach(0..<3, id: \.self) { r in
                 HStack(spacing: 0) {
                     ForEach(0..<3, id: \.self) { c in
-                        noteMark(r * 3 + c + 1, fontSize: fontSize, color: color)
-                            .frame(width: cellWidth, height: cellHeight)
+                        noteMark(r * 3 + c + 1, fontSize: layout.fontSize, color: color)
+                            .frame(width: layout.pitchX, height: layout.pitchY)
                     }
                 }
             }
         }
-        .padding(.top, top)
-        .padding(.leading, inset)
-        .frame(width: side, height: side, alignment: .topLeading)
+        .frame(width: 3 * layout.pitchX, height: 3 * layout.pitchY)
+        .position(x: layout.centerX, y: layout.centerY)
+        .frame(width: side, height: side)
         .allowsHitTesting(false)
     }
 
@@ -127,7 +122,7 @@ struct NotesView: View {
         let bit: UInt16 = UInt16(1) << UInt16(digit - 1)
         if notes & bit != 0 {
             let accented: Bool = Int(accentDigit) == digit
-            let weight: Font.Weight = (accented || bold) ? Font.Weight.bold : Font.Weight.regular
+            let weight: Font.Weight = (accented || bold) ? Font.Weight.bold : Font.Weight.medium
             Text(verbatim: String(digit))
                 .font(.system(size: fontSize, weight: weight, design: .rounded))
                 .foregroundStyle(accented ? Color.accentColor : color)
@@ -136,5 +131,44 @@ struct NotesView: View {
         } else {
             Color.clear
         }
+    }
+}
+
+/// Geometry of the notes grid inside one cell (all values in points, relative to the cell's top-left).
+struct NotesLayout {
+    /// Horizontal and vertical distance between neighbouring note centres.
+    let pitchX: CGFloat
+    let pitchY: CGFloat
+    let fontSize: CGFloat
+    /// Centre of the middle note (digit 5).
+    let centerX: CGFloat
+    let centerY: CGFloat
+
+    static func make(side: CGFloat, isKiller: Bool, hasCageSum: Bool) -> NotesLayout {
+        let s: CGFloat = max(side, 1)
+        if !isKiller {
+            let inset: CGFloat = s * 0.04
+            let pitch: CGFloat = max(1, (s - 2 * inset) / 3)
+            return NotesLayout(pitchX: pitch, pitchY: pitch, fontSize: s * 0.30,
+                               centerX: s / 2, centerY: s / 2)
+        }
+        // Killer: same grid in every cell, just inside the dashes.
+        let inset: CGFloat = CageLabelMetrics.dashInset(s) + 1.5
+        let pitch: CGFloat = max(1, (s - 2 * inset) / 3)
+        let font: CGFloat = pitch * 0.96
+        if !hasCageSum {
+            return NotesLayout(pitchX: pitch, pitchY: pitch, fontSize: font,
+                               centerX: s / 2, centerY: s / 2)
+        }
+        // Cage-sum cell: glyphs must stay between the bottom of the sum patch and the inner edge of
+        // the bottom dash. A digit glyph spans about 0.35 x font size above and below its centre, so
+        // 2 x pitch + 0.7 x font must fit; with font = 1.05 x pitch that is 2.735 x pitch.
+        let top: CGFloat = CageLabelMetrics.bottom(s) + 0.5
+        let bottom: CGFloat = s - inset
+        let available: CGFloat = max(1, bottom - top)
+        let smallFont: CGFloat = min(font, available * 1.05 / 2.735)
+        let smallPitch: CGFloat = max(1, min(pitch, (available - 0.7 * smallFont) / 2))
+        return NotesLayout(pitchX: smallPitch, pitchY: smallPitch, fontSize: smallFont,
+                           centerX: s / 2, centerY: (top + bottom) / 2)
     }
 }
