@@ -80,22 +80,7 @@ done
 rec ICTOOL_APPEARANCES "default=$DEFNAME$WORKING"
 
 DARKNAME=$(grep '^ICTOOL_NAME_dark=' "$RES" | tail -1 | cut -d= -f2-)
-render "$SYN" "$PROBE_SRC/AppIconMin.icon" "$DEFNAME" "$R/min-light.png"
 render "$SYN" "$PROBE_SRC/AppIconOrder.icon" "$DEFNAME" "$R/order-light.png"
-for v in $(ls "$P/work/variants" 2>/dev/null); do
-  render "$SYN" "$P/work/variants/$v/AppIcon.icon" "$DEFNAME" "$R/ladder-$v-light.png"
-  [ "$DARKNAME" != none ] && render "$SYN" "$P/work/variants/$v/AppIcon.icon" "$DARKNAME" "$R/ladder-$v-dark.png"
-done
-rec RENDER_COUNT "$(ls "$R"/*.png 2>/dev/null | grep -c .)"
-
-# pixel samples (1024 space): large bead, medium bead, small bead, gap, top edge, centre
-PX="$P/logs/b-pixels.txt"
-: > "$PX"
-for f in "$R"/*.png; do
-  [ -f "$f" ] || continue
-  sips -g pixelWidth -g pixelHeight -g hasAlpha "$f" 2>/dev/null | tail -3 | tr -s ' \n' ' ' >> "$PX"; echo >> "$PX"
-  python3 -I "$TOOLS/pngpix.py" "$f" 512,282 282,282 742,282 397,397 512,40 512,512 >> "$PX" 2>&1
-done
 if [ -f "$R/order-light.png" ]; then
   c=$(python3 -I "$TOOLS/pngpix.py" "$R/order-light.png" 512,512 2>/dev/null | grep 'rgba' | head -1)
   r=$(echo "$c" | awk '{print $3}'); g=$(echo "$c" | awk '{print $4}')
@@ -105,5 +90,23 @@ if [ -f "$R/order-light.png" ]; then
     else rec ORDER_RESULT "inconclusive ($c)"; fi
   fi
 fi
+
+# pixel samples (1024 space) of the full icon: large bead, medium bead, small bead, gap, top edge, centre
+PX="$P/logs/b-pixels.txt"
+: > "$PX"
+for f in "$R"/full-*.png "$R"/order-light.png; do
+  [ -f "$f" ] || continue
+  sips -g pixelWidth -g pixelHeight -g hasAlpha "$f" 2>/dev/null | tail -3 | tr -s ' \n' ' ' >> "$PX"; echo >> "$PX"
+  python3 -I "$TOOLS/pngpix.py" "$f" 512,282 282,282 742,282 397,397 512,40 512,512 >> "$PX" 2>&1
+done
 cat "$PX" >> "$L"
+
+# lower priority, last: min icon and the ladder (PNGs only, compare by eye)
+render "$SYN" "$PROBE_SRC/AppIconMin.icon" "$DEFNAME" "$R/min-light.png"
+for v in $(ls "$P/work/variants" 2>/dev/null); do
+  render "$SYN" "$P/work/variants/$v/AppIcon.icon" "$DEFNAME" "$R/ladder-$v-light.png"
+  [ "$DARKNAME" != none ] && render "$SYN" "$P/work/variants/$v/AppIcon.icon" "$DARKNAME" "$R/ladder-$v-dark.png"
+  rec RENDER_COUNT "$(ls "$R"/*.png 2>/dev/null | grep -c .)"
+done
+rec RENDER_COUNT "$(ls "$R"/*.png 2>/dev/null | grep -c .)"
 exit 0

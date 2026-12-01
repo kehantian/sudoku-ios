@@ -39,6 +39,14 @@ def strip_layer_fills(obj):
             l.pop("fill", None)
     return o
 
+def drop_appearance(obj, appearance):
+    if isinstance(obj, dict):
+        return {k: drop_appearance(v, appearance) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [drop_appearance(v, appearance) for v in obj
+                if not (isinstance(v, dict) and v.get("appearance") == appearance)]
+    return obj
+
 TWO_TONE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <g fill="#7EA6F4"><circle cx="512" cy="282" r="96"/><circle cx="742" cy="512" r="96"/><circle cx="282" cy="742" r="96"/></g>
   <g fill="#BED2FA" fill-opacity="0.9"><circle cx="282" cy="282" r="74"/><circle cx="512" cy="512" r="74"/><circle cx="742" cy="742" r="74"/></g>
@@ -61,6 +69,7 @@ variants = {
         "groups": [{"name": g["name"], "layers": g["layers"]} for g in full["groups"]],
         "supported-platforms": SHARED},
     "v07-full": full,
+    "v07a-full-no-tinted": drop_appearance(full, "tinted"),
     "v08-extended-srgb": recolour(full, "extended-srgb"),
     "v09-display-p3": recolour(full, "display-p3"),
     "v10-squares-ios": dict(full, **{"supported-platforms": {"squares": ["iOS"]}}),

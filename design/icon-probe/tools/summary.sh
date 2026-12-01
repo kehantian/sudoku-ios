@@ -25,8 +25,9 @@ echo "Sample .icon bundles found inside Xcode: $(get SAMPLE_ICON_COUNT). First s
 ex "$L/a-sample-icon-1.json" 120
 echo "Binaries containing \`fill-specializations\`: $(get SCHEMA_HIT_FILES) (list in logs/a-schema-hits.txt). Vocabulary excerpt (logs/a-schema-vocabulary.txt):"
 ex "$L/a-schema-vocabulary.txt" 150
-echo "Diagnostics for the committed full icon (logs/c-full-alone.log):"
-ex "$L/c-full-alone.log" 60
+KC="$(get KEY_CASE)"; KC="${KC:-full-alone}"
+echo "Diagnostics for the committed full icon, case $KC (logs/c-$KC.log):"
+ex "$L/c-$KC.log" 60
 echo "Renders of each ladder variant are in renders/ladder-*-{light,dark}.png; compare them to see which keys took effect."
 echo
 echo "## Unknown 2 — group order; SVG features"
@@ -64,19 +65,21 @@ echo "Usage output (logs/b-ictool.log):"
 ex "$L/b-ictool.log" 80
 echo
 echo "## Unknown 6 — rendition names in assetutil --info"
-echo "From the committed icon compiled alone (logs/c-full-alone.assetutil.json):"
+echo "From the committed icon, case $KC (logs/c-$KC.assetutil.json):"
 echo '```'
-python3 -I "$TOOLS/carinfo.py" "$L/c-full-alone.assetutil.json" AppIcon 2>&1 | head -40 | cut -c1-600
+python3 -I "$TOOLS/carinfo.py" "$L/c-$KC.assetutil.json" AppIcon 2>&1 | head -40 | cut -c1-600
 echo '```'
 echo "Baselines from Apple's own apps: $(get BASELINE_Calculator) / $(get BASELINE_Notes) (logs/c-actool.log, c-baseline-*.assetutil.json)."
 echo
 echo "## Command lines"
-echo "- actool (direct, worked if KEY=ok):"
+echo "- actool (direct, case $KC; it worked if the key probe is ok):"
 echo '```'
-grep -m1 '^\$ ' "$L/c-full-alone.log" | cut -c1-2000
+grep -m1 '^\$ ' "$L/c-$KC.log"
 echo '```'
-echo "- actool as invoked by Xcode in the coexist build (logs/d-build-coexist-actool-cmd.txt):"
-ex "$L/d-build-coexist-actool-cmd.txt" 2
+echo "- actool as invoked by Xcode in the coexist build (logs/d-build-coexist-actool-cmd.txt, uncut):"
+echo '```'
+cat "$L/d-build-coexist-actool-cmd.txt" 2>/dev/null || echo "(missing)"
+echo '```'
 echo "- ictool: \`$(get ICTOOL_CMD)\`"
 echo
 echo "## All results"

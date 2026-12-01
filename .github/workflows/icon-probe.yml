@@ -69,13 +69,13 @@ jobs:
       - name: "Probe d: simulator build, appiconset and .icon both present"
         continue-on-error: true
         timeout-minutes: 8
-        run: bash design/icon-probe/tools/d_xcodegen.sh build coexist
+        run: bash design/icon-probe/tools/d_xcodegen.sh build coexist 420
       - name: "Probe d: incremental build, appiconset renamed AppIconFlat"
         continue-on-error: true
         timeout-minutes: 2
         run: |
           bash design/icon-probe/tools/d_xcodegen.sh rename
-          bash design/icon-probe/tools/d_xcodegen.sh build renamed
+          bash design/icon-probe/tools/d_xcodegen.sh build renamed 90
       - name: Summary
         if: always()
         continue-on-error: true

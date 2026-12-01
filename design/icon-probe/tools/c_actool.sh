@@ -25,16 +25,18 @@ compile() {
   rc=$?
   echo "== ls -laR out" >> "$cl"; ls -laR "$out" >> "$cl" 2>&1
   echo "== partial.plist" >> "$cl"; plutil -p "$out/partial.plist" >> "$cl" 2>&1
-  found=no
+  found=no; types=none
   if [ -f "$out/Assets.car" ]; then
     xcrun assetutil --info "$out/Assets.car" > "$P/logs/c-$c.assetutil.json" 2>&1
     echo "== carinfo $name" >> "$cl"
-    python3 -I "$TOOLS/carinfo.py" "$P/logs/c-$c.assetutil.json" "$name" >> "$cl" 2>&1 && found=yes
+    python3 -I "$TOOLS/carinfo.py" "$P/logs/c-$c.assetutil.json" "$name" > "$W/carinfo.txt" 2>&1 && found=yes
+    cat "$W/carinfo.txt" >> "$cl"
+    types=$(grep '^MATCHED_TYPES: ' "$W/carinfo.txt" | cut -d' ' -f2-)
   fi
   nerr=$(grep -v '^\$' "$cl" | grep -c -i 'error'); nwarn=$(grep -v '^\$' "$cl" | grep -c -i 'warning')
   icon_png=$(ls "$out" 2>/dev/null | grep -c -i '\.png$')
   plist_name=$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$out/partial.plist" 2>/dev/null)
-  rec "ACTOOL_${c}" "exit=$rc car=$([ -f "$out/Assets.car" ] && echo yes || echo no) appicon=$found errors~$nerr warnings~$nwarn pngs=$icon_png plistIconName=${plist_name:-none}"
+  rec "ACTOOL_${c}" "exit=$rc car=$([ -f "$out/Assets.car" ] && echo yes || echo no) appicon=$found types=${types:-none} errors~$nerr warnings~$nwarn pngs=$icon_png plistIconName=${plist_name:-none}"
   printf '%-34s exit=%s appicon=%s errors~%s warnings~%s pngs=%s plistIconName=%s\n' "$c" "$rc" "$found" "$nerr" "$nwarn" "$icon_png" "${plist_name:-none}" >> "$L"
   [ "$found" = yes ]
 }
@@ -43,13 +45,15 @@ ICON="$PROBE_SRC/AppIcon.icon"
 
 # 1. committed full icon, three input forms (the gate uses these: no appiconset present, so no false pass)
 mkdir -p "$W/in-alone"; cp -R "$ICON" "$W/in-alone/"
-compile full-alone AppIcon "" "$W/in-alone/AppIcon.icon" && rec KEY_FORM alone
+compile full-alone AppIcon "" "$W/in-alone/AppIcon.icon" && rec KEY_CASE full-alone
 mkdir -p "$W/in-empty"; cp -R "$ICON" "$W/in-empty/"; empty_xcassets "$W/in-empty/Empty.xcassets"
-compile full-with-empty-xcassets AppIcon "" "$W/in-empty/Empty.xcassets" "$W/in-empty/AppIcon.icon" && rec KEY_FORM_2 with-empty-xcassets
+compile full-with-empty-xcassets AppIcon "" "$W/in-empty/Empty.xcassets" "$W/in-empty/AppIcon.icon" \
+  && ! grep -q '^KEY_CASE=' "$RES" && rec KEY_CASE full-with-empty-xcassets
 mkdir -p "$W/in-nested"; empty_xcassets "$W/in-nested/Nested.xcassets"; cp -R "$ICON" "$W/in-nested/Nested.xcassets/"
 compile full-nested-in-xcassets AppIcon "" "$W/in-nested/Nested.xcassets"
 # same, with Xcode 26 flags that may be needed for icon stacks
-compile full-alone-include-all AppIcon "--include-all-app-icons" "$W/in-alone/AppIcon.icon"
+compile full-alone-include-all AppIcon "--include-all-app-icons" "$W/in-alone/AppIcon.icon" \
+  && ! grep -q '^KEY_CASE=' "$RES" && rec KEY_CASE full-alone-include-all
 
 if grep -q '^ACTOOL_full-alone=.*appicon=yes' "$RES" || grep -q '^ACTOOL_full-with-empty-xcassets=.*appicon=yes' "$RES" \
    || grep -q '^ACTOOL_full-alone-include-all=.*appicon=yes' "$RES"; then

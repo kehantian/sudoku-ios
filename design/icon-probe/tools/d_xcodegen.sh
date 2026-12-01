@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Probe d: XcodeGen + xcodebuild on a throwaway copy of the repo with AppIcon.icon in App/.
 #   d_xcodegen.sh gen               copy repo, add App/AppIcon.icon, xcodegen, grep project.pbxproj
-#   d_xcodegen.sh build <label>     xcodebuild for the simulator, inspect the .app
+#   d_xcodegen.sh build <label> [secs]  xcodebuild for the simulator, inspect the .app
 #   d_xcodegen.sh rename            rename the copy's AppIcon.appiconset to AppIconFlat.appiconset (I2 layout)
 #   d_xcodegen.sh explicit          xcodegen a second copy with an explicit `type: file` source (grep only)
 . "$(dirname "$0")/common.sh"
@@ -65,9 +65,10 @@ build)
   tag="${2:-build}"
   BL="$P/logs/d-build-$tag.log"
   [ -f "$C/Sudoku.xcodeproj/project.pbxproj" ] || { rec "BUILD_$tag" "skipped: no project"; exit 0; }
-  (cd "$C" && xcodebuild build -project Sudoku.xcodeproj -scheme Sudoku -sdk iphonesimulator \
+  secs="${3:-400}"   # below the step timeout, so the inspection below still runs on whatever was built
+  (cd "$C" && with_timeout "$secs" xcodebuild build -project Sudoku.xcodeproj -scheme Sudoku -sdk iphonesimulator \
       -destination 'generic/platform=iOS Simulator' -derivedDataPath "$DD" \
-      ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$BL" 2>&1)
+      ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-Onone CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$BL" 2>&1)
   brc=$?
   ok=$(grep -c '\*\* BUILD SUCCEEDED \*\*' "$BL")
   # Xcode's real actool invocation and the asset-catalog task lines
@@ -79,7 +80,7 @@ build)
   I="$P/logs/d-build-$tag-app.txt"
   : > "$I"
   echo "app: ${APP:-not found}" >> "$I"
-  appicon=no; strays=0; plname=none
+  appicon=no; strays=0; plname=none; types=none
   if [ -n "$APP" ]; then
     ls -la "$APP" >> "$I"
     echo "== stray icon sources in the bundle" >> "$I"
@@ -95,11 +96,13 @@ build)
     if [ -f "$APP/Assets.car" ]; then
       xcrun assetutil --info "$APP/Assets.car" > "$P/logs/d-build-$tag.assetutil.json" 2>&1
       echo "== carinfo AppIcon" >> "$I"
-      python3 -I "$TOOLS/carinfo.py" "$P/logs/d-build-$tag.assetutil.json" AppIcon >> "$I" 2>&1 && appicon=yes
+      python3 -I "$TOOLS/carinfo.py" "$P/logs/d-build-$tag.assetutil.json" AppIcon > "$P/work/carinfo-$tag.txt" 2>&1 && appicon=yes
+      cat "$P/work/carinfo-$tag.txt" >> "$I"
+      types=$(grep '^MATCHED_TYPES: ' "$P/work/carinfo-$tag.txt" | cut -d' ' -f2-)
     fi
   fi
   usedicon=$(grep -c -E '/actool .*AppIcon\.icon' "$BL")
-  rec "BUILD_$tag" "exit=$brc succeeded=$ok actoolGotAppIcon.icon=$usedicon carAppIcon=$appicon CFBundleIconName=${plname:-none} straySources=$strays"
+  rec "BUILD_$tag" "exit=$brc succeeded=$ok actoolGotAppIcon.icon=$usedicon carAppIcon=$appicon types=${types:-none} CFBundleIconName=${plname:-none} straySources=$strays"
   tail -30 "$BL" >> "$I"
   ;;
 esac
