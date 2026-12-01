@@ -2,6 +2,7 @@ import SwiftUI
 import SudokuCore
 
 /// Custom difficulty: classic (clues, highest technique) or killer (max cage size, given digits).
+/// Layout matches the settings sheet (B7): title2 bold header, 24-pt side margins, 52-pt rows with hairlines.
 struct CustomDifficultySheet: View {
     let mode: GameMode
 
@@ -25,14 +26,16 @@ struct CustomDifficultySheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 0) {
                 header
+                    .padding(.bottom, 12)
                 controls
                 startButton
+                    .padding(.top, 20)
             }
             .padding(.horizontal, 24)
             .padding(.top, 28)
-            .padding(.bottom, 16)
+            .padding(.bottom, 20)
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -72,7 +75,7 @@ struct CustomDifficultySheet: View {
     }
 
     private var classicControls: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 valueRow(S.customClues, value: clues)
                 Slider(value: cluesBinding, in: cluesRange, step: 1)
@@ -80,6 +83,8 @@ struct CustomDifficultySheet: View {
                     .accessibilityValue(String(clues))
                     .accessibilityIdentifier("custom_clues")
             }
+            .padding(.vertical, 10)
+            Divider()
             HStack(spacing: 8) {
                 Text(S.customTechnique)
                 Spacer(minLength: 4)
@@ -92,6 +97,7 @@ struct CustomDifficultySheet: View {
                 .labelsHidden()
                 .accessibilityIdentifier("custom_technique")
             }
+            .frame(minHeight: 52)
         }
     }
 
@@ -109,11 +115,13 @@ struct CustomDifficultySheet: View {
     }
 
     private var killerControls: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 0) {
             Stepper(value: $maxCage, in: KillerCustom.cageRange) {
                 valueRow(S.customMaxCage, value: maxCage)
             }
+            .frame(minHeight: 52)
             .accessibilityIdentifier("custom_cage")
+            Divider()
             VStack(alignment: .leading, spacing: 6) {
                 valueRow(S.customGivens, value: givens)
                 Slider(value: givensBinding, in: givensRange, step: 1)
@@ -121,6 +129,7 @@ struct CustomDifficultySheet: View {
                     .accessibilityValue(String(givens))
                     .accessibilityIdentifier("custom_givens")
             }
+            .padding(.vertical, 10)
         }
     }
 

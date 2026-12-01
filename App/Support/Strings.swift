@@ -57,6 +57,8 @@ enum S {
     static let appearanceAuto = "自动"
     static let appearanceLight = "浅色"
     static let appearanceDark = "深色"
+    static let fastest = "最快"
+    static let totalTime = "总用时"
 
     /// Technique names for levels 1...7.
     static let techniques: [String] = ["唯余", "排除", "区块", "数对", "数组", "X翼", "不限"]
@@ -190,6 +192,16 @@ enum S {
         if let value = percentText {
             text += "，" + value
         }
+        return text
+    }
+
+    /// Level list header: "已完成 7/300，最快 03:05，总用时 37:26" (the fastest part only when one exists).
+    static func levelsHeaderLabel(done: Int, total: Int, fastest: Int?, sum: Int) -> String {
+        var text = completed + " " + String(done) + "/" + String(total)
+        if let seconds = fastest {
+            text += "，" + S.fastest + " " + TimeFormat.clock(seconds)
+        }
+        text += "，" + totalTime + " " + TimeFormat.clock(sum)
         return text
     }
 

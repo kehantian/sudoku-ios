@@ -1,7 +1,8 @@
 import SwiftUI
 import SudokuCore
 
-/// Numbered level list of one (mode, preset).
+/// Numbered level list of one (mode, preset), PLAN-v2 §3.2: glass summary header (`levels_header`), 300 plain
+/// tinted tiles (no glass: far too many), floating 下一关 and the ∞ toolbar button (`levels_random`).
 struct LevelGridView: View {
     let mode: GameMode
     let preset: Preset
@@ -12,9 +13,12 @@ struct LevelGridView: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 10) {
-                ForEach(Array(1...LevelCatalog.levelCount), id: \.self) { level in
-                    levelButton(level)
+            VStack(spacing: 16) {
+                header
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(Array(1...LevelCatalog.levelCount), id: \.self) { level in
+                        levelButton(level)
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -22,6 +26,7 @@ struct LevelGridView: View {
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
         }
+        .softScrollEdges(Edge.Set.bottom)
         .background { PageBackground(mode: mode, style: BackgroundStyle.list) }
         .navigationTitle(S.modeName(mode) + " · " + S.presetName(preset))
         .navigationBarTitleDisplayMode(.inline)
@@ -39,6 +44,13 @@ struct LevelGridView: View {
         .safeAreaInset(edge: .bottom) {
             nextButton
         }
+    }
+
+    private var header: some View {
+        let done: Int = app.progress.completedCount(mode: mode, preset: preset)
+        let fastest: Int? = app.progress.fastestSeconds(mode: mode, preset: preset)
+        let sum: Int = app.progress.sumBestSeconds(mode: mode, preset: preset)
+        return LevelsHeader(done: done, total: LevelCatalog.levelCount, fastest: fastest, sum: sum)
     }
 
     @ViewBuilder
@@ -74,11 +86,79 @@ struct LevelGridView: View {
     }
 }
 
+/// Level list header (glass card, 72 pt): progress ring + done/total, fastest time, total of the best times.
+/// Icons and numbers only; one accessibility element with a Chinese label.
+struct LevelsHeader: View {
+    let done: Int
+    let total: Int
+    let fastest: Int?
+    let sum: Int
+
+    init(done: Int, total: Int, fastest: Int?, sum: Int) {
+        self.done = done
+        self.total = total
+        self.fastest = fastest
+        self.sum = sum
+    }
+
+    private var fraction: Double {
+        if total <= 0 { return 0 }
+        return Double(done) / Double(total)
+    }
+
+    /// "03:05", or a dash before the first completion.
+    private var fastestText: String {
+        if let seconds = fastest {
+            return TimeFormat.clock(seconds)
+        }
+        return "–"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 10) {
+                ProgressRing(fraction: fraction, lineWidth: 4)
+                    .frame(width: 32, height: 32)
+                Text(verbatim: String(done) + "/" + String(total))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            figure(icon: "stopwatch", text: fastestText)
+                .frame(maxWidth: .infinity, alignment: .center)
+            figure(icon: "sum", text: TimeFormat.clock(sum))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .font(Font.headline.monospacedDigit())
+        .foregroundStyle(Color.primary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity)
+        .frame(height: 72)
+        .glassCard(cornerRadius: 24)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(S.levelsHeaderLabel(done: done, total: total, fastest: fastest, sum: sum))
+        .accessibilityIdentifier("levels_header")
+    }
+
+    private func figure(icon: String, text: String) -> some View {
+        return HStack(spacing: 6) {
+            Image(systemName: icon)
+                .foregroundStyle(Color.secondary)
+            Text(verbatim: text)
+        }
+    }
+}
+
 /// One tile of the level grid: number; completed → checkmark + best time; played → dot; current save → ring.
+/// Fills (PLAN-v2 §3.2, `Theme.levelTileFill`): completed accent 14 %, otherwise primary 6 % / white 8 % (dark).
 struct LevelCell: View {
     let level: Int
     let record: LevelRecord?
     let isCurrent: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private static let cornerRadius: CGFloat = 16
 
     private var isCompleted: Bool {
         return record?.completed ?? false
@@ -99,14 +179,14 @@ struct LevelCell: View {
         }
         .frame(maxWidth: .infinity, minHeight: 64)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Theme.tileBackground)
+            RoundedRectangle(cornerRadius: LevelCell.cornerRadius, style: .continuous)
+                .fill(Theme.levelTileFill(completed: isCompleted, dark: colorScheme == .dark))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: LevelCell.cornerRadius, style: .continuous)
                 .strokeBorder(Color.accentColor, lineWidth: isCurrent ? 2 : 0)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: LevelCell.cornerRadius, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }
