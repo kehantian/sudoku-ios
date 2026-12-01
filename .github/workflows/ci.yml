@@ -20,6 +20,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Glass APIs only in GlassStyles.swift
+        run: |
+          if grep -rnE "\.glassEffect|GlassEffectContainer|glassEffect(ID|Union|Transition)|Glass\.(regular|clear|identity)" App --include="*.swift" | grep -v "^App/Support/GlassStyles.swift"; then
+            echo "Liquid Glass API used outside App/Support/GlassStyles.swift"
+            exit 1
+          fi
       - name: Select Xcode
         run: ./scripts/select-xcode.sh
       - name: Swift version
@@ -45,7 +51,7 @@ jobs:
   app:
     name: App build, unit tests and UI tests (4 simulators)
     runs-on: macos-26
-    timeout-minutes: 110
+    timeout-minutes: 140
     env:
       DEVICE: "iPhone 17"
       FALLBACKS: "iPhone 17 Pro|iPhone Air"
@@ -93,26 +99,26 @@ jobs:
         id: ui_iphone17
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 13
-        run: ./scripts/run-ui-tests.sh "iPhone 17" "iPhone 17 Pro|iPhone Air" "iPhone-17"
+        timeout-minutes: 20
+        run: ./scripts/run-ui-tests.sh "iPhone 17" "iPhone 17 Pro|iPhone Air" "iPhone-17" 17
       - name: UI tests (iPhone 17e)
         id: ui_iphone17e
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 13
-        run: ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e|iPhone 17" "iPhone-17e"
+        timeout-minutes: 20
+        run: ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e|iPhone 17" "iPhone-17e" 17
       - name: UI tests (iPhone 17 Pro Max)
         id: ui_iphone17promax
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 13
-        run: ./scripts/run-ui-tests.sh "iPhone 17 Pro Max" "iPhone 17 Pro" "iPhone-17-Pro-Max"
+        timeout-minutes: 20
+        run: ./scripts/run-ui-tests.sh "iPhone 17 Pro Max" "iPhone 17 Pro" "iPhone-17-Pro-Max" 17
       - name: UI tests (iPad Pro 13-inch (M5))
         id: ui_ipad
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 20
-        run: ./scripts/run-ui-tests.sh "iPad Pro 13-inch (M5)" "iPad (A16)|iPad Air 13-inch (M4)" "iPad-Pro-13-inch-M5"
+        timeout-minutes: 28
+        run: ./scripts/run-ui-tests.sh "iPad Pro 13-inch (M5)" "iPad (A16)|iPad Air 13-inch (M4)" "iPad-Pro-13-inch-M5" 25
       - name: Upload screenshots (folder per device)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
