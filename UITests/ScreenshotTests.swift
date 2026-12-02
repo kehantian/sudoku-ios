@@ -249,8 +249,9 @@ final class ScreenshotTests: XCTestCase {
     // MARK: - Tab T4: 「记录」
 
     /// Light: finishing the `classic-almost` fixture with `-uitest-record` writes a real record (754 s = 12:34), which
-    /// becomes `history_row_0` above the 8 seeded ones (rows 0...8); iPad also in landscape. Dark: one short launch
-    /// straight into the seeded list (no completion). One launch per appearance.
+    /// becomes `history_row_0` above the 8 seeded ones (rows 0...8), under the stats strip; `19-history` is taken
+    /// unscrolled (iPad also in landscape), then the list end is checked (`checkHistoryEnd`, iPhone `19-history-end`).
+    /// Dark: one short launch straight into the seeded list (no completion). One launch per appearance.
     @MainActor
     func test15_History() throws {
         var args: [String] = UITestSupport.fixtureArguments("classic-almost")
@@ -271,15 +272,12 @@ final class ScreenshotTests: XCTestCase {
             let shown: String = element(app, "history_row_0").label
             XCTFail("history_row_0 label lacks 12:34: '" + shown + "'")
         }
-        // The List is lazy: on a small phone the ninth row may not exist until the list scrolls once.
-        if !element(app, "history_row_8").waitForExistence(timeout: 2) {
-            app.swipeUp()
-        }
-        waitFor(app, "history_row_8")
+        waitFor(app, "stats_strip")
         snap("19-history", appearance: "light")
         if isPad {
             snapLandscape(app, "19-history-landscape", appearance: "light", waitIdentifier: "history_row_0")
         }
+        checkHistoryEnd(app)
         app.terminate()
 
         var darkArgs: [String] = UITestSupport.historyArguments
@@ -288,5 +286,48 @@ final class ScreenshotTests: XCTestCase {
         waitFor(dark, "history_row_0")
         snap("19-history", appearance: "dark")
         dark.terminate()
+    }
+
+    /// The ninth row (8 seeded + 1 written) at the end of the 「记录」 list. The List is lazy, so it may not exist
+    /// before scrolling. iPhone: at most 4 swipes until it lies fully above the floating tab bar (the List must keep
+    /// the bar's bottom inset at the end of its content), then snap `19-history-end`. iPad (bar at the top): it
+    /// must be hittable.
+    @MainActor
+    private func checkHistoryEnd(_ app: XCUIApplication) {
+        let row: XCUIElement = element(app, "history_row_8")
+        if isPad {
+            for _ in 0..<4 {
+                if row.exists && row.isHittable {
+                    break
+                }
+                app.swipeUp()
+            }
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "history_row_8 does not exist")
+            XCTAssertTrue(row.isHittable, "history_row_8 is not hittable")
+            return
+        }
+        for _ in 0..<4 {
+            if row.exists && row.frame.maxY <= tabBarTop(app) + 1 {
+                break
+            }
+            app.swipeUp()
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "history_row_8 does not exist")
+        let barTop: CGFloat = tabBarTop(app)
+        let rowFrame: CGRect = row.frame
+        XCTAssertTrue(rowFrame.maxY <= barTop + 1,
+                      "history_row_8 ends at y \(rowFrame.maxY), under the tab bar (top y \(barTop))")
+        XCTAssertTrue(row.isHittable, "history_row_8 is not hittable")
+        snap("19-history-end", appearance: "light")
+    }
+
+    /// Top edge of the tab bar: the tab bar element, else the 「记录」 tab button (see `tapTab`).
+    @MainActor
+    private func tabBarTop(_ app: XCUIApplication) -> CGFloat {
+        let bar: XCUIElement = app.tabBars.firstMatch
+        if bar.exists {
+            return bar.frame.minY
+        }
+        return element(app, "tab_history").frame.minY
     }
 }
