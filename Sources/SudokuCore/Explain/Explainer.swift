@@ -65,11 +65,11 @@ public enum Explainer {
     /// Classic: `ClassicGrader.grade`'s loop (full technique set) with the recorder on, then tiers 2 and 3.
     static func classicTrace(puzzle: Puzzle, from values: [UInt8]?, isCancelled: (() -> Bool)?) -> SolveTrace? {
         let engine = ExplainEngine(mode: .classic)
-        guard let startValues = startValues(puzzle: puzzle, from: values) else {
+        guard let board = Explainer.startValues(puzzle: puzzle, from: values) else {
             let empty: BoardSnapshot = CandidateGrid(classicGivens: []).snapshot
             return invalidTrace(engine, board: empty)
         }
-        let grid = CandidateGrid(classicGivens: startValues)
+        let grid = CandidateGrid(classicGivens: board)
         return run(engine, grid: grid, solution: puzzle.solution, cages: [], isCancelled: isCancelled)
     }
 
@@ -77,11 +77,12 @@ public enum Explainer {
     /// Cages that do not partition the grid give an `.invalid` trace with no steps (as `grade` gives level 6).
     static func killerTrace(puzzle: Puzzle, from values: [UInt8]?, isCancelled: (() -> Bool)?) -> SolveTrace? {
         let engine = ExplainEngine(mode: .killer)
-        guard let startValues = startValues(puzzle: puzzle, from: values), CageLayout.isPartition(puzzle.cages) else {
-            let board: BoardSnapshot = CandidateGrid(classicGivens: []).snapshot
-            return invalidTrace(engine, board: board)
+        guard let board = Explainer.startValues(puzzle: puzzle, from: values),
+              CageLayout.isPartition(puzzle.cages) else {
+            let empty: BoardSnapshot = CandidateGrid(classicGivens: []).snapshot
+            return invalidTrace(engine, board: empty)
         }
-        let grid = CandidateGrid(cages: puzzle.cages, givens: startValues)
+        let grid = CandidateGrid(cages: puzzle.cages, givens: board)
         return run(engine, grid: grid, solution: puzzle.solution, cages: puzzle.cages, isCancelled: isCancelled)
     }
 

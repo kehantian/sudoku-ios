@@ -245,6 +245,27 @@ final class ExplainKillerTests: XCTestCase {
         } else {
             XCTFail("killer45 trace too short")
         }
+        // The checker itself rejects a wrong 45 sum and a missing combination.
+        if k45.steps.count > 33, let sum = k45.steps[23].sum, let combo = k45.steps[0].sum {
+            var bad: [SolveStep] = k45.steps
+            let s: SolveStep = bad[23]
+            bad[23] = SolveStep(technique: s.technique, variant: s.variant, placements: s.placements,
+                                eliminations: s.eliminations, cells: s.cells, digits: s.digits, houses: s.houses,
+                                cages: s.cages, sum: SumFacts(target: sum.target, known: sum.known + 1, emptyCells: 1))
+            let c: SolveStep = bad[0]
+            var corrupted: [SolveStep] = k45.steps
+            corrupted[0] = SolveStep(technique: c.technique, variant: c.variant, placements: c.placements,
+                                     eliminations: c.eliminations, cells: c.cells, digits: c.digits, houses: c.houses,
+                                     cages: c.cages,
+                                     sum: SumFacts(target: combo.target, known: combo.known, emptyCells: combo.emptyCells,
+                                                   combos: Array(combo.combos.dropLast())))
+            for steps in [bad, corrupted] {
+                let t = SolveTrace(start: k45.start, steps: steps, outcome: k45.outcome, gradedLevel: k45.gradedLevel,
+                                   gradedSolved: k45.gradedSolved, passCounts: k45.passCounts,
+                                   gradedStepCount: k45.gradedStepCount, end: k45.end, cages: k45.cages)
+                XCTAssertFalse(StepChecker.problems(t, solution: F.killer45.solution).isEmpty)
+            }
+        }
         // Generic arithmetic on every 45 step of both traces.
         for (t, p) in [(fx, SamplePuzzles.killerFixture), (k45, F.killer45)] {
             for s in t.steps where s.technique == .ruleOf45 || s.technique == .ruleOf45Multi {
