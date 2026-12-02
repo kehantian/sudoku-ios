@@ -28,7 +28,8 @@ public enum ClassicGrader {
     }
 
     /// Applies the lowest technique that makes progress; returns its level, or 0 if stuck.
-    private static func step(_ grid: inout CandidateGrid, maxLevel: Int) -> Int {
+    /// Internal (not private) since teach E1: `Explainer` runs the same loop with the recorder on.
+    static func step(_ grid: inout CandidateGrid, maxLevel: Int) -> Int {
         if grid.nakedSingles() { return ClassicTechnique.nakedSingle }
         if maxLevel >= 2 {
             if grid.hiddenSingles() { return ClassicTechnique.hiddenSingle }

@@ -23,6 +23,10 @@ struct CandidateGrid {
     var cageRem: [Int]
     var cageEmpty: [Int]
 
+    /// Explain recorder (teach E1): nil while grading or generating. When non-nil, the classic techniques append one
+    /// `SolveStep` per deduction before they mutate; nothing else changes.
+    var trace: [SolveStep]? = nil
+
     /// 2- and 3-element subsets of 0...8 as bitmasks, in lexicographic order.
     static let subsets2: [UInt16] = makeSubsets(size: 2)
     static let subsets3: [UInt16] = makeSubsets(size: 3)
@@ -128,6 +132,7 @@ struct CandidateGrid {
         for i in 0..<81 {
             let m = cand[i]
             if values[i] == 0 && m.nonzeroBitCount == 1 {
+                if trace != nil { recordNakedSingle(cell: i, digit: m.trailingZeroBitCount) }
                 place(i, m.trailingZeroBitCount)
                 found = true
             }
@@ -156,6 +161,7 @@ struct CandidateGrid {
                     }
                 }
                 if !has && n == 1 {
+                    if trace != nil { recordHiddenSingle(unit: u, cell: pos, digit: d) }
                     place(pos, d)
                     found = true
                 }
@@ -187,6 +193,7 @@ struct CandidateGrid {
                 if n < 2 { continue }
                 if rows.nonzeroBitCount == 1 {
                     let r = rows.trailingZeroBitCount
+                    if trace != nil { recordLocked(.pointing, primary: 18 + bx, secondary: r, digit: d) }
                     for i in units[r] where boxOf[i] != bx && cand[i] & bit != 0 {
                         cand[i] &= ~bit
                         found = true
@@ -194,6 +201,7 @@ struct CandidateGrid {
                 }
                 if cols.nonzeroBitCount == 1 {
                     let c = cols.trailingZeroBitCount
+                    if trace != nil { recordLocked(.pointing, primary: 18 + bx, secondary: 9 + c, digit: d) }
                     for i in units[9 + c] where boxOf[i] != bx && cand[i] & bit != 0 {
                         cand[i] &= ~bit
                         found = true
@@ -215,6 +223,7 @@ struct CandidateGrid {
                 }
                 if n < 2 || boxes.nonzeroBitCount != 1 { continue }
                 let bx = boxes.trailingZeroBitCount
+                if trace != nil { recordLocked(.claiming, primary: u, secondary: 18 + bx, digit: d) }
                 for i in units[18 + bx] {
                     let inLine: Bool = u < 9 ? (rowOf[i] == u) : (colOf[i] == u - 9)
                     if !inLine && cand[i] & bit != 0 {
@@ -247,6 +256,7 @@ struct CandidateGrid {
                     union |= cand[i]
                 }
                 if !ok || union.nonzeroBitCount != k { continue }
+                if trace != nil { recordNakedSubset(size: k, unit: unit, cellMask: s, digits: union) }
                 var found = false
                 for x in 0..<9 where s & digitMask(x) == 0 {
                     let i = unit[x]
@@ -276,6 +286,7 @@ struct CandidateGrid {
                     union |= pos[d]
                 }
                 if !ok || union.nonzeroBitCount != k { continue }
+                if trace != nil { recordHiddenSubset(size: k, unit: unit, digits: s, cellMask: union) }
                 var found = false
                 for x in 0..<9 where union & digitMask(x) != 0 {
                     let i = unit[x]
@@ -305,6 +316,7 @@ struct CandidateGrid {
                 }
                 for a1 in 0..<9 where pm[a1].nonzeroBitCount == 2 {
                     for a2 in (a1 + 1)..<10 where a2 < 9 && pm[a2] == pm[a1] {
+                        if trace != nil { recordXWing(lines: t, digit: d, base1: a1, base2: a2, cover: pm[a1]) }
                         var found = false
                         for a in 0..<9 where a != a1 && a != a2 {
                             for b in 0..<9 where pm[a1] & digitMask(b) != 0 {
