@@ -318,6 +318,55 @@ final class SaveCodecTests: XCTestCase {
         XCTAssertEqual(SaveCodec.decode(try SaveCodec.encode(customSave)), customSave)
     }
 
+    // MARK: - startedAt (v0.3, still schema 2)
+
+    /// A schema-2 save in the exact shape v0.2's encoder wrote (sorted keys, `assisted`, no `startedAt`):
+    /// the pinned v0.1 literal with `"assisted":false` added and `schemaVersion` 2.
+    private static var v2LiteralWithoutStartedAt: String {
+        return SaveCodecTests.v1Literal
+            .replacingOccurrences(of: #"{"baseSeedHex":"#, with: #"{"assisted":false,"baseSeedHex":"#)
+            .replacingOccurrences(of: #""schemaVersion":1,"#, with: #""schemaVersion":2,"#)
+    }
+
+    func testSchema2LiteralWithoutStartedAtDecodes() throws {
+        let literal: String = SaveCodecTests.v2LiteralWithoutStartedAt
+        XCTAssertTrue(literal.hasPrefix(#"{"assisted":false,"baseSeedHex":"0123456789ABCDEF","#))
+        XCTAssertTrue(literal.contains(#""schemaVersion":2,"#))
+        XCTAssertFalse(literal.contains("startedAt"))
+        let decoded = try XCTUnwrap(SaveCodec.decode(Data(literal.utf8)))
+        XCTAssertEqual(decoded.schemaVersion, 2)
+        XCTAssertNil(decoded.startedAt)
+        XCTAssertEqual(decoded.assisted, false)
+        XCTAssertEqual(decoded, v1LiteralGame())
+        // Re-encoding a save without a start date writes no `startedAt` key (same bytes as v0.2).
+        let again = try XCTUnwrap(try JSONSerialization.jsonObject(with: try SaveCodec.encode(decoded)) as? [String: Any])
+        XCTAssertNil(again["startedAt"])
+        XCTAssertEqual(again["schemaVersion"] as? Int, 2)
+    }
+
+    func testStartedAtRoundTrip() throws {
+        let base = classicMidGame()
+        XCTAssertNil(base.startedAt)
+        let save = SaveGame(request: base.request, baseSeed: 11, state: base.state, elapsedSeconds: 90,
+                            noteMode: false, selectedCell: 5, assisted: false, startedAt: 1_795_880_000)
+        XCTAssertEqual(save.schemaVersion, SaveCodec.currentVersion)
+        XCTAssertEqual(SaveCodec.currentVersion, 2)
+        let data = try SaveCodec.encode(save)
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(root["startedAt"] as? Int, 1_795_880_000)
+        XCTAssertEqual(root["schemaVersion"] as? Int, 2)
+        let decoded = try XCTUnwrap(SaveCodec.decode(data))
+        XCTAssertEqual(decoded, save)
+        XCTAssertEqual(decoded.startedAt, 1_795_880_000)
+        XCTAssertEqual(try SaveCodec.encode(decoded), data)
+        // A schema-1 file with the key (never written, but harmless) also keeps it.
+        let v1 = try tamper(save) { root in
+            root.removeValue(forKey: "assisted")
+            root["schemaVersion"] = 1
+        }
+        XCTAssertEqual(SaveCodec.decode(v1)?.startedAt, 1_795_880_000)
+    }
+
     func testInfiniteIndexZeroDecodesToNil() throws {
         XCTAssertNotNil(SaveCodec.decode(try SaveCodec.encode(infiniteSave(index: 1))))
         XCTAssertNil(SaveCodec.decode(try SaveCodec.encode(infiniteSave(index: 0))))
