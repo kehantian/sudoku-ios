@@ -9,10 +9,22 @@ public enum BoardCheck: Hashable, Sendable {
 
 /// Step-by-step explanations (PLAN-teach §3, D1, D5, D7).
 ///
-/// Teach E1: classic tier 1 only. The trace runs `ClassicGrader`'s own loop and `step` with the recorder on, so its
-/// steps are exactly the grader's deductions. When the tier-1 techniques are stuck the trace stops with
-/// `.unfinished` (tiers 2 "trial" and 3 "reveal" come in E2). Killer puzzles get an empty `.unfinished` placeholder
-/// trace until E2.
+/// Tier 1 runs the grader's own loop and `step` (`ClassicGrader.step` with the full classic set, `KillerGrader.step`
+/// with the full killer set) with the recorder on, so its steps are exactly the grader's deductions. The tier-1 grade
+/// (level, solved flag, pass counts) is frozen at the first point where `step` makes no progress, or at the end, and
+/// equals `ClassicGrader.grade` / `KillerGrader.grade` of the start board.
+///
+/// When tier 1 is stuck, two explain-only tiers continue (PLAN-teach §3.3, D5; never part of a grade):
+/// - Tier 2 `trial` (试数): the candidates of the empty cells, ordered by (candidate count, cell index, digit), are
+///   assumed one at a time on a copy of the grid (recorder off) and propagated with the singles only (classic
+///   `maxLevel` 2; killer the same plus cage combinations). The first assumption that leaves an empty cell without a
+///   candidate, or a house without a place for a digit, is refuted: one `trial` step removes that candidate. If no
+///   assumption fails, the scan is repeated once with the full technique set as propagation. An assumption whose
+///   propagation fills the grid proves nothing and is skipped.
+/// - Tier 3 `reveal` (直接给出): the empty cell with the fewest candidates (lowest index first) gets its solution digit.
+/// After either, the loop goes back to tier 1. Every trial removes a candidate and every reveal fills a cell, so the
+/// loop ends. A reveal needs an 81-digit solution whose digit is still a candidate; otherwise the trace stops as
+/// `.unfinished`.
 public enum Explainer {
 
     /// Cells whose non-zero digit in `values` differs from `puzzle.solution`, ascending.
@@ -35,7 +47,8 @@ public enum Explainer {
     ///
     /// The start board is the givens plus every player digit in a non-given cell that matches the solution: wrong
     /// digits (see `check`) are treated as empty, so passing them un-zeroed is fine. Notes play no part.
-    /// `isCancelled` is checked before the first round and once per round; the result is nil only when cancelled.
+    /// `isCancelled` is checked before the first round, once per round and once per trial assumption; the result is
+    /// nil only when cancelled.
     public static func trace(puzzle: Puzzle, from values: [UInt8]? = nil,
                              isCancelled: (() -> Bool)? = nil) -> SolveTrace? {
         if cancelled(isCancelled) { return nil }
@@ -43,51 +56,38 @@ public enum Explainer {
         case .classic:
             return classicTrace(puzzle: puzzle, from: values, isCancelled: isCancelled)
         case .killer:
-            return killerPlaceholder(puzzle: puzzle)
+            return killerTrace(puzzle: puzzle, from: values, isCancelled: isCancelled)
         }
     }
 
-    // MARK: - Classic
+    // MARK: - Classic and killer entry
 
-    /// Same loop as `ClassicGrader.grade` (full technique set) with the recorder on.
-    static func classicTrace(puzzle: Puzzle, from values: [UInt8]?,
-                             isCancelled: (() -> Bool)?) -> SolveTrace? {
-        let beyond: Int = ClassicTechnique.beyond
-        var counts = [Int](repeating: 0, count: 8)
-        guard let startValues = classicStartValues(puzzle: puzzle, from: values) else {
+    /// Classic: `ClassicGrader.grade`'s loop (full technique set) with the recorder on, then tiers 2 and 3.
+    static func classicTrace(puzzle: Puzzle, from values: [UInt8]?, isCancelled: (() -> Bool)?) -> SolveTrace? {
+        let engine = ExplainEngine(mode: .classic)
+        guard let startValues = startValues(puzzle: puzzle, from: values) else {
             let empty: BoardSnapshot = CandidateGrid(classicGivens: []).snapshot
-            return SolveTrace(start: empty, steps: [], outcome: .invalid, gradedLevel: beyond, gradedSolved: false,
-                              passCounts: counts, gradedStepCount: 0, end: empty, cages: [])
+            return invalidTrace(engine, board: empty)
         }
-        var grid = CandidateGrid(classicGivens: startValues)
-        let start: BoardSnapshot = grid.snapshot
-        grid.trace = []
-        var highest = 0
-        var outcome: TraceOutcome = .solved
-        while grid.empty > 0 {
-            if cancelled(isCancelled) { return nil }
-            if grid.hasContradiction() {
-                outcome = .invalid
-                break
-            }
-            let used: Int = ClassicGrader.step(&grid, maxLevel: ClassicTechnique.xWing)
-            if used == 0 {
-                outcome = .unfinished
-                break
-            }
-            counts[used] += 1
-            if used > highest { highest = used }
+        let grid = CandidateGrid(classicGivens: startValues)
+        return run(engine, grid: grid, solution: puzzle.solution, cages: [], isCancelled: isCancelled)
+    }
+
+    /// Killer: `KillerGrader.grade`'s loop (full technique set) with the recorder on, then tiers 2 and 3.
+    /// Cages that do not partition the grid give an `.invalid` trace with no steps (as `grade` gives level 6).
+    static func killerTrace(puzzle: Puzzle, from values: [UInt8]?, isCancelled: (() -> Bool)?) -> SolveTrace? {
+        let engine = ExplainEngine(mode: .killer)
+        guard let startValues = startValues(puzzle: puzzle, from: values), CageLayout.isPartition(puzzle.cages) else {
+            let board: BoardSnapshot = CandidateGrid(classicGivens: []).snapshot
+            return invalidTrace(engine, board: board)
         }
-        let solved: Bool = outcome == .solved
-        let steps: [SolveStep] = grid.trace ?? []
-        return SolveTrace(start: start, steps: steps, outcome: outcome, gradedLevel: solved ? highest : beyond,
-                          gradedSolved: solved, passCounts: counts, gradedStepCount: steps.count,
-                          end: grid.snapshot, cages: [])
+        let grid = CandidateGrid(cages: puzzle.cages, givens: startValues)
+        return run(engine, grid: grid, solution: puzzle.solution, cages: puzzle.cages, isCancelled: isCancelled)
     }
 
     /// Givens plus the player's correct digits; nil if the givens (or `values`, when given) are not 81 cells.
     /// Without an 81-digit solution, player digits cannot be checked and are taken as they are.
-    static func classicStartValues(puzzle: Puzzle, from values: [UInt8]?) -> [UInt8]? {
+    static func startValues(puzzle: Puzzle, from values: [UInt8]?) -> [UInt8]? {
         let givens: [UInt8] = puzzle.givens
         guard givens.count == 81 else { return nil }
         guard let player = values else { return givens }
@@ -104,14 +104,167 @@ public enum Explainer {
         return result
     }
 
-    // MARK: - Killer (E2)
+    private static func invalidTrace(_ engine: ExplainEngine, board: BoardSnapshot) -> SolveTrace {
+        let counts = [Int](repeating: 0, count: engine.countSlots)
+        return SolveTrace(start: board, steps: [], outcome: .invalid, gradedLevel: engine.beyond, gradedSolved: false,
+                          passCounts: counts, gradedStepCount: 0, end: board, cages: [])
+    }
 
-    /// Teach E1 placeholder: no steps, `.unfinished`, the killer "beyond" level. E2 replaces it with the real trace.
-    static func killerPlaceholder(puzzle: Puzzle) -> SolveTrace {
-        let board: BoardSnapshot = CandidateGrid(classicGivens: puzzle.givens).snapshot
-        let counts = [Int](repeating: 0, count: 7)
-        return SolveTrace(start: board, steps: [], outcome: .unfinished, gradedLevel: KillerTechnique.beyond,
-                          gradedSolved: false, passCounts: counts, gradedStepCount: 0, end: board, cages: [])
+    // MARK: - Main loop
+
+    /// Tier-1 grade frozen at the first stuck point.
+    private struct FrozenGrade {
+        let level: Int
+        let solved: Bool
+        let counts: [Int]
+        let stepCount: Int
+    }
+
+    private enum TrialResult {
+        case applied
+        case notFound
+        case cancelled
+    }
+
+    private static func run(_ engine: ExplainEngine, grid start: CandidateGrid, solution: [UInt8], cages: [Cage],
+                            isCancelled: (() -> Bool)?) -> SolveTrace? {
+        var grid: CandidateGrid = start
+        let startBoard: BoardSnapshot = grid.snapshot
+        grid.trace = []
+        var counts = [Int](repeating: 0, count: engine.countSlots)
+        var highest = 0
+        var frozen: FrozenGrade? = nil
+        var outcome: TraceOutcome = .solved
+        rounds: while grid.empty > 0 {
+            if cancelled(isCancelled) { return nil }
+            if grid.hasContradiction() {
+                outcome = .invalid
+                break rounds
+            }
+            let used: Int = engine.step(&grid, maxLevel: engine.fullLevel)
+            if used > 0 {
+                if frozen == nil {
+                    counts[used] += 1
+                    if used > highest { highest = used }
+                }
+                continue rounds
+            }
+            if frozen == nil {
+                frozen = FrozenGrade(level: engine.beyond, solved: false, counts: counts,
+                                     stepCount: grid.trace?.count ?? 0)
+            }
+            let tier2: TrialResult = applyTrial(&grid, engine: engine, isCancelled: isCancelled)
+            switch tier2 {
+            case .applied:
+                continue rounds
+            case .cancelled:
+                return nil
+            case .notFound:
+                if applyReveal(&grid, solution: solution) { continue rounds }
+                outcome = .unfinished
+                break rounds
+            }
+        }
+        let steps: [SolveStep] = grid.trace ?? []
+        let solved: Bool = outcome == .solved
+        let grade: FrozenGrade = frozen ?? FrozenGrade(level: solved ? highest : engine.beyond, solved: solved,
+                                                       counts: counts, stepCount: steps.count)
+        grid.trace = nil
+        return SolveTrace(start: startBoard, steps: steps, outcome: outcome, gradedLevel: grade.level,
+                          gradedSolved: grade.solved, passCounts: grade.counts, gradedStepCount: grade.stepCount,
+                          end: grid.snapshot, cages: cages)
+    }
+
+    // MARK: - Tier 2: trial
+
+    /// Refutes one candidate by an assumption (singles propagation first, then once with the full set) and records
+    /// one `trial` step; `.notFound` if no assumption leads to a contradiction.
+    private static func applyTrial(_ grid: inout CandidateGrid, engine: ExplainEngine,
+                                   isCancelled: (() -> Bool)?) -> TrialResult {
+        let order: [Int] = trialOrder(grid)
+        let levels: [Int] = [engine.singlesLevel, engine.fullLevel]
+        for level in levels {
+            for i in order {
+                let mask: UInt16 = grid.cand[i]
+                for d in 0..<9 where mask & digitMask(d) != 0 {
+                    if cancelled(isCancelled) { return .cancelled }
+                    guard let facts = refute(cell: i, digit: d, in: grid, engine: engine, maxLevel: level) else {
+                        continue
+                    }
+                    let houses: [House] = facts.deadHouse.map { (h: House) -> [House] in [h] } ?? []
+                    let step = SolveStep(technique: .trial, variant: .plain, placements: [],
+                                         eliminations: [facts.assumption], cells: [i], digits: digitMask(d),
+                                         houses: houses, trial: facts)
+                    grid.trace?.append(step)
+                    grid.cand[i] &= ~digitMask(d)
+                    return .applied
+                }
+            }
+        }
+        return .notFound
+    }
+
+    /// Empty cells ordered by (candidate count, cell index).
+    private static func trialOrder(_ grid: CandidateGrid) -> [Int] {
+        var cells: [Int] = []
+        for i in 0..<81 where grid.values[i] == 0 {
+            cells.append(i)
+        }
+        cells.sort { (a: Int, b: Int) -> Bool in
+            let na: Int = grid.cand[a].nonzeroBitCount
+            let nb: Int = grid.cand[b].nonzeroBitCount
+            if na != nb { return na < nb }
+            return a < b
+        }
+        return cells
+    }
+
+    /// Assumes 0-based digit `d` in cell `i` on a copy of `grid` (recorder off) and propagates with
+    /// `engine.step(maxLevel:)`. Returns the contradiction's facts, or nil if propagation gets stuck or fills the grid.
+    /// `chain` counts the propagation passes before the contradiction showed.
+    private static func refute(cell i: Int, digit d: Int, in grid: CandidateGrid, engine: ExplainEngine,
+                               maxLevel: Int) -> TrialFacts? {
+        var copy: CandidateGrid = grid
+        copy.trace = nil
+        copy.place(i, d)
+        let assumption = CellDigit(cell: i, digit: UInt8(d + 1))
+        var chain = 0
+        while true {
+            if let dead = copy.firstDeadCell() {
+                return TrialFacts(assumption: assumption, chain: chain, deadCell: dead, deadHouse: nil)
+            }
+            if let unit = copy.unitContradiction() {
+                return TrialFacts(assumption: assumption, chain: chain, deadCell: nil, deadHouse: House.unit(unit))
+            }
+            if copy.empty == 0 { return nil }
+            if engine.step(&copy, maxLevel: maxLevel) == 0 { return nil }
+            chain += 1
+        }
+    }
+
+    // MARK: - Tier 3: reveal
+
+    /// Places the solution digit in the empty cell with the fewest candidates (lowest index first) and records one
+    /// `reveal` step. False if there is no 81-digit solution or its digit is not a candidate there.
+    private static func applyReveal(_ grid: inout CandidateGrid, solution: [UInt8]) -> Bool {
+        guard solution.count == 81 else { return false }
+        var best: Int = -1
+        var bestCount: Int = 10
+        for i in 0..<81 where grid.values[i] == 0 {
+            let n: Int = grid.cand[i].nonzeroBitCount
+            if n < bestCount {
+                best = i
+                bestCount = n
+            }
+        }
+        if best < 0 { return false }
+        let v: UInt8 = solution[best]
+        guard v >= 1 && v <= 9, grid.cand[best] & Board.bit(v) != 0 else { return false }
+        let step = SolveStep(technique: .reveal, variant: .plain, placements: [CellDigit(cell: best, digit: v)],
+                             eliminations: [], cells: [best], digits: Board.bit(v), houses: [])
+        grid.trace?.append(step)
+        grid.place(best, Int(v) - 1)
+        return true
     }
 
     // MARK: - Helpers
@@ -119,5 +272,87 @@ public enum Explainer {
     private static func cancelled(_ isCancelled: (() -> Bool)?) -> Bool {
         guard let check = isCancelled else { return false }
         return check()
+    }
+}
+
+/// The grader a trace follows: its `step`, its full and singles-only technique levels and its grade shape.
+struct ExplainEngine {
+    let mode: GameMode
+    /// `Region45.all` for killer (unused for classic).
+    let regions: [Region45]
+
+    init(mode: GameMode) {
+        self.mode = mode
+        switch mode {
+        case .classic:
+            self.regions = []
+        case .killer:
+            self.regions = Region45.all
+        }
+    }
+
+    /// The full technique set of `grade`'s default.
+    var fullLevel: Int {
+        switch mode {
+        case .classic: return ClassicTechnique.xWing
+        case .killer: return KillerTechnique.triples
+        }
+    }
+
+    /// Singles only (killer: with cage combinations, which share level 1 with naked singles).
+    var singlesLevel: Int {
+        switch mode {
+        case .classic: return ClassicTechnique.hiddenSingle
+        case .killer: return KillerTechnique.hiddenSingle
+        }
+    }
+
+    var beyond: Int {
+        switch mode {
+        case .classic: return ClassicTechnique.beyond
+        case .killer: return KillerTechnique.beyond
+        }
+    }
+
+    /// Length of `Grade.techniqueCounts`.
+    var countSlots: Int {
+        return beyond + 1
+    }
+
+    func step(_ grid: inout CandidateGrid, maxLevel: Int) -> Int {
+        switch mode {
+        case .classic:
+            return ClassicGrader.step(&grid, maxLevel: maxLevel)
+        case .killer:
+            return KillerGrader.step(&grid, maxLevel: maxLevel, regions: regions)
+        }
+    }
+}
+
+extension CandidateGrid {
+    /// The lowest empty cell without a candidate, if any (the cell form of `hasContradiction`).
+    func firstDeadCell() -> Int? {
+        for i in 0..<81 where values[i] == 0 && cand[i] == 0 {
+            return i
+        }
+        return nil
+    }
+
+    /// PLAN-teach §3.3's `hasUnitContradiction()`, used only by tier 2: the first unit (index into `Board.units`) in
+    /// which some digit is neither placed nor a candidate of any cell; nil if there is none.
+    func unitContradiction() -> Int? {
+        let units: [[Int]] = Board.units
+        for u in 0..<27 {
+            var seen: UInt16 = 0
+            for i in units[u] {
+                if values[i] != 0 {
+                    seen |= Board.bit(values[i])
+                } else {
+                    seen |= cand[i]
+                }
+            }
+            if seen & Board.allDigits != Board.allDigits { return u }
+        }
+        return nil
     }
 }

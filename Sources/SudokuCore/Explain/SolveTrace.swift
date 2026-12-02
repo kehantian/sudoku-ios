@@ -15,7 +15,8 @@ public struct BoardSnapshot: Hashable, Sendable {
 public enum TraceOutcome: Hashable, Sendable {
     /// Every cell is filled.
     case solved
-    /// The tier-1 techniques are stuck; teach E1 stops here (tiers 2 and 3 come in E2).
+    /// Tiers 1 and 2 are stuck and tier 3 cannot reveal: there is no 81-digit solution, or its digit is not a
+    /// candidate (the board contradicts the attached solution). Since teach E2 a puzzle with its solution never ends here.
     case unfinished
     /// The start contradicts itself (a cell without candidates, or not 81 cells).
     case invalid
@@ -24,7 +25,9 @@ public enum TraceOutcome: Hashable, Sendable {
 /// A step-by-step explanation (PLAN-teach §3.1, §2.5).
 ///
 /// `gradedLevel`, `gradedSolved` and `passCounts` are frozen at the first point where the tier-1 techniques are stuck
-/// (or at the end) and equal `ClassicGrader.grade` of the start board: `passCounts[level]` counts passes, not steps.
+/// (or at the end) and equal `ClassicGrader.grade` / `KillerGrader.grade` of the start board: `passCounts[level]`
+/// counts passes, not steps. After that point the trace goes on with `trial` / `reveal` steps and further tier-1 steps
+/// (teach E2), none of which change the frozen grade.
 public struct SolveTrace: Hashable, Sendable {
     public let start: BoardSnapshot
     public let steps: [SolveStep]
@@ -32,7 +35,8 @@ public struct SolveTrace: Hashable, Sendable {
     public let gradedLevel: Int
     public let gradedSolved: Bool
     public let passCounts: [Int]
-    /// `steps[0..<gradedStepCount]` are the tier-1 steps up to the frozen point (all steps in E1).
+    /// `steps[0..<gradedStepCount]` are the tier-1 steps up to the frozen point (all steps when tier 1 solves the
+    /// puzzle); `steps[gradedStepCount]`, if any, is the first `trial` or `reveal`.
     public let gradedStepCount: Int
     /// The engine's own board when the trace stopped (replaying every step from `start` gives the same board).
     public let end: BoardSnapshot

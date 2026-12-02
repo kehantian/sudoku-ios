@@ -4,8 +4,7 @@ import Foundation
 ///
 /// Classic levels 1...6 and killer levels 1...5 are the numbers of `ClassicTechnique` / `KillerTechnique`.
 /// `trial` and `reveal` are explain-only (tiers 2 and 3) and never enter a grade.
-/// Teach E1 produces classic tier-1 steps only; the killer and explain-only cases are defined now so that later
-/// batches add behaviour without renaming anything.
+/// Teach E1 produced the classic tier-1 steps; teach E2 adds the killer steps and the explain-only tiers.
 public enum Technique: String, Codable, Hashable, Sendable, CaseIterable {
     // Classic levels 1...6 (also used by killer, except xWing).
     case nakedSingle

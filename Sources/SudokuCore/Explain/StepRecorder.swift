@@ -1,6 +1,6 @@
 import Foundation
 
-/// Recorder helpers of the classic techniques (teach E1, PLAN-teach §2.5).
+/// Recorder helpers of the classic techniques (teach E1) and the killer techniques (teach E2), PLAN-teach §2.5.
 ///
 /// Each helper is called only inside `if trace != nil { ... }`, right before the technique mutates, and reads the
 /// grid as it is at that moment. It derives the step's facts with the same predicate the technique uses on the next
@@ -117,6 +117,99 @@ extension CandidateGrid {
         let step = SolveStep(technique: .xWing, variant: .plain, placements: [], eliminations: eliminations,
                              cells: corners, digits: bit, houses: houses)
         trace?.append(step)
+    }
+
+    // MARK: - Killer (teach E2)
+
+    /// Cage combination (killer level 1): the empty cells of cage `k` keep only `allowed`, the union of the digit
+    /// combinations that fit the remaining sum, avoid the cage's placed digits and use only digits of `union` (the
+    /// candidates of its empty cells). `cells` = the empty cells; `digits` = `allowed`; `sum.combos` = the surviving
+    /// combinations (ascending masks).
+    mutating func recordCageCombination(cage k: Int, union: UInt16, allowed: UInt16) {
+        let e: Int = cageEmpty[k]
+        let rem: Int = cageRem[k]
+        let used: UInt16 = cageUsed[k]
+        var cells: [Int] = []
+        var eliminations: [CellDigit] = []
+        for i in cageCells[k].sorted() where values[i] == 0 {
+            cells.append(i)
+            appendDigits(of: cand[i] & ~allowed & Board.allDigits, cell: i, to: &eliminations)
+        }
+        if eliminations.isEmpty { return }
+        var combos: [UInt16] = []
+        if rem >= 0 && rem <= 45 && e >= 0 && e <= 9 {
+            for c in CageCombinations.table[e][rem] where c & used == 0 && c & ~union == 0 {
+                combos.append(c)
+            }
+        }
+        let sum = SumFacts(target: rem, known: cageSum[k] - rem, emptyCells: e, combos: combos)
+        let step = SolveStep(technique: .cageCombination, variant: .plain, placements: [], eliminations: eliminations,
+                             cells: cells, digits: allowed, houses: [], cages: [k], sum: sum)
+        trace?.append(step)
+    }
+
+    /// Rule of 45 (killer levels 3 / 4): 0-based digit `d` is the value of `cell`, the only unknown innie or outie of
+    /// `region`. `target - known` = the digit. Innie: target 45 x units, known = sums of the cages fully inside plus
+    /// the placed digits of the other region cells; `cages` = the cages fully inside. Outie: target = sums of every
+    /// cage touching the region, known = 45 x units plus the placed digits outside; `cages` = every touching cage.
+    /// `houses` = the region's units (one unit, or 2...4 adjacent rows or columns); one unit is `ruleOf45`, more are
+    /// `ruleOf45Multi`.
+    mutating func recordRuleOf45(_ region: Region45, _ variant: StepVariant, cell: Int, digit d: Int, target: Int,
+                                 known: Int) {
+        var houses: [House] = []
+        var start: Int = 0
+        while start + 9 <= region.cells.count {
+            houses.append(House.of(unitCells: Array(region.cells[start..<(start + 9)])))
+            start += 9
+        }
+        var touching: [Int] = []
+        for i in region.cells {
+            let k: Int = cageOf[i]
+            if k >= 0 && !touching.contains(k) { touching.append(k) }
+        }
+        touching.sort()
+        var cages: [Int] = []
+        for k in touching {
+            if variant == .innie && !cageIsInside(k, region: region) { continue }
+            cages.append(k)
+        }
+        let technique: Technique = region.units == 1 ? .ruleOf45 : .ruleOf45Multi
+        let sum = SumFacts(target: target, known: known, emptyCells: 1)
+        let step = SolveStep(technique: technique, variant: variant,
+                             placements: [CellDigit(cell: cell, digit: UInt8(d + 1))], eliminations: [],
+                             cells: [cell], digits: digitMask(d), houses: houses, cages: cages, sum: sum)
+        trace?.append(step)
+    }
+
+    /// Exact cage enumeration (killer level 3): each empty cell `cells[x]` of cage `k` keeps only `support[x]`, the
+    /// digits it takes in some complete assignment of distinct digits matching the remaining sum. `cells` ascending;
+    /// `digits` = the union of the supports.
+    mutating func recordCageEnumeration(cage k: Int, cells: [Int], support: [UInt16]) {
+        var order: [Int] = Array(0..<min(cells.count, support.count))
+        order.sort { (a: Int, b: Int) -> Bool in cells[a] < cells[b] }
+        var sortedCells: [Int] = []
+        var digits: UInt16 = 0
+        var eliminations: [CellDigit] = []
+        for x in order {
+            let i: Int = cells[x]
+            sortedCells.append(i)
+            digits |= support[x]
+            appendDigits(of: cand[i] & ~support[x] & Board.allDigits, cell: i, to: &eliminations)
+        }
+        if eliminations.isEmpty { return }
+        let rem: Int = cageRem[k]
+        let sum = SumFacts(target: rem, known: cageSum[k] - rem, emptyCells: cells.count)
+        let step = SolveStep(technique: .cageEnumeration, variant: .plain, placements: [], eliminations: eliminations,
+                             cells: sortedCells, digits: digits, houses: [], cages: [k], sum: sum)
+        trace?.append(step)
+    }
+
+    /// True if every cell of cage `k` lies in `region`.
+    private func cageIsInside(_ k: Int, region: Region45) -> Bool {
+        for c in cageCells[k] where !region.inside[c] {
+            return false
+        }
+        return true
     }
 
     /// Appends one `CellDigit` per digit of `mask` (ascending) for `cell`.

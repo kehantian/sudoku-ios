@@ -109,8 +109,24 @@ public struct TrialFacts: Hashable, Sendable {
 ///   other digits in the pattern cells.
 /// - `xWing`, `plain`: `cells` = the 4 corners; `digits` = the digit's bit; `houses` = [base line 1, base line 2,
 ///   cover line 1, cover line 2] (rows then columns, or columns then rows); eliminations in the cover lines.
+/// Killer tier-1 shapes (teach E2; the steps above occur in killer traces too):
+/// - `cageCombination`, `plain`: `cages` = [k]; `cells` = the cage's empty cells; `digits` = the union of the surviving
+///   combinations; `sum` = (target: remaining sum, known: placed sum, emptyCells, combos: surviving digit sets,
+///   ascending masks); eliminations = candidates of those cells outside `digits`.
+/// - `ruleOf45` (one house) / `ruleOf45Multi` (2...4 adjacent rows or columns), `innie` or `outie`: one placement;
+///   `cells` = [cell]; `houses` = the region; the digit = `sum.target - sum.known`, `sum.emptyCells` 1. Innie: target
+///   45 x houses, known = sums of the cages wholly inside (`cages`) + placed digits of the other region cells. Outie:
+///   target = sums of every cage touching the region (`cages`), known = 45 x houses + their placed digits outside.
+/// - `cageEnumeration`, `plain`: `cages` = [k]; `cells` = its 2...6 empty cells; `digits` = the union of the digits
+///   used by some complete assignment; `sum` = (remaining, placed, emptyCells, []); eliminations = the rest.
+/// Explain-only (teach E2, never graded):
+/// - `trial`, `plain`: one elimination = `trial.assumption`; `cells` = [its cell]; `digits` = its bit; `houses` =
+///   [trial.deadHouse] or []; `trial.chain` = propagation passes until `deadCell` (a cell without candidates) or
+///   `deadHouse` (a house without a place for some digit) appeared.
+/// - `reveal`, `plain`: one placement, the solution digit of the empty cell with the fewest candidates (lowest index
+///   first); `cells` = [cell]; `houses` = [].
 /// Every list is ascending (`eliminations` by cell, then digit). A placement also removes its digit from the
-/// candidates of its peers; those removals are not listed.
+/// candidates of its peers (and, in killer, of its cage mates); those removals are not listed.
 public struct SolveStep: Hashable, Sendable {
     public let technique: Technique
     public let variant: StepVariant

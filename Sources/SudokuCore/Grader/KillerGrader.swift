@@ -66,7 +66,8 @@ public enum KillerGrader {
     }
 
     /// Order: mask(1), naked(1), hidden(2), 45-single(3), exact(3), locked(4), pairs(4), 45-multi(4), triples(5).
-    private static func step(_ grid: inout CandidateGrid, maxLevel: Int, regions: [Region45]) -> Int {
+    /// Internal (not private) since teach E2: `Explainer` runs the same loop with the recorder on.
+    static func step(_ grid: inout CandidateGrid, maxLevel: Int, regions: [Region45]) -> Int {
         if grid.cageCombinationMasks() { return KillerTechnique.cageCombination }
         if grid.nakedSingles() { return KillerTechnique.nakedSingle }
         if maxLevel >= 2 {
@@ -114,6 +115,7 @@ extension CandidateGrid {
                     if c & used == 0 && c & ~union == 0 { allowed |= c }
                 }
             }
+            if trace != nil { recordCageCombination(cage: k, union: union, allowed: allowed) }
             for i in cells where values[i] == 0 && (cand[i] & ~allowed) != 0 {
                 cand[i] &= allowed
                 found = true
@@ -165,6 +167,10 @@ extension CandidateGrid {
             if unknownCount == 1 {
                 let value = 45 * region.units - sumInside - placedSum
                 if value >= 1 && value <= 9 && (cand[unknown] & digitMask(value - 1)) != 0 {
+                    if trace != nil {
+                        recordRuleOf45(region, .innie, cell: unknown, digit: value - 1, target: 45 * region.units,
+                                       known: sumInside + placedSum)
+                    }
                     place(unknown, value - 1)
                     found = true
                 }
@@ -184,6 +190,10 @@ extension CandidateGrid {
             if unknownCount == 1 {
                 let value = sumAll - 45 * region.units - placedSum
                 if value >= 1 && value <= 9 && (cand[unknown] & digitMask(value - 1)) != 0 {
+                    if trace != nil {
+                        recordRuleOf45(region, .outie, cell: unknown, digit: value - 1, target: sumAll,
+                                       known: 45 * region.units + placedSum)
+                    }
                     place(unknown, value - 1)
                     found = true
                 }
@@ -210,6 +220,7 @@ extension CandidateGrid {
             var current = [Int](repeating: 0, count: cells.count)
             CandidateGrid.enumerateCage(0, masks: masks, current: &current, support: &support,
                                         used: cageUsed[k], remaining: cageRem[k])
+            if trace != nil { recordCageEnumeration(cage: k, cells: cells, support: support) }
             for x in 0..<cells.count {
                 let i = cells[x]
                 if cand[i] & ~support[x] != 0 {
