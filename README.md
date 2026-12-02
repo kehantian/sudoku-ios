@@ -13,8 +13,10 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **难度评级**：由逻辑求解器按所需技巧评定。经典模式的技巧依次为唯余、排除、区块、数对、数组、X 翼；杀手模式另有笼子组合与 45 法则。
 - **关卡**：每种模式、每档预设各有 300 个确定性关卡。同一关卡在任何设备上都是同一道题，且关卡之间互不重复。关卡列表顶部显示进度、最快用时与总用时。
 - **无限**：每种模式、每档难度（含自定义）都有一条源源不断的题目流，题目不重复，也不与关卡重复。记录完成数、连胜与最佳连胜；使用提示或跳过会中断连胜。无限题目与关卡各自保存进度，互不覆盖。
-- **首页**：继续最近的游戏（或开始下一关），切换模式，进入各难度、无限与自定义，并查看总完成数与连胜。
-- **设置**：错误提示（关闭后不标红，错误只在完成时统计）、计时、触感反馈、外观（自动 / 浅色 / 深色）。
+- **三个标签页**：「游戏」「记录」「更多」。进入关卡列表、无限题目选择和游戏画面时，标签栏自动隐藏。
+- **「游戏」（首页）**：继续最近的游戏（或开始下一关），切换模式，进入各难度、无限与自定义。
+- **「记录」**：顶部一栏显示总完成数、当前连胜与最佳连胜；下方按天分组列出已结束的游戏（今天、昨天、日期），每行显示结果图标、模式 · 难度/关卡、提示数与错误数、用时，以及新纪录星标。记录完成、跳过与放弃（玩过 60 秒以上）的游戏，后两种显示为浅色。最多保留最近 1000 局；更新后记录从空开始，不补录旧游戏。
+- **「更多」**：四项设置——错误提示（关闭后不标红，错误只在完成时统计）、计时、触感反馈、外观（自动 / 浅色 / 深色），以及版本号。
 - **辅助**：笔记、撤销、擦除、提示；选中格所在行、列、宫以及相同数字的高亮。
 - **其他**：数字键盘显示每个数字的剩余个数；计时器在应用进入后台时暂停；游戏自动保存；完成后显示用时、提示数、错误数（无限模式显示连胜）。
 - **体验**：Liquid Glass 界面，浅色与深色模式，动态字体，中文无障碍标签。
@@ -28,8 +30,14 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **Grading:** a logic solver rates each puzzle by the techniques it needs: naked and hidden singles, locked candidates, pairs, triples and X-Wing, plus cage combinations and the rule of 45 for killer.
 - **Levels:** 300 deterministic levels per mode and preset. Level N is the same puzzle on every device, and no two levels repeat. The level list shows progress, the fastest time and the total of the best times.
 - **Infinite (无限):** an endless stream of puzzles per mode and difficulty, including custom. Streams never repeat a puzzle and never repeat a level. Each stream tracks puzzles solved, the current streak and the best streak; a hint or a skip ends the streak. Infinite games and level games are saved separately, so starting one never discards the other.
-- **Home:** continue the most recent game (or start the next level), switch modes, open the presets, the infinite picker and custom, and see totals and streaks.
-- **Settings (设置):**
+- **Three tabs:** 「游戏」 (play), 「记录」 (history) and 「更多」 (more). The tab bar is hidden on pushed screens: the level list, the infinite picker and the game.
+- **「游戏」 (home):** continue the most recent game (or start the next level), switch modes, open the presets, the infinite picker and custom.
+- **「记录」 (history):**
+  - a strip on top with the total solved, the current streak and the best streak;
+  - below it, the ended games grouped by day (today, yesterday, then the date), each with an outcome icon, mode · difficulty or level, hints and mistakes, the time, and a star for a new best;
+  - completed, skipped and abandoned games (played for at least 60 s); the last two are dimmed;
+  - the newest 1000 games are kept. The list starts empty after the update; older games are not back-filled.
+- **「更多」 (more):** the version line and four settings:
   - error hints: when off, nothing turns red and mistakes are only counted for the completion screen;
   - timer, haptics, and appearance (auto, light or dark).
 - **Help while playing:** notes, undo, erase and hints; highlights for the selected cell's row, column and box and for equal digits.
@@ -93,6 +101,9 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 | `14-infinite`, `15-infinite-board` | Infinite picker, a generated infinite puzzle |
 | `16-errors-off` | Game screen with error hints off |
 | `17-infinite-completion` | Completion sheet of an infinite puzzle (streak) |
+| `18-history-empty` | 「记录」 tab with no games yet (stats strip and empty state) |
+| `19-history` | 「记录」 tab with games; iPad also `19-history-landscape` (light only) |
+| `19-history-end` | iPhone only (light): the 「记录」 list scrolled to its end, above the tab bar |
 | `20-home-screen`, `21-home-icon` | Home screen of the simulator with the app icon, and a crop around the icon (light only) |
 
 The result bundle of any failing device is uploaded too.

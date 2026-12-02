@@ -109,7 +109,7 @@ struct MoreView: View {
             .accessibilityIdentifier("more_version")
     }
 
-    /// "数独 <CFBundleShortVersionString> (<CFBundleVersion>)", e.g. "数独 0.2.0 (2)".
+    /// "数独 <CFBundleShortVersionString> (<CFBundleVersion>)", e.g. "数独 0.3.0 (3)".
     static func versionText() -> String {
         let info: [String: Any] = Bundle.main.infoDictionary ?? [:]
         let version: String = (info["CFBundleShortVersionString"] as? String) ?? "?"

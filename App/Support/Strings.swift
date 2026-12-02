@@ -74,7 +74,7 @@ enum S {
     static let outcomeAbandoned = "未完成"
     static let newRecord = "新纪录"
 
-    /// Version caption on 「更多」, e.g. "数独 0.2.0 (2)".
+    /// Version caption on 「更多」, e.g. "数独 0.3.0 (3)".
     static func versionCaption(version: String, build: String) -> String {
         return appTitle + " " + version + " (" + build + ")"
     }
