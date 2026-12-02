@@ -80,13 +80,31 @@ Generation is deterministic. Budgets are counted in solver work units, never in 
 
 ## CI
 
-GitHub Actions (`macos-26`) runs two jobs:
+GitHub Actions runs these jobs:
 
-1. **Core:** `swift test -c release` for the core package.
-2. **App:** generates the project, builds once for testing, checks that the layered app icon is in the built app (`scripts/verify-icon.sh`), renders it with Apple's `ictool` (artifact `icon-renders`), and runs the unit tests. It then runs the UI screenshot tests one after another on iPhone 17, iPhone 17e, iPhone 17 Pro Max and iPad Pro 13-inch (M5), in light and dark mode.
+1. **Core** (`macos-26`): `swift build` and `swift test -c release` for the core package (artifact `logs-core`).
+2. **App**, four jobs in parallel (`macos-26`), one per simulator: iPhone 17, iPhone 17e, iPhone 17 Pro Max and
+   iPad Pro 13-inch (M5). Each one generates the project, builds for testing, and runs the UI screenshot tests on
+   its device in light and dark mode (`scripts/run-ui-tests.sh`; step limit 30 min, deadline 27 min). Only the
+   iPhone 17 job also checks that the layered app icon is in the built app (`scripts/verify-icon.sh`), renders it
+   with Apple's `ictool` (artifact `icon-renders`), and runs the unit tests. One failing device does not stop
+   the others.
+3. **Collect** (`ubuntu-latest`): runs after the four app jobs, even if one failed, and merges their screenshots.
+4. **Result** (`ubuntu-latest`): the run is green only if Core, all four app jobs and Collect succeeded.
 
-Screenshots are uploaded as a single `screenshots` artifact with one folder per device. Each file is named
-`<light|dark>-<name>.png`:
+Commit messages: if the message of the pushed head commit contains `[core-only]` (case-insensitive), only Core
+runs; the app jobs and Collect are skipped and Result checks Core alone. Pull requests and manual runs always
+run everything. The last push of a change should run everything. The check is a plain substring match, so a
+commit that merely mentions the token in square brackets (for example while describing it) is treated as Core-only
+too.
+
+Concurrency: each job has its own group per branch (Core; each app device; Collect; Result), with
+cancel-in-progress. A new push therefore cancels the previous run's Core job. Only a full push cancels the
+previous run's app jobs, device by device. A `[core-only]` push leaves them running, so their screenshots and
+logs still arrive.
+
+Screenshots are uploaded as a single `screenshots` artifact with one folder per device (the app jobs upload
+`shots-<device>` intermediates for it). Each file is named `<light|dark>-<name>.png`:
 
 | Name | Screen |
 |---|---|
@@ -106,7 +124,8 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 | `19-history-end` | iPhone only (light): the 「记录」 list scrolled to its end, above the tab bar |
 | `20-home-screen`, `21-home-icon` | Home screen of the simulator with the app icon, and a crop around the icon (light only) |
 
-The result bundle of any failing device is uploaded too.
+Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of
+any failing device is uploaded too (`xcresult-<device>`, and `xcresult-unit` for the unit tests).
 
 ## License
 

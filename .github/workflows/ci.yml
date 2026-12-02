@@ -9,15 +9,18 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+# No workflow-level concurrency: it would cancel a previous run's app jobs even for a [core-only] push.
+# Each job has its own group instead (see README "CI"). A commit whose head message contains [core-only]
+# runs Core only; its app/collect/result groups end in the run id, so they can never cancel another run.
 
 jobs:
   core:
     name: Core (swift test)
     runs-on: macos-26
     timeout-minutes: 20
+    concurrency:
+      group: ci-core-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
       - name: Glass APIs only in GlassStyles.swift
@@ -49,12 +52,41 @@ jobs:
           if-no-files-found: warn
 
   app:
-    name: App build, unit tests and UI tests (4 simulators)
+    name: App (${{ matrix.slug }})
+    # Skipped when the head commit message contains [core-only] (case-insensitive; PR and manual runs have no
+    # head commit message, so they always run everything).
+    if: ${{ !contains(github.event.head_commit.message, '[core-only]') }}
     runs-on: macos-26
-    timeout-minutes: 140
+    # Worst case on iPhone-17 (the only cell with icon and unit steps): build 20 + icon 4 + render 6 + unit 8 + UI 30
+    # = 68 minutes of step timeouts; the other cells need at most 50 + setup.
+    timeout-minutes: 70
+    # One group per device: the four cells of one run never cancel each other; a newer full push cancels the
+    # previous run's job for the same device.
+    concurrency:
+      group: ci-app-${{ github.workflow }}-${{ github.ref }}-${{ matrix.slug }}-${{ contains(github.event.head_commit.message, '[core-only]') && github.run_id || 'full' }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: "iPhone 17"
+            fallbacks: "iPhone 17 Pro|iPhone Air"
+            slug: "iPhone-17"
+          - device: "iPhone 17e"
+            fallbacks: "iPhone 16e|iPhone 17"
+            slug: "iPhone-17e"
+          - device: "iPhone 17 Pro Max"
+            fallbacks: "iPhone 17 Pro"
+            slug: "iPhone-17-Pro-Max"
+          - device: "iPad Pro 13-inch (M5)"
+            fallbacks: "iPad (A16)|iPad Air 13-inch (M4)"
+            slug: "iPad-Pro-13-inch-M5"
     env:
-      DEVICE: "iPhone 17"
-      FALLBACKS: "iPhone 17 Pro|iPhone Air"
+      DEVICE: ${{ matrix.device }}
+      FALLBACKS: ${{ matrix.fallbacks }}
+      SLUG: ${{ matrix.slug }}
+      # Icon checks and unit tests run only in the iPhone 17 cell.
+      PRIMARY: ${{ matrix.slug == 'iPhone-17' }}
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -73,7 +105,7 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
-      - name: Build for testing (once)
+      - name: Build for testing
         id: build
         timeout-minutes: 20
         run: |
@@ -85,7 +117,7 @@ jobs:
           grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log
       - name: Verify app icon
         id: icon
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' && steps.build.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 4
         run: |
@@ -96,7 +128,7 @@ jobs:
           ./scripts/verify-icon.sh "${APP:-build/DerivedData/Build/Products/Debug-iphonesimulator/Sudoku.app}" \
             Sudoku.xcodeproj/project.pbxproj logs/build.log 2>&1 | tee logs/verify-icon.log
       - name: Render app icon (ictool)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' }}
         continue-on-error: true
         timeout-minutes: 6
         run: |
@@ -106,7 +138,7 @@ jobs:
           fi
           ./scripts/render-icon.sh App/AppIcon.icon icon-renders "$APP" || true
       - name: Upload icon renders
-        if: always()
+        if: ${{ always() && matrix.slug == 'iPhone-17' }}
         uses: actions/upload-artifact@v4
         with:
           name: icon-renders
@@ -114,7 +146,7 @@ jobs:
           if-no-files-found: warn
       - name: Unit tests (iPhone 17)
         id: unit
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' && steps.build.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 8
         run: |
@@ -124,78 +156,41 @@ jobs:
             -only-testing:SudokuCoreTests -parallel-testing-enabled NO \
             -resultBundlePath build/unit.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee logs/unit-test.log | grep -E "Test Case .*failed|error:|\[perf\]|\*\* " || true
           grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/unit-test.log
-      - name: UI tests (iPhone 17)
-        id: ui_iphone17
+      - name: UI tests (${{ matrix.device }})
+        id: ui
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 24
-        run: ./scripts/run-ui-tests.sh "iPhone 17" "iPhone 17 Pro|iPhone Air" "iPhone-17" 21
-      - name: UI tests (iPhone 17e)
-        id: ui_iphone17e
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 24
-        run: ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e|iPhone 17" "iPhone-17e" 21
-      - name: UI tests (iPhone 17 Pro Max)
-        id: ui_iphone17promax
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 24
-        run: ./scripts/run-ui-tests.sh "iPhone 17 Pro Max" "iPhone 17 Pro" "iPhone-17-Pro-Max" 21
-      - name: UI tests (iPad Pro 13-inch (M5))
-        id: ui_ipad
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 28
-        run: ./scripts/run-ui-tests.sh "iPad Pro 13-inch (M5)" "iPad (A16)|iPad Air 13-inch (M4)" "iPad-Pro-13-inch-M5" 25
-      - name: Upload screenshots (folder per device)
+        timeout-minutes: 30
+        run: ./scripts/run-ui-tests.sh "$DEVICE" "$FALLBACKS" "$SLUG" 27
+      # Per-device intermediates; the collect job merges them into the single `screenshots` artifact.
+      # Named shots-<slug> (not screenshots-<slug>) so that `gh run download -p 'screenshots*'` gets only the merged one.
+      - name: Upload screenshots (this device)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: shots-${{ matrix.slug }}
           path: shots
           if-no-files-found: warn
       - name: Upload logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: logs-app
+          name: logs-app-${{ matrix.slug }}
           path: logs
           if-no-files-found: warn
       - name: Upload unit-test xcresult
-        if: ${{ !cancelled() && steps.unit.outcome == 'failure' }}
+        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' && steps.unit.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
           name: xcresult-unit
           path: build/unit.xcresult
           if-no-files-found: ignore
-      - name: Upload xcresult (iPhone 17)
-        if: ${{ !cancelled() && steps.ui_iphone17.outcome == 'failure' }}
+      - name: Upload UI xcresult
+        if: ${{ !cancelled() && steps.ui.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
-          name: xcresult-iPhone-17
-          path: build/xcresults/iPhone-17.xcresult
-          if-no-files-found: ignore
-      - name: Upload xcresult (iPhone 17e)
-        if: ${{ !cancelled() && steps.ui_iphone17e.outcome == 'failure' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: xcresult-iPhone-17e
-          path: build/xcresults/iPhone-17e.xcresult
-          if-no-files-found: ignore
-      - name: Upload xcresult (iPhone 17 Pro Max)
-        if: ${{ !cancelled() && steps.ui_iphone17promax.outcome == 'failure' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: xcresult-iPhone-17-Pro-Max
-          path: build/xcresults/iPhone-17-Pro-Max.xcresult
-          if-no-files-found: ignore
-      - name: Upload xcresult (iPad Pro 13-inch (M5))
-        if: ${{ !cancelled() && steps.ui_ipad.outcome == 'failure' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: xcresult-iPad-Pro-13-inch-M5
-          path: build/xcresults/iPad-Pro-13-inch-M5.xcresult
+          name: xcresult-${{ matrix.slug }}
+          path: build/xcresults/${{ matrix.slug }}.xcresult
           if-no-files-found: ignore
       - name: Result gate
         if: ${{ always() }}
@@ -203,15 +198,93 @@ jobs:
           BUILD: ${{ steps.build.outcome }}
           ICON: ${{ steps.icon.outcome }}
           UNIT: ${{ steps.unit.outcome }}
-          UI_IPHONE17: ${{ steps.ui_iphone17.outcome }}
-          UI_IPHONE17E: ${{ steps.ui_iphone17e.outcome }}
-          UI_IPHONE17PROMAX: ${{ steps.ui_iphone17promax.outcome }}
-          UI_IPAD: ${{ steps.ui_ipad.outcome }}
+          UI: ${{ steps.ui.outcome }}
         run: |
-          echo "build=$BUILD icon=$ICON unit=$UNIT iPhone-17=$UI_IPHONE17 iPhone-17e=$UI_IPHONE17E iPhone-17-Pro-Max=$UI_IPHONE17PROMAX iPad=$UI_IPAD"
+          echo "$SLUG: build=$BUILD icon=$ICON unit=$UNIT ui=$UI (icon/unit required: $PRIMARY)"
           grep -hn -E "error:|failed|XCTAssert" logs/*.log 2>/dev/null | head -200 || true
+          OUTCOMES=("$BUILD" "$UI")
+          if [ "$PRIMARY" = "true" ]; then
+            OUTCOMES+=("$ICON" "$UNIT")
+          fi
           FAIL=0
-          for o in "$BUILD" "$ICON" "$UNIT" "$UI_IPHONE17" "$UI_IPHONE17E" "$UI_IPHONE17PROMAX" "$UI_IPAD"; do
+          for o in "${OUTCOMES[@]}"; do
             if [ "$o" != "success" ]; then FAIL=1; fi
           done
           exit $FAIL
+
+  collect:
+    name: Collect screenshots
+    needs: app
+    # Runs when the matrix ran, even if a device failed; skipped with the matrix on [core-only].
+    if: ${{ always() && needs.app.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: ci-collect-${{ github.workflow }}-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[core-only]') && github.run_id || 'full' }}
+      cancel-in-progress: true
+    env:
+      APP_RESULT: ${{ needs.app.result }}
+      # Must match matrix.include[*].slug of the app job.
+      SLUGS: "iPhone-17 iPhone-17e iPhone-17-Pro-Max iPad-Pro-13-inch-M5"
+    steps:
+      - name: Download per-device screenshots
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shots-*
+          path: shots
+          merge-multiple: true
+      - name: List devices
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p shots
+          for d in shots/*/; do
+            [ -d "$d" ] || continue
+            echo "$d: $(find "$d" -maxdepth 1 -name '*.png' | wc -l | tr -d ' ') named screenshot(s)"
+          done
+      - name: Upload screenshots (folder per device)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: warn
+      - name: Check one folder per device
+        if: ${{ !cancelled() }}
+        run: |
+          MISSING=0
+          for s in $SLUGS; do
+            n=$(find "shots/$s" -maxdepth 1 -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+            echo "$s: $n"
+            if [ "$n" -eq 0 ]; then MISSING=1; fi
+          done
+          if [ "$MISSING" -ne 0 ] && [ "$APP_RESULT" = "success" ]; then
+            echo "collect: the app matrix succeeded but a device folder is missing or empty"
+            exit 1
+          fi
+          exit 0
+
+  result:
+    name: Result
+    needs: [core, app, collect]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: ci-result-${{ github.workflow }}-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[core-only]') && github.run_id || 'full' }}
+      cancel-in-progress: true
+    steps:
+      - name: Result gate
+        env:
+          CORE_ONLY: ${{ contains(github.event.head_commit.message, '[core-only]') }}
+          CORE: ${{ needs.core.result }}
+          APP: ${{ needs.app.result }}
+          COLLECT: ${{ needs.collect.result }}
+        run: |
+          echo "core-only=$CORE_ONLY core=$CORE app=$APP collect=$COLLECT"
+          if [ "$CORE" != "success" ]; then exit 1; fi
+          if [ "$CORE_ONLY" = "true" ]; then
+            # [core-only]: the matrix and collect must have been skipped, not run and failed.
+            [ "$APP" = "skipped" ] && [ "$COLLECT" = "skipped" ] || exit 1
+          else
+            [ "$APP" = "success" ] && [ "$COLLECT" = "success" ] || exit 1
+          fi
