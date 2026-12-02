@@ -66,6 +66,14 @@ enum S {
     /// 「更多」 easter egg (seven quick taps on the version line).
     static let moreEgg = "\u{2764}\u{FE0F}兽王"
 
+    /// 「记录」 section headers of the current and the previous local day.
+    static let today = "今天"
+    static let yesterday = "昨天"
+    /// 「记录」 row accessibility: outcome words (completed reuses `completed`) and the new-best marker.
+    static let outcomeSkipped = "已跳过"
+    static let outcomeAbandoned = "未完成"
+    static let newRecord = "新纪录"
+
     /// Version caption on 「更多」, e.g. "数独 0.2.0 (2)".
     static func versionCaption(version: String, build: String) -> String {
         return appTitle + " " + version + " (" + build + ")"
@@ -213,6 +221,70 @@ enum S {
             text += "，" + S.fastest + " " + TimeFormat.clock(seconds)
         }
         text += "，" + totalTime + " " + TimeFormat.clock(sum)
+        return text
+    }
+
+    // MARK: - 「记录」 (PLAN-tabbar §2.3)
+
+    /// Calendar of the day titles: gregorian in the current time zone.
+    static func historyCalendar() -> Calendar {
+        var calendar: Calendar = Calendar(identifier: Calendar.Identifier.gregorian)
+        calendar.timeZone = TimeZone.current
+        return calendar
+    }
+
+    /// Section header of the local day starting at `dayStart`: "今天", "昨天", "11月28日", or "2025年11月28日"
+    /// when the year differs from the year of `now`.
+    static func historyDayTitle(_ dayStart: Date, now: Date, calendar: Calendar) -> String {
+        if calendar.isDate(dayStart, inSameDayAs: now) {
+            return today
+        }
+        if let previous = calendar.date(byAdding: Calendar.Component.day, value: -1, to: now),
+           calendar.isDate(dayStart, inSameDayAs: previous) {
+            return yesterday
+        }
+        let units: Set<Calendar.Component> = [Calendar.Component.year, Calendar.Component.month,
+                                              Calendar.Component.day]
+        let day: DateComponents = calendar.dateComponents(units, from: dayStart)
+        let current: Int = calendar.component(Calendar.Component.year, from: now)
+        let year: Int = day.year ?? current
+        let monthDay: String = String(day.month ?? 1) + "月" + String(day.day ?? 1) + "日"
+        if year != current {
+            return String(year) + "年" + monthDay
+        }
+        return monthDay
+    }
+
+    /// Row title: "经典 · 简单 · 3", "杀手数独 · 自定义 · ∞".
+    static func historyTitle(_ request: GenerationRequest) -> String {
+        return modeName(request.mode) + " · " + gameTitle(request)
+    }
+
+    static func outcomeName(_ outcome: HistoryOutcome) -> String {
+        switch outcome {
+        case .completed:
+            return completed
+        case .skipped:
+            return outcomeSkipped
+        case .abandoned:
+            return outcomeAbandoned
+        }
+    }
+
+    /// One history row: "已完成，经典 · 简单 · 3，提示 2，错误 3，用时 12:34，新纪录" (hints and mistakes only when
+    /// > 0, the last part only for a new best).
+    static func historyRowLabel(_ record: HistoryRecord) -> String {
+        var text: String = outcomeName(record.outcome) + "，" + historyTitle(record.request)
+        if record.hints > 0 {
+            text += "，" + hintsUsed + " " + String(record.hints)
+        }
+        if record.mistakes > 0 {
+            text += "，" + mistakes + " " + String(record.mistakes)
+        }
+        text += "，" + time + " " + TimeFormat.clock(record.seconds)
+        if record.newBest {
+            text += "，" + newRecord
+        }
         return text
     }
 

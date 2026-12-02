@@ -1,18 +1,107 @@
 import SwiftUI
 import SudokuCore
 
-/// 「记录」 tab (PLAN-tabbar §2.3). Tab T1: large title and the empty state only; the stats strip and the list of
-/// played games come in later batches (T4, T5).
+/// 「记录」 tab (PLAN-tabbar §2.3): the ended games grouped by local day, newest first, with the headers 「今天」,
+/// 「昨天」, then "11月28日" (with the year when it differs). Rows are view-only (`HistoryRow`), on a plain tinted
+/// fill (no glass). No history yet: the empty state `history_empty`. The stats strip moves here in T5.
 struct HistoryView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var colorScheme
+    /// Width of the screen, for the iPad column (`RegularColumnMargins`).
+    @State private var width: CGFloat = 0
 
     var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.list) }
+            .onGeometryChange(for: CGFloat.self, of: { (proxy: GeometryProxy) -> CGFloat in
+                return proxy.size.width
+            }, action: { (newValue: CGFloat) in
+                width = newValue
+            })
+            .navigationTitle(S.tabHistory)
+            .navigationBarTitleDisplayMode(.large)
+    }
+
+    private var sections: [HistoryListSection] {
+        let days: [HistoryDay] = app.history.log.days(calendar: Calendar.current)
+        return HistoryView.listSections(days: days, now: Date(), calendar: S.historyCalendar())
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        let all: [HistoryListSection] = sections
+        if all.isEmpty {
+            emptyState
+        } else {
+            historyList(all)
+        }
+    }
+
+    private var emptyState: some View {
         ContentUnavailableView(S.historyEmpty, systemImage: "clock")
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("history_empty")
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.list) }
-            .navigationTitle(S.tabHistory)
-            .navigationBarTitleDisplayMode(.large)
+    }
+
+    private func historyList(_ all: [HistoryListSection]) -> some View {
+        List {
+            ForEach(all) { (section: HistoryListSection) in
+                Section {
+                    ForEach(section.items) { (item: HistoryListItem) in
+                        HistoryRow(record: item.record, index: item.index)
+                            .listRowBackground(rowFill)
+                    }
+                } header: {
+                    Text(verbatim: section.title)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .modifier(RegularColumnMargins(width: width))
+        .scrollContentBackground(.hidden)
+    }
+
+    /// Plain tinted fill of every row (the level tiles' "not completed" fill).
+    private var rowFill: Color {
+        return Theme.levelTileFill(completed: false, dark: colorScheme == ColorScheme.dark)
+    }
+
+    /// Display model: one section per day (newest first) with the running row index across the whole list
+    /// (0 = newest), which is the `history_row_<n>` number.
+    static func listSections(days: [HistoryDay], now: Date, calendar: Calendar) -> [HistoryListSection] {
+        var result: [HistoryListSection] = []
+        var index: Int = 0
+        for day in days {
+            var items: [HistoryListItem] = []
+            for record in day.records {
+                items.append(HistoryListItem(index: index, record: record))
+                index += 1
+            }
+            let title: String = S.historyDayTitle(day.dayStart, now: now, calendar: calendar)
+            result.append(HistoryListSection(dayStart: day.dayStart, title: title, items: items))
+        }
+        return result
+    }
+}
+
+/// One day of the 「记录」 list.
+struct HistoryListSection: Identifiable {
+    let dayStart: Date
+    let title: String
+    let items: [HistoryListItem]
+
+    var id: Date {
+        return dayStart
+    }
+}
+
+/// One row of the 「记录」 list with its position in the whole list (0 = newest).
+struct HistoryListItem: Identifiable {
+    let index: Int
+    let record: HistoryRecord
+
+    var id: Int {
+        return record.seq
     }
 }
