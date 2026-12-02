@@ -6,8 +6,8 @@ final class HistoryTests: XCTestCase {
 
     // MARK: - Builders
 
-    private func record(_ outcome: HistoryOutcome = .completed, request: GenerationRequest, endedAt: Int,
-                        seconds: Int = 300, startedAt: Int? = nil, streak: Int? = nil) -> HistoryRecord {
+    private func entry(_ outcome: HistoryOutcome = .completed, request: GenerationRequest, endedAt: Int,
+                       seconds: Int = 300, startedAt: Int? = nil, streak: Int? = nil) -> HistoryRecord {
         return HistoryRecord(outcome: outcome, request: request, baseSeedHex: SaveGame.hex(0xABCD),
                              startedAt: startedAt, endedAt: endedAt, seconds: seconds, mistakes: 0, hints: 0,
                              assisted: false, errorHints: true, newBest: false, streak: streak)
@@ -126,7 +126,7 @@ final class HistoryTests: XCTestCase {
     }
 
     func testBadElementSkippedAndCounted() throws {
-        let good = log([record(request: levelRequest(1), endedAt: 1_000), record(request: levelRequest(2), endedAt: 2_000)])
+        let good = log([entry(request: levelRequest(1), endedAt: 1_000), entry(request: levelRequest(2), endedAt: 2_000)])
         let data = try XCTUnwrap(good.encoded())
         var root = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         var elements = try XCTUnwrap(root["records"] as? [Any])
@@ -154,7 +154,7 @@ final class HistoryTests: XCTestCase {
 
     func testAppendAssignsSeqAndTrimsToCap() {
         var history = HistoryLog()
-        var r = record(request: levelRequest(), endedAt: 100)
+        var r = entry(request: levelRequest(), endedAt: 100)
         r.seq = 99
         history.append(r)
         XCTAssertEqual(history.records.count, 1)
@@ -165,14 +165,14 @@ final class HistoryTests: XCTestCase {
         let cap: Int = HistoryLog.maxRecords
         XCTAssertEqual(cap, 1000)
         for i in 0..<(cap + 1) {
-            history.append(record(request: levelRequest(), endedAt: 200 + i))
+            history.append(entry(request: levelRequest(), endedAt: 200 + i))
         }
         // 2 + 1001 appended, the oldest 3 trimmed.
         XCTAssertEqual(history.records.count, cap)
         XCTAssertEqual(history.records.first?.seq, 4)
         XCTAssertEqual(history.records.last?.seq, cap + 3)
         XCTAssertEqual(history.records.last?.endedAt, 200 + cap)
-        history.append(record(request: levelRequest(), endedAt: 5_000))
+        history.append(entry(request: levelRequest(), endedAt: 5_000))
         XCTAssertEqual(history.records.count, cap)
         XCTAssertEqual(history.records.first?.seq, 5)
         XCTAssertEqual(history.records.last?.seq, cap + 4)
@@ -184,10 +184,10 @@ final class HistoryTests: XCTestCase {
     /// record appended last with an older `endedAt` sorts by time, not by seq.
     func testDaysTaipeiAcrossMidnight() throws {
         let cal = try calendar("Asia/Taipei")
-        let a = record(request: levelRequest(1), endedAt: 1_795_881_570)   // 2026-11-28 23:59:30
-        let b = record(request: levelRequest(2), endedAt: 1_795_881_630)   // 2026-11-29 00:00:30
-        let c = record(request: levelRequest(3), endedAt: 1_795_924_800)   // 2026-11-29 12:00
-        let d = record(.abandoned, request: levelRequest(4), endedAt: 1_795_831_200)   // 2026-11-28 10:00
+        let a = entry(request: levelRequest(1), endedAt: 1_795_881_570)   // 2026-11-28 23:59:30
+        let b = entry(request: levelRequest(2), endedAt: 1_795_881_630)   // 2026-11-29 00:00:30
+        let c = entry(request: levelRequest(3), endedAt: 1_795_924_800)   // 2026-11-29 12:00
+        let d = entry(.abandoned, request: levelRequest(4), endedAt: 1_795_831_200)   // 2026-11-28 10:00
         let history = log([a, b, c, d])
         let days: [HistoryDay] = history.days(calendar: cal)
         XCTAssertEqual(days.count, 2)
@@ -198,8 +198,8 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(days[1].records.map { (r: HistoryRecord) -> Int in r.seq }, [1, 4])
 
         // Equal endedAt: the higher seq (appended later) first.
-        let tie = log([record(request: levelRequest(1), endedAt: 1_795_924_800),
-                       record(request: levelRequest(2), endedAt: 1_795_924_800)])
+        let tie = log([entry(request: levelRequest(1), endedAt: 1_795_924_800),
+                       entry(request: levelRequest(2), endedAt: 1_795_924_800)])
         let tieDays: [HistoryDay] = tie.days(calendar: cal)
         XCTAssertEqual(tieDays.count, 1)
         XCTAssertEqual(tieDays.first?.records.map { (r: HistoryRecord) -> Int in r.seq }, [2, 1])
@@ -211,10 +211,10 @@ final class HistoryTests: XCTestCase {
     func testDaysDSTZone() throws {
         let ny = try calendar("America/New_York")
         let history = log([
-            record(request: levelRequest(1), endedAt: 1_793_503_800),   // 2026-10-31 23:30 EDT
-            record(request: levelRequest(2), endedAt: 1_793_507_400),   // 2026-11-01 00:30 EDT
-            record(request: levelRequest(3), endedAt: 1_793_593_800),   // 2026-11-01 23:30 EST
-            record(request: levelRequest(4), endedAt: 1_793_596_200),   // 2026-11-02 00:10 EST
+            entry(request: levelRequest(1), endedAt: 1_793_503_800),   // 2026-10-31 23:30 EDT
+            entry(request: levelRequest(2), endedAt: 1_793_507_400),   // 2026-11-01 00:30 EDT
+            entry(request: levelRequest(3), endedAt: 1_793_593_800),   // 2026-11-01 23:30 EST
+            entry(request: levelRequest(4), endedAt: 1_793_596_200),   // 2026-11-02 00:10 EST
         ])
         let days: [HistoryDay] = history.days(calendar: ny)
         XCTAssertEqual(days.count, 3)
@@ -300,11 +300,20 @@ final class HistoryTests: XCTestCase {
                                        source: .infinite(1))
         for i in 0..<HistoryLog.maxRecords {
             let request: GenerationRequest = i % 3 == 0 ? custom : levelRequest(1 + i % 300)
-            history.append(HistoryRecord(outcome: i % 7 == 0 ? .skipped : .completed, request: request,
-                                         baseSeedHex: SaveGame.hex(UInt64(i) &* 0x9E37_79B9_7F4A_7C15),
-                                         startedAt: 1_795_000_000 + i * 900, endedAt: 1_795_000_600 + i * 900,
-                                         seconds: 600 + i % 500, mistakes: i % 4, hints: i % 3, assisted: i % 3 != 0,
-                                         errorHints: true, newBest: i % 11 == 0, streak: i % 3 == 0 ? i % 9 : nil))
+            let outcome: HistoryOutcome = i % 7 == 0 ? HistoryOutcome.skipped : HistoryOutcome.completed
+            let seed: UInt64 = UInt64(i) &* 0x9E37_79B9_7F4A_7C15
+            let startedAt: Int = 1_795_000_000 + i * 900
+            let endedAt: Int = startedAt + 600
+            let seconds: Int = 600 + i % 500
+            var streak: Int? = nil
+            if i % 3 == 0 {
+                streak = i % 9
+            }
+            let r = HistoryRecord(outcome: outcome, request: request, baseSeedHex: SaveGame.hex(seed),
+                                  startedAt: startedAt, endedAt: endedAt, seconds: seconds, mistakes: i % 4,
+                                  hints: i % 3, assisted: i % 3 != 0, errorHints: true, newBest: i % 11 == 0,
+                                  streak: streak)
+            history.append(r)
         }
         let t0 = Date()
         let data = try XCTUnwrap(history.encoded())
