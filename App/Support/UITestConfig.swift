@@ -3,7 +3,7 @@ import SwiftUI
 /// Launch arguments understood by the app (PLAN 4.2):
 /// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1`, `-uitest-fixture <name>`,
 /// since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`,
-/// and since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|more`.
+/// and since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|more`, `-uitest-history 1`, `-uitest-record 1`.
 struct UITestConfig {
     /// Any `-uitest*` argument present: hermetic storage, animations off.
     var isUITest: Bool = false
@@ -19,6 +19,11 @@ struct UITestConfig {
     var errorsOff: Bool = false
     /// `-uitest-tab play|history|more`: the tab selected at launch (ignored with `-uitest-fixture`).
     var initialTab: AppTab? = nil
+    /// `-uitest-history 1`: 8 seeded history records, all before today (`HistoryStore.seedForUITests`).
+    var seedHistory: Bool = false
+    /// `-uitest-record 1`: fixture games are built with `persists: true` (they save, record progress and write
+    /// history like a real game; storage is hermetic).
+    var recordFixtures: Bool = false
 
     init() {}
 
@@ -51,6 +56,12 @@ struct UITestConfig {
         }
         if let value = UITestConfig.value(after: "-uitest-tab", in: args) {
             initialTab = AppTab(rawValue: value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-history", in: args) {
+            seedHistory = UITestConfig.isOn(value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-record", in: args) {
+            recordFixtures = UITestConfig.isOn(value)
         }
     }
 

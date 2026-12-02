@@ -3,7 +3,7 @@ import SudokuCore
 
 /// Deterministic game states for UI tests (`-uitest-fixture <name>`, PLAN 4.2).
 /// Labelled as classic 简单 level 3 / killer 简单 level 2 (`infinite-almost`: classic 简单 infinite index 13);
-/// frozen clock; never saved.
+/// frozen clock; never saved, unless `-uitest-record 1` builds them with `persists: true` (PLAN-tabbar §6.1).
 @MainActor
 enum UITestFixtures {
     static let names: [String] = ["classic-progress", "classic-notes", "killer-progress", "classic-almost",
@@ -48,9 +48,9 @@ enum UITestFixtures {
     private static func make(_ state: GameState, mode: GameMode, level: Int, elapsed: Int,
                              noteMode: Bool, selected: Int?, app: AppModel) -> GameModel {
         let request = AppModel.levelRequest(mode: mode, preset: Preset.easy, level: level)
-        return GameModel(state: state, request: request, baseSeed: 0, elapsedSeconds: elapsed,
-                         noteMode: noteMode, selected: selected, frozenClock: true, persists: false,
-                         assisted: false, app: app)
+        return GameModel(state: state, request: request, baseSeed: 0, startedAt: nil, elapsedSeconds: elapsed,
+                         noteMode: noteMode, selected: selected, frozenClock: true,
+                         persists: app.config.recordFixtures, assisted: false, app: app)
     }
 
     /// Rows 1-4 filled except r2c2; r5c2 holds a wrong 5 (mistakes 1). Also the state of the `-uitest-save` slot.
@@ -118,12 +118,13 @@ enum UITestFixtures {
     }
 
     /// `classicAlmostState` as classic 简单 infinite index 13 (`assisted: false` like every fixture, so the
-    /// completion sheet shows the seeded streak + 1); 754 s. Not persisted: the summary is a preview.
+    /// completion sheet shows the seeded streak + 1); 754 s. Not persisted (the summary is a preview) unless
+    /// `-uitest-record 1`.
     static func infiniteAlmost(app: AppModel) -> GameModel {
         let request = GenerationRequest(mode: GameMode.classic, difficulty: Difficulty.preset(Preset.easy),
                                         source: SeedSource.infinite(13))
-        return GameModel(state: classicAlmostState(), request: request, baseSeed: 0, elapsedSeconds: 754,
-                         noteMode: false, selected: nil, frozenClock: true, persists: false,
-                         assisted: false, app: app)
+        return GameModel(state: classicAlmostState(), request: request, baseSeed: 0, startedAt: nil,
+                         elapsedSeconds: 754, noteMode: false, selected: nil, frozenClock: true,
+                         persists: app.config.recordFixtures, assisted: false, app: app)
     }
 }

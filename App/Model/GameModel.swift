@@ -67,22 +67,26 @@ final class GameModel {
 
     let request: GenerationRequest
     let baseSeed: UInt64
+    /// Unix seconds when the game was first shown (history); nil for saves from before v0.3 and for fixtures.
+    /// Kept by `restart()`.
+    let startedAt: Int?
     let title: String
     /// Fixtures keep the clock stopped so screenshots are stable.
     let frozenClock: Bool
-    /// Fixtures neither save nor record progress.
+    /// Fixtures neither save nor record progress (unless `-uitest-record 1`).
     let persists: Bool
     /// Cage index per cell (killer), [] for classic.
     let cageOf: [Int]
 
     @ObservationIgnored private weak var app: AppModel?
 
-    init(state: GameState, request: GenerationRequest, baseSeed: UInt64, elapsedSeconds: Int,
+    init(state: GameState, request: GenerationRequest, baseSeed: UInt64, startedAt: Int?, elapsedSeconds: Int,
          noteMode: Bool, selected: Int?, frozenClock: Bool, persists: Bool, assisted: Bool, app: AppModel?) {
         self.state = state
         self.assisted = assisted
         self.request = request
         self.baseSeed = baseSeed
+        self.startedAt = startedAt
         self.elapsedBase = TimeInterval(max(0, elapsedSeconds))
         self.noteMode = noteMode
         if let s = selected, s >= 0, s < 81 {
@@ -99,14 +103,15 @@ final class GameModel {
 
     static func fromGenerated(_ generated: GeneratedPuzzle, app: AppModel) -> GameModel {
         return GameModel(state: GameState(puzzle: generated.puzzle), request: generated.request,
-                         baseSeed: generated.baseSeed, elapsedSeconds: 0, noteMode: false, selected: nil,
-                         frozenClock: false, persists: true, assisted: false, app: app)
+                         baseSeed: generated.baseSeed, startedAt: AppModel.nowSeconds(), elapsedSeconds: 0,
+                         noteMode: false, selected: nil, frozenClock: false, persists: true, assisted: false, app: app)
     }
 
     static func fromSave(_ save: SaveGame, app: AppModel) -> GameModel {
         return GameModel(state: save.state, request: save.request, baseSeed: save.baseSeed ?? 0,
-                         elapsedSeconds: save.elapsedSeconds, noteMode: save.noteMode, selected: save.selectedCell,
-                         frozenClock: false, persists: true, assisted: save.isAssisted, app: app)
+                         startedAt: save.startedAt, elapsedSeconds: save.elapsedSeconds, noteMode: save.noteMode,
+                         selected: save.selectedCell, frozenClock: false, persists: true, assisted: save.isAssisted,
+                         app: app)
     }
 
     var isKiller: Bool {
@@ -269,7 +274,8 @@ final class GameModel {
         let mistakes: Int = state.mistakes
         if let app = app {
             if persists {
-                summary = app.recordCompleted(request, seconds: finalSeconds, hints: hints, mistakes: mistakes,
+                summary = app.recordCompleted(request, baseSeed: baseSeed, startedAt: startedAt,
+                                              seconds: finalSeconds, hints: hints, mistakes: mistakes,
                                               assisted: assisted)
                 app.clearSave(for: request)
             } else {
@@ -293,10 +299,15 @@ final class GameModel {
 
     private func persist(refreshRecent: Bool) {
         guard persists, !isCompleted, !isClosed, let app = app else { return }
-        let snapshot = SaveGame(request: request, baseSeed: baseSeed, state: state,
-                                elapsedSeconds: elapsed(at: Date()), noteMode: noteMode, selectedCell: selected,
-                                assisted: assisted)
-        app.storeSave(snapshot, refreshRecent: refreshRecent)
+        let current: SaveGame = snapshot()
+        app.storeSave(current, refreshRecent: refreshRecent)
+    }
+
+    /// The `SaveGame` of this game as it is now (what `persist` writes; 跳过 also hands it to the history after
+    /// `close()`). No guards: a closed game still has a snapshot.
+    func snapshot() -> SaveGame {
+        return SaveGame(request: request, baseSeed: baseSeed, state: state, elapsedSeconds: elapsed(at: Date()),
+                        noteMode: noteMode, selectedCell: selected, assisted: assisted, startedAt: startedAt)
     }
 
     // MARK: - Presentation

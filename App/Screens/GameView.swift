@@ -289,11 +289,13 @@ struct GameContent: View {
     }
 
     /// 跳过: close first (a closed game never writes itself back into the slot), then record + replace.
+    /// The snapshot is taken after `close()`, so its play time is final.
     private func skip() {
         let request: GenerationRequest = model.request
         let record: Bool = model.persists
         model.close()
-        app.skipInfinite(request, record: record)
+        let snapshot: SaveGame = model.snapshot()
+        app.skipInfinite(request, record: record, snapshot: snapshot)
     }
 
     private var completionSheet: some View {

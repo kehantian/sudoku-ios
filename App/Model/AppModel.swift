@@ -71,6 +71,8 @@ final class AppModel {
     let progress: ProgressStore
     let settings: SettingsStore
     let infinite: InfiniteStore
+    /// Ended games (「记录」, PLAN-tabbar §5.3).
+    let history: HistoryStore
 
     /// Decoded saves by slot key; not observed (the active game's entry changes after every move).
     @ObservationIgnored private var slotCache: [String: SaveGame] = [:]
@@ -86,6 +88,7 @@ final class AppModel {
         self.progress = ProgressStore(files: store)
         self.settings = settingsStore
         self.infinite = InfiniteStore(files: store)
+        self.history = HistoryStore(files: store)
         self.selectedMode = settingsStore.lastMode
 
         loadSlots()
@@ -98,6 +101,9 @@ final class AppModel {
         }
         if config.seedInfinite || config.seedSave {
             seedSavesForUITests()
+        }
+        if config.seedHistory {
+            history.seedForUITests(now: Date(), calendar: Calendar.current)
         }
         if let name = config.fixture {
             // Fixture launches always show the game of tab 1 (path is empty here, so this pre-populates it).
@@ -221,13 +227,16 @@ final class AppModel {
         }
     }
 
-    /// 跳过 (infinite games only): breaks the streak, advances the cursor, clears the slot and replaces the game
-    /// with the stream's next puzzle. The caller closes its `GameModel` first (a closed game never saves).
+    /// 跳过 (infinite games only): breaks the streak, advances the cursor, adds a `skipped` history record from
+    /// `snapshot` (the closed game's `GameModel.snapshot()`), clears the slot and replaces the game with the
+    /// stream's next puzzle. The caller closes its `GameModel` first (a closed game never saves).
     /// `record == false` (fixtures) only replaces the game.
-    func skipInfinite(_ request: GenerationRequest, record: Bool) {
+    func skipInfinite(_ request: GenerationRequest, record: Bool, snapshot: SaveGame) {
         guard case .infinite(let n) = request.source else { return }
         if record {
             infinite.recordSkipped(mode: request.mode, difficulty: request.difficulty, index: n)
+            history.append(HistoryLog.skipped(from: snapshot, endedAt: AppModel.nowSeconds(),
+                                              errorHints: settings.highlightErrors))
             clearSave(for: request)
         }
         replaceTop(with: infiniteLaunch(mode: request.mode, difficulty: request.difficulty))
@@ -447,17 +456,54 @@ final class AppModel {
 
     // MARK: - Progress
 
+    /// A freshly generated game is shown (`GameModel.didStart`, before its first save). An unfinished game in the
+    /// same slot is about to be replaced: it becomes an `abandoned` history record (if it was played for at least
+    /// `HistoryLog.abandonMinimumSeconds`). Then a level game is marked played.
     func recordStarted(_ request: GenerationRequest) {
+        recordAbandoned(replacedBy: request)
         guard let preset = request.difficulty.preset else { return }
         if case .level(let n) = request.source {
             progress.markPlayed(mode: request.mode, preset: preset, level: n)
         }
     }
 
+    /// Reads the old save of the slot `request` will write (before the new game overwrites it) and appends its
+    /// `abandoned` record; `endedAt` is the slot file's modification date (its last write).
+    private func recordAbandoned(replacedBy request: GenerationRequest) {
+        let slot: String = SaveSlot.key(for: request)
+        guard slotKeys.contains(slot) else { return }
+        let written: Date? = files.modificationDate(SaveSlot.fileName(slot))
+        guard let old = loadSave(slot) else { return }
+        let endedAt: Int = Int((written ?? Date()).timeIntervalSince1970)
+        if let entry = HistoryLog.abandoned(from: old, endedAt: endedAt, errorHints: settings.highlightErrors) {
+            history.append(entry)
+        }
+    }
+
     /// Records a finished game and returns what the completion sheet shows. Level: progress (best time);
-    /// infinite: stats, streak (`assisted` breaks it) and cursor; legacy random: nothing is recorded.
-    func recordCompleted(_ request: GenerationRequest, seconds: Int, hints: Int, mistakes: Int,
-                         assisted: Bool) -> CompletionSummary {
+    /// infinite: stats, streak (`assisted` breaks it) and cursor; legacy random: no progress. Every game, legacy
+    /// random included, also gets a `completed` history record with the summary's new-best flag and streak.
+    func recordCompleted(_ request: GenerationRequest, baseSeed: UInt64, startedAt: Int?, seconds: Int, hints: Int,
+                         mistakes: Int, assisted: Bool) -> CompletionSummary {
+        let summary: CompletionSummary = recordProgress(request, seconds: seconds, hints: hints, mistakes: mistakes,
+                                                        assisted: assisted)
+        let entry = HistoryRecord(outcome: HistoryOutcome.completed, request: request,
+                                  baseSeedHex: SaveGame.hex(baseSeed), startedAt: startedAt,
+                                  endedAt: AppModel.nowSeconds(), seconds: seconds, mistakes: mistakes, hints: hints,
+                                  assisted: assisted, errorHints: settings.highlightErrors,
+                                  newBest: summary.isNewBestTime, streak: summary.streak)
+        history.append(entry)
+        return summary
+    }
+
+    /// Unix seconds now (history timestamps).
+    nonisolated static func nowSeconds() -> Int {
+        return Int(Date().timeIntervalSince1970)
+    }
+
+    /// The progress part of `recordCompleted` (level and infinite stores).
+    private func recordProgress(_ request: GenerationRequest, seconds: Int, hints: Int, mistakes: Int,
+                                assisted: Bool) -> CompletionSummary {
         switch request.source {
         case .level(let n):
             var newBest = false

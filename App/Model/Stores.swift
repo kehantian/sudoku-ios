@@ -415,3 +415,103 @@ final class InfiniteStore {
         files.write(data, to: InfiniteStore.fileName)
     }
 }
+
+/// History of ended games (`history.json`, PLAN-tabbar §5.2, §5.3): written synchronously, once per ended game.
+@MainActor
+@Observable
+final class HistoryStore {
+    private static let fileName = "history.json"
+    /// Where a file with unreadable records is copied before its first rewrite.
+    private static let backupDirectory = "backup-history"
+
+    private(set) var log: HistoryLog
+    private let files: FileStore
+
+    init(files: FileStore) {
+        self.files = files
+        self.log = HistoryStore.load(files: files)
+    }
+
+    /// Absent = empty. Unreadable or from a newer schema: quarantined, start empty.
+    private static func load(files: FileStore) -> HistoryLog {
+        guard let data = files.read(HistoryStore.fileName) else { return HistoryLog() }
+        if let loaded = HistoryLog.decode(data) {
+            return loaded
+        }
+        files.quarantine(HistoryStore.fileName)
+        return HistoryLog()
+    }
+
+    /// Appends one ended game (seq assigned, oldest trimmed beyond the cap) and writes the file.
+    func append(_ record: HistoryRecord) {
+        var updated: HistoryLog = log
+        updated.append(record)
+        log = updated
+        save()
+    }
+
+    /// `-uitest-history 1` (PLAN-tabbar §6.1): 8 records, all strictly before today, on the local start of
+    /// yesterday, of 3 days ago and of 8 days ago (+ 9...20 h); classic and killer; level / infinite / custom;
+    /// one skipped, one abandoned, one with hints and mistakes; none with 754 s (the `classic-almost` fixture).
+    func seedForUITests(now: Date, calendar: Calendar) {
+        let today: Date = calendar.startOfDay(for: now)
+        let yesterday: Date = HistoryStore.dayStart(daysBefore: 1, today: today, calendar: calendar)
+        let threeAgo: Date = HistoryStore.dayStart(daysBefore: 3, today: today, calendar: calendar)
+        let eightAgo: Date = HistoryStore.dayStart(daysBefore: 8, today: today, calendar: calendar)
+        let classicEasy = Difficulty.preset(Preset.easy)
+        let classicHard = Difficulty.preset(Preset.hard)
+        let medium = Difficulty.preset(Preset.medium)
+        let classicCustom = Difficulty.customClassic(ClassicCustom())
+        let killerCustom = Difficulty.customKiller(KillerCustom())
+        let entries: [HistoryRecord] = [
+            HistoryStore.seedRecord(.completed, GameMode.classic, classicEasy, SeedSource.level(1), day: eightAgo,
+                                    hour: 9, seconds: 412, newBest: true),
+            HistoryStore.seedRecord(.completed, GameMode.killer, Difficulty.preset(Preset.easy), SeedSource.level(1),
+                                    day: eightAgo, hour: 20, seconds: 689, newBest: true),
+            HistoryStore.seedRecord(.completed, GameMode.classic, medium, SeedSource.infinite(1), day: threeAgo,
+                                    hour: 10, seconds: 503, newBest: true, streak: 1),
+            HistoryStore.seedRecord(.skipped, GameMode.classic, classicEasy, SeedSource.infinite(5), day: threeAgo,
+                                    hour: 13, seconds: 95, streak: 0),
+            HistoryStore.seedRecord(.abandoned, GameMode.killer, medium, SeedSource.level(2), day: threeAgo,
+                                    hour: 18, seconds: 318),
+            HistoryStore.seedRecord(.completed, GameMode.classic, classicCustom, SeedSource.infinite(3),
+                                    day: yesterday, hour: 9, seconds: 640, streak: 2),
+            HistoryStore.seedRecord(.completed, GameMode.classic, classicHard, SeedSource.level(4), day: yesterday,
+                                    hour: 14, seconds: 1210, mistakes: 3, hints: 2, newBest: true),
+            HistoryStore.seedRecord(.completed, GameMode.killer, killerCustom, SeedSource.infinite(2),
+                                    day: yesterday, hour: 20, seconds: 845, streak: 1),
+        ]
+        var seeded = HistoryLog()
+        for entry in entries {
+            seeded.append(entry)
+        }
+        log = seeded
+        save()
+    }
+
+    private static func dayStart(daysBefore days: Int, today: Date, calendar: Calendar) -> Date {
+        let shifted: Date = calendar.date(byAdding: .day, value: -days, to: today)
+            ?? today.addingTimeInterval(TimeInterval(-days * 86_400))
+        return calendar.startOfDay(for: shifted)
+    }
+
+    private static func seedRecord(_ outcome: HistoryOutcome, _ mode: GameMode, _ difficulty: Difficulty,
+                                   _ source: SeedSource, day: Date, hour: Int, seconds: Int, mistakes: Int = 0,
+                                   hints: Int = 0, newBest: Bool = false, streak: Int? = nil) -> HistoryRecord {
+        let endedAt: Int = Int(day.timeIntervalSince1970) + hour * 3600
+        let request = GenerationRequest(mode: mode, difficulty: difficulty, source: source)
+        return HistoryRecord(outcome: outcome, request: request, baseSeedHex: SaveGame.hex(UInt64(endedAt)),
+                             startedAt: endedAt - seconds - 120, endedAt: endedAt, seconds: seconds,
+                             mistakes: mistakes, hints: hints, assisted: hints > 0, errorHints: true,
+                             newBest: newBest, streak: streak)
+    }
+
+    private func save() {
+        guard let data = log.encoded() else { return }
+        if log.droppedOnDecode > 0 {
+            // Keep what could not be read (no-op once the backup exists).
+            files.copy(HistoryStore.fileName, toSubdirectory: HistoryStore.backupDirectory)
+        }
+        files.write(data, to: HistoryStore.fileName)
+    }
+}
