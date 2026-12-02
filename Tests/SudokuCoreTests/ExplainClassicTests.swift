@@ -48,7 +48,8 @@ final class ExplainClassicTests: XCTestCase {
     }
 
     private func trace(_ f: Fixture, file: StaticString = #filePath, line: UInt = #line) -> SolveTrace? {
-        let t: SolveTrace? = Explainer.trace(puzzle: f.puzzle)
+        // Inkala goes through tiers 2-3 since teach E2 (seconds, not milliseconds): one shared trace per process.
+        let t: SolveTrace? = f.name == "inkala" ? ExplainFixtures.inkalaTrace : Explainer.trace(puzzle: f.puzzle)
         if t == nil { XCTFail("\(f.name): trace is nil without cancellation", file: file, line: line) }
         return t
     }
@@ -111,18 +112,27 @@ final class ExplainClassicTests: XCTestCase {
             XCTAssertEqual(t.gradedSolved, g.solved, f.name)
             XCTAssertEqual(t.passCounts, g.techniqueCounts, f.name)
             XCTAssertEqual(t.passCounts.count, 8, f.name)
-            XCTAssertEqual(t.outcome == .solved, g.solved, f.name)
+            // Since teach E2 tiers 2-3 finish stuck puzzles: the frozen grade, not the outcome, matches `grade`.
+            XCTAssertEqual(t.outcome == .solved && t.gradedStepCount == t.steps.count, g.solved, f.name)
+            let graded: [SolveStep] = Array(t.steps.prefix(t.gradedStepCount))
             for level in 1...6 {
-                let n: Int = t.steps.filter { (s: SolveStep) -> Bool in s.technique.classicLevel == level }.count
+                let n: Int = graded.filter { (s: SolveStep) -> Bool in s.technique.classicLevel == level }.count
                 XCTAssertGreaterThanOrEqual(n, t.passCounts[level], "\(f.name) level \(level): a pass records >= 1 step")
                 XCTAssertEqual(n > 0, t.passCounts[level] > 0, "\(f.name) level \(level)")
             }
         }
         guard let ink = trace(ExplainClassicTests.inkala), let multi = trace(ExplainClassicTests.multi),
               let unsolvable = trace(ExplainClassicTests.noSolution) else { return }
-        XCTAssertEqual(ink.outcome, .unfinished)
+        // Teach E2: tier 1 is stuck at once on inkala and after 21 steps on multi; tiers 2-3 then reach the attached
+        // solution. The puzzle without a solution still ends invalid.
+        XCTAssertEqual(ink.outcome, .solved)
         XCTAssertEqual(ink.gradedLevel, 7)
-        XCTAssertEqual(multi.outcome, .unfinished)
+        XCTAssertFalse(ink.gradedSolved)
+        XCTAssertEqual(ink.gradedStepCount, 0)
+        XCTAssertEqual(ink.end.values, ExplainClassicTests.inkala.puzzle.solution)
+        XCTAssertEqual(multi.outcome, .solved)
+        XCTAssertEqual(multi.gradedStepCount, 21)
+        XCTAssertEqual(multi.end.values, ExplainClassicTests.multi.puzzle.solution)
         XCTAssertNotEqual(unsolvable.outcome, .solved)
     }
 
@@ -539,15 +549,17 @@ final class ExplainClassicTests: XCTestCase {
         } catch {
             XCTFail("Technique coding: \(error)")
         }
-        // Killer puzzles get the E1 placeholder (no steps) until E2.
+        // A killer puzzle whose cages do not partition the grid (here: none) is invalid, as `KillerGrader.grade`
+        // gives level 6 (teach E2; E1 returned an empty placeholder for every killer puzzle).
         let killer = Puzzle(mode: .killer, givens: [UInt8](repeating: 0, count: 81),
                             solution: SamplePuzzles.grid(SamplePuzzles.killerSolution), cages: [])
         guard let k = Explainer.trace(puzzle: killer) else {
-            XCTFail("killer placeholder is nil")
+            XCTFail("killer trace without cages is nil")
             return
         }
         XCTAssertTrue(k.steps.isEmpty)
-        XCTAssertEqual(k.outcome, .unfinished)
+        XCTAssertEqual(k.outcome, .invalid)
         XCTAssertEqual(k.gradedLevel, KillerTechnique.beyond)
+        XCTAssertEqual(k.passCounts, [Int](repeating: 0, count: 7))
     }
 }
