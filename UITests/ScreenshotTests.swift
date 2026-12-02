@@ -244,4 +244,48 @@ final class ScreenshotTests: XCTestCase {
             app.terminate()
         }
     }
+
+    // MARK: - Tab T4: 「记录」
+
+    /// Light: finishing the `classic-almost` fixture with `-uitest-record` writes a real record (754 s = 12:34), which
+    /// becomes `history_row_0` above the 8 seeded ones (rows 0...8); iPad also in landscape. Dark: one short launch
+    /// straight into the seeded list (no completion). One launch per appearance.
+    @MainActor
+    func test15_History() throws {
+        var args: [String] = UITestSupport.fixtureArguments("classic-almost")
+        args.append(contentsOf: UITestSupport.recordArguments)
+        args.append(contentsOf: UITestSupport.historyArguments)
+        args.append(contentsOf: UITestSupport.infiniteArguments)
+        let app = launchApp(appearance: "light", extraArguments: args)
+        tap(app, "cell_9_1")
+        tap(app, "pad_9")
+        waitFor(app, "completion_title")
+        tap(app, "completion_back")
+        waitFor(app, "home_title")
+        tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
+        waitFor(app, "history_row_0")
+        let predicate = NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "history_row_0", "12:34")
+        let newest: XCUIElement = app.descendants(matching: .any).matching(predicate).firstMatch
+        if !newest.waitForExistence(timeout: 5) {
+            let shown: String = element(app, "history_row_0").label
+            XCTFail("history_row_0 label lacks 12:34: '" + shown + "'")
+        }
+        // The List is lazy: on a small phone the ninth row may not exist until the list scrolls once.
+        if !element(app, "history_row_8").waitForExistence(timeout: 2) {
+            app.swipeUp()
+        }
+        waitFor(app, "history_row_8")
+        snap("19-history", appearance: "light")
+        if isPad {
+            snapLandscape(app, "19-history-landscape", appearance: "light", waitIdentifier: "history_row_0")
+        }
+        app.terminate()
+
+        var darkArgs: [String] = UITestSupport.historyArguments
+        darkArgs.append(contentsOf: ["-uitest-tab", "history"])
+        let dark = launchApp(appearance: "dark", extraArguments: darkArgs)
+        waitFor(dark, "history_row_0")
+        snap("19-history", appearance: "dark")
+        dark.terminate()
+    }
 }

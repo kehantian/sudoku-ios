@@ -14,6 +14,10 @@ enum UITestSupport {
     static let saveArguments: [String] = ["-uitest-save", "1"]
     /// 错误提示 off.
     static let errorsOffArguments: [String] = ["-uitest-errors", "off"]
+    /// 8 seeded history records, all before today (PLAN-tabbar §6.1).
+    static let historyArguments: [String] = ["-uitest-history", "1"]
+    /// Fixture games are persisted, so finishing one writes a real history record.
+    static let recordArguments: [String] = ["-uitest-record", "1"]
 
     /// Tab titles, equal to `S.tabPlay`, `S.tabHistory`, `S.more` in the app (UI tests cannot import `S`).
     static let tabPlayTitle: String = "游戏"
