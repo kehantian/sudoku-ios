@@ -163,7 +163,7 @@ final class ScreenshotTests: XCTestCase {
             let app = launchApp(appearance: appearance, extraArguments: args)
             waitFor(app, "home_resume")
             waitFor(app, "home_infinite")
-            waitFor(app, "home_stat_solved")
+            waitFor(app, "difficulty_custom")
             snap("12-home-continue", appearance: appearance)
             if isPad {
                 snapLandscape(app, "12-home-continue-landscape", appearance: appearance, waitIdentifier: "home_resume")
@@ -183,6 +183,7 @@ final class ScreenshotTests: XCTestCase {
             snap("13-more", appearance: appearance)
             tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
             waitFor(app, "history_empty")
+            waitFor(app, "stats_strip")
             snap("18-history-empty", appearance: appearance)
             tapTab(app, identifier: "tab_play", title: UITestSupport.tabPlayTitle)
             waitFor(app, "home_title")

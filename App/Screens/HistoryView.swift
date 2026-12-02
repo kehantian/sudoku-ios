@@ -3,7 +3,9 @@ import SudokuCore
 
 /// 「记录」 tab (PLAN-tabbar §2.3): the ended games grouped by local day, newest first, with the headers 「今天」,
 /// 「昨天」, then "11月28日" (with the year when it differs). Rows are view-only (`HistoryRow`), on a plain tinted
-/// fill (no glass). No history yet: the empty state `history_empty`. The stats strip moves here in T5.
+/// fill (no glass). The first row is the stats strip (`HomeStats`, `stats_strip`; its own section without a header,
+/// not a history row, so `history_row_<n>` is unchanged). No history yet: the strip plus the empty state
+/// `history_empty` as an overlay of the list.
 struct HistoryView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var colorScheme
@@ -11,7 +13,7 @@ struct HistoryView: View {
     @State private var width: CGFloat = 0
 
     var body: some View {
-        content
+        historyList(sections)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.list) }
             .onGeometryChange(for: CGFloat.self, of: { (proxy: GeometryProxy) -> CGFloat in
@@ -28,14 +30,9 @@ struct HistoryView: View {
         return HistoryView.listSections(days: days, now: Date(), calendar: S.historyCalendar())
     }
 
-    @ViewBuilder
-    private var content: some View {
-        let all: [HistoryListSection] = sections
-        if all.isEmpty {
-            emptyState
-        } else {
-            historyList(all)
-        }
+    /// Same rule as the home strip had (`HomeMetrics.regular`): larger on iPad-wide screens.
+    private var largeStrip: Bool {
+        return width >= 700
     }
 
     private var emptyState: some View {
@@ -46,6 +43,7 @@ struct HistoryView: View {
 
     private func historyList(_ all: [HistoryListSection]) -> some View {
         List {
+            statsSection
             ForEach(all) { (section: HistoryListSection) in
                 Section {
                     ForEach(section.items) { (item: HistoryListItem) in
@@ -60,6 +58,22 @@ struct HistoryView: View {
         .listStyle(.insetGrouped)
         .modifier(RegularColumnMargins(width: width))
         .scrollContentBackground(.hidden)
+        .overlay {
+            if all.isEmpty {
+                emptyState
+            }
+        }
+    }
+
+    /// The stats strip as the first row: clear row, no separator, no horizontal inset (as wide as the cards).
+    private var statsSection: some View {
+        Section {
+            HomeStats(solved: app.totalSolved, streak: app.highestCurrentStreak, best: app.bestStreakEver,
+                      height: largeStrip ? 80 : 56, large: largeStrip)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
     }
 
     /// Plain tinted fill of every row (the level tiles' "not completed" fill).

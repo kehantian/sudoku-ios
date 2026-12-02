@@ -6,6 +6,9 @@ import SudokuCore
 /// Wide variant (iPad landscape): two panes of equal height. Accessibility type sizes: tall, one tile per row.
 /// `compactHero` (no game to continue, tall variants only): a shorter hero; the tiles take most of the height it
 /// frees (B7 polish, see IMPL v2-b7 and `scratch/v2/b7/home_metrics_b7.py`).
+/// No stats strip (it lives in 「记录」 since tab T5). Tall: the leftover height goes to the tiles first (up to their
+/// clamp), the rest is centred (regular) or left below the tiles (compact). The hero factors were scaled by the
+/// measured viewport ratio with the tab bar (IMPL tab-t5, `scratch/tab-t5/home_metrics_t5.py`).
 struct HomeMetrics {
     let width: CGFloat
     let height: CGFloat
@@ -25,12 +28,10 @@ struct HomeMetrics {
     let tileHeight: CGFloat
     /// Gap between tile rows and between the two tiles of a row.
     let rowGap: CGFloat
-    let statsHeight: CGFloat
-    /// Gap between the blocks (header, hero, mode switch, tiles, stats).
+    /// Gap between the blocks (header, hero, mode switch, tiles).
     let sectionGap: CGFloat
-    /// Space above the stats strip (compact: the section gap plus the leftover height, like a dock).
-    let statsGap: CGFloat
-    /// Space above the first block / below the last one (regular: half the leftover each, i.e. centred).
+    /// Space above the first block / below the last one (regular: half the remainder each, i.e. centred;
+    /// compact: the remainder below the tiles).
     let topInset: CGFloat
     let bottomInset: CGFloat
 
@@ -58,16 +59,15 @@ struct HomeMetrics {
             regular = true
             contentWidth = total
             headerHeight = 66
-            statsHeight = 80
             switchHeight = 60
             rowGap = 16
             sectionGap = gap
-            statsGap = gap
-            let hero: CGFloat = p - 66 - 80 - 2 * gap
+            // Left pane = header + hero (no stats strip since tab T5).
+            let hero: CGFloat = p - 66 - gap
             heroHeight = hero
             // Plan: hero - 120 (card padding 2 × 24, spacing 16, 56 for the text). The text block (large title + line,
-            // clock + ring) is about 72 pt, so 48 more is kept free: 398 on a 13" iPad (wireframe "~400").
-            // See IMPL v2-b6.
+            // clock + ring) is about 72 pt, so 48 more is kept free. See IMPL v2-b6. Without the strip the width
+            // bounds it: 483.5 on a 13" iPad (hero 670, IMPL tab-t5).
             miniBoardSide = max(60, min(left - 48, hero - 120 - 48))
             tileHeight = (p - 60 - gap - 2 * 16) / 3
             paneHeight = p
@@ -86,38 +86,40 @@ struct HomeMetrics {
         let header: CGFloat = isRegular ? 66 : 44
         let hero: CGFloat
         let tile: CGFloat
+        let tileMax: CGFloat
         if compactHero {
-            hero = isRegular ? HomeMetrics.clamp(h * 0.17, 180, 240) : HomeMetrics.clamp(h * 0.15, 100, 132)
-            tile = isRegular ? HomeMetrics.clamp(h * 0.13, 120, 184) : HomeMetrics.clamp(h * 0.138, 72, 120)
+            hero = isRegular ? HomeMetrics.clamp(h * 0.18, 180, 240) : HomeMetrics.clamp(h * 0.16, 100, 132)
+            tileMax = isRegular ? 184 : 120
+            tile = HomeMetrics.clamp(h * (isRegular ? 0.13 : 0.138), isRegular ? 120 : 72, tileMax)
         } else {
-            hero = isRegular ? HomeMetrics.clamp(h * 0.26, 260, 360) : HomeMetrics.clamp(h * 0.22, 132, 200)
-            tile = isRegular ? HomeMetrics.clamp(h * 0.115, 120, 160) : HomeMetrics.clamp(h * 0.118, 72, 104)
+            hero = isRegular ? HomeMetrics.clamp(h * 0.275, 260, 360) : HomeMetrics.clamp(h * 0.235, 132, 200)
+            tileMax = isRegular ? 160 : 104
+            tile = HomeMetrics.clamp(h * (isRegular ? 0.115 : 0.118), isRegular ? 120 : 72, tileMax)
         }
         let modeSwitch: CGFloat = isRegular ? 60 : 48
         let gapBetweenRows: CGFloat = isRegular ? 16 : 12
-        let stats: CGFloat = isRegular ? 80 : 56
         let rows: CGFloat = accessibilitySize ? 6 : 3
         let grid: CGFloat = rows * tile + (rows - 1) * gapBetweenRows
-        let fixed: CGFloat = header + hero + modeSwitch + grid + stats
-        let gap: CGFloat = HomeMetrics.clamp((h - fixed - 24) / 5, 12, 28)
-        let used: CGFloat = fixed + 4 * gap + 24
+        let fixed: CGFloat = header + hero + modeSwitch + grid
+        let gap: CGFloat = HomeMetrics.clamp((h - fixed - 24) / 4, 12, 28)
+        let used: CGFloat = fixed + 3 * gap + 24
         let leftover: CGFloat = max(0, h - used)
+        // The leftover goes to the tiles first (up to their clamp); the rest is placed by the insets.
+        let grow: CGFloat = max(0, min(leftover / rows, tileMax - tile))
+        let remainder: CGFloat = max(0, leftover - rows * grow)
         headerHeight = header
         heroHeight = hero
         miniBoardSide = hero - (isRegular ? 48 : 32)
         switchHeight = modeSwitch
-        tileHeight = tile
+        tileHeight = tile + grow
         rowGap = gapBetweenRows
-        statsHeight = stats
         sectionGap = gap
         if isRegular {
-            statsGap = gap
-            topInset = 12 + leftover / 2
-            bottomInset = 12 + leftover / 2
+            topInset = 12 + remainder / 2
+            bottomInset = 12 + remainder / 2
         } else {
-            statsGap = gap + leftover
             topInset = 12
-            bottomInset = 12
+            bottomInset = 12 + remainder
         }
         paneHeight = 0
         leftPaneWidth = 0
@@ -130,8 +132,8 @@ struct HomeMetrics {
     }
 }
 
-/// Home (PLAN-v2 §2), the root of the 「游戏」 tab: header 「数独」, hero card, mode switch, 2×3 tiles, stats strip.
-/// Settings live in the 「更多」 tab (PLAN-tabbar §2.4).
+/// Home (PLAN-v2 §2), the root of the 「游戏」 tab: header 「数独」, hero card, mode switch, 2×3 tiles.
+/// Settings live in the 「更多」 tab (PLAN-tabbar §2.4); the stats strip in 「记录」 (§2.1, §2.3).
 /// Plain stacks inside one ScrollView (no lazy containers), so every identifier exists for UI tests.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
@@ -176,8 +178,6 @@ struct HomeView: View {
                 .padding(.top, m.sectionGap)
             tileGrid(m)
                 .padding(.top, m.sectionGap)
-            stats(m)
-                .padding(.top, m.statsGap)
         }
         .frame(width: m.contentWidth)
         .padding(.top, m.topInset)
@@ -190,8 +190,6 @@ struct HomeView: View {
             VStack(spacing: 0) {
                 header(m)
                 hero(m)
-                    .padding(.top, m.sectionGap)
-                stats(m)
                     .padding(.top, m.sectionGap)
             }
             .frame(width: m.leftPaneWidth)
@@ -361,12 +359,5 @@ struct HomeView: View {
 
     private func customTile(_ m: HomeMetrics) -> some View {
         return CustomTile(height: m.tileHeight, large: m.regular, action: { showsCustom = true })
-    }
-
-    // MARK: - Stats
-
-    private func stats(_ m: HomeMetrics) -> some View {
-        return HomeStats(solved: app.totalSolved, streak: app.highestCurrentStreak, best: app.bestStreakEver,
-                         height: m.statsHeight, large: m.regular)
     }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Home stats strip (PLAN-v2 §2.1): total solved, highest current streak, best streak ever. Icons and numbers
+/// Stats strip (PLAN-v2 §2.1), the first row of 「记录」 since tab T5 (PLAN-tabbar §2.3; `stats_strip`, `stat_*`):
+/// total solved, highest current streak, best streak ever. Icons and numbers
 /// only; each segment is its own accessibility element with a Chinese label. F1: every segment carries its own
 /// glass surface and the three are joined into one glass bar (`glassUnion`) inside one `GlassGroup`.
 struct HomeStats: View {
@@ -28,16 +29,16 @@ struct HomeStats: View {
         GlassGroup(spacing: 0) {
             HStack(spacing: 0) {
                 segment(icon: "checkmark.circle", tint: Color.accentColor, value: solved,
-                        label: S.solvedCount(solved), identifier: "home_stat_solved", divider: true)
+                        label: S.solvedCount(solved), identifier: "stat_solved", divider: true)
                 segment(icon: "flame", tint: Color.orange, value: streak,
-                        label: S.streakCount(streak), identifier: "home_stat_streak", divider: true)
+                        label: S.streakCount(streak), identifier: "stat_streak", divider: true)
                 segment(icon: "trophy", tint: Color.accentColor, value: best,
-                        label: S.bestStreakCount(best), identifier: "home_stat_best", divider: false)
+                        label: S.bestStreakCount(best), identifier: "stat_best", divider: false)
             }
         }
         .frame(height: height)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home_stats")
+        .accessibilityIdentifier("stats_strip")
     }
 
     private func segment(icon: String, tint: Color, value: Int, label: String, identifier: String,
