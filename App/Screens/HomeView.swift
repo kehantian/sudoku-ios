@@ -138,7 +138,6 @@ struct HomeMetrics {
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Namespace private var modeNamespace
     @State private var showsCustom: Bool = false
 
     var body: some View {
@@ -247,70 +246,27 @@ struct HomeView: View {
 
     // MARK: - Mode switch
 
-    /// Translucent track with one tinted glass thumb that morphs between the two segments. The thumb track is a
-    /// background layer and the segment labels sit above it, outside the `GlassGroup`: a label inside the group
-    /// was drawn under the tinted glass (invisible selected label in the B6 screenshots).
+    /// Classic / killer: the Liquid Glass switch `GlassModeSwitch` (APP-11, all glass calls in `GlassStyles.swift`):
+    /// a glass capsule track and a tinted interactive glass thumb that morphs between the two segments, the labels
+    /// drawn above the glass. Same 48 / 60 pt height as before (`HomeMetrics.switchHeight`). The segments keep their
+    /// identifiers `mode_classic` / `mode_killer`; a tap goes through `app.selectMode` (persists the mode).
     private func modeSwitch(_ m: HomeMetrics) -> some View {
-        let thumbHeight: CGFloat = m.switchHeight - 8
-        return HStack(spacing: 0) {
-            modeSegment(GameMode.classic, height: thumbHeight, large: m.regular)
-            modeSegment(GameMode.killer, height: thumbHeight, large: m.regular)
-        }
-        .padding(4)
-        .background {
-            modeTrack(thumbHeight: thumbHeight)
-        }
-        .frame(height: m.switchHeight)
-    }
-
-    private func modeTrack(thumbHeight: CGFloat) -> some View {
-        GlassGroup(spacing: 0) {
-            HStack(spacing: 0) {
-                modeThumbSlot(GameMode.classic, height: thumbHeight)
-                modeThumbSlot(GameMode.killer, height: thumbHeight)
-            }
-            .padding(4)
-        }
-        .background {
-            Capsule().fill(Color.primary.opacity(0.06))
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func modeThumbSlot(_ mode: GameMode, height: CGFloat) -> some View {
-        let selected: Bool = app.selectedMode == mode
-        return Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .background {
-                if selected {
-                    Color.clear
-                        .glassCard(cornerRadius: height / 2, tint: Theme.prominentTint, interactive: false)
-                        .glassMorphID("mode_thumb", in: modeNamespace)
-                }
-            }
-    }
-
-    private func modeSegment(_ mode: GameMode, height: CGFloat, large: Bool) -> some View {
-        let selected: Bool = app.selectedMode == mode
-        let identifier: String = "mode_" + mode.rawValue
-        return Button {
-            withAnimation {
-                app.selectMode(mode)
-            }
-        } label: {
-            Text(S.modeName(mode))
-                .font(large ? Font.title3.weight(.semibold) : Font.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .foregroundStyle(selected ? Color.white : Color.primary)
-                .frame(maxWidth: .infinity)
-                .frame(height: height)
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(identifier)
-        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
+        let segments: [GlassSwitchSegment<GameMode>] = [
+            GlassSwitchSegment<GameMode>(value: GameMode.classic, title: S.modeName(GameMode.classic),
+                                         identifier: "mode_" + GameMode.classic.rawValue),
+            GlassSwitchSegment<GameMode>(value: GameMode.killer, title: S.modeName(GameMode.killer),
+                                         identifier: "mode_" + GameMode.killer.rawValue)
+        ]
+        return GlassModeSwitch<GameMode>(segments: segments,
+                                         selection: app.selectedMode,
+                                         height: m.switchHeight,
+                                         font: m.regular ? Font.title3.weight(.semibold) : Font.headline,
+                                         tint: Theme.prominentTint,
+                                         select: { (mode: GameMode) in
+                                             withAnimation {
+                                                 app.selectMode(mode)
+                                             }
+                                         })
     }
 
     // MARK: - Tiles

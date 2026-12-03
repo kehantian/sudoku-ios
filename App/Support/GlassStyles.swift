@@ -100,3 +100,97 @@ extension View {
         return self.scrollEdgeEffectStyle(ScrollEdgeEffectStyle.soft, for: edges)
     }
 }
+
+// MARK: - APP-11: Liquid Glass segmented switch (home classic / killer, PLAN-app11 §3.3 option B)
+
+/// One segment of `GlassModeSwitch`: the value it selects, its title and the accessibility identifier of its button.
+struct GlassSwitchSegment<Value: Hashable>: Identifiable {
+    let value: Value
+    let title: String
+    let identifier: String
+
+    var id: String {
+        return identifier
+    }
+}
+
+/// Large custom segmented switch built from Liquid Glass (the home mode switch; its height stays the caller's, 48 /
+/// 60 pt in `HomeMetrics`):
+/// - track: a neutral glass capsule behind the whole control;
+/// - thumb: tinted, interactive glass in a capsule, applied to the selected segment's label itself and carrying one
+///   shared `glassEffectID` inside a `GlassEffectContainer`, so a selection change morphs the thumb from one segment
+///   to the other.
+/// The label is the content of its own glass effect, so it is drawn above the glass (the B6 bug was a separate thumb
+/// layer that covered the label). Selected label white on the tint, others primary. Each segment is a plain `Button`
+/// with the given identifier and the selected trait; `select` gets the tapped value.
+struct GlassModeSwitch<Value: Hashable>: View {
+    let segments: [GlassSwitchSegment<Value>]
+    let selection: Value
+    let height: CGFloat
+    let font: Font
+    let tint: Color
+    let select: (Value) -> Void
+    @Namespace private var namespace
+
+    init(segments: [GlassSwitchSegment<Value>], selection: Value, height: CGFloat, font: Font, tint: Color,
+         select: @escaping (Value) -> Void) {
+        self.segments = segments
+        self.selection = selection
+        self.height = height
+        self.font = font
+        self.tint = tint
+        self.select = select
+    }
+
+    var body: some View {
+        let thumbHeight: CGFloat = max(0, height - 8)
+        GlassEffectContainer(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(segments) { (segment: GlassSwitchSegment<Value>) in
+                    segmentButton(segment, thumbHeight: thumbHeight)
+                }
+            }
+            .padding(4)
+        }
+        .frame(height: height)
+        .background {
+            Color.clear
+                .glassEffect(Glass.regular, in: Capsule())
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func segmentButton(_ segment: GlassSwitchSegment<Value>, thumbHeight: CGFloat) -> some View {
+        let selected: Bool = segment.value == selection
+        return Button {
+            select(segment.value)
+        } label: {
+            segmentLabel(segment.title, selected: selected, height: thumbHeight)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(segment.identifier)
+        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
+    }
+
+    @ViewBuilder
+    private func segmentLabel(_ title: String, selected: Bool, height: CGFloat) -> some View {
+        if selected {
+            segmentText(title, selected: true, height: height)
+                .glassEffect(Glass.regular.tint(tint).interactive(), in: Capsule())
+                .glassEffectID("mode_thumb", in: namespace)
+        } else {
+            segmentText(title, selected: false, height: height)
+        }
+    }
+
+    private func segmentText(_ title: String, selected: Bool, height: CGFloat) -> some View {
+        return Text(verbatim: title)
+            .font(font)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .contentShape(Capsule())
+    }
+}

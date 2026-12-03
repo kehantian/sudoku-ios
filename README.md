@@ -14,7 +14,7 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **关卡**：每种模式、每档预设各有 300 个确定性关卡。同一关卡在任何设备上都是同一道题，且关卡之间互不重复。关卡列表顶部显示进度、最快用时与总用时。
 - **无限**：每种模式、每档难度（含自定义）都有一条源源不断的题目流，题目不重复，也不与关卡重复。记录完成数、连胜与最佳连胜；使用提示或跳过会中断连胜。无限题目与关卡各自保存进度，互不覆盖。
 - **四个标签页**：「游戏」「记录」「教学」「更多」。进入关卡列表、无限题目选择、游戏画面和课程时，标签栏自动隐藏。
-- **「游戏」（首页）**：继续最近的游戏（或开始下一关），切换模式，进入各难度、无限与自定义。
+- **「游戏」（首页）**：继续最近的游戏（或开始下一关），用 Liquid Glass 开关切换经典 / 杀手模式，进入各难度、无限与自定义。
 - **「记录」**：顶部一栏显示总完成数、当前连胜与最佳连胜；下方按天分组列出已结束的游戏（今天、昨天、日期），每行显示结果图标、模式 · 难度/关卡、提示数与错误数、用时，以及新纪录星标。记录完成、跳过与放弃（玩过 60 秒以上）的游戏，后两种显示为浅色。最多保留最近 1000 局；更新后记录从空开始，不补录旧游戏。
 - **「教学」**：分「基础」「技巧」两组共五课——数独是什么、最后一个数（唯余、排除）、区块、数对与数组、X翼，每课 3–4 张卡片，用 ◀ ▶ 翻看。棋盘图示取自真实解题步骤，下方是讲解的那句话；每课最后一张是一道真题，用棋盘下的 ‹ › 一步一步看。
 - **讲解里的「教学 ›」**：讲解到唯余、排除、区块、数对、数组或 X翼 时，标题旁的「教学 ›」会打开对应的课程；课程打开时计时暂停，关闭后继续。
@@ -33,7 +33,7 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **Levels:** 300 deterministic levels per mode and preset. Level N is the same puzzle on every device, and no two levels repeat. The level list shows progress, the fastest time and the total of the best times.
 - **Infinite (无限):** an endless stream of puzzles per mode and difficulty, including custom. Streams never repeat a puzzle and never repeat a level. Each stream tracks puzzles solved, the current streak and the best streak; a hint or a skip ends the streak. Infinite games and level games are saved separately, so starting one never discards the other.
 - **Four tabs:** 「游戏」 (play), 「记录」 (history), 「教学」 (learn) and 「更多」 (more). The tab bar is hidden on pushed screens: the level list, the infinite picker, the game and a lesson. Each stack shows or hides the bar from its own path (empty = root = bar), so the bar comes back together with the pop instead of after it.
-- **「游戏」 (home):** continue the most recent game (or start the next level), switch modes, open the presets, the infinite picker and custom.
+- **「游戏」 (home):** continue the most recent game (or start the next level), switch between classic and killer with a Liquid Glass switch (glass track, tinted glass thumb that morphs between the two segments), open the presets, the infinite picker and custom.
 - **「记录」 (history):**
   - a strip on top with the total solved, the current streak and the best streak;
   - below it, the ended games grouped by day (today, yesterday, then the date), each with an outcome icon, mode · difficulty or level, hints and mistakes, the time, and a star for a new best;
@@ -114,7 +114,7 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 
 | Name | Screen |
 |---|---|
-| `01-home`, `02-home-killer` | Home (classic, killer); iPad also `01-home-landscape` |
+| `01-home`, `02-home-killer` | Home (classic, killer; the mode switch is the Liquid Glass `GlassModeSwitch` since APP-11); iPad also `01-home-landscape` |
 | `03-levels` | Level list |
 | `04-custom-classic`, `05-custom-killer` | Custom difficulty sheet |
 | `06-classic-board`, `07-classic-notes`, `08-killer-board` | Game screen; iPad also `06-…-landscape`, `08-…-landscape` |
