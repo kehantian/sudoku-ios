@@ -16,7 +16,7 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **四个标签页**：「游戏」「记录」「教学」「更多」。进入关卡列表、无限题目选择、游戏画面和课程时，标签栏自动隐藏。
 - **「游戏」（首页）**：继续最近的游戏（或开始下一关），用 Liquid Glass 开关切换经典 / 杀手模式，进入各难度、无限与自定义。
 - **「记录」**：顶部一栏显示总完成数、当前连胜与最佳连胜；下方按天分组列出已结束的游戏（今天、昨天、日期），每行显示结果图标、模式 · 难度/关卡、提示数与错误数、用时，以及新纪录星标。记录完成、跳过与放弃（玩过 60 秒以上）的游戏，后两种显示为浅色。最多保留最近 1000 局；更新后记录从空开始，不补录旧游戏。
-- **「教学」**：分「基础」「技巧」两组共五课——数独是什么、最后一个数（唯余、排除）、区块、数对与数组、X翼，每课 3–4 张卡片，用 ◀ ▶ 翻看。棋盘图示取自真实解题步骤，下方是讲解的那句话；每课最后一张是一道真题，用棋盘下的 ‹ › 一步一步看。
+- **「教学」**：分「基础」「技巧」两组共五课——数独是什么、最后一个数（唯余、排除）、区块、数对与数组、X翼，每课 4–5 张卡片，用 ◀ ▶ 翻看。棋盘图示取自真实解题步骤，会按步骤动起来（开启「减弱动态效果」时直接显示最后一帧，点一下图示逐帧看），下方是讲解的那句话；技巧课的真题用棋盘下的 ‹ › 一步一步看，最后一张是练习：在真题棋盘上点出要找的格子。「数独是什么」最后一张是一个 4×4 小棋盘，可以自己填。
 - **讲解里的「教学 ›」**：讲解到唯余、排除、区块、数对、数组或 X翼 时，标题旁的「教学 ›」会打开对应的课程；课程打开时计时暂停，关闭后继续。
 - **「更多」**：四项设置——错误提示（关闭后不标红，错误只在完成时统计）、计时、触感反馈、外观（自动 / 浅色 / 深色），以及版本号。
 - **辅助**：笔记、撤销、擦除、提示；选中格所在行、列、宫以及相同数字的高亮。
@@ -40,8 +40,9 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
   - completed, skipped and abandoned games (played for at least 60 s); the last two are dimmed;
   - the newest 1000 games are kept. The list starts empty after the update; older games are not back-filled.
 - **「教学」 (learn):** five lessons in two groups, 基础 (basics) and 技巧 (techniques): what sudoku is, the last digit (naked and hidden singles), locked candidates, pairs and triples, and X-Wing.
-  - Each lesson has 3–4 cards, stepped with ◀ ▶. The board figures come from real solving steps, with the explain sentence under them.
-  - The last card of a technique lesson is a real puzzle, stepped with the ‹ › under the board.
+  - Each lesson has 4–5 cards, stepped with ◀ ▶. The board figures come from real solving steps, with the explain sentence under them. They play as short drawn animations (sweeps, rings, links, struck candidates); with Reduce Motion they show the final frame, and a tap steps through the key frames.
+  - A technique lesson then has a real puzzle, stepped with the ‹ › under the board, and ends with a practice card: tap the cells the card asks for on that puzzle's board (wrong taps are named on the status line, 「重来」 starts over).
+  - 数独是什么 ends with a 4 × 4 board to fill in (tap a cell, then 1–4; repeats are shown red).
 - **「教学 ›」 in explain mode:** on a naked or hidden single, locked candidates, a pair, a triple or an X-Wing, the chip next to the title opens that lesson as a sheet. The game clock pauses while the sheet is open and runs again when it closes.
 - **「更多」 (more):** the version line and four settings:
   - error hints: when off, nothing turns red and mistakes are only counted for the completion screen;
@@ -142,11 +143,13 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `27-lesson-sheet` | Explain mode → 「教学 ›」: the lesson as a sheet over the game, clock paused (light and dark) |
 | `27-lesson-sheet-closed` | The game screen right after ✕ closes that sheet, with its clock (light and dark; test only). Light: a frozen clock. Dark: the clock runs again, so it may read 1-2 s past the paused value (the screenshot is taken just after closing) |
 | `28-home-after-pop` | Home right after Back from the level list, tab bar back (light only; test only, `test18_TabBarPop`). Taken with animations on (`-uitest-animations on`), so it is not a pixel reference |
+| `29-lesson-exercise` | 数独是什么 card 5: the 4 × 4 board with a repeated 2 in row 1 and its status line (light only; `test19_LessonFigures`, taken with `-uitest-motion 1`) |
+| `30-lesson-figure` | X翼 card 2: the frozen final frame of the drawn figure (rectangle, diagonals, struck candidates) (dark only) |
 
 Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of
 any failing device is uploaded too (`xcresult-<device>`, and `xcresult-unit` for the unit tests).
 
-UI tests run with animations off. Only `test18_TabBarPop` passes `-uitest-animations on` (animations stay on) and
+UI tests run with animations off, and lesson figures show their final frame. `test19_LessonFigures` passes `-uitest-motion 1` in its first launch so one figure really plays (time path) and replays on a tap. Only `test18_TabBarPop` passes `-uitest-animations on` (animations stay on) and
 `-uitest-nav-probe on`: hidden probes on the 「游戏」 and 「教学」 stack roots record, in the app, when the path became
 empty and when the root's height settled at its tab-bar value. The test asserts that this takes at most 0.4 s and that
 the root never grows to a no-bar height and shrinks back, covers a pop from the game to the level list and a cancelled

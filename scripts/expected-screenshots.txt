@@ -1,7 +1,8 @@
 # Expected screenshots per device class (fix-review M5), checked by scripts/check-screenshots.py in the CI
 # collect job. One line per file base name (without .png): <name> <all|iphone|ipad>. Device class: a device slug
 # starting with "iPad" is ipad, every other slug is iphone. Derived from the last green run (47086228934: 55 files
-# per iPhone, 65 on iPad) plus light-28-home-after-pop (test18_TabBarPop, APP-11). A new snap() in the UI tests
+# per iPhone, 65 on iPad) plus light-28-home-after-pop (test18_TabBarPop, APP-11) plus light-29-lesson-exercise and
+# dark-30-lesson-figure (test19_LessonFigures, teach E4c): 58 per iPhone, 68 on iPad. A new snap() in the UI tests
 # needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
@@ -71,3 +72,5 @@ light-27-lesson-sheet all
 dark-27-lesson-sheet-closed all
 light-27-lesson-sheet-closed all
 light-28-home-after-pop all
+light-29-lesson-exercise all
+dark-30-lesson-figure all

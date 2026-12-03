@@ -433,8 +433,11 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertNotEqual(element(app, "lesson_demo_counter").label, demo, "lesson_demo_next did not step the demo")
         tap(app, "lesson_demo_prev")
         XCTAssertEqual(element(app, "lesson_demo_counter").label, demo, "lesson_demo_prev did not step back")
-        XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
         snap("26-lesson-demo", appearance: "light")
+        // E4c: the demo is no longer the last card; the practice card (4) is.
+        tap(app, "lesson_next")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFourthCard)
+        XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
         app.terminate()
 
         let darkLearn = launchApp(appearance: "dark", extraArguments: UITestSupport.learnArguments)
@@ -515,6 +518,78 @@ final class ScreenshotTests: XCTestCase {
                                     "the clock probe did not advance after the sheet closed: '" + running2 + "'")
         let later: Int = timerSeconds(dark)
         XCTAssertGreaterThanOrEqual(later - resumed, 2, "the clock did not run again after the sheet closed")
+        dark.terminate()
+    }
+
+    // MARK: - Teach E4c: drawn figures, mini board, practice board
+
+    /// Drawn figures and tappable boards (teach E4c, PLAN-e4 §9, §13.2; KT 2026-12-03 A-D). Two launches.
+    /// 1. Light, `-uitest-tab learn -uitest-motion 1` (time path): 数独是什么 card 1 plays to its final key frame; a tap
+    ///    replays and it ends on the final key frame again (the frozen path would step to 1/2 and stay). ▶ ×4 → card 5,
+    ///    the mini board: r1c1 = 2 → status 「同一行有两个 2。」, snap `29-lesson-exercise`; 1 → no conflict; 「重来」 →
+    ///    start text; ▶ disabled (last card).
+    /// 2. Dark, `-uitest-tab learn` (frozen): X翼 card 2, final frame (rectangle, diagonals, strikes), snap
+    ///    `30-lesson-figure`; ▶ ×2 → card 4, the practice board: start text; a corner → 「不是这一格。」; each target →
+    ///    「对了，还有 …」 then 「找到了。」; 「重来」 → start text; ▶ disabled.
+    @MainActor
+    func test19_LessonFigures() throws {
+        var args: [String] = UITestSupport.learnArguments
+        args.append(contentsOf: UITestSupport.motionArguments)
+        let app = launchApp(appearance: "light", extraArguments: args)
+        tap(app, "learn_lesson_rules")
+        waitFor(app, "lesson_card")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        let figure: XCUIElement = waitFor(app, "lesson_figure")
+        waitForValue(app, "lesson_figure", equalTo: UITestSupport.rulesFigureFinal, timeout: 6)
+        figure.tap()
+        pauseFor(4)
+        XCTAssertEqual((element(app, "lesson_figure").value as? String) ?? "", UITestSupport.rulesFigureFinal,
+                       "the figure did not replay to its final key frame (is -uitest-motion 1 ignored?)")
+        for _ in 0..<4 {
+            tap(app, "lesson_next")
+        }
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFifthCard)
+        waitFor(app, "mini_board")
+        tap(app, "mini_cell_\(UITestSupport.miniEmptyCell)")
+        tap(app, "mini_key_\(UITestSupport.miniConflictDigit)")
+        waitForLabel(app, "mini_status", containing: UITestSupport.miniConflictWord)
+        snap("29-lesson-exercise", appearance: "light")
+        tap(app, "mini_key_\(UITestSupport.miniRightDigit)")
+        XCTAssertFalse(element(app, "mini_status").label.contains(UITestSupport.miniConflictWord),
+                       "the conflict status stayed after the right digit")
+        tap(app, "mini_reset")
+        XCTAssertEqual(element(app, "mini_status").label, UITestSupport.miniStartText, "mini_reset")
+        XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
+        app.terminate()
+
+        let dark = launchApp(appearance: "dark", extraArguments: UITestSupport.learnArguments)
+        tap(dark, "learn_lesson_xwing")
+        waitFor(dark, "lesson_card")
+        tap(dark, "lesson_next")
+        waitForLabel(dark, "lesson_counter", containing: UITestSupport.lessonSecondCard)
+        waitFor(dark, "lesson_caption")
+        snap("30-lesson-figure", appearance: "dark")
+        tap(dark, "lesson_next")
+        tap(dark, "lesson_next")
+        waitForLabel(dark, "lesson_counter", containing: UITestSupport.lessonFourthCard)
+        waitFor(dark, "practice_board")
+        waitForLabel(dark, "practice_status", containing: UITestSupport.practiceStartText)
+        tap(dark, "practice_cell_\(UITestSupport.practiceXWingMiss)")
+        waitForLabel(dark, "practice_status", containing: UITestSupport.practiceWrongText)
+        let targets: [Int] = UITestSupport.practiceXWingTargets
+        for (k, cell) in targets.enumerated() {
+            tap(dark, "practice_cell_\(cell)")
+            if k < targets.count - 1 {
+                waitForLabel(dark, "practice_status",
+                             containing: UITestSupport.practicePartialPrefix + String(targets.count - k - 1))
+            } else {
+                waitForLabel(dark, "practice_status", containing: UITestSupport.practiceDoneText)
+            }
+        }
+        tap(dark, "practice_reset")
+        waitForLabel(dark, "practice_status", containing: UITestSupport.practiceStartText)
+        XCTAssertEqual(element(dark, "practice_status").label, UITestSupport.practiceStartText, "practice_reset")
+        XCTAssertFalse(element(dark, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
         dark.terminate()
     }
 
@@ -754,6 +829,20 @@ final class ScreenshotTests: XCTestCase {
         if result != XCTWaiter.Result.completed {
             let shown: String = (el.value as? String) ?? ""
             XCTFail(identifier + " value did not change from '" + old + "': '" + shown + "'")
+        }
+    }
+
+    /// Waits until the element's accessibility value equals `text`; fails the test otherwise.
+    @MainActor
+    private func waitForValue(_ app: XCUIApplication, _ identifier: String, equalTo text: String,
+                              timeout: TimeInterval) {
+        let el: XCUIElement = element(app, identifier)
+        let predicate = NSPredicate(format: "value == %@", text)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        let result = XCTWaiter().wait(for: [expectation], timeout: timeout)
+        if result != XCTWaiter.Result.completed {
+            let shown: String = (el.value as? String) ?? ""
+            XCTFail(identifier + " value is not '" + text + "': '" + shown + "'")
         }
     }
 

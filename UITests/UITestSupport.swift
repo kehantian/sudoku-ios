@@ -49,12 +49,39 @@ enum UITestSupport {
     static let learnArguments: [String] = ["-uitest-tab", "learn"]
     /// Fixture clocks run (`-uitest-clock run`, teach E4b), for the lesson-sheet pause check.
     static let clockRunArguments: [String] = ["-uitest-clock", "run"]
-    /// Cards per lesson as the list rows say them (「区块，3 张卡片」); E4c makes rules 5.
-    static let lessonCardCounts: [String: Int] = ["rules": 4, "singles": 3, "locked": 3, "pairs": 4, "xwing": 3]
+    /// Cards per lesson as the list rows say them (「区块，4 张卡片」). E4c: rules card 5 (mini board) and one practice
+    /// card at the end of each technique lesson.
+    static let lessonCardCounts: [String: Int] = ["rules": 5, "singles": 4, "locked": 4, "pairs": 5, "xwing": 4]
     /// Spoken card counters (`S.lessonCounterSpoken`: 「第 2 张，共 4 张」).
     static let lessonFirstCard: String = "第 1 张，"
     static let lessonSecondCard: String = "第 2 张，"
     static let lessonThirdCard: String = "第 3 张，"
+    static let lessonFourthCard: String = "第 4 张，"
+    static let lessonFifthCard: String = "第 5 张，"
+
+    /// `-uitest-motion 1` (teach E4c): lesson figures animate (time path) in UI-test mode.
+    static let motionArguments: [String] = ["-uitest-motion", "1"]
+    /// Final key frame of the 数独是什么 card 1 figure (two stages: givens → solved), `S.lessonFigureStage`.
+    static let rulesFigureFinal: String = "2/2"
+    /// Mini board (`LatinExercise.rules4`, pinned by `LatinExerciseTests.testRules4IsUnique`): cell 0 = r1c1 is empty;
+    /// 2 repeats the given 2 at r1c2 (row first: 「同一行有两个 2。」); 1 is its digit in the solution.
+    static let miniEmptyCell: Int = 0
+    static let miniConflictDigit: Int = 2
+    static let miniRightDigit: Int = 1
+    /// Part of the mini board's conflict status (`S.miniConflict`).
+    static let miniConflictWord: String = "两个"
+    /// `S.miniStart`.
+    static let miniStartText: String = "点一个空格，再点数字。"
+    /// Practice statuses (`S.practiceStart`, `S.practiceWrong`, `S.practicePartial` prefix, `S.practiceDone`).
+    static let practiceStartText: String = "点出要找的格子。"
+    static let practiceWrongText: String = "不是这一格。"
+    static let practicePartialPrefix: String = "对了，还有 "
+    static let practiceDoneText: String = "找到了。"
+    /// X翼 practice (g6 X-wing step 23/62: 1 in rows 3, 4 only in columns 6, 9): r5c6, r5c9, r8c6 lose 1, as 0-based
+    /// row-major cell indices. `LessonPracticeTests.testTargetsOfTheFourFixtures` pins the same cells in Core.
+    static let practiceXWingTargets: [Int] = [41, 44, 68]
+    /// A cell that is not a target there: r3c6, a corner of the X-wing.
+    static let practiceXWingMiss: Int = 23
 
     /// Hidden clock probes, built only with `-uitest-clock run` (teach E4b-fix, PLAN-e4b-fix §2.3): on the game screen
     /// and inside the lesson sheet. Label: 「<running|paused> base=<ms> elapsed=<ms>」.
