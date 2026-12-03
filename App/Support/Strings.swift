@@ -59,10 +59,14 @@ enum S {
     static let appearanceDark = "深色"
     static let fastest = "最快"
     static let totalTime = "总用时"
-    /// Tab labels (PLAN-tabbar, Tab naming); tab 3 reuses `more`. `tabHistory` is also that screen's large title.
+    /// Tab labels (PLAN-tabbar, Tab naming); tab 4 reuses `more`. `tabHistory` and `tabLearn` are also their screens'
+    /// large titles.
     static let tabPlay = "游戏"
     static let tabHistory = "记录"
     static let historyEmpty = "暂无记录"
+    /// 「教学」 tab (teach E4a, PLAN-e4 §3.1); `learnEmpty` is the E4a placeholder (E4b replaces it with the lessons).
+    static let tabLearn = "教学"
+    static let learnEmpty = "课程准备中"
     /// 「更多」 easter egg (seven quick taps on the version line).
     static let moreEgg = "\u{2764}\u{FE0F}兽王"
 

@@ -57,6 +57,8 @@ final class AppModel {
     var selectedTab: AppTab = AppTab.play
     /// Navigation path of the 「游戏」 tab.
     var path: [Route] = []
+    /// Navigation path of the 「教学」 tab; in memory only, like `path` (PLAN-e4 §3.1).
+    var learnPath: [LessonLink] = []
     private(set) var selectedMode: GameMode
 
     /// Keys of the slot files on disk ("main", "inf-<mode>-<difficulty>"). Observable.
@@ -121,6 +123,12 @@ final class AppModel {
             selectedMode = mode
         }
         settings.setLastMode(mode)
+    }
+
+    /// 「教学」 on a lesson card (E4b pushes `LessonView` for the link).
+    func openLesson(_ id: LessonID, card: Int = 0) {
+        selectedTab = AppTab.learn
+        learnPath = [LessonLink(lesson: id, card: max(0, card))]
     }
 
     func openLevels(_ preset: Preset) {

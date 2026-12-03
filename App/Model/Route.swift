@@ -1,11 +1,19 @@
 import Foundation
 import SudokuCore
 
-/// Tabs of the root `TabView` (PLAN-tabbar §1.3). Raw values are the `-uitest-tab` argument values.
+/// Tabs of the root `TabView` (PLAN-tabbar §1.3, PLAN-e4 §3.1), in bar order. Raw values are the `-uitest-tab`
+/// argument values.
 enum AppTab: String, Hashable, CaseIterable {
     case play
     case history
+    case learn
     case more
+}
+
+/// A lesson opened on a card (0-based): navigation value of the 「教学」 stack (PLAN-e4 §3.1).
+struct LessonLink: Hashable {
+    let lesson: LessonID
+    let card: Int
 }
 
 /// Navigation stack values.

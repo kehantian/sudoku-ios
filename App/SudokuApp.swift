@@ -24,8 +24,9 @@ struct SudokuApp: App {
     }
 }
 
-/// Root tab view (PLAN-tabbar §1.3): 「游戏」 (home → level grid / infinite picker → game on `app.path`),
-/// 「记录」 and 「更多」, each in its own NavigationStack. System Liquid Glass tab bar; iPad uses the system placement.
+/// Root tab view (PLAN-tabbar §1.3, PLAN-e4 §3.1): 「游戏」 (home → level grid / infinite picker → game on
+/// `app.path`), 「记录」, 「教学」 (on `app.learnPath`) and 「更多」, each in its own NavigationStack. System Liquid Glass
+/// tab bar; iPad uses the system placement.
 struct RootView: View {
     @Bindable var app: AppModel
 
@@ -41,6 +42,10 @@ struct RootView: View {
                 }
             }
             .accessibilityIdentifier("tab_history", isEnabled: true)
+            Tab(S.tabLearn, systemImage: "book", value: AppTab.learn) {
+                learnStack
+            }
+            .accessibilityIdentifier("tab_learn", isEnabled: true)
             Tab(S.more, systemImage: "ellipsis.circle", value: AppTab.more) {
                 NavigationStack {
                     MoreView()
@@ -57,6 +62,13 @@ struct RootView: View {
                 .navigationDestination(for: Route.self) { (route: Route) in
                     RouteView(route: route)
                 }
+        }
+    }
+
+    /// 「教学」: the lesson list (an E4a placeholder); E4b adds the lesson destination for `LessonLink`.
+    private var learnStack: some View {
+        NavigationStack(path: $app.learnPath) {
+            LearnListView()
         }
     }
 }

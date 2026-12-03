@@ -4,7 +4,7 @@ import SudokuCore
 /// Launch arguments understood by the app (PLAN 4.2):
 /// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1`, `-uitest-fixture <name>`,
 /// since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`,
-/// since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|more`, `-uitest-history 1`, `-uitest-record 1`,
+/// since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|learn|more`, `-uitest-history 1`, `-uitest-record 1`,
 /// and since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`.
 struct UITestConfig {
     /// Any `-uitest*` argument present: hermetic storage, animations off.
@@ -19,7 +19,7 @@ struct UITestConfig {
     var seedInfinite: Bool = false
     /// `-uitest-errors off`: settings `highlightErrors = false`.
     var errorsOff: Bool = false
-    /// `-uitest-tab play|history|more`: the tab selected at launch (ignored with `-uitest-fixture`).
+    /// `-uitest-tab play|history|learn|more`: the tab selected at launch (ignored with `-uitest-fixture`).
     var initialTab: AppTab? = nil
     /// `-uitest-history 1`: 8 seeded history records, all before today (`HistoryStore.seedForUITests`).
     var seedHistory: Bool = false
