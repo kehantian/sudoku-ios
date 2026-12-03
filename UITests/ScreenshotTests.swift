@@ -577,7 +577,8 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertFalse(tabBarShown(app), "tab bar shown on a lesson")
         let learnTap: Int = UITestSupport.nowMilliseconds()
         tapBack(app)
-        checkPop(app, UITestSupport.navProbeLearnIdentifier, barHeight: learnBar, tappedAt: learnTap)
+        checkPop(app, UITestSupport.navProbeLearnIdentifier, barHeight: learnBar, tappedAt: learnTap,
+                 rootDrawsUnderBar: true)
         app.terminate()
     }
 
@@ -670,10 +671,12 @@ final class ScreenshotTests: XCTestCase {
     /// bar-visible height `barHeight` again, then checks the probe's own record (`NavProbeRecord.popProblem`): the pop
     /// happened after `tappedAt`, the bar height is in the record (`h`, and the last point of the `ev` changes plus the
     /// pop sample), it settled within `UITestSupport.popSettleBudgetMilliseconds` of the path becoming empty, and no
-    /// height above `barHeight` was recorded at or after `tappedAt` (no grow-then-shrink). Finally the tab bar is on
+    /// height above `barHeight` was recorded at or after `tappedAt` (no grow-then-shrink; for a root that draws under
+    /// the bar, `rootDrawsUnderBar`, at or after the path became empty, see `popProblem`). Finally the tab bar is on
     /// screen.
     @MainActor
-    private func checkPop(_ app: XCUIApplication, _ identifier: String, barHeight: String, tappedAt: Int) {
+    private func checkPop(_ app: XCUIApplication, _ identifier: String, barHeight: String, tappedAt: Int,
+                          rootDrawsUnderBar: Bool = false) {
         let prefix: String = "n=1 h=" + barHeight + " "
         let predicate = NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", identifier, prefix)
         let match: XCUIElement = app.descendants(matching: .any).matching(predicate).firstMatch
@@ -691,7 +694,8 @@ final class ScreenshotTests: XCTestCase {
         }
         if let problem = record.popProblem(barHeight: bar, tappedAt: tappedAt,
                                            budget: UITestSupport.popSettleBudgetMilliseconds,
-                                           slack: UITestSupport.probeHeightSlack) {
+                                           slack: UITestSupport.probeHeightSlack,
+                                           rootDrawsUnderBar: rootDrawsUnderBar) {
             XCTFail(identifier + ": " + problem + ": '" + label + "'")
         }
         XCTAssertTrue(tabBarShown(app), identifier + ": no tab bar after the pop")

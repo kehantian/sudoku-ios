@@ -244,7 +244,14 @@ struct NavProbeRecord: Equatable {
     /// probe's own height `h` and the last point of its timeline (the `ev` changes plus the pop sample `ph` at
     /// `emptyAt`) at the bar-visible height; the start of the final run of bar-height points within `budget` ms of
     /// `emptyAt`; and no height change above the bar height at or after `tappedAt` (no grow-then-shrink).
-    func popProblem(barHeight bar: Double, tappedAt: Int, budget: Int, slack: Double) -> String? {
+    /// `rootDrawsUnderBar` (「教学」): the root is a `List` that draws under the tab bar, its frame never changes and
+    /// the bar is only its bottom inset. When the pop starts, the root is re-inserted for the transition while the
+    /// path is still non-empty (bar hidden), so the probe reports the no-bar inset once, ~35 ms before the path
+    /// empties and the bar returns. That sample is not a visible relayout (CI 47116911620 screen recording: the rows
+    /// stay put, the bar is on screen 3 frames into the slide), so for such a root the grow-then-shrink check starts
+    /// at `emptyAt` (the commit) instead of `tappedAt`. The settle budget and every other check are unchanged.
+    func popProblem(barHeight bar: Double, tappedAt: Int, budget: Int, slack: Double,
+                    rootDrawsUnderBar: Bool = false) -> String? {
         if pops < 1 { return "no pop recorded (n=0)" }
         if emptyAt < tappedAt { return "the last pop (\(emptyAt)) is older than the Back tap (\(tappedAt))" }
         if pushAt >= emptyAt { return "the last push (\(pushAt)) is not before the pop (\(emptyAt))" }
@@ -278,7 +285,8 @@ struct NavProbeRecord: Equatable {
         if settled - emptyAt > budget {
             return "the height settled \(settled - emptyAt) ms after the path became empty (budget \(budget) ms)"
         }
-        for event in events where event.time >= tappedAt && event.height > bar + slack {
+        let growFrom: Int = rootDrawsUnderBar ? emptyAt : tappedAt
+        for event in events where event.time >= growFrom && event.height > bar + slack {
             return "the root grew to \(event.height) (no-bar height) after Back at \(event.time)"
         }
         return nil

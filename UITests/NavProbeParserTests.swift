@@ -79,5 +79,25 @@ final class NavProbeParserTests: XCTestCase {
             XCTAssertNotNil(record.popProblem(barHeight: bar, tappedAt: tap, budget: budget, slack: slack),
                             name + " must be rejected")
         }
+
+        // 「教学」 root (draws under the bar): the no-bar sample at the pop start (before the path empties) is the
+        // transition inset, not a relayout; the CI 47116911620 iPhone 17 record.
+        let startSample = try XCTUnwrap(NavProbeRecord.parse(
+            "n=1 h=712.0 empty=1764761234613 push=1764761230001 ph=763.0 ap=2 dis=1 mv=2 "
+                + "ev=1764761234578:763.0,1764761234645:712.0"))
+        XCTAssertNotNil(startSample.popProblem(barHeight: bar, tappedAt: 1764761234578, budget: budget, slack: slack))
+        XCTAssertNil(startSample.popProblem(barHeight: bar, tappedAt: 1764761234578, budget: budget, slack: slack,
+                                            rootDrawsUnderBar: true))
+        // ...but a grow after the commit is still a failure for that root, and so is a late settle.
+        let growAfterCommit = try XCTUnwrap(NavProbeRecord.parse(
+            "n=1 h=712.0 empty=1764761234613 push=1764761230001 ph=712.0 ap=2 dis=1 mv=2 "
+                + "ev=1764761234620:763.0,1764761234645:712.0"))
+        XCTAssertNotNil(growAfterCommit.popProblem(barHeight: bar, tappedAt: 1764761234578, budget: budget,
+                                                   slack: slack, rootDrawsUnderBar: true))
+        let lateSettle = try XCTUnwrap(NavProbeRecord.parse(
+            "n=1 h=712.0 empty=1764761234613 push=1764761230001 ph=763.0 ap=2 dis=1 mv=2 "
+                + "ev=1764761234578:763.0,1764761235645:712.0"))
+        XCTAssertNotNil(lateSettle.popProblem(barHeight: bar, tappedAt: 1764761234578, budget: budget, slack: slack,
+                                              rootDrawsUnderBar: true))
     }
 }
