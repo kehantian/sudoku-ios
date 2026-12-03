@@ -1,0 +1,193 @@
+import Foundation
+
+/// The 「教学」 lessons (PLAN-e4 §7.2). Later batches append cases; nothing is renamed.
+public enum LessonID: String, Hashable, Sendable, CaseIterable {
+    case rules
+    case singles
+    case locked
+    case pairs
+    case xwing
+}
+
+/// Sections of the 「教学」 list, in display order (基础 / 技巧 / 杀手数独 / 数学).
+public enum LessonGroup: String, Hashable, Sendable, CaseIterable {
+    case basics
+    case techniques
+    case killer
+    case math
+}
+
+/// A real explained step of a lesson: the first step of `technique` with `variant` in the trace of
+/// `LessonPuzzles.puzzle(for: technique)`.
+public struct LessonDemo: Hashable, Sendable {
+    public let technique: Technique
+    public let variant: StepVariant
+
+    public init(technique: Technique, variant: StepVariant) {
+        self.technique = technique
+        self.variant = variant
+    }
+}
+
+/// What a lesson card shows above its text.
+public enum LessonCardKind: Hashable, Sendable {
+    /// A hand-built board figure, named (for example "rules.grid").
+    case board(String)
+    /// The demo step drawn in stages `firstStage...lastStage` (0 = where, 1 = why, 2 = result).
+    case pattern(LessonDemo, firstStage: Int, lastStage: Int)
+    /// The demo puzzle, steppable.
+    case demo(LessonDemo)
+}
+
+public struct LessonCard: Hashable, Sendable {
+    public let kind: LessonCardKind
+
+    public init(kind: LessonCardKind) {
+        self.kind = kind
+    }
+
+    /// The demo step of a `pattern` or `demo` card; nil for a board figure.
+    public var demo: LessonDemo? {
+        switch kind {
+        case .board:
+            return nil
+        case .pattern(let demo, _, _):
+            return demo
+        case .demo(let demo):
+            return demo
+        }
+    }
+}
+
+public struct Lesson: Hashable, Sendable {
+    public let id: LessonID
+    public let group: LessonGroup
+    /// Techniques this lesson teaches (explain mode links them here).
+    public let techniques: [Technique]
+    public let cards: [LessonCard]
+
+    public init(id: LessonID, group: LessonGroup, techniques: [Technique], cards: [LessonCard]) {
+        self.id = id
+        self.group = group
+        self.techniques = techniques
+        self.cards = cards
+    }
+}
+
+/// A lesson opened on a card (0-based).
+public struct LessonEntry: Hashable, Sendable {
+    public let lesson: LessonID
+    public let card: Int
+
+    public init(lesson: LessonID, card: Int) {
+        self.lesson = lesson
+        self.card = card
+    }
+}
+
+/// Structure of the lessons (copy lives in the app, PLAN-e4 D2). E4 data: 基础 `rules`, 技巧 `singles`, `locked`,
+/// `pairs`, `xwing`; 杀手数独 and 数学 are still empty.
+public enum LessonCatalog {
+    /// Every lesson, in list order.
+    public static let lessons: [Lesson] = [rules(), singles(), locked(), pairs(), xwing()]
+
+    public static func lesson(_ id: LessonID) -> Lesson? {
+        let all: [Lesson] = LessonCatalog.lessons
+        return all.first { (l: Lesson) -> Bool in l.id == id }
+    }
+
+    public static func lessons(in group: LessonGroup) -> [Lesson] {
+        let all: [Lesson] = LessonCatalog.lessons
+        return all.filter { (l: Lesson) -> Bool in l.group == group }
+    }
+
+    /// Groups that have at least one lesson, in `LessonGroup.allCases` order.
+    public static var groups: [LessonGroup] {
+        let all: [Lesson] = LessonCatalog.lessons
+        return LessonGroup.allCases.filter { (g: LessonGroup) -> Bool in
+            all.contains { (l: Lesson) -> Bool in l.group == g }
+        }
+    }
+
+    /// The lesson that teaches `technique`, on the first card whose demo uses it (else card 0); nil if no lesson
+    /// teaches it. Data-driven: no switch over `Technique`.
+    public static func entry(for technique: Technique) -> LessonEntry? {
+        let all: [Lesson] = LessonCatalog.lessons
+        for lesson in all where lesson.techniques.contains(technique) {
+            for (index, card) in lesson.cards.enumerated() {
+                if let demo = card.demo, demo.technique == technique {
+                    return LessonEntry(lesson: lesson.id, card: index)
+                }
+            }
+            return LessonEntry(lesson: lesson.id, card: 0)
+        }
+        return nil
+    }
+
+    /// The puzzle whose trace holds the demo step.
+    public static func demoPuzzle(_ demo: LessonDemo) -> Puzzle? {
+        return LessonPuzzles.puzzle(for: demo.technique)
+    }
+
+    /// Index of the first step with the demo's technique and variant.
+    public static func demoIndex(_ demo: LessonDemo, in trace: SolveTrace) -> Int? {
+        return trace.steps.firstIndex { (s: SolveStep) -> Bool in
+            s.technique == demo.technique && s.variant == demo.variant
+        }
+    }
+
+    // MARK: - Lessons
+
+    private static func board(_ name: String) -> LessonCard {
+        return LessonCard(kind: LessonCardKind.board(name))
+    }
+
+    private static func pattern(_ technique: Technique, _ variant: StepVariant, _ first: Int,
+                                _ last: Int) -> LessonCard {
+        let demo = LessonDemo(technique: technique, variant: variant)
+        return LessonCard(kind: LessonCardKind.pattern(demo, firstStage: first, lastStage: last))
+    }
+
+    private static func demo(_ technique: Technique, _ variant: StepVariant) -> LessonCard {
+        return LessonCard(kind: LessonCardKind.demo(LessonDemo(technique: technique, variant: variant)))
+    }
+
+    /// 数独是什么: the grid, rows and columns, boxes, a clash (E4c adds the 4 x 4 exercise as card 5).
+    private static func rules() -> Lesson {
+        let cards: [LessonCard] = [board("rules.grid"), board("rules.lines"), board("rules.box"),
+                                   board("rules.clash")]
+        return Lesson(id: LessonID.rules, group: LessonGroup.basics, techniques: [], cards: cards)
+    }
+
+    /// 最后一个数: 唯余 (g1), 排除 (g2), then the g2 puzzle.
+    private static func singles() -> Lesson {
+        let cards: [LessonCard] = [pattern(.nakedSingle, .plain, 0, 2), pattern(.hiddenSingle, .plain, 0, 2),
+                                   demo(.hiddenSingle, .plain)]
+        return Lesson(id: LessonID.singles, group: LessonGroup.techniques,
+                      techniques: [Technique.nakedSingle, Technique.hiddenSingle], cards: cards)
+    }
+
+    /// 区块: pointing in g3.
+    private static func locked() -> Lesson {
+        let cards: [LessonCard] = [pattern(.lockedCandidates, .pointing, 0, 1),
+                                   pattern(.lockedCandidates, .pointing, 2, 2), demo(.lockedCandidates, .pointing)]
+        return Lesson(id: LessonID.locked, group: LessonGroup.techniques,
+                      techniques: [Technique.lockedCandidates], cards: cards)
+    }
+
+    /// 数对与数组: naked pair in g4, hidden triple in g5.
+    private static func pairs() -> Lesson {
+        let cards: [LessonCard] = [pattern(.pair, .naked, 0, 1), pattern(.pair, .naked, 2, 2),
+                                   pattern(.triple, .hidden, 0, 2), demo(.pair, .naked)]
+        return Lesson(id: LessonID.pairs, group: LessonGroup.techniques,
+                      techniques: [Technique.pair, Technique.triple], cards: cards)
+    }
+
+    /// X翼: g6.
+    private static func xwing() -> Lesson {
+        let cards: [LessonCard] = [pattern(.xWing, .plain, 0, 1), pattern(.xWing, .plain, 2, 2),
+                                   demo(.xWing, .plain)]
+        return Lesson(id: LessonID.xwing, group: LessonGroup.techniques, techniques: [Technique.xWing],
+                      cards: cards)
+    }
+}
