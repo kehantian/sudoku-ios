@@ -1,0 +1,260 @@
+import Foundation
+
+/// What the player taps on a technique lesson's practice card (teach E4c, KT Q2). Each goal reads the answer from
+/// the real fixture step (never hard-coded) and also knows the other answers the card text allows on that board.
+public enum LessonPracticeGoal: String, Hashable, Sendable, CaseIterable {
+    /// 最后一个数: the naked single's cell (「哪一格的行、列、宫里已经有 8 个不同的数？」).
+    case nakedSingle
+    /// 区块: the cells of the pointing line that lose the digit.
+    case pointingLine
+    /// 数对与数组: the two pair cells, then the cells of the same row that lose the pair's digits.
+    case nakedPairRow
+    /// X翼: the cells of the two cover columns that lose the digit.
+    case xWingRows
+}
+
+/// Result of one tap on a practice board.
+public enum LessonPracticeTap: Hashable, Sendable {
+    case hit
+    case miss
+    case alreadyFound
+}
+
+/// A practice card's state (teach E4c): the board of one real step, read-only; the player taps the cells the card
+/// asks for. Pure value; the app keeps it in `LessonModel` while the lesson is open and never saves it.
+///
+/// `targets` are the cells of the fixture step itself. `answers` starts with `targets` and adds every other cell set
+/// that answers the card's question equally well on this board (on g1 at step 1, four cells already see 8 different
+/// digits; on g4, the pair r9c1/r9c2 also clears r9c3 and r9c7). A tap is a hit when it is in some answer that still
+/// contains every found cell, so a correct cell is never called wrong, and answers are never mixed.
+public struct LessonPractice: Hashable, Sendable {
+    public let goal: LessonPracticeGoal
+    /// The step's own answer (KT's cells).
+    public let targets: Set<Int>
+    /// `targets` first, then the other complete answers on this board (never empty, no duplicates).
+    public let answers: [Set<Int>]
+    /// The digit the card speaks of (区块, X翼); 0 when there is none.
+    public let digit: UInt8
+    /// The board before the step (values and engine candidates).
+    public let board: BoardSnapshot
+    public private(set) var found: Set<Int> = []
+    /// The last tap, when it was wrong; cleared by the next tap and by `reset()`.
+    public private(set) var lastMiss: Int? = nil
+
+    public init(goal: LessonPracticeGoal, targets: Set<Int>, alternatives: [Set<Int>] = [], digit: UInt8 = 0,
+                board: BoardSnapshot) {
+        self.goal = goal
+        self.targets = targets
+        var list: [Set<Int>] = [targets]
+        for other in alternatives where !other.isEmpty && !list.contains(other) {
+            list.append(other)
+        }
+        self.answers = list
+        self.digit = digit
+        self.board = board
+    }
+
+    /// Answers that still contain every found cell.
+    private var openAnswers: [Set<Int>] {
+        let have: Set<Int> = found
+        return answers.filter { (a: Set<Int>) -> Bool in have.isSubset(of: a) }
+    }
+
+    /// Cells still to find (in the smallest answer that fits what was found).
+    public var remaining: Int {
+        let open: [Set<Int>] = openAnswers
+        guard !open.isEmpty else { return 0 }
+        var best: Int = Int.max
+        for a in open {
+            best = min(best, a.count - found.count)
+        }
+        return best
+    }
+
+    /// Some answer is found completely.
+    public var isDone: Bool {
+        guard !found.isEmpty else { return false }
+        return answers.contains { (a: Set<Int>) -> Bool in a == found }
+    }
+
+    /// Taps `cell`: a found cell → `.alreadyFound`; a cell of an open answer → `.hit` (found); else `.miss`
+    /// (`lastMiss`). Once done, nothing changes any more: found cells report `.alreadyFound`, others `.miss`.
+    @discardableResult
+    public mutating func tap(_ cell: Int) -> LessonPracticeTap {
+        if found.contains(cell) {
+            if !isDone { lastMiss = nil }
+            return LessonPracticeTap.alreadyFound
+        }
+        if isDone {
+            return LessonPracticeTap.miss
+        }
+        let open: [Set<Int>] = openAnswers
+        if open.contains(where: { (a: Set<Int>) -> Bool in a.contains(cell) }) {
+            found.insert(cell)
+            lastMiss = nil
+            return LessonPracticeTap.hit
+        }
+        lastMiss = cell
+        return LessonPracticeTap.miss
+    }
+
+    /// Nothing found, no miss shown.
+    public mutating func reset() {
+        found = []
+        lastMiss = nil
+    }
+
+    // MARK: - Factories
+
+    /// The practice of the demo step of `demo` in `trace`; nil when the step is not in the trace or does not give
+    /// this goal an answer (the deck then drops the card).
+    public static func make(_ demo: LessonDemo, goal: LessonPracticeGoal, trace: SolveTrace) -> LessonPractice? {
+        guard let index = LessonCatalog.demoIndex(demo, in: trace), index < trace.steps.count else { return nil }
+        return LessonPractice.make(goal: goal, step: trace.steps[index], board: trace.board(before: index))
+    }
+
+    /// The practice of `step` on `board` (the board before the step); nil when the step does not fit the goal.
+    public static func make(goal: LessonPracticeGoal, step: SolveStep, board: BoardSnapshot) -> LessonPractice? {
+        guard board.values.count == 81, board.candidates.count == 81 else { return nil }
+        switch goal {
+        case .nakedSingle:
+            guard step.placements.count == 1 else { return nil }
+            let cell: Int = step.placements[0].cell
+            guard cell >= 0, cell < 81, board.values[cell] == 0 else { return nil }
+            var others: [Set<Int>] = []
+            for c in LessonPractice.cellsSeeingEight(board) where c != cell {
+                others.append([c])
+            }
+            return LessonPractice(goal: goal, targets: [cell], alternatives: others, digit: 0, board: board)
+        case .pointingLine:
+            guard let d = LessonPractice.singleDigit(step.digits) else { return nil }
+            let cells: Set<Int> = LessonPractice.eliminationCells(step)
+            guard !cells.isEmpty else { return nil }
+            let others: [Set<Int>] = LessonPractice.pointingAnswers(board, digit: d)
+            return LessonPractice(goal: goal, targets: cells, alternatives: others, digit: d, board: board)
+        case .nakedPairRow:
+            guard step.cells.count == 2 else { return nil }
+            let removed: Set<Int> = LessonPractice.eliminationCells(step)
+            guard !removed.isEmpty else { return nil }
+            let cells: Set<Int> = Set(step.cells).union(removed)
+            let others: [Set<Int>] = LessonPractice.pairRowAnswers(board)
+            return LessonPractice(goal: goal, targets: cells, alternatives: others, digit: 0, board: board)
+        case .xWingRows:
+            guard let d = LessonPractice.singleDigit(step.digits) else { return nil }
+            let cells: Set<Int> = LessonPractice.eliminationCells(step)
+            guard !cells.isEmpty else { return nil }
+            let others: [Set<Int>] = LessonPractice.xWingRowAnswers(board, digit: d)
+            return LessonPractice(goal: goal, targets: cells, alternatives: others, digit: d, board: board)
+        }
+    }
+
+    // MARK: - Answers on a board
+
+    /// The digit of a one-digit mask; nil otherwise.
+    static func singleDigit(_ mask: UInt16) -> UInt8? {
+        guard mask != 0, mask.nonzeroBitCount == 1 else { return nil }
+        return UInt8(mask.trailingZeroBitCount + 1)
+    }
+
+    static func eliminationCells(_ step: SolveStep) -> Set<Int> {
+        var cells: Set<Int> = []
+        for e in step.eliminations where e.cell >= 0 && e.cell < 81 {
+            cells.insert(e.cell)
+        }
+        return cells
+    }
+
+    /// Empty cells whose row, column and box already show 8 different digits.
+    static func cellsSeeingEight(_ board: BoardSnapshot) -> [Int] {
+        var result: [Int] = []
+        for c in 0..<81 where board.values[c] == 0 {
+            var seen: Set<UInt8> = []
+            for q in Board.peers[c] where board.values[q] != 0 {
+                seen.insert(board.values[q])
+            }
+            if seen.count == 8 {
+                result.append(c)
+            }
+        }
+        return result
+    }
+
+    /// Empty cells of `cells` whose candidates hold `digit`.
+    static func holding(_ board: BoardSnapshot, _ cells: [Int], digit: UInt8) -> [Int] {
+        let bit: UInt16 = Board.bit(digit)
+        return cells.filter { (c: Int) -> Bool in board.values[c] == 0 && board.candidates[c] & bit != 0 }
+    }
+
+    /// For every box where `digit` fits exactly two cells of one column: that column's other cells holding it
+    /// (when there are any).
+    static func pointingAnswers(_ board: BoardSnapshot, digit: UInt8) -> [Set<Int>] {
+        var result: [Set<Int>] = []
+        for b in 0..<9 {
+            let inBox: [Int] = LessonPractice.holding(board, Board.units[18 + b], digit: digit)
+            guard inBox.count == 2, Board.colOf[inBox[0]] == Board.colOf[inBox[1]] else { continue }
+            let column: [Int] = Board.units[9 + Board.colOf[inBox[0]]]
+            let rest: [Int] = LessonPractice.holding(board, column, digit: digit).filter { (c: Int) -> Bool in
+                Board.boxOf[c] != b
+            }
+            if !rest.isEmpty {
+                result.append(Set(rest))
+            }
+        }
+        return result
+    }
+
+    /// For every row with two empty cells that hold the same two candidates and nothing else: the two cells and
+    /// the row's other cells holding one of those digits (when there are any).
+    static func pairRowAnswers(_ board: BoardSnapshot) -> [Set<Int>] {
+        var result: [Set<Int>] = []
+        for r in 0..<9 {
+            let row: [Int] = Board.units[r]
+            for i in 0..<row.count {
+                let a: Int = row[i]
+                let mask: UInt16 = board.candidates[a]
+                guard board.values[a] == 0, mask.nonzeroBitCount == 2 else { continue }
+                for j in (i + 1)..<row.count where j < row.count {
+                    let b: Int = row[j]
+                    guard board.values[b] == 0, board.candidates[b] == mask else { continue }
+                    let rest: [Int] = row.filter { (c: Int) -> Bool in
+                        c != a && c != b && board.values[c] == 0 && board.candidates[c] & mask != 0
+                    }
+                    if !rest.isEmpty {
+                        var answer: Set<Int> = Set(rest)
+                        answer.insert(a)
+                        answer.insert(b)
+                        result.append(answer)
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    /// For every two rows where `digit` fits exactly the same two columns: the other cells of those columns holding
+    /// it (when there are any).
+    static func xWingRowAnswers(_ board: BoardSnapshot, digit: UInt8) -> [Set<Int>] {
+        var columnsOfRow: [[Int]] = []
+        for r in 0..<9 {
+            let cells: [Int] = LessonPractice.holding(board, Board.units[r], digit: digit)
+            columnsOfRow.append(cells.map { (c: Int) -> Int in Board.colOf[c] })
+        }
+        var result: [Set<Int>] = []
+        for r1 in 0..<9 {
+            guard columnsOfRow[r1].count == 2 else { continue }
+            for r2 in (r1 + 1)..<9 where r2 < 9 && columnsOfRow[r2] == columnsOfRow[r1] {
+                var rest: Set<Int> = []
+                for col in columnsOfRow[r1] {
+                    for c in LessonPractice.holding(board, Board.units[9 + col], digit: digit)
+                    where Board.rowOf[c] != r1 && Board.rowOf[c] != r2 {
+                        rest.insert(c)
+                    }
+                }
+                if !rest.isEmpty {
+                    result.append(rest)
+                }
+            }
+        }
+        return result
+    }
+}

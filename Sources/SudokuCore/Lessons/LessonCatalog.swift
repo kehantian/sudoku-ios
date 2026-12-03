@@ -37,6 +37,11 @@ public enum LessonCardKind: Hashable, Sendable {
     case pattern(LessonDemo, firstStage: Int, lastStage: Int)
     /// The demo puzzle, steppable.
     case demo(LessonDemo)
+    /// A tappable small board (teach E4c): "rules4" = `LatinExercise.rules4`.
+    case exercise(String)
+    /// A practice board (teach E4c): the demo step's board, read-only; the player taps the cells `goal` asks for
+    /// (`LessonPractice`).
+    case practice(LessonDemo, goal: LessonPracticeGoal)
 }
 
 public struct LessonCard: Hashable, Sendable {
@@ -46,7 +51,7 @@ public struct LessonCard: Hashable, Sendable {
         self.kind = kind
     }
 
-    /// The demo step of a `pattern` or `demo` card; nil for a board figure.
+    /// The demo step of a `pattern`, `demo` or `practice` card; nil for a board figure or an exercise.
     public var demo: LessonDemo? {
         switch kind {
         case .board:
@@ -54,6 +59,10 @@ public struct LessonCard: Hashable, Sendable {
         case .pattern(let demo, _, _):
             return demo
         case .demo(let demo):
+            return demo
+        case .exercise:
+            return nil
+        case .practice(let demo, _):
             return demo
         }
     }
@@ -152,41 +161,53 @@ public enum LessonCatalog {
         return LessonCard(kind: LessonCardKind.demo(LessonDemo(technique: technique, variant: variant)))
     }
 
-    /// 数独是什么: the grid, rows and columns, boxes, a clash (E4c adds the 4 x 4 exercise as card 5).
+    private static func exercise(_ name: String) -> LessonCard {
+        return LessonCard(kind: LessonCardKind.exercise(name))
+    }
+
+    private static func practice(_ technique: Technique, _ variant: StepVariant,
+                                 _ goal: LessonPracticeGoal) -> LessonCard {
+        let demo = LessonDemo(technique: technique, variant: variant)
+        return LessonCard(kind: LessonCardKind.practice(demo, goal: goal))
+    }
+
+    /// 数独是什么: the grid, rows and columns, boxes, a clash, then the 4 x 4 exercise (E4c).
     private static func rules() -> Lesson {
         let cards: [LessonCard] = [board("rules.grid"), board("rules.lines"), board("rules.box"),
-                                   board("rules.clash")]
+                                   board("rules.clash"), exercise("rules4")]
         return Lesson(id: LessonID.rules, group: LessonGroup.basics, techniques: [], cards: cards)
     }
 
-    /// 最后一个数: 唯余 (g1), 排除 (g2), then the g2 puzzle.
+    /// 最后一个数: 唯余 (g1), 排除 (g2), the g2 puzzle, then practice on the g1 step (E4c).
     private static func singles() -> Lesson {
         let cards: [LessonCard] = [pattern(.nakedSingle, .plain, 0, 2), pattern(.hiddenSingle, .plain, 0, 2),
-                                   demo(.hiddenSingle, .plain)]
+                                   demo(.hiddenSingle, .plain), practice(.nakedSingle, .plain, .nakedSingle)]
         return Lesson(id: LessonID.singles, group: LessonGroup.techniques,
                       techniques: [Technique.nakedSingle, Technique.hiddenSingle], cards: cards)
     }
 
-    /// 区块: pointing in g3.
+    /// 区块: pointing in g3, then practice on that step (E4c).
     private static func locked() -> Lesson {
         let cards: [LessonCard] = [pattern(.lockedCandidates, .pointing, 0, 1),
-                                   pattern(.lockedCandidates, .pointing, 2, 2), demo(.lockedCandidates, .pointing)]
+                                   pattern(.lockedCandidates, .pointing, 2, 2), demo(.lockedCandidates, .pointing),
+                                   practice(.lockedCandidates, .pointing, .pointingLine)]
         return Lesson(id: LessonID.locked, group: LessonGroup.techniques,
                       techniques: [Technique.lockedCandidates], cards: cards)
     }
 
-    /// 数对与数组: naked pair in g4, hidden triple in g5.
+    /// 数对与数组: naked pair in g4, hidden triple in g5, then practice on the g4 pair (E4c).
     private static func pairs() -> Lesson {
         let cards: [LessonCard] = [pattern(.pair, .naked, 0, 1), pattern(.pair, .naked, 2, 2),
-                                   pattern(.triple, .hidden, 0, 2), demo(.pair, .naked)]
+                                   pattern(.triple, .hidden, 0, 2), demo(.pair, .naked),
+                                   practice(.pair, .naked, .nakedPairRow)]
         return Lesson(id: LessonID.pairs, group: LessonGroup.techniques,
                       techniques: [Technique.pair, Technique.triple], cards: cards)
     }
 
-    /// X翼: g6.
+    /// X翼: g6, then practice on that step (E4c).
     private static func xwing() -> Lesson {
         let cards: [LessonCard] = [pattern(.xWing, .plain, 0, 1), pattern(.xWing, .plain, 2, 2),
-                                   demo(.xWing, .plain)]
+                                   demo(.xWing, .plain), practice(.xWing, .plain, .xWingRows)]
         return Lesson(id: LessonID.xwing, group: LessonGroup.techniques, techniques: [Technique.xWing],
                       cards: cards)
     }
