@@ -152,7 +152,8 @@ struct MiniBoardGrid: View {
         let repeated: Bool = conflicts.contains(index)
         let isSelected: Bool = selected == index
         let fill: Color = repeated ? Theme.explainWrongFill : (isSelected ? Theme.selectedFill : Color.clear)
-        let color: Color = repeated && !given ? Color.red : ((given && !solved) ? Color.primary : Color.accentColor)
+        // Every repeated digit is red, givens included (they keep their semibold weight).
+        let color: Color = repeated ? Color.red : ((given && !solved) ? Color.primary : Color.accentColor)
         let n: Int = max(exercise.size, 1)
         return Button {
             select(index)

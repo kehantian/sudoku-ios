@@ -85,9 +85,11 @@ final class LessonModel {
         traces = loaded
         var built: [Int: LessonPractice] = [:]
         for deckCard in cards {
+            // The step comes from the practice card's own demo (technique and variant), not from the index cached
+            // for the technique's first demo card (review fix 6).
             guard case .practice(let demo, let goal) = deckCard.card.kind, let trace = loaded[demo.technique],
-                  let index = trace.demoIndex, index >= 0, index < trace.data.trace.steps.count,
-                  index < trace.data.boards.count else { continue }
+                  let index = LessonCatalog.demoIndex(demo, in: trace.data.trace), index >= 0,
+                  index < trace.data.trace.steps.count, index < trace.data.boards.count else { continue }
             let step: SolveStep = trace.data.trace.steps[index]
             if let practice = LessonPractice.make(goal: goal, step: step, board: trace.data.boards[index]) {
                 built[deckCard.index] = practice
