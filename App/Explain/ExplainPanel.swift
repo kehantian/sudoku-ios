@@ -5,7 +5,8 @@ import SudokuCore
 /// Glass panel of explain mode (PLAN-teach §3.7, D11): it takes the frame of the action bar + number pad.
 /// Title row (technique name, 「从头讲」, counter), one sentence (spinner while the trace is computed), killer
 /// combination chips, then the keys ✕ ◀ ▶ ⏭ ✓. Only the existing `glassCard` / `glassKey` wrappers; chips are
-/// tinted fills.
+/// tinted fills. Since teach E4a the compact arrangement has a fixed height of its own (`compactHeight`, at most the
+/// slot): 3 sentence lines at scale ≥ 0.85 and a chip row reserved in every game.
 struct ExplainPanel: View {
     let model: GameModel
     let explain: ExplainModel
@@ -19,6 +20,12 @@ struct ExplainPanel: View {
 
     private static let inset: CGFloat = 14
     private static let keySpacing: CGFloat = 8
+    /// Gap between the rows of the compact arrangement.
+    private static let rowSpacing: CGFloat = 8
+
+    /// One sentence line and the chip row (option F, PLAN-e4 §5.2); both grow with Dynamic Type.
+    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 22
+    @ScaledMetric(relativeTo: .subheadline) private var chipRowHeight: CGFloat = 26
 
     /// iPad portrait: text left, keys right.
     private var isWide: Bool {
@@ -27,6 +34,20 @@ struct ExplainPanel: View {
 
     private var keyCount: Int {
         return explain.fromGivens ? 4 : 5
+    }
+
+    /// Fixed height of the compact arrangement (teach E4a, option F): insets, title row, 3 sentence lines, the chip
+    /// row (always reserved, so the keys sit at the same height on every step and in every game), the keys, and the
+    /// four row gaps (the Spacer is a child too). From large Dynamic Type sizes on, `min` gives the whole slot.
+    private var compactHeight: CGFloat {
+        let gaps: CGFloat = 4 * ExplainPanel.rowSpacing
+        return 2 * ExplainPanel.inset + 28 + 3 * lineHeight + chipRowHeight + keyHeight + gaps
+    }
+
+    /// The panel's height: the whole slot in the wide arrangement (iPad portrait, where a shorter panel would move
+    /// the centred board), else at most `compactHeight`.
+    private var panelHeight: CGFloat {
+        return isWide ? height : min(height, compactHeight)
     }
 
     /// Width of the key row in the wide arrangement.
@@ -38,7 +59,7 @@ struct ExplainPanel: View {
     var body: some View {
         content
             .padding(ExplainPanel.inset)
-            .frame(width: width, height: height, alignment: Alignment.topLeading)
+            .frame(width: width, height: panelHeight, alignment: Alignment.topLeading)
             .glassCard(cornerRadius: 24)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("explain_panel")
@@ -62,10 +83,14 @@ struct ExplainPanel: View {
                     .frame(width: wideKeysWidth)
             }
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: ExplainPanel.rowSpacing) {
                 header
-                sentence(lines: 4)
-                chipRow(available: width - 2 * ExplainPanel.inset)
+                sentence(lines: 3)
+                Color.clear
+                    .frame(height: chipRowHeight)
+                    .overlay(alignment: .leading) {
+                        chipRow(available: width - 2 * ExplainPanel.inset)
+                    }
                 Spacer(minLength: 0)
                 keys
             }
@@ -138,7 +163,7 @@ struct ExplainPanel: View {
             Text(verbatim: explain.sentence)
                 .font(.body)
                 .lineLimit(lines)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity, alignment: Alignment.leading)
                 .id(explain.position)
                 .transition(.opacity)
