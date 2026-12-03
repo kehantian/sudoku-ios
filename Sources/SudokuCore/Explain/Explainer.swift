@@ -49,14 +49,17 @@ public enum Explainer {
     /// digits (see `check`) are treated as empty, so passing them un-zeroed is fine. Notes play no part.
     /// `isCancelled` is checked before the first round, once per round and once per trial assumption; the result is
     /// nil only when cancelled.
+    /// `memoize` (teach E4b-fix) turns on the explain-only killer memo (`ExplainMemo`: cage enumeration and subsets);
+    /// the trace is identical either way, only the time differs. Classic ignores it. `false` exists for the tests that
+    /// prove the identity and time both paths.
     public static func trace(puzzle: Puzzle, from values: [UInt8]? = nil,
-                             isCancelled: (() -> Bool)? = nil) -> SolveTrace? {
+                             isCancelled: (() -> Bool)? = nil, memoize: Bool = true) -> SolveTrace? {
         if cancelled(isCancelled) { return nil }
         switch puzzle.mode {
         case .classic:
             return classicTrace(puzzle: puzzle, from: values, isCancelled: isCancelled)
         case .killer:
-            return killerTrace(puzzle: puzzle, from: values, isCancelled: isCancelled)
+            return killerTrace(puzzle: puzzle, from: values, isCancelled: isCancelled, memoize: memoize)
         }
     }
 
@@ -75,8 +78,10 @@ public enum Explainer {
 
     /// Killer: `KillerGrader.grade`'s loop (full technique set) with the recorder on, then tiers 2 and 3.
     /// Cages that do not partition the grid give an `.invalid` trace with no steps (as `grade` gives level 6).
-    static func killerTrace(puzzle: Puzzle, from values: [UInt8]?, isCancelled: (() -> Bool)?) -> SolveTrace? {
-        let engine = ExplainEngine(mode: .killer)
+    /// `memoize`: one fresh `ExplainMemo` for this trace (see `trace`).
+    static func killerTrace(puzzle: Puzzle, from values: [UInt8]?, isCancelled: (() -> Bool)?,
+                            memoize: Bool = true) -> SolveTrace? {
+        let engine = ExplainEngine(mode: .killer, memoize: memoize)
         guard let board = Explainer.startValues(puzzle: puzzle, from: values),
               CageLayout.isPartition(puzzle.cages) else {
             let empty: BoardSnapshot = CandidateGrid(classicGivens: []).snapshot
@@ -281,14 +286,19 @@ struct ExplainEngine {
     let mode: GameMode
     /// `Region45.all` for killer (unused for classic).
     let regions: [Region45]
+    /// Killer only (teach E4b-fix): the explain-only memo, shared by tier 1 and every trial copy of this trace's grid;
+    /// nil runs `KillerGrader.step` itself.
+    let memo: ExplainMemo?
 
-    init(mode: GameMode) {
+    init(mode: GameMode, memoize: Bool = false) {
         self.mode = mode
         switch mode {
         case .classic:
             self.regions = []
+            self.memo = nil
         case .killer:
             self.regions = Region45.all
+            self.memo = memoize ? ExplainMemo() : nil
         }
     }
 
@@ -325,8 +335,40 @@ struct ExplainEngine {
         case .classic:
             return ClassicGrader.step(&grid, maxLevel: maxLevel)
         case .killer:
+            if let memo = memo {
+                return ExplainEngine.killerStepMemo(&grid, maxLevel: maxLevel, regions: regions, memo: memo)
+            }
             return KillerGrader.step(&grid, maxLevel: maxLevel, regions: regions)
         }
+    }
+
+    /// `KillerGrader.step` with the two memoised techniques (`ExplainMemo.swift`).
+    ///
+    /// MIRROR of `KillerGrader.step`: same techniques, same order, same levels and same return values, line for line;
+    /// only `exactCageEnumeration()` -> `exactCageEnumerationMemo(memo)` and `subsets(k)` -> `subsetsMemo(k, memo)`
+    /// differ. A change to `KillerGrader.step` (or to the techniques it calls) must be made here too;
+    /// `ExplainSpeedTests` compares whole traces with the memo off (`KillerGrader.step`) and on (this).
+    /// Order: mask(1), naked(1), hidden(2), 45-single(3), exact(3), locked(4), pairs(4), 45-multi(4), triples(5).
+    static func killerStepMemo(_ grid: inout CandidateGrid, maxLevel: Int, regions: [Region45],
+                               memo: ExplainMemo) -> Int {
+        if grid.cageCombinationMasks() { return KillerTechnique.cageCombination }
+        if grid.nakedSingles() { return KillerTechnique.nakedSingle }
+        if maxLevel >= 2 {
+            if grid.hiddenSingles() { return KillerTechnique.hiddenSingle }
+        }
+        if maxLevel >= 3 {
+            if grid.ruleOf45(regions, maxUnits: 1) { return KillerTechnique.ruleOf45 }
+            if grid.exactCageEnumerationMemo(memo) { return KillerTechnique.cageEnumeration }
+        }
+        if maxLevel >= 4 {
+            if grid.lockedCandidates() { return KillerTechnique.lockedCandidates }
+            if grid.subsetsMemo(2, memo) { return KillerTechnique.pairs }
+            if grid.ruleOf45(regions, maxUnits: 4) { return KillerTechnique.ruleOf45Multi }
+        }
+        if maxLevel >= 5 {
+            if grid.subsetsMemo(3, memo) { return KillerTechnique.triples }
+        }
+        return 0
     }
 }
 
