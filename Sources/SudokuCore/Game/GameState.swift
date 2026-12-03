@@ -196,6 +196,10 @@ public struct GameState: Codable, Hashable, Sendable {
     /// Fills one editable, not-yet-correct cell with its solution digit: `preferred` if
     /// eligible, else the eligible cell with the fewest candidates (lowest index on ties).
     /// Hints are counted and cannot be undone. Returns the filled cell.
+    ///
+    /// The hint removes its digit from the notes of the related cells; the same digit is also removed from those
+    /// cells' notes in every undo snapshot (fix-review M4), so an undo can never bring back a pencil mark the
+    /// permanent hint made impossible. Nothing else in the undo stack changes.
     public mutating func hint(preferred: Int?) -> Int? {
         guard puzzle.solution.count == 81, cells.count == 81 else { return nil }
         var target = -1
@@ -218,9 +222,11 @@ public struct GameState: Codable, Hashable, Sendable {
         cells[target].isHinted = true
         let bit = Board.bit(d)
         let owners = puzzle.cageIndexByCell()
-        for q in related(target, owners: owners) where cells[q].notes & bit != 0 {
+        let affected: [Int] = related(target, owners: owners)
+        for q in affected where cells[q].notes & bit != 0 {
             cells[q].notes &= ~bit
         }
+        rebaseUndo(removing: bit, fromNotesOf: affected)
         hintsUsed += 1
         return target
     }
@@ -272,6 +278,29 @@ public struct GameState: Codable, Hashable, Sendable {
             }
         }
         return result
+    }
+
+    /// Clears `bit` from the recorded notes (`oldNotes`) of every undo change of a cell in `indices` (fix-review M4).
+    /// Values, cell order and entry count are unchanged.
+    private mutating func rebaseUndo(removing bit: UInt16, fromNotesOf indices: [Int]) {
+        if undoStack.isEmpty { return }
+        var affected = [Bool](repeating: false, count: 81)
+        for q in indices where q >= 0 && q < 81 {
+            affected[q] = true
+        }
+        for k in 0..<undoStack.count {
+            var changes: [CellChange] = undoStack[k].changes
+            var touched = false
+            for j in 0..<changes.count {
+                let c: CellChange = changes[j]
+                guard c.index >= 0, c.index < 81, affected[c.index], c.oldNotes & bit != 0 else { continue }
+                changes[j] = CellChange(index: c.index, oldValue: c.oldValue, oldNotes: c.oldNotes & ~bit)
+                touched = true
+            }
+            if touched {
+                undoStack[k] = UndoEntry(changes: changes)
+            }
+        }
     }
 
     private mutating func pushUndo(_ entry: UndoEntry) {

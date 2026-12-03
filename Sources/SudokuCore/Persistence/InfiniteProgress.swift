@@ -122,15 +122,35 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
         return result
     }
 
+    /// True when puzzle `index` of the stream already has its outcome committed (fix-review H2): it lies below the
+    /// stream's cursor, so it was completed or skipped (the cursor only moves past an index through
+    /// `recordCompleted` / `recordSkipped`). A save of such an index is stale and must not be resumed, and recording it
+    /// again is a no-op. Works for files written before this rule existed (no new field).
+    public func isRetired(mode: GameMode, difficulty: Difficulty, index: Int) -> Bool {
+        return max(1, index) < cursor(mode: mode, difficulty: difficulty)
+    }
+
+    /// True for an infinite request whose index `isRetired`; false for level and random requests.
+    public func isStale(_ request: GenerationRequest) -> Bool {
+        guard case .infinite(let n) = request.source else { return false }
+        return isRetired(mode: request.mode, difficulty: request.difficulty, index: n)
+    }
+
     // MARK: - Mutations
 
     /// Finished puzzle `index`: completed += 1, times, streak rule (an assisted puzzle resets the
     /// streak to 0), cursor = max(cursor, index + 1).
     /// Returns (streakAfter, isNewBestStreak, isNewBestTime).
+    /// Idempotent (fix-review H2): for an index that `isRetired` (already completed or skipped, e.g. a replayed
+    /// completion after an interrupted write) nothing changes and the result is (current streak, false, false).
     @discardableResult
     public mutating func recordCompleted(mode: GameMode, difficulty: Difficulty, index: Int,
                                          seconds: Int, assisted: Bool) -> (streak: Int, newBestStreak: Bool, newBestTime: Bool) {
         let bucket = InfiniteProgress.bucketKey(mode: mode, difficulty: difficulty)
+        if isRetired(mode: mode, difficulty: difficulty, index: index) {
+            let current: Int = (stats[bucket] ?? InfiniteStats()).currentStreak
+            return (streak: current, newBestStreak: false, newBestTime: false)
+        }
         var s: InfiniteStats = stats[bucket] ?? InfiniteStats()
         let time = max(1, seconds)
         s.completed += 1
@@ -155,7 +175,9 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
     }
 
     /// Skipped puzzle `index`: streak = 0, cursor = max(cursor, index + 1). Not counted as completed.
+    /// A no-op for an index that `isRetired` (fix-review H2: a replayed skip must not break a later streak).
     public mutating func recordSkipped(mode: GameMode, difficulty: Difficulty, index: Int) {
+        if isRetired(mode: mode, difficulty: difficulty, index: index) { return }
         let bucket = InfiniteProgress.bucketKey(mode: mode, difficulty: difficulty)
         var s: InfiniteStats = stats[bucket] ?? InfiniteStats()
         s.currentStreak = 0

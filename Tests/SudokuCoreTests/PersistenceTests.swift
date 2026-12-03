@@ -243,6 +243,92 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(decoded.cursor(mode: .classic, difficulty: .preset(.easy)), 4)
     }
 
+    // MARK: - Fix-review H2: infinite completions apply once
+
+    /// Fix-review H2: recording the same (stream, index) completion twice (a completion replayed after the app was
+    /// interrupted between writing progress and deleting the slot) changes nothing the second time; before the fix
+    /// totals, total time and streak were counted again. A replayed skip of a retired index does not break the streak.
+    func testInfiniteCompletionAppliesOnce() {
+        var p = InfiniteProgress()
+        let easy = Difficulty.preset(.easy)
+        p.recordCompleted(mode: .classic, difficulty: easy, index: 1, seconds: 300, assisted: false)
+        let r = p.recordCompleted(mode: .classic, difficulty: easy, index: 2, seconds: 200, assisted: false)
+        XCTAssertEqual(r.streak, 2)
+        let once: InfiniteProgress = p
+        let again = p.recordCompleted(mode: .classic, difficulty: easy, index: 2, seconds: 150, assisted: false)
+        XCTAssertEqual(p, once, "a second completion of index 2 must be a no-op")
+        XCTAssertEqual(again.streak, 2)
+        XCTAssertFalse(again.newBestStreak)
+        XCTAssertFalse(again.newBestTime)
+        XCTAssertEqual(p.stats(mode: .classic, difficulty: easy),
+                       InfiniteStats(completed: 2, currentStreak: 2, bestStreak: 2, bestSeconds: 200, totalSeconds: 500))
+        p.recordSkipped(mode: .classic, difficulty: easy, index: 1)
+        XCTAssertEqual(p, once, "a replayed skip of a retired index must be a no-op")
+        // The next index still counts normally.
+        let next = p.recordCompleted(mode: .classic, difficulty: easy, index: 3, seconds: 100, assisted: false)
+        XCTAssertEqual(next.streak, 3)
+        XCTAssertEqual(p.stats(mode: .classic, difficulty: easy).completed, 3)
+        XCTAssertEqual(p.cursor(mode: .classic, difficulty: easy), 4)
+    }
+
+    /// Fix-review H2: a file written before the rule (no new field: the committed cursor is the record) decodes, and
+    /// its cursor already retires the indices below it; re-encoding keeps the same three keys.
+    func testInfiniteProgressOldFormatRetiresBelowCursor() throws {
+        let old = #"{"cursors":{"classic/easy":4},"schemaVersion":1,"stats":{"classic/easy":{"bestSeconds":120,"bestStreak":3,"completed":3,"currentStreak":3,"totalSeconds":400}}}"#
+        var p = try XCTUnwrap(InfiniteProgress.decode(Data(old.utf8)))
+        let easy = Difficulty.preset(.easy)
+        XCTAssertTrue(p.isRetired(mode: .classic, difficulty: easy, index: 3))
+        XCTAssertFalse(p.isRetired(mode: .classic, difficulty: easy, index: 4))
+        let before: InfiniteProgress = p
+        p.recordCompleted(mode: .classic, difficulty: easy, index: 3, seconds: 90, assisted: false)
+        XCTAssertEqual(p, before, "index 3 of an old file is already committed")
+        let data = try XCTUnwrap(p.encoded())
+        XCTAssertEqual(InfiniteProgress.decode(data), before)
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(root.keys.sorted(), ["cursors", "schemaVersion", "stats"], "the file format is unchanged")
+    }
+
+    /// Fix-review H2: the stale-save rule every resume path uses (`AppModel.readSlot`): an infinite save whose index is
+    /// below its stream's committed cursor is stale; the in-progress index (= cursor), other streams, levels and
+    /// random games are not. History dedupe: an infinite puzzle with a completed or skipped record is ended.
+    func testStaleInfiniteSaveIsRejected() {
+        var p = InfiniteProgress()
+        let medium = Difficulty.preset(.medium)
+        p.cursors[InfiniteProgress.streamKey(mode: .classic, difficulty: medium)] = 5
+        let stale = GenerationRequest(mode: .classic, difficulty: medium, source: .infinite(4))
+        let current = GenerationRequest(mode: .classic, difficulty: medium, source: .infinite(5))
+        let otherStream = GenerationRequest(mode: .killer, difficulty: medium, source: .infinite(4))
+        let custom = GenerationRequest(mode: .classic, difficulty: .customClassic(ClassicCustom()), source: .infinite(1))
+        let level = GenerationRequest(mode: .classic, difficulty: medium, source: .level(1))
+        let random = GenerationRequest(mode: .classic, difficulty: medium, source: .random(9))
+        XCTAssertTrue(p.isStale(stale))
+        XCTAssertFalse(p.isStale(current))
+        XCTAssertFalse(p.isStale(otherStream))
+        XCTAssertFalse(p.isStale(custom))
+        XCTAssertFalse(p.isStale(level))
+        XCTAssertFalse(p.isStale(random))
+        // Completing the in-progress index retires it.
+        p.recordCompleted(mode: .classic, difficulty: medium, index: 5, seconds: 60, assisted: false)
+        XCTAssertTrue(p.isStale(current))
+
+        var log = HistoryLog()
+        func record(_ outcome: HistoryOutcome, _ request: GenerationRequest) -> HistoryRecord {
+            return HistoryRecord(outcome: outcome, request: request, baseSeedHex: SaveGame.hex(1), startedAt: nil,
+                                 endedAt: 1_000, seconds: 60, mistakes: 0, hints: 0, assisted: false,
+                                 errorHints: true, newBest: false, streak: 1)
+        }
+        XCTAssertFalse(log.containsEnded(current))
+        log.append(record(.abandoned, current))
+        XCTAssertFalse(log.containsEnded(current), "abandoned is not an ending of the puzzle")
+        log.append(record(.completed, current))
+        XCTAssertTrue(log.containsEnded(current))
+        XCTAssertFalse(log.containsEnded(stale))
+        log.append(record(.skipped, stale))
+        XCTAssertTrue(log.containsEnded(stale))
+        log.append(record(.completed, level))
+        XCTAssertFalse(log.containsEnded(level), "levels can be completed again")
+    }
+
     // MARK: - Save slots
 
     func testSaveSlotKeys() {
@@ -391,6 +477,48 @@ final class PersistenceTests: XCTestCase {
         for (name, bytes) in originals() {
             XCTAssertEqual(read(name, in: dir), bytes, name)
         }
+    }
+
+    /// Fix-review M3: `backup-v1` is an ordinary file, so the backup copies cannot be made. Before the fix the
+    /// failures were ignored and `store.json` was written, so the migration never ran again and the only legacy copies
+    /// could later be overwritten. Now: no marker, failures reported, originals and the obstruction untouched; once the
+    /// obstruction is gone the next run completes.
+    func testMigrationBackupFailureIsRetried() throws {
+        let dir = try makeDirectory()
+        defer { removeDirectory(dir) }
+        try seedV01(in: dir)
+        try write("not a directory", "backup-v1", in: dir)
+        let failed: StoreMigrationResult = StoreMigration.migrate(directory: dir)
+        XCTAssertTrue(failed.isIncomplete)
+        XCTAssertFalse(failed.failures.isEmpty)
+        XCTAssertFalse(failed.markerWritten)
+        XCTAssertEqual(failed.legacyFiles.sorted(), ["current.json", "progress.json", "settings.json"])
+        XCTAssertFalse(exists("store.json", in: dir), "no marker after a failed backup")
+        XCTAssertEqual(read("backup-v1", in: dir), Data("not a directory".utf8), "the obstruction is not touched")
+        for (name, bytes) in originals() {
+            XCTAssertEqual(read(name, in: dir), bytes, name)
+        }
+        // `run` (the old entry point) fails the same way and still writes nothing.
+        XCTAssertEqual(StoreMigration.run(directory: dir), StoreInfo(dataVersion: 2, migratedFrom: 1))
+        XCTAssertFalse(exists("store.json", in: dir))
+
+        // The obstruction is removed: the next launch completes the migration.
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("backup-v1", isDirectory: false))
+        let done: StoreMigrationResult = StoreMigration.migrate(directory: dir)
+        XCTAssertFalse(done.isIncomplete, done.failures.joined(separator: "; "))
+        XCTAssertTrue(done.markerWritten)
+        XCTAssertEqual(done.info, StoreInfo(dataVersion: 2, migratedFrom: 1))
+        let backup = dir.appendingPathComponent("backup-v1", isDirectory: true)
+        for (name, bytes) in originals() {
+            XCTAssertEqual(read(name, in: dir), bytes, name)
+            XCTAssertEqual(read(name, in: backup), bytes, "backup-v1/" + name)
+        }
+        let stored = try XCTUnwrap(read("store.json", in: dir))
+        XCTAssertEqual(try JSONDecoder().decode(StoreInfo.self, from: stored), StoreInfo(dataVersion: 2, migratedFrom: 1))
+        // A third run sees the marker and does nothing.
+        let third: StoreMigrationResult = StoreMigration.migrate(directory: dir)
+        XCTAssertFalse(third.markerWritten)
+        XCTAssertTrue(third.failures.isEmpty)
     }
 
     func testQuarantineRenamesUnreadableFile() throws {

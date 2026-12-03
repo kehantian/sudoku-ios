@@ -465,4 +465,87 @@ final class GameStateTests: XCTestCase {
         n.setNotes(0b111, at: empties[0])
         XCTAssertFalse(n.isFull)
     }
+
+    // MARK: - Fix-review M4: a permanent hint rebases the undo stack
+
+    /// Cells (b, c, x) for hint target `a`: b related to a, c an empty peer of b (c != a), x an empty peer of c that is
+    /// not related to a. `related` gives the cells a hint on `a` clears notes in (peers, plus cage mates in killer).
+    private func hintRebaseCells(_ p: Puzzle, a: Int, b: Int) -> (c: Int, x: Int)? {
+        let empties = emptyCells(p)
+        let relatedToA: Set<Int> = relatedCells(p, a)
+        for c in empties where c != a && c != b && Board.peers[b].contains(c) {
+            for x in empties where x != a && x != b && x != c && Board.peers[c].contains(x) && !relatedToA.contains(x) {
+                return (c, x)
+            }
+        }
+        return nil
+    }
+
+    /// Row, column and box peers of `i`, plus its cage mates in killer.
+    private func relatedCells(_ p: Puzzle, _ i: Int) -> Set<Int> {
+        var result = Set<Int>(Board.peers[i])
+        for cage in p.cages where cage.cells.contains(i) {
+            for q in cage.cells where q != i {
+                result.insert(q)
+            }
+        }
+        return result
+    }
+
+    /// Note d (and e) in B, d entered in C (clears B's d), hint on A whose solution is d, undo C: B gets back e but not
+    /// d. A cell X that is not related to A gets its d back as before (only the hint's own cells are rebased).
+    private func checkHintRebasesUndo(_ p: Puzzle, a: Int, b: Int, label: String) throws {
+        let (c, x) = try XCTUnwrap(hintRebaseCells(p, a: a, b: b), label + ": no cells for the scenario")
+        var s = GameState(puzzle: p)
+        let d: UInt8 = p.solution[a]
+        let e: UInt8 = d == 9 ? 1 : d + 1
+        XCTAssertTrue(s.toggleNote(d, at: b))
+        XCTAssertTrue(s.toggleNote(e, at: b))
+        XCTAssertTrue(s.toggleNote(d, at: x))
+        XCTAssertTrue(s.setValue(d, at: c, countMistake: false))
+        XCTAssertEqual(s.cells[b].notes, bit(e), label + ": entering d in C clears B's d")
+        XCTAssertEqual(s.cells[x].notes, 0, label + ": entering d in C clears X's d")
+        XCTAssertEqual(s.hint(preferred: a), a)
+        XCTAssertEqual(s.cells[a].value, d)
+        XCTAssertEqual(s.undo(), c)
+        XCTAssertEqual(s.cells[c].value, 0, label + ": C's entry is undone")
+        XCTAssertEqual(s.cells[b].notes, bit(e), label + ": undo must not restore B's note d (impossible after the hint)")
+        XCTAssertEqual(s.cells[x].notes, bit(d), label + ": X is not related to the hint, its note d comes back")
+        XCTAssertEqual(s.cells[a].value, d, label + ": the hint stays")
+        XCTAssertTrue(s.cells[a].isHinted)
+        // The rest of the stack is untouched: the three note toggles undo as recorded (B's d is gone already).
+        XCTAssertEqual(s.undo(), x)
+        XCTAssertEqual(s.cells[x].notes, 0)
+        XCTAssertEqual(s.undo(), b)
+        XCTAssertEqual(s.cells[b].notes, 0, label + ": undoing e on B leaves no d behind")
+        XCTAssertEqual(s.undo(), b)
+        XCTAssertEqual(s.cells[b].notes, 0)
+        XCTAssertNil(s.undo())
+    }
+
+    /// Fix-review M4 (classic, row peer): before the fix `undo()` restored B's pencil mark d from the snapshot taken
+    /// before the permanent hint on A, so B showed a note that the hinted digit makes impossible.
+    func testHintRebasesUndoSnapshotsClassic() throws {
+        let p = classic
+        let (a, b, _) = try XCTUnwrap(rowPairAndStranger(p))
+        try checkHintRebasesUndo(p, a: a, b: b, label: "classic")
+    }
+
+    /// Fix-review M4 (killer, cage-only peer): B shares only A's cage (no row, column or box), the hint still clears
+    /// its note d, and undo must not bring the note back (fails without the rebase).
+    func testHintRebasesUndoSnapshotsKillerCageOnlyPeer() throws {
+        let p = SamplePuzzles.killerFixture
+        var pair: (Int, Int)? = nil
+        for cage in p.cages where pair == nil {
+            for a in cage.cells where pair == nil && p.givens[a] == 0 {
+                for b in cage.cells where b != a && p.givens[b] == 0 && !Board.peers[a].contains(b) {
+                    pair = (a, b)
+                    break
+                }
+            }
+        }
+        let (a, b) = try XCTUnwrap(pair, "killerFixture has no cage-only pair")
+        XCTAssertFalse(Board.peers[a].contains(b))
+        try checkHintRebasesUndo(p, a: a, b: b, label: "killer cage-only")
+    }
 }

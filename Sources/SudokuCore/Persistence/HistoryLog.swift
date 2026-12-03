@@ -135,6 +135,20 @@ public struct HistoryLog: Hashable, Sendable {
 
     // MARK: - Queries
 
+    /// True when an infinite puzzle (stream and index: the whole `request`) already has a `completed` or `skipped`
+    /// record (fix-review H2: the app writes the history record before the progress, so a completion replayed after
+    /// an interrupted write must not append a second record). Always false for level and random requests, which may
+    /// legitimately be played more than once.
+    public func containsEnded(_ request: GenerationRequest) -> Bool {
+        guard case .infinite = request.source else { return false }
+        for record in records.reversed() where record.request == request {
+            if record.outcome == HistoryOutcome.completed || record.outcome == HistoryOutcome.skipped {
+                return true
+            }
+        }
+        return false
+    }
+
     /// Records grouped by the local day of `endedAt`: newest day first, newest record first
     /// (`endedAt` descending, ties by `seq` descending).
     public func days(calendar: Calendar) -> [HistoryDay] {
