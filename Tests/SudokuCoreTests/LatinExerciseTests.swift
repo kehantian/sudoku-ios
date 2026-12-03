@@ -101,4 +101,23 @@ final class LatinExerciseTests: XCTestCase {
         plain.set(1, at: 2)
         XCTAssertEqual(plain.firstConflict, LatinConflict(house: House.row(0), digit: 1))
     }
+
+    func testBoxesThatDoNotTileAreDropped() {
+        // 4 x 2 boxes on a 4 x 4 board divide the size but give 8 cells per box: normalised to no boxes.
+        let givens: [UInt8] = [UInt8](repeating: 0, count: 16)
+        let wrong: LatinExercise = LatinExercise(size: 4, boxRows: 4, boxColumns: 2, givens: givens)
+        XCTAssertFalse(LatinExercise.boxesTile(size: 4, boxRows: 4, boxColumns: 2))
+        XCTAssertTrue(LatinExercise.boxesTile(size: 4, boxRows: 2, boxColumns: 2))
+        XCTAssertEqual(wrong.boxRows, 0)
+        XCTAssertEqual(wrong.boxColumns, 0)
+        XCTAssertEqual(wrong.units.count, 8)
+        for unit in wrong.units {
+            for c in unit.cells {
+                XCTAssertTrue(c >= 0 && c < wrong.cellCount, "cell \(c) outside the board")
+            }
+        }
+        XCTAssertEqual(LatinExercise.rules4.boxRows, 2)
+        XCTAssertEqual(LatinExercise.rules4.boxColumns, 2)
+        XCTAssertEqual(LatinExercise.rules4.units.count, 12)
+    }
 }

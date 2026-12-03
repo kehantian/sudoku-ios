@@ -23,11 +23,15 @@ public struct LatinExercise: Hashable, Sendable {
     public let givens: [UInt8]
     public private(set) var values: [UInt8]
 
+    /// Box dimensions that do not tile the board (`boxRows * boxColumns != size`, or a dimension that does not
+    /// divide `size`, e.g. 4 x 2 boxes on a 4 x 4 board) are normalised to the no-box configuration 0 x 0, so `units`
+    /// never names a cell outside the board.
     public init(size: Int, boxRows: Int, boxColumns: Int, givens: [UInt8]) {
         let n: Int = max(size, 1)
         self.size = n
-        self.boxRows = boxRows
-        self.boxColumns = boxColumns
+        let tiles: Bool = LatinExercise.boxesTile(size: n, boxRows: boxRows, boxColumns: boxColumns)
+        self.boxRows = tiles ? boxRows : 0
+        self.boxColumns = tiles ? boxColumns : 0
         var cells: [UInt8] = []
         cells.reserveCapacity(n * n)
         for i in 0..<(n * n) {
@@ -51,6 +55,12 @@ public struct LatinExercise: Hashable, Sendable {
                                                                      3, 0, 0, 0,
                                                                      0, 0, 4, 0,
                                                                      4, 0, 0, 1])
+
+    /// `boxRows` x `boxColumns` boxes tile a `size` x `size` board into exactly `size` boxes.
+    public static func boxesTile(size: Int, boxRows: Int, boxColumns: Int) -> Bool {
+        guard size > 0, boxRows > 0, boxColumns > 0 else { return false }
+        return boxRows * boxColumns == size && size % boxRows == 0 && size % boxColumns == 0
+    }
 
     public var cellCount: Int {
         return size * size
@@ -94,7 +104,7 @@ public struct LatinExercise: Hashable, Sendable {
             for r in 0..<n { cells.append(r * n + c) }
             result.append((house: House.column(c), cells: cells))
         }
-        if boxRows > 0, boxColumns > 0, n % boxRows == 0, n % boxColumns == 0 {
+        if LatinExercise.boxesTile(size: n, boxRows: boxRows, boxColumns: boxColumns) {
             let perRow: Int = n / boxColumns
             for b in 0..<n {
                 let r0: Int = (b / perRow) * boxRows
