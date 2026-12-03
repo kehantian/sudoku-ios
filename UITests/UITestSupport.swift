@@ -63,11 +63,19 @@ enum UITestSupport {
     static let motionArguments: [String] = ["-uitest-motion", "1"]
     /// Final key frame of the 数独是什么 card 1 figure (two stages: givens → solved), `S.lessonFigureStage`.
     static let rulesFigureFinal: String = "2/2"
+    /// With `-uitest-motion 1` the figure's value also counts the plays that ran to the end (`FigurePlayer` probe,
+    /// e4c review fix 3): "2/2 #1" after the first play, "2/2 #2" after a replay.
+    static func rulesFigurePlayed(_ plays: Int) -> String {
+        return rulesFigureFinal + " #" + String(plays)
+    }
     /// Mini board (`LatinExercise.rules4`, pinned by `LatinExerciseTests.testRules4IsUnique`): cell 0 = r1c1 is empty;
     /// 2 repeats the given 2 at r1c2 (row first: 「同一行有两个 2。」); 1 is its digit in the solution.
     static let miniEmptyCell: Int = 0
     static let miniConflictDigit: Int = 2
     static let miniRightDigit: Int = 1
+    /// `S.miniCellLabel` of `miniEmptyCell` (r1c1) holding `miniRightDigit`, and empty again after 「重来」.
+    static let miniCellRightLabel: String = "第 1 行第 1 列，1"
+    static let miniCellEmptyLabel: String = "第 1 行第 1 列，空"
     /// Part of the mini board's conflict status (`S.miniConflict`).
     static let miniConflictWord: String = "两个"
     /// `S.miniStart`.

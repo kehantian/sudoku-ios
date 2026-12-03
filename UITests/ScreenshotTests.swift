@@ -524,10 +524,10 @@ final class ScreenshotTests: XCTestCase {
     // MARK: - Teach E4c: drawn figures, mini board, practice board
 
     /// Drawn figures and tappable boards (teach E4c, PLAN-e4 §9, §13.2; KT 2026-12-03 A-D). Two launches.
-    /// 1. Light, `-uitest-tab learn -uitest-motion 1` (time path): 数独是什么 card 1 plays to its final key frame; a tap
-    ///    replays and it ends on the final key frame again (the frozen path would step to 1/2 and stay). ▶ ×4 → card 5,
-    ///    the mini board: r1c1 = 2 → status 「同一行有两个 2。」, snap `29-lesson-exercise`; 1 → no conflict; 「重来」 →
-    ///    start text; ▶ disabled (last card).
+    /// 1. Light, `-uitest-tab learn -uitest-motion 1` (time path): 数独是什么 card 1 plays to its final key frame
+    ///    (value "2/2 #1": the UI-test probe counts finished plays); a tap must start a new play that runs to the end
+    ///    ("2/2 #2"). ▶ ×4 → card 5, the mini board: r1c1 = 2 → status 「同一行有两个 2。」, snap
+    ///    `29-lesson-exercise`; 1 → no conflict and r1c1 holds 1; 「重来」 → r1c1 empty, start text; ▶ disabled.
     /// 2. Dark, `-uitest-tab learn` (frozen): X翼 card 2, final frame (rectangle, diagonals, strikes), snap
     ///    `30-lesson-figure`; ▶ ×2 → card 4, the practice board: start text; a corner → 「不是这一格。」; each target →
     ///    「对了，还有 …」 then 「找到了。」; 「重来」 → start text; ▶ disabled.
@@ -540,11 +540,13 @@ final class ScreenshotTests: XCTestCase {
         waitFor(app, "lesson_card")
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
         let figure: XCUIElement = waitFor(app, "lesson_figure")
-        waitForValue(app, "lesson_figure", equalTo: UITestSupport.rulesFigureFinal, timeout: 6)
+        // The first play reaches the final key frame; the probe counts finished plays ("2/2 #1"). Without
+        // -uitest-motion 1 (frozen path) the value has no count and this fails.
+        waitForValue(app, "lesson_figure", equalTo: UITestSupport.rulesFigurePlayed(1), timeout: 6)
         figure.tap()
-        pauseFor(4)
-        XCTAssertEqual((element(app, "lesson_figure").value as? String) ?? "", UITestSupport.rulesFigureFinal,
-                       "the figure did not replay to its final key frame (is -uitest-motion 1 ignored?)")
+        // A replay must start a NEW play and run it to the final key frame: only a play that ends bumps the count.
+        // A tap that does nothing leaves "2/2 #1" and fails here.
+        waitForValue(app, "lesson_figure", equalTo: UITestSupport.rulesFigurePlayed(2), timeout: 6)
         for _ in 0..<4 {
             tap(app, "lesson_next")
         }
@@ -557,7 +559,13 @@ final class ScreenshotTests: XCTestCase {
         tap(app, "mini_key_\(UITestSupport.miniRightDigit)")
         XCTAssertFalse(element(app, "mini_status").label.contains(UITestSupport.miniConflictWord),
                        "the conflict status stayed after the right digit")
+        let miniCell: String = "mini_cell_\(UITestSupport.miniEmptyCell)"
+        XCTAssertEqual(element(app, miniCell).label, UITestSupport.miniCellRightLabel,
+                       "the right digit is not in the mini cell before 重来")
         tap(app, "mini_reset")
+        // The status alone cannot tell (the right digit already shows the start text): the cell must be empty.
+        XCTAssertEqual(element(app, miniCell).label, UITestSupport.miniCellEmptyLabel,
+                       "mini_reset did not empty the cell")
         XCTAssertEqual(element(app, "mini_status").label, UITestSupport.miniStartText, "mini_reset")
         XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
         app.terminate()
