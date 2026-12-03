@@ -392,13 +392,20 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Teach E4b: lessons and the lesson sheet
 
-    /// Lessons (PLAN-e4 §13.2), two launches.
-    /// Light, `-uitest-tab learn`: every row names its card count; 最后一个数 opens on card 1 with the engine caption
-    /// (snap `25-lesson`, iPad also `25-lesson-landscape`); a tap on the figure changes its stage (frozen path); ▶ twice
-    /// to the demo card, whose ‹ › step the trace and come back; ▶ is disabled on the last card; snap `26-lesson-demo`.
-    /// Dark, `classic-progress` + `-uitest-explain hiddenSingle` + `-uitest-clock run`: the clock really runs; 「教学 ›」
-    /// opens 最后一个数 on card 2 as a sheet (snap `27-lesson-sheet`); with the sheet up, including a trip to the home
-    /// screen and back, the clock stays paused; after ✕ the explain step is unchanged and the clock runs again.
+    /// Lessons (PLAN-e4 §13.2, PLAN-e4b-fix §4.2), four launches: `25`, `26`, `27` in light and dark.
+    /// 1. Light, `-uitest-tab learn`: every row names its card count; 最后一个数 opens on card 1 with the engine caption
+    ///    (snap `25-lesson`, iPad also `25-lesson-landscape`); a tap on the figure changes its stage (frozen path); ▶
+    ///    twice to the demo card, whose ‹ › step the trace and come back; ▶ is disabled on the last card; snap
+    ///    `26-lesson-demo`.
+    /// 2. Dark, `-uitest-tab learn`: the same lesson, snaps only (`25-lesson` on card 1, `26-lesson-demo` on card 3).
+    /// 3. Light, `classic-progress` + `-uitest-explain hiddenSingle` (frozen clock): 「教学 ›」 opens 最后一个数 on card 2
+    ///    as a sheet (snap `27-lesson-sheet`); ✕ closes it (snap `27-lesson-sheet-closed`: the game screen and its clock).
+    /// 4. Dark, the same + `-uitest-clock run`: the clock really runs; 「教学 ›」 opens the sheet on card 2 (snap
+    ///    `27-lesson-sheet`). Exact check through the hidden clock probes (PLAN-e4b-fix §2.4): inside the sheet the
+    ///    clock is paused with elapsed == base == B, and the sheet probe stays byte-identical over 3 s and over a trip
+    ///    to the home screen and back; after ✕ the clock runs again from exactly B (snap `27-lesson-sheet-closed`, about
+    ///    1-2 s past B), the explain step is unchanged, and the clock advances. The coarse wall-time check of the
+    ///    `game_timer` label stays as a second check.
     @MainActor
     func test17_Learn() throws {
         let app = launchApp(appearance: "light", extraArguments: UITestSupport.learnArguments)
@@ -430,6 +437,33 @@ final class ScreenshotTests: XCTestCase {
         snap("26-lesson-demo", appearance: "light")
         app.terminate()
 
+        let darkLearn = launchApp(appearance: "dark", extraArguments: UITestSupport.learnArguments)
+        tap(darkLearn, "learn_lesson_singles")
+        waitFor(darkLearn, "lesson_card")
+        waitFor(darkLearn, "lesson_caption")
+        waitForLabel(darkLearn, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        snap("25-lesson", appearance: "dark")
+        tap(darkLearn, "lesson_next")
+        tap(darkLearn, "lesson_next")
+        waitForLabel(darkLearn, "lesson_counter", containing: UITestSupport.lessonThirdCard)
+        waitFor(darkLearn, "lesson_demo_counter")
+        snap("26-lesson-demo", appearance: "dark")
+        darkLearn.terminate()
+
+        var lightArgs: [String] = UITestSupport.fixtureArguments("classic-progress")
+        lightArgs.append(contentsOf: UITestSupport.explainArguments("hiddenSingle"))
+        let light = launchApp(appearance: "light", extraArguments: lightArgs)
+        waitFor(light, "explain_counter", timeout: 30)
+        tap(light, "explain_lesson")
+        waitFor(light, "lesson_card")
+        waitForLabel(light, "lesson_counter", containing: UITestSupport.lessonSecondCard)
+        snap("27-lesson-sheet", appearance: "light")
+        tap(light, "lesson_close")
+        waitForDisappearance(light, "lesson_card")
+        waitFor(light, "game_timer")
+        snap("27-lesson-sheet-closed", appearance: "light")
+        light.terminate()
+
         var args: [String] = UITestSupport.fixtureArguments("classic-progress")
         args.append(contentsOf: UITestSupport.explainArguments("hiddenSingle"))
         args.append(contentsOf: UITestSupport.clockRunArguments)
@@ -441,27 +475,72 @@ final class ScreenshotTests: XCTestCase {
         let start: Int = timerSeconds(dark)
         let sheetWall0: Date = Date()
         XCTAssertGreaterThanOrEqual(start - before, 1, "the fixture clock does not run with -uitest-clock run")
+        let running0: String = probe(dark, UITestSupport.clockProbeIdentifier, prefix: UITestSupport.probeRunning)
+        let elapsed0: Int = probeValue(running0, "elapsed")
         tap(dark, "explain_lesson")
         waitFor(dark, "lesson_card")
         waitForLabel(dark, "lesson_counter", containing: UITestSupport.lessonSecondCard)
+        let paused1: String = probe(dark, UITestSupport.clockProbeSheetIdentifier, prefix: UITestSupport.probePaused)
+        let pausedBase: Int = probeValue(paused1, "base")
+        XCTAssertEqual(probeValue(paused1, "elapsed"), pausedBase,
+                       "the paused clock's elapsed differs from its base: '" + paused1 + "'")
+        XCTAssertGreaterThanOrEqual(pausedBase, elapsed0,
+                                    "the paused base is below the running time read before: '" + paused1
+                                        + "' after '" + running0 + "'")
         snap("27-lesson-sheet", appearance: "dark")
         pauseFor(3)
+        let paused2: String = probe(dark, UITestSupport.clockProbeSheetIdentifier, prefix: UITestSupport.probePaused)
+        XCTAssertEqual(paused2, paused1, "the clock moved while the lesson sheet was open")
         XCUIDevice.shared.press(.home)
         pauseFor(2)
         dark.activate()
         waitFor(dark, "lesson_card")
+        let paused3: String = probe(dark, UITestSupport.clockProbeSheetIdentifier, prefix: UITestSupport.probePaused)
+        XCTAssertEqual(paused3, paused1, "the clock moved during the home screen trip with the lesson sheet open")
         pauseFor(1)
         tap(dark, "lesson_close")
         waitForDisappearance(dark, "lesson_card")
+        let running1: String = probe(dark, UITestSupport.clockProbeIdentifier, prefix: UITestSupport.probeRunning)
+        XCTAssertEqual(probeValue(running1, "base"), pausedBase,
+                       "the clock did not resume from the paused value: '" + running1 + "' after '" + paused1 + "'")
+        snap("27-lesson-sheet-closed", appearance: "dark")
         let resumed: Int = timerSeconds(dark)
         let wallSeconds: Int = Int(Date().timeIntervalSince(sheetWall0))
         XCTAssertLessThanOrEqual(resumed - start, wallSeconds - 4,
                                  "the clock ran while the lesson sheet was open (clock +\(resumed - start) s, wall \(wallSeconds) s)")
         XCTAssertEqual(element(dark, "explain_counter").label, step, "the explain step changed")
         pauseFor(3)
+        let running2: String = probe(dark, UITestSupport.clockProbeIdentifier, prefix: UITestSupport.probeRunning)
+        XCTAssertGreaterThanOrEqual(probeValue(running2, "elapsed"), pausedBase + 2000,
+                                    "the clock probe did not advance after the sheet closed: '" + running2 + "'")
         let later: Int = timerSeconds(dark)
         XCTAssertGreaterThanOrEqual(later - resumed, 2, "the clock did not run again after the sheet closed")
         dark.terminate()
+    }
+
+    /// Waits (5 s) until the clock probe `identifier` has a label starting with `prefix` (`UITestSupport.probeRunning`
+    /// / `probePaused`) and returns that label; fails the test otherwise.
+    @MainActor
+    private func probe(_ app: XCUIApplication, _ identifier: String, prefix: String) -> String {
+        let predicate = NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", identifier, prefix)
+        let match: XCUIElement = app.descendants(matching: .any).matching(predicate).firstMatch
+        if !match.waitForExistence(timeout: 5) {
+            let probeElement: XCUIElement = element(app, identifier)
+            let shown: String = probeElement.exists ? probeElement.label : "(no element)"
+            XCTFail(identifier + " label does not start with '" + prefix + "': '" + shown + "'")
+            return shown
+        }
+        return match.label
+    }
+
+    /// The integer field `key` of a clock probe label; fails the test (and returns -1) if it is missing.
+    @MainActor
+    private func probeValue(_ label: String, _ key: String) -> Int {
+        guard let value = UITestSupport.probeField(label, key) else {
+            XCTFail("clock probe label has no " + key + "=<int>: '" + label + "'")
+            return -1
+        }
+        return value
     }
 
     /// Seconds shown by `game_timer`; fails the test (and returns 0) if the label is not a time.

@@ -56,6 +56,27 @@ enum UITestSupport {
     static let lessonSecondCard: String = "第 2 张，"
     static let lessonThirdCard: String = "第 3 张，"
 
+    /// Hidden clock probes, built only with `-uitest-clock run` (teach E4b-fix, PLAN-e4b-fix §2.3): on the game screen
+    /// and inside the lesson sheet. Label: 「<running|paused> base=<ms> elapsed=<ms>」.
+    static let clockProbeIdentifier: String = "uitest_clock_probe"
+    static let clockProbeSheetIdentifier: String = "uitest_clock_probe_sheet"
+    /// Label prefixes of the probe's two states.
+    static let probeRunning: String = "running "
+    static let probePaused: String = "paused "
+
+    /// The integer after `key=` in a clock probe label (`probeField("paused base=12 elapsed=12", "base")` = 12);
+    /// nil if the field is missing or not an integer.
+    static func probeField(_ label: String, _ key: String) -> Int? {
+        let prefix: String = key + "="
+        for part in label.split(separator: " ") {
+            let word: String = String(part)
+            if word.hasPrefix(prefix) {
+                return Int(String(word.dropFirst(prefix.count)))
+            }
+        }
+        return nil
+    }
+
     /// Seconds of a 「mm:ss」 or 「h:mm:ss」 timer label; nil if it is not one.
     static func timerSeconds(_ text: String) -> Int? {
         let parts: [Substring] = text.split(separator: ":")

@@ -132,9 +132,10 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 | `22-explain` | Explain mode (提示): light = step 1 of the `classic-progress` fixture, dark = a hidden single from the givens; iPad also `22-explain-landscape` (light only) |
 | `23-explain-killer` | Explain mode on the killer fixture: a cage-combination step with its combination chips |
 | `24-learn` | 「教学」 tab: the lesson list |
-| `25-lesson` | A lesson card (最后一个数, card 1: the figure, the explain sentence, the card text; light only); iPad also `25-lesson-landscape` |
-| `26-lesson-demo` | The demo card of 最后一个数: a real puzzle stepped with ‹ › (light only) |
-| `27-lesson-sheet` | Explain mode → 「教学 ›」: the lesson as a sheet over the game, clock paused (dark only) |
+| `25-lesson` | A lesson card (最后一个数, card 1: the figure, the explain sentence, the card text; light and dark); iPad also `25-lesson-landscape` (light only) |
+| `26-lesson-demo` | The demo card of 最后一个数: a real puzzle stepped with ‹ › (light and dark) |
+| `27-lesson-sheet` | Explain mode → 「教学 ›」: the lesson as a sheet over the game, clock paused (light and dark) |
+| `27-lesson-sheet-closed` | The game screen right after ✕ closes that sheet, with its clock (light and dark; test only). Light: a frozen clock. Dark: the clock runs again, so it may read 1-2 s past the paused value (the screenshot is taken just after closing) |
 
 Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of
 any failing device is uploaded too (`xcresult-<device>`, and `xcresult-unit` for the unit tests).
