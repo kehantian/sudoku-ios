@@ -36,9 +36,10 @@ struct LessonView: View {
         }
     }
 
-    /// Final stage at once with Reduce Motion or in UI tests (PLAN-e4 §9.1).
+    /// Frozen path (final key frame at once) with Reduce Motion, or in UI tests unless `-uitest-motion 1`
+    /// (PLAN-e4 §9.1).
     private var frozen: Bool {
-        return reduceMotion || app.config.isUITest
+        return reduceMotion || (app.config.isUITest && !app.config.motion)
     }
 
     @ViewBuilder
@@ -70,26 +71,91 @@ struct LessonView: View {
         }
     }
 
-    /// The figure; a new identity per card, demo step and loaded state, so its stages start afresh.
+    /// The figure square: the mini board (exercise), the practice board, or the animated figure.
+    @ViewBuilder
     private func figureView(_ card: DeckCard, _ figure: LessonFigure, side: CGFloat) -> some View {
+        switch card.card.kind {
+        case .exercise:
+            MiniExerciseView(exercise: model.exercise, selected: model.miniSelected, side: side,
+                             select: { (cell: Int) -> Void in model.selectMini(cell) },
+                             enter: { (digit: Int) -> Void in model.enterMini(digit) },
+                             reset: { () -> Void in model.resetMini() })
+        case .practice:
+            practiceView(card, side: side)
+                .compositingGroup()
+                .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+        case .board, .pattern, .demo:
+            playerView(card, figure, side: side)
+        }
+    }
+
+    /// The figure player; a new identity per card, demo step and loaded state, so its stages start afresh.
+    private func playerView(_ card: DeckCard, _ figure: LessonFigure, side: CGFloat) -> some View {
         let step: Int = figure.demoStep ?? 0
         let identity: String = String(card.index) + "-" + String(step) + "-" + String(figure.stages.count)
-        return FigurePlayer(stages: figure.stages, side: side, frozen: frozen)
+        return FigurePlayer(stages: figure.stages, marks: figure.marks, side: side, frozen: frozen)
             .id(identity)
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+    }
+
+    @ViewBuilder
+    private func practiceView(_ card: DeckCard, side: CGFloat) -> some View {
+        if let practice = model.practice(for: card), let puzzle = model.practicePuzzle(for: card) {
+            PracticeBoardView(practice: practice, scene: PracticeBoardView.scene(practice, puzzle: puzzle),
+                              side: side, tap: { (cell: Int) -> Void in model.tapPractice(card, cell: cell) })
+        } else {
+            BoardPlaceholder(boardSide: side)
+        }
     }
 
     private func column(_ card: DeckCard, _ figure: LessonFigure) -> some View {
         VStack(alignment: .leading, spacing: LessonMetrics.rowSpacing) {
             caption(figure)
             demoRow(figure)
+            practiceRow(card)
             Text(verbatim: card.text)
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: Alignment.leading)
             Spacer(minLength: 0)
             stepper
+        }
+    }
+
+    // MARK: - Practice status row (teach E4c)
+
+    /// Under a practice board: the status line and 「重来」.
+    @ViewBuilder
+    private func practiceRow(_ card: DeckCard) -> some View {
+        if let practice = model.practice(for: card) {
+            let status: String = PracticeBoardView.status(practice)
+            HStack(spacing: 8) {
+                Text(verbatim: status)
+                    .font(.subheadline)
+                    .foregroundStyle(practice.isDone ? Color.accentColor : Color.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .accessibilityLabel(status)
+                    .accessibilityIdentifier("practice_status")
+                    .onChange(of: status) { (_: String, now: String) in
+                        MiniExerciseView.announce(now)
+                    }
+                Spacer(minLength: 0)
+                Button {
+                    model.resetPractice(card)
+                } label: {
+                    Text(verbatim: S.miniReset)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(minWidth: 44, minHeight: LessonMetrics.demoRowHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(S.miniReset)
+                .accessibilityIdentifier("practice_reset")
+            }
+            .frame(height: LessonMetrics.demoRowHeight)
         }
     }
 

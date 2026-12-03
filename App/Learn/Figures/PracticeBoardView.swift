@@ -1,0 +1,111 @@
+import SwiftUI
+import SudokuCore
+
+/// A technique lesson's practice card (teach E4c, KT Q2): the board of the real step, read-only, drawn by
+/// `ExplainBoardView`, under a 9 x 9 grid of transparent cell buttons (`practice_cell_<0…80>`, row-major). The player
+/// taps the cells the card asks for; found cells get the selected fill, a wrong tap the wrong fill until the next tap.
+/// State lives in `LessonModel` (`LessonPractice`, never saved).
+struct PracticeBoardView: View {
+    let practice: LessonPractice
+    let scene: ExplainScene
+    /// Side of the whole board.
+    let side: CGFloat
+    let tap: (Int) -> Void
+
+    var body: some View {
+        let cell: CGFloat = floor(side / 9 * 2) / 2
+        let total: CGFloat = cell * 9
+        ZStack(alignment: .topLeading) {
+            ExplainBoardView(scene: scene, cages: [], cageOf: [], isKiller: false, boardSide: side)
+                .accessibilityHidden(true)
+            VStack(spacing: 0) {
+                ForEach(0..<9, id: \.self) { (row: Int) in
+                    PracticeRow(practice: practice, row: row, cell: cell, tap: tap)
+                }
+            }
+        }
+        .frame(width: total, height: total)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("practice_board")
+    }
+
+    /// Status line under the board: start, wrong tap, partly found, done (KT's four texts).
+    static func status(_ practice: LessonPractice) -> String {
+        if practice.isDone {
+            return S.practiceDone
+        }
+        if practice.lastMiss != nil {
+            return S.practiceWrong
+        }
+        if practice.found.isEmpty {
+            return S.practiceStart
+        }
+        return S.practicePartial(practice.remaining)
+    }
+
+    /// What the board draws: the board before the step without the answer; 区块 / X翼 show the digit's candidates in
+    /// the accent colour, 数对 every empty cell's candidates, 唯余 digits only. Found cells: selected fill; the last
+    /// wrong tap: wrong fill.
+    static func scene(_ practice: LessonPractice, puzzle: Puzzle) -> ExplainScene {
+        let board: BoardSnapshot = practice.board
+        let givens: [Bool] = BoardFigures.givenFlags(puzzle)
+        var scene: ExplainScene = ExplainScene.plain(values: board.values, givens: givens, wrong: [], wrongValues: [])
+        let bit: UInt16 = Board.bit(practice.digit)
+        for i in 0..<min(81, scene.cells.count) where i < board.values.count && board.values[i] == 0 {
+            let candidates: UInt16 = i < board.candidates.count ? board.candidates[i] : 0
+            switch practice.goal {
+            case .nakedSingle:
+                break
+            case .nakedPairRow:
+                scene.cells[i].candidates = candidates
+            case .pointingLine, .xWingRows:
+                if candidates & bit != 0 {
+                    scene.cells[i].candidates = bit
+                    scene.cells[i].kept = bit
+                }
+            }
+        }
+        for c in practice.found where c >= 0 && c < scene.cells.count {
+            scene.cells[c].fill = ExplainFill.target
+        }
+        if let miss = practice.lastMiss, miss >= 0, miss < scene.cells.count {
+            scene.cells[miss].fill = ExplainFill.wrong
+        }
+        scene.spoken = practice.found.sorted()
+        return scene
+    }
+}
+
+/// One row of transparent cell buttons over the practice board.
+struct PracticeRow: View {
+    let practice: LessonPractice
+    let row: Int
+    let cell: CGFloat
+    let tap: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<9, id: \.self) { (column: Int) in
+                cellButton(row * 9 + column)
+            }
+        }
+    }
+
+    private func cellButton(_ index: Int) -> some View {
+        let values: [UInt8] = practice.board.values
+        let value: UInt8 = index < values.count ? values[index] : 0
+        let found: Bool = practice.found.contains(index)
+        return Button {
+            tap(index)
+        } label: {
+            Rectangle()
+                .fill(Color.primary.opacity(0.001))
+                .frame(width: cell, height: cell)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(S.practiceCellLabel(index, value: value, found: found))
+        .accessibilityAddTraits(found ? AccessibilityTraits.isSelected : AccessibilityTraits())
+        .accessibilityIdentifier("practice_cell_\(index)")
+    }
+}

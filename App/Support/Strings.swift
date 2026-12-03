@@ -1027,3 +1027,62 @@ extension S {
         return String(stage) + "/" + String(count)
     }
 }
+
+// MARK: - Mini board and practice boards (teach E4c, PLAN-e4 §7.4, §9.3; KT 2026-12-03 Q2, Q3)
+
+extension S {
+    /// Status line of the 4 x 4 board when nothing is wrong and it is not full.
+    static let miniStart = "点一个空格，再点数字。"
+    static let miniSolved = "填好了。"
+    /// Reset key of the mini board and of the practice boards.
+    static let miniReset = "重来"
+
+    /// 「同一行有两个 3。」 / 「同一列…」 / 「同一宫…」.
+    static func miniConflict(house: House, digit: UInt8) -> String {
+        let kind: String
+        switch house {
+        case .row:
+            kind = "行"
+        case .column:
+            kind = "列"
+        case .box:
+            kind = "宫"
+        }
+        return "同一" + kind + "有两个 " + String(digit) + "。"
+    }
+
+    /// 「第 1 行第 2 列，空」 / 「…，3」 / 「…，3，重复」 (row and column 1-based).
+    static func miniCellLabel(row: Int, column: Int, value: UInt8, repeated: Bool) -> String {
+        var text: String = "第 " + String(row) + " 行第 " + String(column) + " 列，"
+        text += value == 0 ? S.cellEmpty : String(value)
+        if repeated && value != 0 {
+            text += "，重复"
+        }
+        return text
+    }
+
+    /// Digit key of the mini board: 「填 3」.
+    static func miniKeyLabel(_ digit: Int) -> String {
+        return "填 " + String(digit)
+    }
+
+    /// Practice boards (KT, verbatim): start, wrong tap, partly found, done.
+    static let practiceStart = "点出要找的格子。"
+    static let practiceWrong = "不是这一格。"
+    static let practiceDone = "找到了。"
+
+    /// 「对了，还有 2 格。」
+    static func practicePartial(_ remaining: Int) -> String {
+        return "对了，还有 " + String(remaining) + " 格。"
+    }
+
+    /// 「第 5 行第 6 列，空」 / 「…，3」, plus 「，已找到」 on a found target.
+    static func practiceCellLabel(_ cell: Int, value: UInt8, found: Bool) -> String {
+        var text: String = explainCellName(cell) + "，"
+        text += value == 0 ? S.cellEmpty : String(value)
+        if found {
+            text += "，已找到"
+        }
+        return text
+    }
+}

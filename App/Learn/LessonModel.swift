@@ -13,6 +13,8 @@ struct LessonTrace {
 /// step counter of the inline ‹ › row.
 struct LessonFigure {
     let stages: [ExplainScene]
+    /// Overlay marks of the animated figure (teach E4c); `FigureMarks.none` on demo cards.
+    let marks: FigureMarks
     let caption: String?
     let spokenCaption: String?
     /// 1-based step and step count of a demo card; nil elsewhere.
@@ -20,7 +22,8 @@ struct LessonFigure {
     let demoCount: Int?
 
     static var empty: LessonFigure {
-        return LessonFigure(stages: [], caption: nil, spokenCaption: nil, demoStep: nil, demoCount: nil)
+        return LessonFigure(stages: [], marks: FigureMarks.none, caption: nil, spokenCaption: nil, demoStep: nil,
+                            demoCount: nil)
     }
 }
 
@@ -37,7 +40,8 @@ struct LessonStepKey: Hashable {
 final class LessonModel {
     let lessonID: LessonID
     let title: String
-    let cards: [DeckCard]
+    /// The deck; after `load()` a practice card whose step does not resolve is dropped (teach E4c).
+    private(set) var cards: [DeckCard]
     /// Index into `cards`.
     private(set) var cardIndex: Int
     /// Traces keyed by the demo's technique (each technique has its own puzzle).
@@ -46,6 +50,11 @@ final class LessonModel {
     /// Step index of each demo card, keyed by the card's index in `cards`; absent = the demo step.
     private(set) var demoPositions: [Int: Int] = [:]
     @ObservationIgnored private var evidenceCache: [LessonStepKey: StepEvidence] = [:]
+    /// 数独是什么 card 5 (teach E4c): the 4 x 4 board and its selected cell. Kept while the lesson is open.
+    private(set) var exercise: LatinExercise = LatinExercise.rules4
+    private(set) var miniSelected: Int? = nil
+    /// Practice cards (teach E4c), keyed by the card's index in the Core lesson (`DeckCard.index`).
+    private(set) var practices: [Int: LessonPractice] = [:]
 
     /// `link.card` is the card index in the Core lesson; the deck opens on that card (or the next one shown).
     init(link: LessonLink) {
@@ -74,6 +83,27 @@ final class LessonModel {
             loaded[demo.technique] = LessonTrace(puzzle: puzzle, data: data, demoIndex: index)
         }
         traces = loaded
+        var built: [Int: LessonPractice] = [:]
+        for deckCard in cards {
+            guard case .practice(let demo, let goal) = deckCard.card.kind, let trace = loaded[demo.technique],
+                  let index = trace.demoIndex, index >= 0, index < trace.data.trace.steps.count,
+                  index < trace.data.boards.count else { continue }
+            let step: SolveStep = trace.data.trace.steps[index]
+            if let practice = LessonPractice.make(goal: goal, step: step, board: trace.data.boards[index]) {
+                built[deckCard.index] = practice
+            }
+        }
+        practices = built
+        let kept: [DeckCard] = cards.filter { (c: DeckCard) -> Bool in
+            if case .practice = c.card.kind {
+                return built[c.index] != nil
+            }
+            return true
+        }
+        if kept.count != cards.count {
+            cards = kept
+            cardIndex = min(cardIndex, max(0, kept.count - 1))
+        }
         isLoaded = true
     }
 
@@ -164,15 +194,18 @@ final class LessonModel {
     func figure(for card: DeckCard) -> LessonFigure {
         switch card.card.kind {
         case .board(let name):
-            return LessonFigure(stages: BoardFigures.handBuilt(name), caption: nil, spokenCaption: nil,
-                                demoStep: nil, demoCount: nil)
+            return LessonFigure(stages: BoardFigures.handBuilt(name), marks: FigureMarks.handBuilt(name),
+                                caption: nil, spokenCaption: nil, demoStep: nil, demoCount: nil)
+        case .exercise, .practice:
+            return LessonFigure.empty
         case .pattern(let demo, let first, let last):
             guard let trace = traces[demo.technique] else { return LessonFigure.empty }
             guard let index = trace.demoIndex else {
-                return LessonFigure(stages: [BoardFigures.plainStart(trace.puzzle)], caption: nil,
-                                    spokenCaption: nil, demoStep: nil, demoCount: nil)
+                return LessonFigure(stages: [BoardFigures.plainStart(trace.puzzle)], marks: FigureMarks.none,
+                                    caption: nil, spokenCaption: nil, demoStep: nil, demoCount: nil)
             }
-            return patternFigure(trace, technique: demo.technique, index: index, first: first, last: last)
+            return patternFigure(trace, technique: demo.technique, index: index, first: first, last: last,
+                                 animated: true)
         case .demo(let demo):
             guard let trace = traces[demo.technique] else { return LessonFigure.empty }
             let count: Int = trace.data.stepCount
@@ -181,19 +214,20 @@ final class LessonModel {
                 position = current
             }
             guard count > 0, position >= 0, position < count else {
-                return LessonFigure(stages: [BoardFigures.plainStart(trace.puzzle)], caption: nil,
-                                    spokenCaption: nil, demoStep: nil, demoCount: nil)
+                return LessonFigure(stages: [BoardFigures.plainStart(trace.puzzle)], marks: FigureMarks.none,
+                                    caption: nil, spokenCaption: nil, demoStep: nil, demoCount: nil)
             }
             let figure: LessonFigure = patternFigure(trace, technique: demo.technique, index: position,
                                                      first: BoardFigures.traceStageCount - 1,
-                                                     last: BoardFigures.traceStageCount - 1)
-            return LessonFigure(stages: figure.stages, caption: figure.caption, spokenCaption: figure.spokenCaption,
-                                demoStep: position + 1, demoCount: count)
+                                                     last: BoardFigures.traceStageCount - 1, animated: false)
+            return LessonFigure(stages: figure.stages, marks: FigureMarks.none, caption: figure.caption,
+                                spokenCaption: figure.spokenCaption, demoStep: position + 1, demoCount: count)
         }
     }
 
+    /// `animated`: the figure gets overlay marks (pattern cards); demo cards are not animated (PLAN-e4 §9.4).
     private func patternFigure(_ trace: LessonTrace, technique: Technique, index: Int, first: Int,
-                               last: Int) -> LessonFigure {
+                               last: Int, animated: Bool) -> LessonFigure {
         let steps: [SolveStep] = trace.data.trace.steps
         guard index >= 0, index < steps.count, index < trace.data.boards.count else { return LessonFigure.empty }
         let step: SolveStep = steps[index]
@@ -204,7 +238,62 @@ final class LessonModel {
                                                                 evidence: evidence, first: first, last: last)
         let caption: String = S.explainSentence(step, evidence: evidence, cages: trace.puzzle.cages)
         let spoken: String = S.explainSpokenSentence(step, evidence: evidence, cages: trace.puzzle.cages)
-        return LessonFigure(stages: stages, caption: caption, spokenCaption: spoken, demoStep: nil, demoCount: nil)
+        var marks: FigureMarks = FigureMarks.none
+        if animated {
+            marks = FigureMarks.make(step: step, evidence: evidence, values: board.values,
+                                     showsResult: last >= BoardFigures.traceStageCount - 1)
+        }
+        return LessonFigure(stages: stages, marks: marks, caption: caption, spokenCaption: spoken, demoStep: nil,
+                            demoCount: nil)
+    }
+
+    // MARK: - Mini board (数独是什么 card 5, teach E4c)
+
+    func selectMini(_ cell: Int) {
+        guard cell >= 0, cell < exercise.cellCount, !exercise.isGiven(cell) else { return }
+        miniSelected = cell
+    }
+
+    /// The digit into the selected cell; the same digit again clears it.
+    func enterMini(_ digit: Int) {
+        guard let cell = miniSelected, digit >= 1, digit <= exercise.size else { return }
+        let value: UInt8 = UInt8(digit)
+        if exercise.values[cell] == value {
+            exercise.clear(at: cell)
+        } else {
+            exercise.set(value, at: cell)
+        }
+    }
+
+    func resetMini() {
+        exercise.reset()
+        miniSelected = nil
+    }
+
+    // MARK: - Practice cards (teach E4c)
+
+    /// The practice of `card` (nil until loaded, or for other cards).
+    func practice(for card: DeckCard) -> LessonPractice? {
+        return practices[card.index]
+    }
+
+    /// The practice card's puzzle (for the given flags).
+    func practicePuzzle(for card: DeckCard) -> Puzzle? {
+        guard let demo = card.card.demo else { return nil }
+        return traces[demo.technique]?.puzzle
+    }
+
+    /// A tap on the practice board; ignored once the card is done.
+    func tapPractice(_ card: DeckCard, cell: Int) {
+        guard var practice = practices[card.index], !practice.isDone else { return }
+        practice.tap(cell)
+        practices[card.index] = practice
+    }
+
+    func resetPractice(_ card: DeckCard) {
+        guard var practice = practices[card.index] else { return }
+        practice.reset()
+        practices[card.index] = practice
     }
 
     private func evidenceFor(_ key: LessonStepKey, step: SolveStep, board: BoardSnapshot,
