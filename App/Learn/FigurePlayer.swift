@@ -9,12 +9,16 @@ import SudokuCore
 ///   `progress = (now − start) / duration`; when the play ends the `TimelineView` is replaced by the static final
 ///   frame, so an idle card does not redraw. A tap replays.
 /// One accessibility element `lesson_figure`; its value is the key frame reached, "2/3" (it changes at most once per
-/// key frame). The owner gives each card (and each demo step) its own identity with `.id`, so the state starts afresh.
+/// key frame). With `probe` (UI tests with `-uitest-motion 1` only) the value also counts the finished plays,
+/// "2/2 #1", so a test can see that a tap started a new play and that it ran to the end (review fix 3).
+/// The owner gives each card (and each demo step) its own identity with `.id`, so the state starts afresh.
 struct FigurePlayer: View {
     let stages: [ExplainScene]
     let marks: FigureMarks
     let side: CGFloat
     let frozen: Bool
+    /// UI-test probe (`-uitest-motion 1`): the accessibility value carries `plays`. Never set for users.
+    let probe: Bool
 
     /// Frozen path: the key frame shown. Time path: the last key frame reached.
     @State private var keyIndex: Int
@@ -23,15 +27,18 @@ struct FigurePlayer: View {
     /// Time path: start of the current play, and whether it is still running.
     @State private var start: Date = Date()
     @State private var playing: Bool = false
+    /// Time path: plays that ran to the end (read only by the UI-test probe).
+    @State private var plays: Int = 0
 
     /// Length of one play (PLAN-e4 §9.1).
     static let duration: Double = 2.4
 
-    init(stages: [ExplainScene], marks: FigureMarks, side: CGFloat, frozen: Bool) {
+    init(stages: [ExplainScene], marks: FigureMarks, side: CGFloat, frozen: Bool, probe: Bool) {
         self.stages = stages
         self.marks = marks
         self.side = side
         self.frozen = frozen
+        self.probe = probe
         let last: Int = max(0, BoardAnimationView.keyFrames(stages.count).count - 1)
         let moves: Bool = !frozen && (stages.count > 1 || !marks.isEmpty)
         _keyIndex = State(initialValue: moves ? 0 : last)
@@ -58,7 +65,7 @@ struct FigurePlayer: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
-            .accessibilityValue(S.lessonFigureStage(shownKey + 1, of: frames.count))
+            .accessibilityValue(value)
             .accessibilityAddTraits(AccessibilityTraits.isButton)
             .accessibilityIdentifier("lesson_figure")
             .task(id: replays) {
@@ -91,6 +98,15 @@ struct FigurePlayer: View {
     private func progress(at date: Date) -> Double {
         let elapsed: Double = date.timeIntervalSince(start)
         return min(max(elapsed / FigurePlayer.duration, 0), 1)
+    }
+
+    /// "2/3"; with the UI-test probe "2/3 #1" (finished plays).
+    private var value: String {
+        let stage: String = S.lessonFigureStage(shownKey + 1, of: frames.count)
+        if probe {
+            return stage + " #" + String(plays)
+        }
+        return stage
     }
 
     private var label: String {
@@ -129,5 +145,6 @@ struct FigurePlayer: View {
             keyIndex = k
         }
         playing = false
+        plays += 1
     }
 }

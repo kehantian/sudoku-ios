@@ -89,11 +89,21 @@ struct LessonView: View {
         }
     }
 
+    /// The explain sheet (`close` set) keeps E4b's figure: the final scene, no overlay marks, not animated
+    /// (PLAN-e4 §9.2, `27-lesson-sheet`; review fix 4). The marked, animated figures live in the 「教学」 deck only.
+    private var inSheet: Bool {
+        return close != nil
+    }
+
     /// The figure player; a new identity per card, demo step and loaded state, so its stages start afresh.
     private func playerView(_ card: DeckCard, _ figure: LessonFigure, side: CGFloat) -> some View {
         let step: Int = figure.demoStep ?? 0
         let identity: String = String(card.index) + "-" + String(step) + "-" + String(figure.stages.count)
-        return FigurePlayer(stages: figure.stages, marks: figure.marks, side: side, frozen: frozen)
+        let sheet: Bool = inSheet
+        let marks: FigureMarks = sheet ? FigureMarks.none : figure.marks
+        let still: Bool = frozen || sheet
+        let probe: Bool = app.config.isUITest && app.config.motion && !still
+        return FigurePlayer(stages: figure.stages, marks: marks, side: side, frozen: still, probe: probe)
             .id(identity)
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)

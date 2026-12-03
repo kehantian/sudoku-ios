@@ -16,18 +16,35 @@ struct FigureSegment: Equatable {
 /// - `link`: the pattern cells in order (2 = a segment, 3 = a polyline, 4 = the rectangle and both diagonals),
 ///   drawn out (0.35–0.7);
 /// - `strikes`: the cells that lose candidates, a red ring each, one by one (0.7–1.0); only on a result figure.
-/// At progress 1 the pulses, rays, link and strikes stay; the sweeps are gone.
+///   The struck candidates themselves appear in the same order, each in its cell's slot (review fix 2);
+/// - `places`: groups of cells whose digit scales in (0.6 → 1) and fades in, group by group, in the same window
+///   (a single's placed digit; 数独是什么 card 1: the missing digits row by row).
+/// The reveal window starts at the last but one key frame (0.70 for three stages, 0.5 for two) or at 0.7 for a
+/// one-stage figure, and ends at 1. At progress 1 the pulses, rays, link and strikes stay; the sweeps are gone; the
+/// board is the last stage itself (the E4b still).
 struct FigureMarks: Equatable {
     var sweeps: [[Int]] = []
     var pulses: [Int] = []
     var rays: [FigureSegment] = []
     var link: [Int] = []
     var strikes: [Int] = []
+    var places: [[Int]] = []
 
     static let none: FigureMarks = FigureMarks()
 
     var isEmpty: Bool {
-        return sweeps.isEmpty && pulses.isEmpty && rays.isEmpty && link.isEmpty && strikes.isEmpty
+        return !hasOverlay && places.isEmpty
+    }
+
+    /// Marks drawn by the overlay at every progress (everything except the placed digits, which the overlay draws
+    /// only while they scale in).
+    var hasOverlay: Bool {
+        return !(sweeps.isEmpty && pulses.isEmpty && rays.isEmpty && link.isEmpty && strikes.isEmpty)
+    }
+
+    /// The figure reveals its result over time (struck candidates or placed digits).
+    var reveals: Bool {
+        return !strikes.isEmpty || !places.isEmpty
     }
 
     /// Marks of a trace figure. `values`: the board before the step; `showsResult`: the figure ends on the result
@@ -64,6 +81,9 @@ struct FigureMarks: Equatable {
             for e in step.eliminations where e.cell >= 0 && e.cell < 81 && !marks.strikes.contains(e.cell) {
                 marks.strikes.append(e.cell)
             }
+            for p in step.placements where p.cell >= 0 && p.cell < 81 {
+                marks.places.append([p.cell])
+            }
         }
         return marks
     }
@@ -82,6 +102,8 @@ struct FigureMarks: Equatable {
     static func handBuilt(_ name: String) -> FigureMarks {
         var marks: FigureMarks = FigureMarks()
         switch name {
+        case "rules.grid":
+            marks.places = FigureMarks.rulesGridRows()
         case "rules.lines":
             marks.sweeps = [House.row(4).cells, House.column(4).cells]
         case "rules.box":
@@ -94,13 +116,42 @@ struct FigureMarks: Equatable {
         return marks
     }
 
+    /// 数独是什么 card 1: the cells the solution fills, one group per row (the digits pop in row by row).
+    private static func rulesGridRows() -> [[Int]] {
+        guard let puzzle = LessonPuzzles.puzzle(for: Technique.nakedSingle), puzzle.givens.count == 81 else {
+            return []
+        }
+        var rows: [[Int]] = []
+        for r in 0..<9 {
+            var cells: [Int] = []
+            for c in 0..<9 where puzzle.givens[r * 9 + c] == 0 {
+                cells.append(r * 9 + c)
+            }
+            if !cells.isEmpty {
+                rows.append(cells)
+            }
+        }
+        return rows
+    }
+
     // MARK: - Drawing (nonisolated, like ExplainBoardView)
 
     static let sweepEnd: Double = 0.35
     static let sweepFadeEnd: Double = 0.45
 
+    /// Start of the window of the strike `k` of `count` (and of the place group `k` of `count`) in `from...1`.
+    nonisolated static func slotStart(_ k: Int, count: Int, from: Double) -> Double {
+        let slot: Double = (1 - from) / Double(max(count, 1))
+        return from + slot * Double(k)
+    }
+
+    nonisolated static func slotLength(count: Int, from: Double) -> Double {
+        return (1 - from) / Double(max(count, 1))
+    }
+
+    /// `revealFrom`: start of the reveal window (`BoardAnimationView.revealFrom`).
     nonisolated static func draw(in context: inout GraphicsContext, marks: FigureMarks, progress: Double,
-                                 side: CGFloat) {
+                                 revealFrom: Double, side: CGFloat) {
         let p: Double = min(max(progress, 0), 1)
         drawSweeps(in: &context, sweeps: marks.sweeps, progress: p, side: side)
         let ring: Double = FigureMarks.window(p, from: 0.2, to: 0.5)
@@ -118,14 +169,44 @@ struct FigureMarks: Equatable {
             drawLink(in: &context, cells: marks.link, fraction: drawn, side: side)
         }
         let count: Int = marks.strikes.count
-        if count > 0 && p > 0.7 {
-            let slot: Double = 0.3 / Double(count)
+        if count > 0 && p > revealFrom {
+            let slot: Double = FigureMarks.slotLength(count: count, from: revealFrom)
             for (k, c) in marks.strikes.enumerated() {
-                let start: Double = 0.7 + slot * Double(k)
+                let start: Double = FigureMarks.slotStart(k, count: count, from: revealFrom)
                 let alpha: Double = FigureMarks.window(p, from: start, to: start + slot)
                 if alpha > 0 {
                     drawRing(in: &context, cell: c, side: side, color: Color.red.opacity(0.8 * alpha), inset: 1.5)
                 }
+            }
+        }
+    }
+
+    /// The digits of the place groups that are scaling in at `progress` (size 0.6 → 1, fading in), drawn like
+    /// `ExplainBoardView` draws them in `scene` (the last stage). A group before its slot is not drawn (the board
+    /// shows the cell as it was); after its slot the board draws the digit itself.
+    nonisolated static func drawPlaces(in context: inout GraphicsContext, groups: [[Int]], scene: ExplainScene,
+                                       progress: Double, revealFrom: Double, side: CGFloat) {
+        guard !groups.isEmpty, progress < 1, scene.cells.count >= 81 else { return }
+        let count: Int = groups.count
+        let slot: Double = FigureMarks.slotLength(count: count, from: revealFrom)
+        for (k, cells) in groups.enumerated() {
+            let start: Double = FigureMarks.slotStart(k, count: count, from: revealFrom)
+            let f: Double = FigureMarks.window(progress, from: start, to: start + slot)
+            if f <= 0 || f >= 1 { continue }
+            for c in cells where c >= 0 && c < 81 {
+                let cell: ExplainCell = scene.cells[c]
+                let placed: Bool = cell.placing != 0
+                let digit: UInt8 = placed ? cell.placing : cell.value
+                if digit == 0 { continue }
+                let weight: Font.Weight = placed ? Font.Weight.bold
+                    : (cell.isGiven ? Font.Weight.semibold : Font.Weight.medium)
+                let color: Color = (cell.isGiven && !placed) ? Color.primary : Color.accentColor
+                let size: CGFloat = side * 0.56 * CGFloat(0.6 + 0.4 * f)
+                let label: Text = Text(verbatim: String(digit))
+                    .font(.system(size: max(1, size), weight: weight, design: .rounded))
+                    .foregroundStyle(color.opacity(f))
+                let resolved: GraphicsContext.ResolvedText = context.resolve(label)
+                context.draw(resolved, at: FigureMarks.center(c, side: side), anchor: UnitPoint.center)
             }
         }
     }
@@ -235,6 +316,80 @@ struct BoardAnimationView: View {
         return frames
     }
 
+    /// Start of the reveal window (strikes, placed digits): the last but one key frame (three stages 0.70, two 0.5),
+    /// or 0.7 for a one-stage figure (PLAN-e4 §9.2).
+    static func revealFrom(_ count: Int) -> Double {
+        let frames: [Double] = BoardAnimationView.keyFrames(count)
+        if frames.count >= 2 {
+            return frames[frames.count - 2]
+        }
+        return 0.7
+    }
+
+    /// The board is the revealed last stage (instead of the stage cross-fade): a figure that reveals its result,
+    /// before progress 1, inside the reveal window (a one-stage figure: at any progress below 1). Never at a key
+    /// frame of the frozen path, so the stills stay E4b's stages.
+    static func isRevealing(count: Int, marks: FigureMarks, progress: Double) -> Bool {
+        guard marks.reveals, count >= 1, progress < 1 else { return false }
+        if count == 1 {
+            return true
+        }
+        return progress > BoardAnimationView.revealFrom(count)
+    }
+
+    /// The last stage with only the part of its result reached at `progress` (review fix 2): the struck candidates
+    /// of each strike cell appear one by one in that cell's slot; a place group shows its cells as in `before` (the
+    /// stage before, or empty) until its slot starts, empty while the overlay scales the digit in, and as in `last`
+    /// once its slot ends. At progress 1 this is `last` itself.
+    static func revealed(_ last: ExplainScene, before: ExplainScene?, marks: FigureMarks, progress: Double,
+                         from: Double) -> ExplainScene {
+        var scene: ExplainScene = last
+        let strikeCount: Int = marks.strikes.count
+        let strikeSlot: Double = FigureMarks.slotLength(count: strikeCount, from: from)
+        for (k, c) in marks.strikes.enumerated() where c >= 0 && c < scene.cells.count {
+            let struck: UInt16 = last.cells[c].struck
+            if struck == 0 { continue }
+            var bits: [UInt16] = []
+            for d in 0..<9 {
+                let bit: UInt16 = UInt16(1) << UInt16(d)
+                if struck & bit != 0 {
+                    bits.append(bit)
+                }
+            }
+            let start: Double = FigureMarks.slotStart(k, count: strikeCount, from: from)
+            var shown: UInt16 = 0
+            for (j, bit) in bits.enumerated() {
+                let at: Double = start + strikeSlot * Double(j + 1) / Double(bits.count + 1)
+                if progress >= at {
+                    shown |= bit
+                }
+            }
+            scene.cells[c].struck = shown
+        }
+        let groupCount: Int = marks.places.count
+        let groupSlot: Double = FigureMarks.slotLength(count: groupCount, from: from)
+        for (k, cells) in marks.places.enumerated() {
+            let start: Double = FigureMarks.slotStart(k, count: groupCount, from: from)
+            let f: Double = FigureMarks.window(progress, from: start, to: start + groupSlot)
+            if f >= 1 { continue }
+            for c in cells where c >= 0 && c < scene.cells.count {
+                if f <= 0, let earlier = before, c < earlier.cells.count {
+                    scene.cells[c] = earlier.cells[c]
+                } else {
+                    var cell: ExplainCell = scene.cells[c]
+                    cell.value = 0
+                    cell.placing = 0
+                    cell.candidates = 0
+                    cell.kept = 0
+                    cell.struck = 0
+                    cell.wrongDigit = 0
+                    scene.cells[c] = cell
+                }
+            }
+        }
+        return scene
+    }
+
     /// The stage shown below and the stage fading in above it with its opacity (nil at or after the last key frame).
     static func layers(count: Int, progress: Double) -> (base: Int, next: Int?, opacity: Double) {
         let frames: [Double] = BoardAnimationView.keyFrames(count)
@@ -261,21 +416,41 @@ struct BoardAnimationView: View {
                                                                                          progress: progress)
         let drawnMarks: FigureMarks = marks
         let p: Double = progress
+        let from: Double = BoardAnimationView.revealFrom(stages.count)
+        let revealing: Bool = BoardAnimationView.isRevealing(count: stages.count, marks: marks, progress: progress)
+        let lastScene: ExplainScene = stages.last ?? ExplainScene(cells: [], outlined: [], spoken: [])
         ZStack(alignment: .topLeading) {
-            stageView(shown.base)
-            if let next = shown.next, shown.opacity > 0 {
-                stageView(next)
-                    .opacity(shown.opacity)
+            if revealing {
+                revealedView(progress: p, from: from)
+            } else {
+                stageView(shown.base)
+                if let next = shown.next, shown.opacity > 0 {
+                    stageView(next)
+                        .opacity(shown.opacity)
+                }
             }
-            if !drawnMarks.isEmpty {
+            if drawnMarks.hasOverlay || (revealing && !drawnMarks.places.isEmpty) {
                 Canvas { context, _ in
-                    FigureMarks.draw(in: &context, marks: drawnMarks, progress: p, side: cell)
+                    FigureMarks.draw(in: &context, marks: drawnMarks, progress: p, revealFrom: from, side: cell)
+                    FigureMarks.drawPlaces(in: &context, groups: drawnMarks.places, scene: lastScene, progress: p,
+                                           revealFrom: from, side: cell)
                 }
                 .frame(width: total, height: total)
                 .allowsHitTesting(false)
             }
         }
         .frame(width: total, height: total)
+    }
+
+    /// The last stage with the result revealed up to `progress` (time path only).
+    @ViewBuilder
+    private func revealedView(progress: Double, from: Double) -> some View {
+        if let last = stages.last {
+            let before: ExplainScene? = stages.count >= 2 ? stages[stages.count - 2] : nil
+            let scene: ExplainScene = BoardAnimationView.revealed(last, before: before, marks: marks,
+                                                                  progress: progress, from: from)
+            ExplainBoardView(scene: scene, cages: [], cageOf: [], isKiller: false, boardSide: side)
+        }
     }
 
     @ViewBuilder
