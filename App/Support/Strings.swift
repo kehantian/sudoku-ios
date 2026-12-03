@@ -306,8 +306,9 @@ enum S {
     }
 }
 
-// MARK: - Explain mode (teach E3, PLAN-teach §3.2, §3.4, §3.7). Core emits facts only (D3); every sentence is built
-// here from a `SolveStep` and the board before it. Rows, columns and boxes are shown 1-based. No English names (Q7).
+// MARK: - Explain mode (teach E3, PLAN-teach §3.2, §3.4, §3.7; sentences rewritten in teach E4a, PLAN-e4 §4). Core
+// emits facts only (D3): the `SolveStep` and its `StepEvidence`; every sentence is built here. Rows, columns and boxes
+// are shown 1-based. No English names (Q7).
 
 extension S {
     static let explainTitle = "讲解"
@@ -428,9 +429,9 @@ extension S {
         return explainDigitList(digits)
     }
 
-    /// Combination chip text "1 9" (digits only).
+    /// Combination chip text "568": digits side by side, no separator (teach E4a, KT).
     static func explainComboChip(_ mask: UInt16) -> String {
-        return explainDigits(mask).map { (d: Int) -> String in String(d) }.joined(separator: " ")
+        return explainDigits(mask).map { (d: Int) -> String in String(d) }.joined()
     }
 
     /// Spoken combination list "1+9、2+8".
@@ -461,48 +462,42 @@ extension S {
         return text
     }
 
-    /// One sentence for `step` on the board before it (`board.values`: 81 digits, 0 = empty).
-    static func explainSentence(_ step: SolveStep, board: BoardSnapshot) -> String {
+    // MARK: Sentences (teach E4a, PLAN-e4 §4): each says where its numbers come from, then which cells change.
+    // One interpolated literal per form (D4); lists come from the list helpers below. Facts from `StepEvidence`.
+
+    /// One sentence for `step`, with its evidence (`StepEvidence.make` on the board before the step) and the
+    /// puzzle's cages ([] for classic; the rule of 45 names their sums).
+    static func explainSentence(_ step: SolveStep, evidence: StepEvidence, cages: [Cage]) -> String {
         switch step.technique {
         case .nakedSingle:
-            return explainNakedSingle(step, board: board)
+            return explainNakedSingle(step, evidence: evidence)
         case .hiddenSingle:
-            let d: Int = explainPlacedDigit(step)
-            guard let unit = step.houses.first else {
-                return "这一格只能填 " + String(d) + "。"
-            }
-            return explainHouseName(unit) + "里，" + String(d) + " 只有这一格能填。"
+            return explainHiddenSingle(step, evidence: evidence)
         case .lockedCandidates:
-            let d: Int = explainDigits(step.digits).first ?? 0
-            guard step.houses.count >= 2 else {
-                return "标红的 " + String(d) + " 可以删去。"
-            }
-            let from: House = step.houses[0]
-            let line: House = step.houses[1]
-            return explainJoin([explainHouseName(from), "的 ", String(d), " 都在", explainHouseName(line), "，",
-                                explainThisHouse(line), "别处不会是 ", String(d), "。"])
+            return explainLocked(step)
         case .pair, .triple:
             return explainSubset(step)
         case .xWing:
             return explainXWing(step)
         case .cageCombination:
-            return explainCageCombination(step)
+            return explainCageCombination(step, evidence: evidence)
         case .ruleOf45, .ruleOf45Multi:
-            return explainRuleOf45(step)
+            return explainRuleOf45(step, evidence: evidence, cages: cages)
         case .cageEnumeration:
-            return explainCageEnumeration(step)
+            return explainCageEnumeration(step, evidence: evidence)
         case .trial:
             return explainTrial(step)
         case .reveal:
-            return "这一步没有现成的技巧，直接给出：" + String(explainPlacedDigit(step)) + "。"
+            return explainReveal(step)
         }
     }
 
-    /// Spoken form: the sentence, with the combinations spelled out when the chips carry them.
-    static func explainSpokenSentence(_ step: SolveStep, board: BoardSnapshot) -> String {
-        let sentence: String = explainSentence(step, board: board)
+    /// Spoken form: the sentence, plus 「组合：5+6+8、…。」 only when the chips carry combinations the sentence did
+    /// not list (the 「下面 n 组」 form), so VoiceOver never reads them twice.
+    static func explainSpokenSentence(_ step: SolveStep, evidence: StepEvidence, cages: [Cage]) -> String {
+        let sentence: String = explainSentence(step, evidence: evidence, cages: cages)
         let combos: [UInt16] = explainChipCombos(step)
-        if combos.isEmpty {
+        if combos.isEmpty || explainSentenceListsCombos(step, evidence: evidence) {
             return sentence
         }
         return sentence + "组合：" + explainComboList(combos) + "。"
@@ -520,84 +515,104 @@ extension S {
         }
     }
 
-    private static func explainPlacedDigit(_ step: SolveStep) -> Int {
-        if let p = step.placements.first {
-            return Int(p.digit)
+    /// True unless the cage-combination sentence says 「只能是下面 n 组」 (more than 3 combinations).
+    static func explainSentenceListsCombos(_ step: SolveStep, evidence: StepEvidence) -> Bool {
+        guard step.technique == Technique.cageCombination, let cage = evidence.cage else { return true }
+        if cage.cellCount <= 1 || cage.emptyCells.count <= 1 {
+            return true
         }
-        return explainDigits(step.digits).first ?? 0
+        return cage.allowed.count <= 3
     }
 
-    private static func explainNakedSingle(_ step: SolveStep, board: BoardSnapshot) -> String {
-        let d: Int = explainPlacedDigit(step)
-        guard let cell = step.placements.first?.cell ?? step.cells.first, cell >= 0, cell < 81,
-              board.values.count == 81 else {
-            return "这一格的候选只剩 " + String(d) + "。"
-        }
-        var seen: UInt16 = 0
-        for q in Board.peers[cell] {
-            let v: UInt8 = board.values[q]
-            if v >= 1 && v <= 9 {
-                seen |= Board.bit(v)
-            }
-        }
-        let others: UInt16 = Board.allDigits & ~Board.bit(UInt8(max(1, min(9, d))))
-        if seen & others == others {
-            return "这一格的行、列、宫已有其余 8 个数，只能填 " + String(d) + "。"
-        }
-        return "这一格的候选只剩 " + String(d) + "。"
+    // MARK: List helpers
+
+    private static func explainInts(_ digits: [UInt8]) -> [Int] {
+        return digits.map { (d: UInt8) -> Int in Int(d) }
     }
 
-    private static func explainSubset(_ step: SolveStep) -> String {
-        let digits: [Int] = explainDigits(step.digits)
-        let two: Bool = step.technique == Technique.pair
-        let cellsWord: String = two ? "这两格" : "这三格"
-        guard let unit = step.houses.first else {
-            return cellsWord + "只能是 " + explainDigitPhrase(digits) + "。"
-        }
-        switch step.variant {
-        case .hidden:
-            return explainJoin([explainHouseName(unit), "里，", explainDigitPhrase(digits), " 只能进", cellsWord, "，",
-                                cellsWord, "的其他候选删去。"])
-        case .plain, .naked, .pointing, .claiming, .innie, .outie:
-            if two {
-                return explainJoin([cellsWord, "只能是 ", explainDigitPhrase(digits), "，", explainSameHouse(unit),
-                                    "别处删去 ", explainDigitList(digits), "。"])
-            }
-            return explainJoin([cellsWord, "占住了 ", explainDigitList(digits), "，", explainSameHouse(unit),
-                                "别处删去它们。"])
-        }
+    /// "3、5、6" (numbers, not digits: cage sums, columns).
+    private static func explainNumberList(_ numbers: [Int]) -> String {
+        return numbers.map { (n: Int) -> String in String(n) }.joined(separator: "、")
     }
 
-    /// "第 2、8 行" from two lines of the same kind.
-    private static func explainLines(_ a: House, _ b: House) -> String {
-        switch (a, b) {
-        case (.row(let x), .row(let y)):
-            return explainJoin(["第 ", String(min(x, y) + 1), "、", String(max(x, y) + 1), " 行"])
-        case (.column(let x), .column(let y)):
-            return explainJoin(["第 ", String(min(x, y) + 1), "、", String(max(x, y) + 1), " 列"])
-        default:
-            return explainHouseName(a) + "和" + explainHouseName(b)
-        }
+    /// "5+6+8".
+    static func explainCombo(_ mask: UInt16) -> String {
+        return explainDigits(mask).map { (d: Int) -> String in String(d) }.joined(separator: "+")
     }
 
-    private static func explainXWing(_ step: SolveStep) -> String {
-        let d: Int = explainDigits(step.digits).first ?? 0
-        guard step.houses.count >= 4 else {
-            return "标红的 " + String(d) + " 可以删去。"
+    /// "第 1 宫", "第 1 宫和第 9 列", "第 1 宫、第 2 宫和第 9 列".
+    static func explainHouseList(_ houses: [House]) -> String {
+        let names: [String] = houses.map { (h: House) -> String in explainHouseName(h) }
+        guard let last = names.last else { return "" }
+        if names.count == 1 {
+            return last
         }
-        let cover: House = step.houses[2]
-        let coverWord: String
-        switch cover {
+        return names.dropLast().joined(separator: "、") + "和" + last
+    }
+
+    /// "行" / "列" / "宫".
+    private static func explainKindWord(_ house: House) -> String {
+        switch house {
         case .row:
-            coverWord = "这两行"
+            return "行"
         case .column:
-            coverWord = "这两列"
+            return "列"
         case .box:
-            coverWord = "这两宫"
+            return "宫"
         }
-        return explainJoin([String(d), " 在", explainLines(step.houses[0], step.houses[1]), "都只能进",
-                            explainLines(step.houses[2], step.houses[3]), "，", coverWord, "别处不会是 ", String(d),
-                            "。"])
+    }
+
+    /// True if the cells share one row or one column.
+    private static func explainInLine(_ cells: [Int]) -> Bool {
+        guard let first = cells.first else { return false }
+        let sameRow: Bool = cells.allSatisfy { (c: Int) -> Bool in c / 9 == first / 9 }
+        let sameColumn: Bool = cells.allSatisfy { (c: Int) -> Bool in c % 9 == first % 9 }
+        return sameRow || sameColumn
+    }
+
+    /// Cells named compactly: one name; "第 7 行第 7、9 列" (one row); "第 3、5 行第 2 列" (one column); two full
+    /// names joined by 和; otherwise `many` + " n 格" ("这 4 格", "另外 4 格").
+    static func explainCells(_ cells: [Int], many: String) -> String {
+        let list: [Int] = cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }.sorted()
+        guard let first = list.first else { return "" }
+        if list.count == 1 {
+            return explainCellName(first)
+        }
+        if list.allSatisfy({ (c: Int) -> Bool in c / 9 == first / 9 }) {
+            let columns: String = explainNumberList(list.map { (c: Int) -> Int in c % 9 + 1 })
+            return "第 \(first / 9 + 1) 行第 \(columns) 列"
+        }
+        if list.allSatisfy({ (c: Int) -> Bool in c % 9 == first % 9 }) {
+            let rows: String = explainNumberList(list.map { (c: Int) -> Int in c / 9 + 1 })
+            return "第 \(rows) 行第 \(first % 9 + 1) 列"
+        }
+        if list.count == 2 {
+            return explainCellName(list[0]) + "和" + explainCellName(list[1])
+        }
+        return "\(many) \(list.count) 格"
+    }
+
+    /// Cells inside `unit` by their varying coordinate: row unit "第 3、5、6 列", column unit "第 2、4 行"; nil in a box.
+    private static func explainCellsInUnit(_ cells: [Int], unit: House) -> String? {
+        let list: [Int] = cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }.sorted()
+        if list.isEmpty { return nil }
+        switch unit {
+        case .row:
+            return "第 " + explainNumberList(list.map { (c: Int) -> Int in c % 9 + 1 }) + " 列"
+        case .column:
+            return "第 " + explainNumberList(list.map { (c: Int) -> Int in c / 9 + 1 }) + " 行"
+        case .box:
+            return nil
+        }
+    }
+
+    /// Cells that lose candidates (ascending, without repeats).
+    private static func explainEliminatedCells(_ step: SolveStep) -> [Int] {
+        var set: Set<Int> = []
+        for e in step.eliminations {
+            set.insert(e.cell)
+        }
+        return set.sorted()
     }
 
     /// Union of the eliminated digits, ascending.
@@ -609,36 +624,257 @@ extension S {
         return explainDigits(mask)
     }
 
-    /// "3 格合计 15" (nothing placed yet) or "笼子还差 15，剩 3 格".
-    private static func explainCageLead(_ sum: SumFacts) -> String {
-        if sum.known > 0 {
-            return explainJoin(["笼子还差 ", String(sum.target), "，剩 ", String(sum.emptyCells), " 格"])
+    private static func explainPlacedDigit(_ step: SolveStep) -> Int {
+        if let p = step.placements.first {
+            return Int(p.digit)
         }
-        return String(sum.emptyCells) + " 格合计 " + String(sum.target)
+        return explainDigits(step.digits).first ?? 0
     }
 
-    private static func explainCageCombination(_ step: SolveStep) -> String {
-        let removed: [Int] = explainEliminatedDigits(step)
-        let removedText: String = removed.isEmpty ? "" : "，删去 " + explainDigitList(removed)
-        guard let sum = step.sum else {
-            return "按笼子的合计" + (removed.isEmpty ? "推出候选" : "删去 " + explainDigitList(removed)) + "。"
+    // MARK: Classic forms
+
+    /// 唯余: A (one house holds the other 8), B (the houses together), C (earlier steps removed some).
+    private static func explainNakedSingle(_ step: SolveStep, evidence ev: StepEvidence) -> String {
+        let d: Int = explainPlacedDigit(step)
+        guard let cell = step.placements.first?.cell else {
+            return "这一格的候选只剩 \(d)，填 \(d)。"
         }
-        if sum.emptyCells == 1 {
-            if sum.known > 0 {
-                return explainJoin(["笼子还差 ", String(sum.target), "，只剩这一格，只能是 ", String(sum.target), "。"])
+        let name: String = explainCellName(cell)
+        let earlier: [Int] = explainInts(ev.earlierRemoved)
+        if earlier.isEmpty && ev.cageSeen.isEmpty && ev.seen.count == 1, let only = ev.seen.first {
+            let house: String = explainHouseName(only.house)
+            let list: String = explainDigitList(explainInts(only.digits))
+            return "\(name)：\(house)已经有 \(list)，只缺 \(d)，填 \(d)。"
+        }
+        if earlier.isEmpty {
+            let parts: String = explainSeenParts(ev)
+            if parts.isEmpty {
+                return "\(name)：候选只剩 \(d)，填 \(d)。"
             }
-            return explainJoin(["这个笼子只有一格，合计 ", String(sum.target), "，就是 ", String(sum.target), "。"])
+            return "\(name)：\(parts)，只缺 \(d)，填 \(d)。"
         }
-        let lead: String = explainCageLead(sum)
-        if sum.combos.count == 1, let only = sum.combos.first {
-            let digits: [Int] = explainDigits(only)
-            let combo: String = digits.map { (d: Int) -> String in String(d) }.joined(separator: "+")
-            return explainJoin([lead, "，只能是 ", combo, removedText, "。"])
+        var seen: [Int] = explainInts(ev.cageSeen)
+        for h in ev.seen {
+            seen += explainInts(h.digits)
         }
-        return explainJoin([lead, "，只能是下面 ", String(sum.combos.count), " 组", removedText, "。"])
+        seen.sort()
+        let removed: String = explainDigitList(earlier)
+        if seen.isEmpty {
+            return "\(name)：前面几步划掉了 \(removed)，只剩 \(d)，填 \(d)。"
+        }
+        let list: String = explainDigitList(seen)
+        if ev.cageSeen.isEmpty {
+            return "\(name)：行、列、宫里已有 \(list)，前面几步又划掉了 \(removed)，只剩 \(d)，填 \(d)。"
+        }
+        return "\(name)：行、列、宫和笼子里已有 \(list)，前面几步又划掉了 \(removed)，只剩 \(d)，填 \(d)。"
     }
 
-    /// "第 4 行" or "第 1–2 行" / "第 3–5 列" for the region of a 45 step.
+    /// "同一行有 2、4、8，同一列还有 1、6、9，同一宫还有 3、5，同一笼子还有 7" (empty parts left out).
+    private static func explainSeenParts(_ ev: StepEvidence) -> String {
+        var parts: [String] = []
+        for h in ev.seen where !h.digits.isEmpty {
+            let verb: String = parts.isEmpty ? "有" : "还有"
+            let list: String = explainDigitList(explainInts(h.digits))
+            parts.append(explainSameHouse(h.house) + verb + " " + list)
+        }
+        if !ev.cageSeen.isEmpty {
+            let verb: String = parts.isEmpty ? "有" : "还有"
+            parts.append("同一笼子" + verb + " " + explainDigitList(explainInts(ev.cageSeen)))
+        }
+        return parts.joined(separator: "，")
+    }
+
+    /// 排除: the houses that already hold the digit block the unit's other empty cells.
+    private static func explainHiddenSingle(_ step: SolveStep, evidence ev: StepEvidence) -> String {
+        let d: Int = explainPlacedDigit(step)
+        guard let cell = step.placements.first?.cell, let unit = step.houses.first else {
+            return "这一格只能填 \(d)。"
+        }
+        let unitName: String = explainHouseName(unit)
+        let name: String = explainCellName(cell)
+        let houses: [House] = ev.blockers.map { (h: HouseDigits) -> House in h.house }
+        if houses.isEmpty && ev.blockedEarlier.isEmpty {
+            return "\(unitName)只剩\(name)一个空格，缺的 \(d) 就填这里。"
+        }
+        let list: String = explainHouseList(houses)
+        if ev.blockedEarlier.isEmpty {
+            let this: String = explainThisHouse(unit)
+            return "\(unitName)还缺 \(d)：\(list)已经有 \(d)，挡住了\(this)别的空格，\(d) 只能填\(name)。"
+        }
+        let earlier: String = explainCells(ev.blockedEarlier, many: "另外")
+        if houses.isEmpty {
+            return "\(unitName)还缺 \(d)：前面几步划掉了\(earlier)的 \(d)，\(d) 只能填\(name)。"
+        }
+        return "\(unitName)还缺 \(d)：\(list)已经有 \(d)，前面几步也划掉了\(earlier)的 \(d)，\(d) 只能填\(name)。"
+    }
+
+    /// 区块 (pointing: box then line; claiming: line then box).
+    private static func explainLocked(_ step: SolveStep) -> String {
+        let d: Int = explainDigits(step.digits).first ?? 0
+        guard step.houses.count >= 2 else {
+            return "标红的 \(d) 可以划掉。"
+        }
+        let a: String = explainHouseName(step.houses[0])
+        let b: String = explainHouseName(step.houses[1])
+        let k: Int = step.cells.count
+        let removed: [Int] = explainEliminatedCells(step)
+        let others: String = removed.count <= 2 ? "（" + explainCells(removed, many: "另外") + "）"
+            : "另外 \(removed.count) 格"
+        return "\(a)的 \(d) 只能放在\(b)的 \(k) 格里，所以\(b)的 \(d) 一定在\(a)，\(b)别处\(others)划掉 \(d)。"
+    }
+
+    /// 数对 / 数组, naked or hidden.
+    private static func explainSubset(_ step: SolveStep) -> String {
+        let digits: [Int] = explainDigits(step.digits)
+        let phrase: String = explainDigitPhrase(digits)
+        guard let unit = step.houses.first else {
+            return "这几格只能是 \(phrase)。"
+        }
+        let unitName: String = explainHouseName(unit)
+        let k: Int = step.cells.count
+        let removedCells: [Int] = explainEliminatedCells(step)
+        let removed: [Int] = explainEliminatedDigits(step)
+        switch step.variant {
+        case .hidden:
+            let inUnit: String = explainCellsInUnit(step.cells, unit: unit) ?? ""
+            let tail: String = removed.isEmpty || removed.count > 4 ? "" : " " + explainDigitList(removed)
+            return "\(unitName)里，\(phrase) 只能放在\(inUnit)这 \(k) 格，这 \(k) 格就只能是 \(phrase)，划掉它们的其他候选\(tail)。"
+        case .plain, .naked, .pointing, .claiming, .innie, .outie:
+            var paren: String = ""
+            if let inUnit = explainCellsInUnit(removedCells, unit: unit) {
+                paren = "（" + inUnit + "）"
+            }
+            let m: Int = removedCells.count
+            let list: String = explainDigitList(removed)
+            if step.technique == Technique.pair {
+                let who: String = explainCells(step.cells, many: "这")
+                return "\(who)都只剩 \(phrase)，这两个数一定归这两格，所以\(unitName)另外 \(m) 格\(paren)划掉 \(list)。"
+            }
+            let who: String = explainInLine(step.cells) ? explainCells(step.cells, many: "这") : unitName + "这三格"
+            let three: String = explainDigitList(digits)
+            return "\(who)只剩 \(three) 三个数，它们一定归这三格，所以\(unitName)另外 \(m) 格\(paren)划掉 \(list)。"
+        }
+    }
+
+    /// "第 2、8 行" from two lines of the same kind.
+    private static func explainLines(_ a: House, _ b: House) -> String {
+        switch (a, b) {
+        case (.row(let x), .row(let y)):
+            return "第 \(min(x, y) + 1)、\(max(x, y) + 1) 行"
+        case (.column(let x), .column(let y)):
+            return "第 \(min(x, y) + 1)、\(max(x, y) + 1) 列"
+        default:
+            return explainHouseName(a) + "和" + explainHouseName(b)
+        }
+    }
+
+    /// X翼 (rows then columns, or columns then rows).
+    private static func explainXWing(_ step: SolveStep) -> String {
+        let d: Int = explainDigits(step.digits).first ?? 0
+        guard step.houses.count >= 4 else {
+            return "标红的 \(d) 可以划掉。"
+        }
+        let base: String = explainLines(step.houses[0], step.houses[1])
+        let cover: String = explainLines(step.houses[2], step.houses[3])
+        let baseWord: String = explainKindWord(step.houses[0])
+        let coverWord: String = explainKindWord(step.houses[2])
+        let m: Int = explainEliminatedCells(step).count
+        return "\(base)的 \(d) 都只能在\(cover)。两\(baseWord)各占一\(coverWord)，\(cover)的 \(d) 就都在这两\(baseWord)，所以这两\(coverWord)别处 \(m) 格划掉 \(d)。"
+    }
+
+    /// 试数: the assumption, the chain length, what breaks.
+    private static func explainTrial(_ step: SolveStep) -> String {
+        guard let trial = step.trial else {
+            return "试过这个数会出现矛盾，所以划掉它。"
+        }
+        let cell: String = explainCellName(trial.assumption.cell)
+        let d: Int = Int(trial.assumption.digit)
+        let soon: String = trial.chain > 0 ? "就" : "马上"
+        let failure: String
+        if let dead = trial.deadCell {
+            failure = explainCellName(dead) + soon + "无数可填"
+        } else if let house = trial.deadHouse {
+            failure = explainHouseName(house) + soon + "有一个数放不下"
+        } else {
+            failure = soon + "出现矛盾"
+        }
+        if trial.chain > 0 {
+            return "假设\(cell)是 \(d)，顺着推 \(trial.chain) 步，\(failure)，所以这格划掉 \(d)。"
+        }
+        return "假设\(cell)是 \(d)，\(failure)，所以这格划掉 \(d)。"
+    }
+
+    /// 直接给出.
+    private static func explainReveal(_ step: SolveStep) -> String {
+        let d: Int = explainPlacedDigit(step)
+        guard let cell = step.placements.first?.cell else {
+            return "这一步没有现成的技巧可讲，直接给出答案：\(d)。"
+        }
+        let name: String = explainCellName(cell)
+        return "这一步没有现成的技巧可讲，直接给出\(name)的答案：\(d)。"
+    }
+
+    // MARK: Killer forms
+
+    /// 「不用 7、也不用这几格放不下的 9 」, 「不用 7 」, 「不用这几格放不下的 9，」 (nothing filled) or "": why the
+    /// other combinations of the cage's size and sum drop out.
+    private static func explainCageWhy(filled: [Int], reusesFilled: Bool, missing: [Int]) -> String {
+        let f: String = explainDigitList(filled)
+        let x: String = explainDigitList(missing)
+        if !filled.isEmpty && reusesFilled && !missing.isEmpty {
+            return "不用 \(f)、也不用这几格放不下的 \(x) "
+        }
+        if !filled.isEmpty && reusesFilled {
+            return "不用 \(f) "
+        }
+        if !missing.isEmpty {
+            return filled.isEmpty ? "不用这几格放不下的 \(x)，" : "不用这几格放不下的 \(x) "
+        }
+        return ""
+    }
+
+    /// 笼子组合 (KT's template): the cage's size and total, what is filled, what is left to make, which
+    /// combinations remain, and what the empty cells lose.
+    private static func explainCageCombination(_ step: SolveStep, evidence ev: StepEvidence) -> String {
+        let removed: [Int] = explainEliminatedDigits(step)
+        let list: String = explainDigitList(removed)
+        guard let c = ev.cage else {
+            return "按这个笼子的总和，划掉 \(list)。"
+        }
+        let n: Int = c.cellCount
+        let total: Int = c.total
+        let k: Int = c.emptyCells.count
+        let r: Int = c.remaining
+        let filledDigits: [Int] = explainInts(c.filled)
+        let filled: String = explainDigitList(filledDigits)
+        if n == 1 {
+            return "这个笼子只有 1 格，总和 \(total)，它就是 \(total)。"
+        }
+        if k == 1 {
+            let placed: Int = total - r
+            return "这个笼子 \(n) 格总和 \(total)，已填 \(filled)，剩下 1 格就是 \(total) − \(placed) = \(r)。"
+        }
+        let lead: String = filledDigits.isEmpty ? "这个笼子 \(n) 格总和 \(total)，"
+            : "这个笼子 \(n) 格总和 \(total)，已填 \(filled)，剩下 \(k) 格要凑 \(r)。"
+        let why: String = explainCageWhy(filled: filledDigits, reusesFilled: !c.excludedByFilled.isEmpty,
+                                         missing: explainDigits(c.unplaceable))
+        let combos: [UInt16] = c.allowed
+        if combos.count == 1, let only = combos.first {
+            let keep: String = explainDigitPhrase(explainDigits(only))
+            return "\(lead)\(why)只能是 \(explainCombo(only))，所以这 \(k) 格只留 \(keep)。"
+        }
+        if combos.isEmpty || removed.isEmpty {
+            return "\(lead)这 \(k) 格划掉 \(list)。"
+        }
+        let none: String = explainDigitPhrase(removed)
+        if combos.count <= 3 {
+            let inline: String = explainComboList(combos)
+            return "\(lead)\(why)只能是 \(inline)，都没有 \(none)，所以这 \(k) 格划掉 \(list)。"
+        }
+        return "\(lead)\(why)只能是下面 \(combos.count) 组，都没有 \(none)，所以这 \(k) 格划掉 \(list)。"
+    }
+
+    /// 「第 4 行」 or 「第 1–2 行」 / 「第 3–5 列」 for the region of a 45 step.
     private static func explainRegion(_ houses: [House]) -> String {
         guard let first = houses.first else { return "这一片" }
         if houses.count == 1 {
@@ -657,60 +893,97 @@ extension S {
             }
         }
         if rows.count == houses.count, let lo = rows.min(), let hi = rows.max() {
-            return explainJoin(["第 ", String(lo + 1), "–", String(hi + 1), " 行"])
+            return "第 \(lo + 1)–\(hi + 1) 行"
         }
         if columns.count == houses.count, let lo = columns.min(), let hi = columns.max() {
-            return explainJoin(["第 ", String(lo + 1), "–", String(hi + 1), " 列"])
+            return "第 \(lo + 1)–\(hi + 1) 列"
         }
         return "这几个区域"
     }
 
-    private static func explainRuleOf45(_ step: SolveStep) -> String {
+    /// 「这一行」, 「这两行」 … 「这四列」.
+    private static func explainRegionThis(_ houses: [House]) -> String {
+        guard let first = houses.first else { return "这里" }
+        let word: String = explainKindWord(first)
+        switch houses.count {
+        case 1:
+            return "这一" + word
+        case 2:
+            return "这两" + word
+        case 3:
+            return "这三" + word
+        case 4:
+            return "这四" + word
+        default:
+            return "这几" + word
+        }
+    }
+
+    /// 「笼子 14、9、15 共 38」 for at most 4 cages, else 「 9 个笼子共 130」.
+    private static func explainCageSums(_ indices: [Int], cages: [Cage], total: Int) -> String {
+        if indices.count <= 4 {
+            let sums: [Int] = indices.map { (k: Int) -> Int in k >= 0 && k < cages.count ? cages[k].sum : 0 }
+            return "笼子 \(explainNumberList(sums)) 共 \(total)"
+        }
+        return " \(indices.count) 个笼子共 \(total)"
+    }
+
+    /// 45 法则 innie / outie, one house or several rows or columns.
+    private static func explainRuleOf45(_ step: SolveStep, evidence ev: StepEvidence, cages: [Cage]) -> String {
         let d: Int = explainPlacedDigit(step)
         let region: String = explainRegion(step.houses)
-        guard let sum = step.sum else {
-            return region + "合计是 45 的倍数，这一格是 " + String(d) + "。"
+        guard let r = ev.region, let cell = step.placements.first?.cell else {
+            return "\(region)的总和是 45 的倍数，这一格是 \(d)。"
         }
-        let whole: Int = 45 * max(1, step.houses.count)
+        let name: String = explainCellName(cell)
+        let w: Int = r.total
+        let size: Int = 9 * step.houses.count
         switch step.variant {
         case .outie:
-            let placed: Int = sum.known - whole
-            let placedText: String = placed > 0 ? " 和笼里已填的 " + String(placed) : ""
-            return explainJoin(["碰到", region, "的笼子合计 ", String(sum.target), "，减去", region, "的 ", String(whole),
-                                placedText, "，伸出去的这一格是 ", String(d), "。"])
+            let t: Int = r.touchingSum
+            let extra: Int = t - w
+            let sums: String = explainCageSums(r.touchingCages, cages: cages, total: t)
+            if r.filledOutside > 0 {
+                let p: Int = r.filledOutside
+                return "碰到\(region)的\(sums)，比\(region)的 \(w) 多 \(extra)，减去伸出去已填的 \(p)，剩下的就是伸出去的\(name)：\(d)。"
+            }
+            return "碰到\(region)的\(sums)，比\(region)的 \(w) 多 \(extra)，多出来的就是伸出去的\(name)：\(d)。"
         case .plain, .naked, .hidden, .pointing, .claiming, .innie:
-            return explainJoin([region, "合计 ", String(sum.target), "，其余部分共 ", String(sum.known), "，这一格是 ",
-                                String(d), "。"])
+            let inside: Int = r.insideSum
+            let p: Int = r.filledInside
+            if r.insideCages.isEmpty {
+                return "\(region) \(size) 格总和 \(w)，已填的格共 \(p)，剩下的\(name)就是 \(w) − \(p) = \(d)。"
+            }
+            let this: String = explainRegionThis(step.houses)
+            let sums: String = explainCageSums(r.insideCages, cages: cages, total: inside)
+            if p > 0 {
+                return "\(region) \(size) 格总和 \(w)，整块在\(this)里的\(sums)，已填 \(p)，剩下的\(name)就是 \(w) − \(inside) − \(p) = \(d)。"
+            }
+            return "\(region) \(size) 格总和 \(w)，整块在\(this)里的\(sums)，剩下的\(name)就是 \(w) − \(inside) = \(d)。"
         }
     }
 
-    private static func explainCageEnumeration(_ step: SolveStep) -> String {
-        let tail: String
-        if step.eliminations.count == 1, let only = step.eliminations.first {
-            tail = explainCellName(only.cell) + "不会是 " + String(only.digit)
-        } else {
-            tail = "标红的候选都凑不成"
+    /// 笼内枚举: one candidate (why it cannot work) or several (counted).
+    private static func explainCageEnumeration(_ step: SolveStep, evidence ev: StepEvidence) -> String {
+        guard let c = ev.cage else {
+            return "按各格的候选一一配过，标红的候选都配不出来，划掉。"
         }
-        guard let sum = step.sum else {
-            return "按各格的候选逐一凑过，" + tail + "。"
+        let n: Int = c.cellCount
+        let total: Int = c.total
+        let k: Int = c.emptyCells.count
+        let r: Int = c.remaining
+        let filled: String = explainDigitList(explainInts(c.filled))
+        let lead: String = c.filled.isEmpty ? "这个笼子 \(n) 格总和 \(total)。"
+            : "这个笼子 \(n) 格总和 \(total)，已填 \(filled)，剩下 \(k) 格要凑 \(r)。"
+        if step.eliminations.count == 1, let only = step.eliminations.first, k >= 2, r - Int(only.digit) > 0 {
+            let name: String = explainCellName(only.cell)
+            let d: Int = Int(only.digit)
+            let rest: Int = k - 1
+            let need: Int = r - d
+            let them: String = rest == 1 ? "它" : "它们"
+            return "\(lead)\(name)放 \(d) 时，另外 \(rest) 格要凑 \(need)，用\(them)的候选凑不出来，所以这格划掉 \(d)。"
         }
-        return explainCageLead(sum) + "，按各格的候选逐一凑过，" + tail + "。"
-    }
-
-    private static func explainTrial(_ step: SolveStep) -> String {
-        guard let trial = step.trial else {
-            return "试过这个数会出现矛盾，所以删去它。"
-        }
-        let d: String = String(trial.assumption.digit)
-        let failure: String
-        if let dead = trial.deadCell {
-            failure = explainCellName(dead) + (trial.chain > 0 ? "就" : "马上") + "无数可填"
-        } else if let house = trial.deadHouse {
-            failure = explainHouseName(house) + (trial.chain > 0 ? "就" : "马上") + "有一个数无处可放"
-        } else {
-            failure = (trial.chain > 0 ? "就" : "马上") + "出现矛盾"
-        }
-        let chain: String = trial.chain > 0 ? "顺着推 " + String(trial.chain) + " 步，" : ""
-        return explainJoin(["假设这一格是 ", d, "，", chain, failure, "，所以不是 ", d, "。"])
+        let m: Int = step.eliminations.count
+        return "\(lead)把各格候选一一配过，标红的 \(m) 个候选都配不出 \(r)，划掉。"
     }
 }

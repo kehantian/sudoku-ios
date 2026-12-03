@@ -180,14 +180,15 @@ struct ExplainPanel: View {
             }
     }
 
-    /// How many chips fit: about 9 pt per digit, 4 pt per gap, 16 pt padding, 6 pt spacing, room for "+n".
+    /// How many chips fit: about 9 pt per digit (chips are "568", no inner gap since teach E4a), 16 pt padding,
+    /// 6 pt spacing, room for "+n".
     static func fittingChips(_ combos: [UInt16], available: CGFloat) -> Int {
         var used: CGFloat = 0
         var count: Int = 0
         let reserve: CGFloat = 40
         for (k, mask) in combos.enumerated() {
             let digits: CGFloat = CGFloat(mask.nonzeroBitCount)
-            let w: CGFloat = 16 + digits * 9 + max(0, digits - 1) * 4 + (k > 0 ? 6 : 0)
+            let w: CGFloat = 16 + digits * 9 + (k > 0 ? 6 : 0)
             let isLast: Bool = k == combos.count - 1
             if used + w + (isLast ? 0 : reserve) > available {
                 break

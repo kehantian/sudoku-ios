@@ -58,9 +58,10 @@ struct ExplainScene: Equatable {
         return ExplainScene(cells: cells, outlined: [], spoken: wrong)
     }
 
-    /// The board before `step` with the step's roles.
+    /// The board before `step` with the step's roles. A hidden single's blockers are the digits of
+    /// `evidence.blockers` (one per house the sentence names, PLAN-e4 §4.2).
     static func make(step: SolveStep, board: BoardSnapshot, givens: [Bool], wrong: [Int], wrongValues: [UInt8],
-                     cages: [Cage]) -> ExplainScene {
+                     cages: [Cage], evidence: StepEvidence) -> ExplainScene {
         var cells: [ExplainCell] = [ExplainCell](repeating: ExplainCell(), count: 81)
         let values: [UInt8] = board.values.count == 81 ? board.values : [UInt8](repeating: 0, count: 81)
         let cands: [UInt16] = board.candidates.count == 81 ? board.candidates : [UInt16](repeating: 0, count: 81)
@@ -96,7 +97,7 @@ struct ExplainScene: Equatable {
         }
         var blockers: [Int] = []
         if step.technique == Technique.hiddenSingle {
-            blockers = ExplainScene.hiddenSingleBlockers(step, values: values)
+            blockers = ExplainScene.blockerCells(evidence.blockers, values: values)
         }
 
         var involved: Set<Int> = houseCells
@@ -155,17 +156,23 @@ struct ExplainScene: Equatable {
         return ExplainScene(cells: cells, outlined: outlined, spoken: spoken)
     }
 
-    /// Cells holding the hidden single's digit that see an other empty cell of its unit (why only one cell is left).
-    private static func hiddenSingleBlockers(_ step: SolveStep, values: [UInt8]) -> [Int] {
-        guard let p = step.placements.first, let unit = step.houses.first else { return [] }
+    /// The cells of the blocker houses that hold the blocking digit, ascending.
+    private static func blockerCells(_ blockers: [HouseDigits], values: [UInt8]) -> [Int] {
         var result: [Int] = []
-        for c in unit.cells where c != p.cell && c >= 0 && c < 81 && values[c] == 0 {
-            for q in Board.peers[c] where values[q] == p.digit && !result.contains(q) {
-                result.append(q)
+        for blocker in blockers {
+            for c in blocker.house.cells where blocker.digits.contains(values[c]) && !result.contains(c) {
+                result.append(c)
             }
         }
         return result.sorted()
     }
+}
+
+/// The evidence of one position of one trace (`ExplainModel`'s cache).
+struct EvidenceCacheEntry {
+    let key: Int
+    let position: Int
+    let evidence: StepEvidence
 }
 
 /// State of explain mode (PLAN-teach §3.4, §3.7). Never saved (D9); dropped on close.
@@ -192,6 +199,8 @@ final class ExplainModel {
     /// Where ▶ goes from the mistake card: the first placement (PLAN-teach §3.7).
     private(set) var openingIndex: Int = 0
     @ObservationIgnored private var loadedKey: Int = -1
+    /// Evidence of the current step, computed once per (trace, position).
+    @ObservationIgnored private var evidenceCache: EvidenceCacheEntry? = nil
     /// `focus` applies to the first trace only (a later 「从当前讲」 must not jump back to the givens).
     @ObservationIgnored private var pendingFocus: Technique?
 
@@ -367,20 +376,31 @@ final class ExplainModel {
         return S.techniqueName(step.technique, houses: step.houses)
     }
 
+    /// Facts of the current step on the board before it (nil on the mistake card or without a step).
+    var currentEvidence: StepEvidence? {
+        guard !isMistakeCard, let step = currentStep, let board = currentBoard else { return nil }
+        if let cached = evidenceCache, cached.key == loadedKey, cached.position == position {
+            return cached.evidence
+        }
+        let evidence: StepEvidence = StepEvidence.make(step: step, board: board, puzzle: puzzle)
+        evidenceCache = EvidenceCacheEntry(key: loadedKey, position: position, evidence: evidence)
+        return evidence
+    }
+
     var sentence: String {
         if isMistakeCard {
             return S.explainMistake(wrongCells)
         }
-        guard let step = currentStep, let board = currentBoard else { return S.explainUnavailable }
-        return S.explainSentence(step, board: board)
+        guard let step = currentStep, let evidence = currentEvidence else { return S.explainUnavailable }
+        return S.explainSentence(step, evidence: evidence, cages: puzzle.cages)
     }
 
     var spokenSentence: String {
         if isMistakeCard {
             return S.explainMistake(wrongCells)
         }
-        guard let step = currentStep, let board = currentBoard else { return S.explainUnavailable }
-        return S.explainSpokenSentence(step, board: board)
+        guard let step = currentStep, let evidence = currentEvidence else { return S.explainUnavailable }
+        return S.explainSpokenSentence(step, evidence: evidence, cages: puzzle.cages)
     }
 
     var chips: [UInt16] {
@@ -397,8 +417,10 @@ final class ExplainModel {
     func scene(cages: [Cage]) -> ExplainScene {
         let wrong: [Int] = fromGivens ? [] : wrongCells
         if let step = currentStep, let board = currentBoard {
+            let evidence: StepEvidence = currentEvidence
+                ?? StepEvidence.make(step: step, board: board, cages: cages)
             return ExplainScene.make(step: step, board: board, givens: givens, wrong: wrong,
-                                     wrongValues: playerValues, cages: cages)
+                                     wrongValues: playerValues, cages: cages, evidence: evidence)
         }
         if let board = currentBoard {
             return ExplainScene.plain(values: board.values, givens: givens, wrong: wrong, wrongValues: playerValues)
