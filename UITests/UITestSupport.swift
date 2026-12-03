@@ -64,6 +64,53 @@ enum UITestSupport {
     static let probeRunning: String = "running "
     static let probePaused: String = "paused "
 
+    /// `-uitest-animations on` (APP-11, PLAN-app11 §2.6): UIView animations stay on in UI-test mode, so the push and
+    /// pop transitions really run. Only `test18_TabBarPop` uses it; every other test keeps animations off.
+    static let animationsOnArguments: [String] = ["-uitest-animations", "on"]
+    /// `-uitest-nav-probe on` (APP-11): hidden pop probes on the 「游戏」 and 「教学」 stack roots (`NavPopProbe` in the
+    /// app). Label: 「n=<pops> h=<usable root height> empty=<ms> ev=<ms>:<h>,…」, times in ms since 1970.
+    static let navProbeArguments: [String] = ["-uitest-nav-probe", "on"]
+    static let navProbePlayIdentifier: String = "uitest_nav_probe_play"
+    static let navProbeLearnIdentifier: String = "uitest_nav_probe_learn"
+    /// Budget from "the stack path became empty" to "the root's usable height has settled at its bar-visible value",
+    /// both measured in the app (PLAN-app11 §2.6, R4). Starting budget 0.4 s; raise it only on measured CI lag, never
+    /// to anything near `defaultTimeout`. The reported bug was a 1-2 s late tab bar.
+    static let popSettleBudgetMilliseconds: Int = 400
+    /// Slack (points) when comparing probe heights (they are printed with one decimal).
+    static let probeHeightSlack: Double = 0.5
+
+    /// The text after `key=` in a probe label (`probeToken("n=1 h=712.0", "h")` = "712.0"); nil if missing.
+    static func probeToken(_ label: String, _ key: String) -> String? {
+        let prefix: String = key + "="
+        for part in label.split(separator: " ") {
+            let word: String = String(part)
+            if word.hasPrefix(prefix) {
+                return String(word.dropFirst(prefix.count))
+            }
+        }
+        return nil
+    }
+
+    /// The `ev=` list of a nav probe label as (time in ms, height) pairs, oldest first; entries that do not parse are
+    /// skipped.
+    static func navProbeEvents(_ label: String) -> [(time: Int, height: Double)] {
+        guard let list = probeToken(label, "ev"), !list.isEmpty else { return [] }
+        var result: [(time: Int, height: Double)] = []
+        for entry in list.split(separator: ",") {
+            let pair: [Substring] = entry.split(separator: ":")
+            guard pair.count == 2, let time = Int(String(pair[0])), let height = Double(String(pair[1])) else {
+                continue
+            }
+            result.append((time: time, height: height))
+        }
+        return result
+    }
+
+    /// Wall time in ms since 1970 (the probe's clock: the simulator app and the runner share the host clock).
+    static func nowMilliseconds() -> Int {
+        return Int((Date().timeIntervalSince1970 * 1000).rounded(.down))
+    }
+
     /// The integer after `key=` in a clock probe label (`probeField("paused base=12 elapsed=12", "base")` = 12);
     /// nil if the field is missing or not an integer.
     static func probeField(_ label: String, _ key: String) -> Int? {

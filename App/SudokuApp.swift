@@ -9,7 +9,7 @@ struct SudokuApp: App {
 
     init() {
         let config = UITestConfig.fromProcess()
-        if config.isUITest {
+        if config.isUITest && !config.animationsOn {
             UIView.setAnimationsEnabled(false)
         }
         _app = State(initialValue: AppModel(config: config))
@@ -56,36 +56,48 @@ struct RootView: View {
         .tabViewStyle(.tabBarOnly)
     }
 
+    /// 「游戏」. Tab-bar visibility is driven by the stack path on the stack itself, the one source of truth (APP-11,
+    /// PLAN-app11 §2.5): visible exactly when `app.path` is empty (home), hidden on every pushed screen (PLAN-tabbar D3:
+    /// level list, infinite picker, game). The bar therefore comes back in the same update that empties the path,
+    /// instead of late after a destination-only `.hidden` goes away (the late bar and the home relayout on pop).
+    /// A cancelled interactive swipe-back never empties the path, and a pop from the game to the level list leaves
+    /// one route, so the bar stays hidden in both cases. `-uitest-fixture` pre-populates the path, so a fixture
+    /// launch starts hidden.
     private var playStack: some View {
         NavigationStack(path: $app.path) {
             HomeView()
+                .navPopProbe(enabled: app.config.navProbe, isEmpty: app.path.isEmpty,
+                             identifier: "uitest_nav_probe_play")
                 .navigationDestination(for: Route.self) { (route: Route) in
                     RouteView(route: route)
                 }
         }
+        .toolbarVisibility(app.path.isEmpty ? Visibility.visible : Visibility.hidden, for: .tabBar)
     }
 
-    /// 「教学」: the lesson list; a lesson is pushed as a `LessonLink` and hides the tab bar like `RouteView` does
-    /// (PLAN-e4 §3.2; fallback F1 `.toolbar(.hidden, for: .tabBar)`).
+    /// 「教学」: the lesson list; a lesson is pushed as a `LessonLink`. Same path-driven tab-bar visibility as
+    /// `playStack` (bar hidden on a lesson, PLAN-e4 §3.2).
     private var learnStack: some View {
         NavigationStack(path: $app.learnPath) {
             LearnListView()
+                .navPopProbe(enabled: app.config.navProbe, isEmpty: app.learnPath.isEmpty,
+                             identifier: "uitest_nav_probe_learn")
                 .navigationDestination(for: LessonLink.self) { (link: LessonLink) in
                     LessonView(link: link)
-                        .toolbarVisibility(.hidden, for: .tabBar)
                 }
         }
+        .toolbarVisibility(app.learnPath.isEmpty ? Visibility.visible : Visibility.hidden, for: .tabBar)
     }
 }
 
-/// Destination for a navigation value. Every pushed screen hides the tab bar (PLAN-tabbar D3, §3), so the level
-/// list, the infinite picker and the game keep their v0.2 layout. Fallback F1: `.toolbar(.hidden, for: .tabBar)`.
+/// Destination for a navigation value. The tab bar is hidden on every pushed screen (PLAN-tabbar D3, §3), so the
+/// level list, the infinite picker and the game keep their v0.2 layout; the hide is declared on the stack from the
+/// path (`RootView.playStack`, APP-11), not here.
 struct RouteView: View {
     let route: Route
 
     var body: some View {
         destination
-            .toolbarVisibility(.hidden, for: .tabBar)
     }
 
     @ViewBuilder

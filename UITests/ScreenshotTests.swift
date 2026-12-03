@@ -518,6 +518,159 @@ final class ScreenshotTests: XCTestCase {
         dark.terminate()
     }
 
+    // MARK: - APP-11: tab bar on pop
+
+    /// The tab bar on pop (PLAN-app11 §2.6), light, ONE launch with animations on (`-uitest-animations on`) and the
+    /// hidden pop probes (`-uitest-nav-probe on`). The timing comes from the app's own timestamps (`NavPopProbe`), not
+    /// from an XCUITest wait.
+    /// 1. 「游戏」: the root's usable height with the bar is read at launch. 简单 pushes the level list (bar hidden). A
+    ///    short slow drag from the left edge is a cancelled swipe-back: the level list stays and the bar stays hidden.
+    ///    第 1 关 pushes the game (bar hidden); Back pops game → level list (bar still hidden); Back pops to home.
+    ///    `checkPop`: the path became empty once, the root height settles at the launch value within
+    ///    `UITestSupport.popSettleBudgetMilliseconds` (0.4 s) of that, no height above it was recorded after Back was
+    ///    tapped (no grow-then-shrink), and the bar is shown. Snap `28-home-after-pop` (test only).
+    /// 2. 「教学」: 最后一个数 pushes a lesson (bar hidden); Back pops; the same `checkPop` on the lesson list.
+    @MainActor
+    func test18_TabBarPop() throws {
+        var args: [String] = UITestSupport.animationsOnArguments
+        args.append(contentsOf: UITestSupport.navProbeArguments)
+        let app = launchApp(appearance: "light", extraArguments: args)
+        waitFor(app, "home_title")
+        waitFor(app, "difficulty_easy")
+        XCTAssertTrue(tabBarShown(app), "no tab bar on home at launch")
+        let playBar: String = navProbeHeight(app, UITestSupport.navProbePlayIdentifier)
+
+        tap(app, "difficulty_easy")
+        waitFor(app, "level_1")
+        XCTAssertFalse(tabBarShown(app), "tab bar shown on the level list")
+
+        cancelledEdgeSwipe(app)
+        let level: XCUIElement = waitFor(app, "level_1")
+        XCTAssertTrue(level.isHittable, "the level list left the screen after a cancelled swipe-back")
+        XCTAssertFalse(tabBarShown(app), "tab bar shown after a cancelled swipe-back")
+
+        tap(app, "level_1")
+        waitFor(app, "cell_1_1", timeout: 30)
+        XCTAssertFalse(tabBarShown(app), "tab bar shown on the game")
+        tapBack(app)
+        waitFor(app, "level_1")
+        XCTAssertFalse(tabBarShown(app), "tab bar shown after the pop game → level list")
+
+        let playTap: Int = UITestSupport.nowMilliseconds()
+        tapBack(app)
+        checkPop(app, UITestSupport.navProbePlayIdentifier, barHeight: playBar, tappedAt: playTap)
+        waitFor(app, "difficulty_easy")
+        snap("28-home-after-pop", appearance: "light")
+
+        tapTab(app, identifier: "tab_learn", title: UITestSupport.tabLearnTitle)
+        waitFor(app, "learn_lesson_singles")
+        XCTAssertTrue(tabBarShown(app), "no tab bar on the lesson list")
+        let learnBar: String = navProbeHeight(app, UITestSupport.navProbeLearnIdentifier)
+        tap(app, "learn_lesson_singles")
+        waitFor(app, "lesson_card")
+        XCTAssertFalse(tabBarShown(app), "tab bar shown on a lesson")
+        let learnTap: Int = UITestSupport.nowMilliseconds()
+        tapBack(app)
+        checkPop(app, UITestSupport.navProbeLearnIdentifier, barHeight: learnBar, tappedAt: learnTap)
+        app.terminate()
+    }
+
+    /// True when the tab bar is on screen: the 「记录」 tab button exists and is hittable (by identifier, else by title).
+    @MainActor
+    private func tabBarShown(_ app: XCUIApplication) -> Bool {
+        let byIdentifier: XCUIElement = element(app, "tab_history")
+        if byIdentifier.exists && byIdentifier.isHittable {
+            return true
+        }
+        let byTitle: XCUIElement = app.tabBars.buttons[UITestSupport.tabHistoryTitle]
+        return byTitle.exists && byTitle.isHittable
+    }
+
+    /// The `h=` token of a nav probe (its usable root height now, e.g. "712.0"); fails the test if it is missing.
+    @MainActor
+    private func navProbeHeight(_ app: XCUIApplication, _ identifier: String) -> String {
+        let label: String = waitFor(app, identifier).label
+        guard let height = UITestSupport.probeToken(label, "h"), Double(height) != nil else {
+            XCTFail(identifier + " label has no h=<height>: '" + label + "'")
+            return ""
+        }
+        return height
+    }
+
+    /// Taps the system back button of the top navigation bar (identifier `BackButton`, else the bar's first button).
+    @MainActor
+    private func tapBack(_ app: XCUIApplication) {
+        let first: XCUIElement = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: UITestSupport.defaultTimeout), "no navigation bar button")
+        let back: XCUIElement = app.navigationBars.buttons["BackButton"]
+        if back.exists && back.isHittable {
+            back.tap()
+        } else {
+            first.tap()
+        }
+    }
+
+    /// A short, slow drag from the left edge (15 % of the width, held before release): the interactive swipe-back
+    /// starts and is cancelled, so nothing is popped.
+    @MainActor
+    private func cancelledEdgeSwipe(_ app: XCUIApplication) {
+        let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: 2, dy: 0))
+        let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
+                    thenHoldForDuration: 0.3)
+    }
+
+    /// After a pop to the root: waits (5 s) until the probe `identifier` reports the first empty path (`n=1`) with the
+    /// bar-visible height `barHeight` again, then checks the probe's own timestamps: the last height change away from
+    /// `barHeight` ended within `UITestSupport.popSettleBudgetMilliseconds` of the path becoming empty, and no height
+    /// above `barHeight` was recorded at or after `tappedAt` (the root never grew to a no-bar height and shrank back).
+    /// Finally the tab bar is on screen.
+    @MainActor
+    private func checkPop(_ app: XCUIApplication, _ identifier: String, barHeight: String, tappedAt: Int) {
+        let prefix: String = "n=1 h=" + barHeight + " "
+        let predicate = NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", identifier, prefix)
+        let match: XCUIElement = app.descendants(matching: .any).matching(predicate).firstMatch
+        if !match.waitForExistence(timeout: 5) {
+            let probeElement: XCUIElement = element(app, identifier)
+            let shown: String = probeElement.exists ? probeElement.label : "(no element)"
+            XCTFail(identifier + " did not settle at '" + prefix + "' after the pop: '" + shown + "'")
+            return
+        }
+        let label: String = match.label
+        guard let emptyText = UITestSupport.probeToken(label, "empty"), let emptyAt = Int(emptyText),
+              let bar = Double(barHeight) else {
+            XCTFail(identifier + " label has no empty=<ms>: '" + label + "'")
+            return
+        }
+        let events: [(time: Int, height: Double)] = UITestSupport.navProbeEvents(label)
+        let slack: Double = UITestSupport.probeHeightSlack
+        // Start of the final run of bar-height events (the moment the height settled); none = never left it.
+        var settledAt: Int? = nil
+        for event in events {
+            if abs(event.height - bar) <= slack {
+                if settledAt == nil {
+                    settledAt = event.time
+                }
+            } else {
+                settledAt = nil
+            }
+            if event.time >= tappedAt {
+                XCTAssertLessThanOrEqual(event.height, bar + slack,
+                                         identifier + ": the root grew to a no-bar height after Back: '" + label + "'")
+            }
+        }
+        if let settled = settledAt {
+            XCTAssertLessThanOrEqual(settled - emptyAt, UITestSupport.popSettleBudgetMilliseconds,
+                                     identifier + ": the root height settled \(settled - emptyAt) ms after the path "
+                                        + "became empty: '" + label + "'")
+        } else if let last = events.last {
+            XCTFail(identifier + ": the last height event is not the bar height (" + String(last.height) + "): '"
+                    + label + "'")
+        }
+        XCTAssertTrue(tabBarShown(app), identifier + ": no tab bar after the pop")
+    }
+
     /// Waits (5 s) until the clock probe `identifier` has a label starting with `prefix` (`UITestSupport.probeRunning`
     /// / `probePaused`) and returns that label; fails the test otherwise.
     @MainActor

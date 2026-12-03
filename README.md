@@ -32,7 +32,7 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **Grading:** a logic solver rates each puzzle by the techniques it needs: naked and hidden singles, locked candidates, pairs, triples and X-Wing, plus cage combinations and the rule of 45 for killer.
 - **Levels:** 300 deterministic levels per mode and preset. Level N is the same puzzle on every device, and no two levels repeat. The level list shows progress, the fastest time and the total of the best times.
 - **Infinite (无限):** an endless stream of puzzles per mode and difficulty, including custom. Streams never repeat a puzzle and never repeat a level. Each stream tracks puzzles solved, the current streak and the best streak; a hint or a skip ends the streak. Infinite games and level games are saved separately, so starting one never discards the other.
-- **Four tabs:** 「游戏」 (play), 「记录」 (history), 「教学」 (learn) and 「更多」 (more). The tab bar is hidden on pushed screens: the level list, the infinite picker, the game and a lesson.
+- **Four tabs:** 「游戏」 (play), 「记录」 (history), 「教学」 (learn) and 「更多」 (more). The tab bar is hidden on pushed screens: the level list, the infinite picker, the game and a lesson. Each stack shows or hides the bar from its own path (empty = root = bar), so the bar comes back together with the pop instead of after it.
 - **「游戏」 (home):** continue the most recent game (or start the next level), switch modes, open the presets, the infinite picker and custom.
 - **「记录」 (history):**
   - a strip on top with the total solved, the current streak and the best streak;
@@ -136,9 +136,16 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 | `26-lesson-demo` | The demo card of 最后一个数: a real puzzle stepped with ‹ › (light and dark) |
 | `27-lesson-sheet` | Explain mode → 「教学 ›」: the lesson as a sheet over the game, clock paused (light and dark) |
 | `27-lesson-sheet-closed` | The game screen right after ✕ closes that sheet, with its clock (light and dark; test only). Light: a frozen clock. Dark: the clock runs again, so it may read 1-2 s past the paused value (the screenshot is taken just after closing) |
+| `28-home-after-pop` | Home right after Back from the level list, tab bar back (light only; test only, `test18_TabBarPop`). Taken with animations on (`-uitest-animations on`), so it is not a pixel reference |
 
 Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of
 any failing device is uploaded too (`xcresult-<device>`, and `xcresult-unit` for the unit tests).
+
+UI tests run with animations off. Only `test18_TabBarPop` passes `-uitest-animations on` (animations stay on) and
+`-uitest-nav-probe on`: hidden probes on the 「游戏」 and 「教学」 stack roots record, in the app, when the path became
+empty and when the root's height settled at its tab-bar value. The test asserts that this takes at most 0.4 s and that
+the root never grows to a no-bar height and shrinks back, covers a pop from the game to the level list and a cancelled
+edge swipe (the bar stays hidden), and runs in one launch.
 
 ## License
 

@@ -5,10 +5,10 @@ import SudokuCore
 /// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1`, `-uitest-fixture <name>`,
 /// since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`,
 /// since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|learn|more`, `-uitest-history 1`, `-uitest-record 1`,
-/// since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`, and since teach E4b (PLAN-e4 §8.3)
-/// `-uitest-clock run`.
+/// since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`, since teach E4b (PLAN-e4 §8.3)
+/// `-uitest-clock run`, and since APP-11 (PLAN-app11 §2.6) `-uitest-animations on` and `-uitest-nav-probe on`.
 struct UITestConfig {
-    /// Any `-uitest*` argument present: hermetic storage, animations off.
+    /// Any `-uitest*` argument present: hermetic storage, animations off (unless `-uitest-animations on`).
     var isUITest: Bool = false
     var colorScheme: ColorScheme? = nil
     var seed: UInt64? = nil
@@ -34,6 +34,13 @@ struct UITestConfig {
     /// screen and the lesson sheet show the hidden clock probes `uitest_clock_probe` / `uitest_clock_probe_sheet`
     /// (`ClockProbe`; the lesson-sheet pause check of `test17`).
     var runClock: Bool = false
+    /// `-uitest-animations on`: UIView animations stay enabled in UI-test mode (default: off, as before). Only the
+    /// tab-bar pop test (`test18_TabBarPop`) uses it, so the push / pop transitions really run.
+    var animationsOn: Bool = false
+    /// `-uitest-nav-probe on`: the roots of the 「游戏」 and 「教学」 stacks carry the hidden pop probes
+    /// `uitest_nav_probe_play` / `uitest_nav_probe_learn` (`NavPopProbe`, `App/Support/UITestNavProbe.swift`).
+    /// Never built otherwise.
+    var navProbe: Bool = false
 
     /// The technique of `-uitest-explain`, nil for "open" or an unknown name.
     var explainFocus: Technique? {
@@ -84,6 +91,12 @@ struct UITestConfig {
         }
         if let value = UITestConfig.value(after: "-uitest-clock", in: args) {
             runClock = value == "run"
+        }
+        if let value = UITestConfig.value(after: "-uitest-animations", in: args) {
+            animationsOn = value == "on" || UITestConfig.isOn(value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-nav-probe", in: args) {
+            navProbe = value == "on" || UITestConfig.isOn(value)
         }
     }
 
