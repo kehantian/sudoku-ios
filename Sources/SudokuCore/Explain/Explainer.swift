@@ -63,6 +63,34 @@ public enum Explainer {
         }
     }
 
+    /// Diagnostics of the explain-only killer memo (fix-review M2): `trace(puzzle:from:)` with a fresh memo whose
+    /// tables are cleared at `memoCapacity` entries (default: the production size), plus its counters. The trace is
+    /// the same as `trace(…, memoize: true)` and `memoize: false`; only the counters are extra. Classic puzzles use no
+    /// memo (all counters 0). Explain only: grading and generation never use the memo.
+    /// `prewarmUnrecorded`: first run the same trace once with the recorder off on the same memo (its result is
+    /// dropped), so the recorded trace answers lookups from entries learned while recording was off; the counters
+    /// then cover both runs.
+    public static func traceWithMemoStats(puzzle: Puzzle, from values: [UInt8]? = nil, memoCapacity: Int? = nil,
+                                          prewarmUnrecorded: Bool = false) -> (trace: SolveTrace?, stats: ExplainMemoStats) {
+        switch puzzle.mode {
+        case .classic:
+            return (trace: classicTrace(puzzle: puzzle, from: values, isCancelled: nil), stats: ExplainMemoStats())
+        case .killer:
+            let memo = ExplainMemo(limit: memoCapacity ?? ExplainMemo.capacity, tracksProvenance: true)
+            if prewarmUnrecorded {
+                _ = killerTrace(puzzle: puzzle, from: values, isCancelled: nil, memoize: true, memo: memo,
+                                recording: false)
+            }
+            let trace: SolveTrace? = killerTrace(puzzle: puzzle, from: values, isCancelled: nil, memoize: true,
+                                                 memo: memo)
+            let stats = ExplainMemoStats(capacity: memo.limit, enumerationHits: memo.enumerationHits,
+                                         enumerationMisses: memo.enumerationMisses, subsetHits: memo.subsetHits,
+                                         subsetStores: memo.subsetStores, clears: memo.clears,
+                                         recordedHitsLearnedUnrecorded: memo.recordedHitsLearnedUnrecorded)
+            return (trace: trace, stats: stats)
+        }
+    }
+
     // MARK: - Classic and killer entry
 
     /// Classic: `ClassicGrader.grade`'s loop (full technique set) with the recorder on, then tiers 2 and 3.
@@ -79,16 +107,19 @@ public enum Explainer {
     /// Killer: `KillerGrader.grade`'s loop (full technique set) with the recorder on, then tiers 2 and 3.
     /// Cages that do not partition the grid give an `.invalid` trace with no steps (as `grade` gives level 6).
     /// `memoize`: one fresh `ExplainMemo` for this trace (see `trace`).
+    /// `memo` (fix-review M2 diagnostics): use this memo instead of a fresh one (only with `memoize`). `recording`
+    /// false (diagnostics only) runs the same loop with the recorder off; the returned trace then has no steps.
     static func killerTrace(puzzle: Puzzle, from values: [UInt8]?, isCancelled: (() -> Bool)?,
-                            memoize: Bool = true) -> SolveTrace? {
-        let engine = ExplainEngine(mode: .killer, memoize: memoize)
+                            memoize: Bool = true, memo: ExplainMemo? = nil, recording: Bool = true) -> SolveTrace? {
+        let engine = ExplainEngine(mode: .killer, memoize: memoize, memo: memo)
         guard let board = Explainer.startValues(puzzle: puzzle, from: values),
               CageLayout.isPartition(puzzle.cages) else {
             let empty: BoardSnapshot = CandidateGrid(classicGivens: []).snapshot
             return invalidTrace(engine, board: empty)
         }
         let grid = CandidateGrid(cages: puzzle.cages, givens: board)
-        return run(engine, grid: grid, solution: puzzle.solution, cages: puzzle.cages, isCancelled: isCancelled)
+        return run(engine, grid: grid, solution: puzzle.solution, cages: puzzle.cages, isCancelled: isCancelled,
+                   recording: recording)
     }
 
     /// Givens plus the player's correct digits; nil if the givens (or `values`, when given) are not 81 cells.
@@ -133,10 +164,10 @@ public enum Explainer {
     }
 
     private static func run(_ engine: ExplainEngine, grid start: CandidateGrid, solution: [UInt8], cages: [Cage],
-                            isCancelled: (() -> Bool)?) -> SolveTrace? {
+                            isCancelled: (() -> Bool)?, recording: Bool = true) -> SolveTrace? {
         var grid: CandidateGrid = start
         let startBoard: BoardSnapshot = grid.snapshot
-        grid.trace = []
+        grid.trace = recording ? [] : nil
         var counts = [Int](repeating: 0, count: engine.countSlots)
         var highest = 0
         var frozen: FrozenGrade? = nil
@@ -290,7 +321,8 @@ struct ExplainEngine {
     /// nil runs `KillerGrader.step` itself.
     let memo: ExplainMemo?
 
-    init(mode: GameMode, memoize: Bool = false) {
+    /// `memo`: the memo to use when `memoize` (killer); nil = a fresh `ExplainMemo()`.
+    init(mode: GameMode, memoize: Bool = false, memo: ExplainMemo? = nil) {
         self.mode = mode
         switch mode {
         case .classic:
@@ -298,7 +330,7 @@ struct ExplainEngine {
             self.memo = nil
         case .killer:
             self.regions = Region45.all
-            self.memo = memoize ? ExplainMemo() : nil
+            self.memo = memoize ? (memo ?? ExplainMemo()) : nil
         }
     }
 
@@ -397,5 +429,38 @@ extension CandidateGrid {
             if seen & Board.allDigits != Board.allDigits { return u }
         }
         return nil
+    }
+}
+
+/// Counters of one explain-only killer memo (fix-review M2, `Explainer.traceWithMemoStats`). Deterministic for a given
+/// puzzle, board and capacity.
+public struct ExplainMemoStats: Hashable, Sendable {
+    /// Table size at which a table is cleared (0 for classic, which uses no memo).
+    public let capacity: Int
+    /// Cage enumerations answered from the memo / computed and stored.
+    public let enumerationHits: Int
+    public let enumerationMisses: Int
+    /// Subset units skipped because the memo knew they have no subset / units stored as having none.
+    public let subsetHits: Int
+    public let subsetStores: Int
+    /// Times a table was cleared because it reached `capacity`.
+    public let clears: Int
+    /// Hits made with the recorder on, on an entry stored with the recorder off (during a trial).
+    public let recordedHitsLearnedUnrecorded: Int
+
+    public init(capacity: Int = 0, enumerationHits: Int = 0, enumerationMisses: Int = 0, subsetHits: Int = 0,
+                subsetStores: Int = 0, clears: Int = 0, recordedHitsLearnedUnrecorded: Int = 0) {
+        self.capacity = capacity
+        self.enumerationHits = enumerationHits
+        self.enumerationMisses = enumerationMisses
+        self.subsetHits = subsetHits
+        self.subsetStores = subsetStores
+        self.clears = clears
+        self.recordedHitsLearnedUnrecorded = recordedHitsLearnedUnrecorded
+    }
+
+    /// Enumeration plus subset hits.
+    public var hits: Int {
+        return enumerationHits + subsetHits
     }
 }

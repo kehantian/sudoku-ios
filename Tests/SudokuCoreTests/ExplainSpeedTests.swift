@@ -104,6 +104,87 @@ final class ExplainSpeedTests: XCTestCase {
         #endif
     }
 
+    // MARK: - Fix-review M2: the memo is really used, and its edge cases keep the trace
+
+    /// Fix-review M2: the identity tests above also pass when the memo is bypassed. Here the memo must answer lookups
+    /// (hits > 0) on the killer trial fixture (tier 1 runs up to triples for 84 steps) and the trace must still equal
+    /// the memo-off trace. Classic uses no memo.
+    func testMemoStatsShowHitsOnKillerFixture() {
+        let puzzle: Puzzle = ExplainFixtures.killerTrial
+        let off: SolveTrace? = Explainer.trace(puzzle: puzzle, memoize: false)
+        let result = Explainer.traceWithMemoStats(puzzle: puzzle)
+        if let problem = ExplainSpeedTests.difference(off, result.trace) {
+            XCTFail("memo stats run changes the trace: \(problem)")
+        }
+        XCTAssertEqual(result.trace, Explainer.trace(puzzle: puzzle, memoize: true))
+        let stats: ExplainMemoStats = result.stats
+        XCTAssertGreaterThan(stats.hits, 0, "the memo never answered a lookup: \(stats)")
+        XCTAssertGreaterThan(stats.enumerationMisses + stats.subsetStores, 0, "the memo stored nothing: \(stats)")
+        XCTAssertEqual(stats.capacity, 65_536)
+        XCTAssertEqual(stats.clears, 0)
+        // Deterministic.
+        XCTAssertEqual(Explainer.traceWithMemoStats(puzzle: puzzle).stats, stats)
+
+        let classic = Explainer.traceWithMemoStats(puzzle: SamplePuzzles.classicFixture)
+        XCTAssertEqual(classic.stats, ExplainMemoStats())
+        XCTAssertEqual(classic.trace, Explainer.trace(puzzle: SamplePuzzles.classicFixture))
+    }
+
+    /// Fix-review M2: entries learned while the recorder was off (here a whole unrecorded run on the same memo) are
+    /// then hit by the recorded trace; it must still record every step exactly as a miss would (same trace as memo
+    /// off), from the givens and from a player board.
+    func testMemoHitLearnedWithRecorderOffKeepsTrace() {
+        let trial: Puzzle = ExplainFixtures.killerTrial
+        var board: [UInt8] = trial.givens
+        for i in 0..<9 where board[i] == 0 {
+            board[i] = trial.solution[i]
+        }
+        let cases: [(String, Puzzle, [UInt8]?)] = [
+            ("killerTrial", trial, nil),
+            ("killerTrial player board", trial, board),
+            ("killer45", ExplainFixtures.killer45, nil),
+        ]
+        var learnedHits: Int = 0
+        for (label, puzzle, values) in cases {
+            let off: SolveTrace? = Explainer.trace(puzzle: puzzle, from: values, memoize: false)
+            let result = Explainer.traceWithMemoStats(puzzle: puzzle, from: values, prewarmUnrecorded: true)
+            if let problem = ExplainSpeedTests.difference(off, result.trace) {
+                XCTFail("\(label): hits learned with the recorder off change the trace: \(problem)")
+            }
+            XCTAssertEqual(result.trace?.outcome, TraceOutcome.solved, label)
+            learnedHits += result.stats.recordedHitsLearnedUnrecorded
+        }
+        let single = Explainer.traceWithMemoStats(puzzle: trial, prewarmUnrecorded: true).stats
+        XCTAssertGreaterThan(single.recordedHitsLearnedUnrecorded, 0,
+                             "killerTrial: no recorded hit on an entry learned with the recorder off: \(single)")
+        XCTAssertGreaterThan(learnedHits, 0)
+    }
+
+    /// Fix-review M2: a tiny capacity forces the tables to be cleared again and again (clears > 0); the trace must be
+    /// identical to the memo-off trace in every field (steps with their evidence, outcome, grade, boards, cages).
+    func testMemoForcedEvictionKeepsTrace() throws {
+        let cases: [(String, Puzzle)] = [
+            ("killerTrial", ExplainFixtures.killerTrial),
+            ("killer45", ExplainFixtures.killer45),
+            ("killerFixture", SamplePuzzles.killerFixture),
+        ]
+        for capacity in [1, 8] {
+            for (label, puzzle) in cases {
+                let off: SolveTrace = try XCTUnwrap(Explainer.trace(puzzle: puzzle, memoize: false), label)
+                let result = Explainer.traceWithMemoStats(puzzle: puzzle, memoCapacity: capacity)
+                let evicted: SolveTrace = try XCTUnwrap(result.trace, label)
+                if let problem = ExplainSpeedTests.difference(off, evicted) {
+                    XCTFail("\(label) capacity \(capacity): eviction changes the trace: \(problem)")
+                }
+                XCTAssertEqual(evicted, off, "\(label) capacity \(capacity): not identical in every field")
+                XCTAssertEqual(result.stats.capacity, capacity)
+                if label == "killerTrial" {
+                    XCTAssertGreaterThan(result.stats.clears, 0, "capacity \(capacity): no table was cleared")
+                }
+            }
+        }
+    }
+
     // MARK: - Helpers
 
     /// Traces `puzzle` with the memo off, then on; fails the test if they differ.

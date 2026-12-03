@@ -16,6 +16,22 @@ final class ExplainMemo {
     /// Largest size of each table before it is cleared.
     static let capacity: Int = 65_536
 
+    /// This memo's table size limit (`capacity` unless a diagnostics run forces evictions, fix-review M2).
+    let limit: Int
+    /// Counters (fix-review M2, read by `Explainer.traceWithMemoStats`); they never change a lookup.
+    var enumerationHits: Int = 0
+    var enumerationMisses: Int = 0
+    var subsetHits: Int = 0
+    var subsetStores: Int = 0
+    var clears: Int = 0
+    /// Hits made while the recorder was on, on an entry stored while it was off (a trial copy), counted only when
+    /// `tracksProvenance`.
+    var recordedHitsLearnedUnrecorded: Int = 0
+    /// Diagnostics only: remember which entries were stored with the recorder off.
+    let tracksProvenance: Bool
+    private var enumerationUnrecorded: Set<EnumKey> = []
+    private var noSubsetUnrecorded: Set<UnitKey> = []
+
     /// Packed support (9 bits per empty cell, in `cageCells[k]` order) by enumeration key.
     var enumeration: [EnumKey: UInt64] = [:]
     /// Units (with k and their 9 cells) that have no naked or hidden subset of size k with an elimination.
@@ -39,11 +55,46 @@ final class ExplainMemo {
     /// Most empty cells an enumeration key can hold (6 x 9 bits in a `UInt64`); `exactCageEnumeration` stops at 6.
     static let maxEnumCells: Int = 6
 
-    init() {}
+    init(limit: Int = ExplainMemo.capacity, tracksProvenance: Bool = false) {
+        self.limit = max(1, limit)
+        self.tracksProvenance = tracksProvenance
+    }
 
-    func storeEnumeration(_ key: EnumKey, support: [UInt16]) {
-        if enumeration.count >= ExplainMemo.capacity {
+    /// The stored support of `key`, counting the hit or miss. `recording`: the grid's recorder is on.
+    func lookupEnumeration(_ key: EnumKey, recording: Bool) -> UInt64? {
+        guard let packed = enumeration[key] else {
+            enumerationMisses += 1
+            return nil
+        }
+        enumerationHits += 1
+        if tracksProvenance && recording && enumerationUnrecorded.contains(key) {
+            recordedHitsLearnedUnrecorded += 1
+        }
+        return packed
+    }
+
+    /// True if `key` is known to have no subset, counting the hit.
+    func containsNoSubset(_ key: UnitKey, recording: Bool) -> Bool {
+        guard noSubset.contains(key) else { return false }
+        subsetHits += 1
+        if tracksProvenance && recording && noSubsetUnrecorded.contains(key) {
+            recordedHitsLearnedUnrecorded += 1
+        }
+        return true
+    }
+
+    func storeEnumeration(_ key: EnumKey, support: [UInt16], recording: Bool = false) {
+        if enumeration.count >= limit {
             enumeration.removeAll(keepingCapacity: true)
+            enumerationUnrecorded.removeAll(keepingCapacity: true)
+            clears += 1
+        }
+        if tracksProvenance {
+            if recording {
+                enumerationUnrecorded.remove(key)
+            } else {
+                enumerationUnrecorded.insert(key)
+            }
         }
         var packed: UInt64 = 0
         for x in 0..<support.count {
@@ -52,9 +103,19 @@ final class ExplainMemo {
         enumeration[key] = packed
     }
 
-    func storeNoSubset(_ key: UnitKey) {
-        if noSubset.count >= ExplainMemo.capacity {
+    func storeNoSubset(_ key: UnitKey, recording: Bool = false) {
+        if noSubset.count >= limit {
             noSubset.removeAll(keepingCapacity: true)
+            noSubsetUnrecorded.removeAll(keepingCapacity: true)
+            clears += 1
+        }
+        subsetStores += 1
+        if tracksProvenance {
+            if recording {
+                noSubsetUnrecorded.remove(key)
+            } else {
+                noSubsetUnrecorded.insert(key)
+            }
         }
         noSubset.insert(key)
     }
@@ -99,13 +160,13 @@ extension CandidateGrid {
             let fits: Bool = cells.count <= ExplainMemo.maxEnumCells
             let key: ExplainMemo.EnumKey = ExplainMemo.enumKey(masks: fits ? masks : [], used: cageUsed[k],
                                                                remaining: cageRem[k])
-            if fits, let packed = memo.enumeration[key] {
+            if fits, let packed = memo.lookupEnumeration(key, recording: trace != nil) {
                 support = ExplainMemo.unpackSupport(packed, count: cells.count)
             } else {
                 var current = [Int](repeating: 0, count: cells.count)
                 CandidateGrid.enumerateCage(0, masks: masks, current: &current, support: &support,
                                             used: cageUsed[k], remaining: cageRem[k])
-                if fits { memo.storeEnumeration(key, support: support) }
+                if fits { memo.storeEnumeration(key, support: support, recording: trace != nil) }
             }
             if trace != nil { recordCageEnumeration(cage: k, cells: cells, support: support) }
             for x in 0..<cells.count {
@@ -130,7 +191,7 @@ extension CandidateGrid {
         for u in 0..<units.count {
             let unit = units[u]
             let key: ExplainMemo.UnitKey = unitKey(k, unit: u)
-            if memo.noSubset.contains(key) { continue }
+            if memo.containsNoSubset(key, recording: trace != nil) { continue }
             // Naked: k unsolved cells whose candidate union has k digits.
             for s in list {
                 var union: UInt16 = 0
@@ -185,7 +246,7 @@ extension CandidateGrid {
                 }
                 if found { return true }
             }
-            memo.storeNoSubset(key)
+            memo.storeNoSubset(key, recording: trace != nil)
         }
         return false
     }
