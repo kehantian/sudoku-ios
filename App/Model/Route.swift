@@ -16,6 +16,13 @@ struct LessonLink: Hashable {
     let card: Int
 }
 
+/// The item of the explain lesson sheet (teach E4b, `GameContent`).
+extension LessonLink: Identifiable {
+    var id: String {
+        return lesson.rawValue + "-" + String(card)
+    }
+}
+
 /// Navigation stack values.
 enum Route: Hashable {
     case levels(GameMode, Preset)

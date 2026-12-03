@@ -408,6 +408,13 @@ final class ExplainModel {
         return S.explainChipCombos(step)
     }
 
+    /// The lesson that teaches the current step's technique (teach E4b, PLAN-e4 §8.1): nil while loading, on the
+    /// mistake card, without a step, or when no lesson lists the technique. Drives the 「教学 ›」 chip.
+    var lessonEntry: LessonEntry? {
+        guard !isLoading, !isMistakeCard, let step = currentStep else { return nil }
+        return LessonCatalog.entry(for: step.technique)
+    }
+
     /// 1-based counter value (0 on the mistake card).
     var counterValue: Int {
         return isMistakeCard ? 0 : position + 1

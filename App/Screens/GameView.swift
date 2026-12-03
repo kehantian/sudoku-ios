@@ -108,6 +108,8 @@ struct GameView: View {
                 // `-uitest-explain` (PLAN-teach §6.2): open explain mode as a tap on 提示 does.
                 game.openExplain(focus: app.config.explainFocus)
             }
+            // A no-op for frozen fixtures; with `-uitest-clock run` the fixture's clock runs (teach E4b).
+            startClockIfActive(game)
         }
     }
 }
@@ -117,6 +119,7 @@ struct GameContent: View {
     @Bindable var model: GameModel
 
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
     /// The "还有错误" notice is visible (driven by `model.noticeToken`).
     @State private var showsNotice: Bool = false
 
@@ -128,6 +131,7 @@ struct GameContent: View {
         }
         .background {
             hapticsProbe
+            lessonSheetHost
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -157,6 +161,46 @@ struct GameContent: View {
         try? await Task.sleep(for: .seconds(2.5))
         if Task.isCancelled { return }
         showsNotice = false
+    }
+
+    /// Invisible host of the lesson sheet opened from explain mode (teach E4b, PLAN-e4 §8.1): a `.large` sheet on
+    /// `model.explainLesson`. Every dismissal (✕, swipe down, tap outside on iPad) goes through the binding's setter,
+    /// i.e. `closeExplainLesson()`, which resumes the clock only while the scene is active. In case presenting the
+    /// sheet made the game screen's `onDisappear` mark the scene inactive (PLAN-e4 R9), `onDismiss` marks it active
+    /// again, but only while the scene phase really is `.active` (idempotent: the clock never restarts twice).
+    private var lessonSheetHost: some View {
+        Color.clear
+            .sheet(item: lessonBinding, onDismiss: {
+                lessonSheetDismissed()
+            }, content: { (link: LessonLink) in
+                lessonSheet(link)
+            })
+    }
+
+    private var lessonBinding: Binding<LessonLink?> {
+        return Binding<LessonLink?>(
+            get: { model.explainLesson },
+            set: { (value: LessonLink?) in
+                if value == nil {
+                    model.closeExplainLesson()
+                }
+            }
+        )
+    }
+
+    private func lessonSheetDismissed() {
+        model.closeExplainLesson()
+        if scenePhase == ScenePhase.active {
+            model.resume()
+        }
+    }
+
+    private func lessonSheet(_ link: LessonLink) -> some View {
+        NavigationStack {
+            LessonView(link: link, close: { model.closeExplainLesson() })
+        }
+        .environment(app)
+        .presentationDetents([.large])
     }
 
     /// Haptics live on an invisible background view that exists only while the setting is on, so turning the

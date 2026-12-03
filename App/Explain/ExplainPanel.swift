@@ -3,10 +3,10 @@ import UIKit
 import SudokuCore
 
 /// Glass panel of explain mode (PLAN-teach §3.7, D11): it takes the frame of the action bar + number pad.
-/// Title row (technique name, 「从头讲」, counter), one sentence (spinner while the trace is computed), killer
-/// combination chips, then the keys ✕ ◀ ▶ ⏭ ✓. Only the existing `glassCard` / `glassKey` wrappers; chips are
-/// tinted fills. Since teach E4a the compact arrangement has a fixed height of its own (`compactHeight`, at most the
-/// slot): 3 sentence lines at scale ≥ 0.85 and a chip row reserved in every game.
+/// Title row (technique name, the 「教学 ›」 chip since teach E4b, 「从头讲」, counter), one sentence (spinner while
+/// the trace is computed), killer combination chips, then the keys ✕ ◀ ▶ ⏭ ✓. Only the existing `glassCard` /
+/// `glassKey` wrappers; chips are tinted fills. Since teach E4a the compact arrangement has a fixed height of its
+/// own (`compactHeight`, at most the slot): 3 sentence lines at scale ≥ 0.85 and a chip row reserved in every game.
 struct ExplainPanel: View {
     let model: GameModel
     let explain: ExplainModel
@@ -106,11 +106,38 @@ struct ExplainPanel: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .accessibilityIdentifier("explain_title")
+            lessonChip
             Spacer(minLength: 4)
             restartButton
             counter
         }
         .frame(height: 28)
+    }
+
+    /// 「教学 ›」 (teach E4b, PLAN-e4 §8.1): only when a lesson lists the current step's technique. An accent capsule at
+    /// 15 % like the combination chips (no glass); opens the lesson sheet and pauses the clock.
+    @ViewBuilder
+    private var lessonChip: some View {
+        if explain.lessonEntry != nil {
+            Button {
+                model.openExplainLesson()
+            } label: {
+                Text(verbatim: S.explainLessonChip)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background {
+                        Capsule().fill(Color.accentColor.opacity(0.15))
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(S.explainLessonLabel(explain.title))
+            .accessibilityIdentifier("explain_lesson")
+        }
     }
 
     private var restartButton: some View {

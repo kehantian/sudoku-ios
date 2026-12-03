@@ -49,8 +49,9 @@ final class GameModel {
     private(set) var noteMode: Bool
     private(set) var isCompleted: Bool = false
     var showsCompletion: Bool = false
-    private(set) var elapsedBase: TimeInterval
-    private(set) var runningSince: Date? = nil
+    /// The game clock (teach E4b, PLAN-e4 §8.2): runs only while the scene is active, no lesson sheet is open and the
+    /// game is not stopped (frozen fixture, completed, closed).
+    private(set) var clock: PlayClock
     private(set) var finalSeconds: Int = 0
     /// Sticky per-puzzle "a hint was used" flag: set by `hint()`, kept by `restart()`, persisted (streak rule D4).
     private(set) var assisted: Bool
@@ -66,6 +67,9 @@ final class GameModel {
     private(set) var isClosed: Bool = false
     /// Explain mode (teach E3, PLAN-teach §3.7); nil = the normal controls. Never saved (D9).
     private(set) var explain: ExplainModel? = nil
+    /// The lesson sheet opened from explain mode (teach E4b, PLAN-e4 §8.1); the clock is paused while it is set.
+    /// Never saved.
+    private(set) var explainLesson: LessonLink? = nil
     /// Serial of explain traces (`ExplainModel.loadKey`); never repeats within a game.
     @ObservationIgnored private var explainSerial: Int = 0
 
@@ -91,7 +95,7 @@ final class GameModel {
         self.request = request
         self.baseSeed = baseSeed
         self.startedAt = startedAt
-        self.elapsedBase = TimeInterval(max(0, elapsedSeconds))
+        self.clock = PlayClock(elapsedSeconds: elapsedSeconds, stopped: frozenClock)
         self.noteMode = noteMode
         if let s = selected, s >= 0, s < 81 {
             self.selected = s
@@ -203,7 +207,26 @@ final class GameModel {
 
     /// ✕: back to the normal controls; the player's board and notes were never touched.
     func closeExplain() {
+        closeExplainLesson()
         explain = nil
+    }
+
+    /// 「教学 ›」 (teach E4b, PLAN-e4 §8.1, §8.2): opens the lesson of the current step's technique as a sheet. The
+    /// clock folds and pauses, and the game is saved at once, so a force quit keeps the paused time. Explain state,
+    /// the board, `assisted` and the hint count are untouched.
+    func openExplainLesson() {
+        guard explainLesson == nil, !isCompleted, let current = explain, let entry = current.lessonEntry else { return }
+        explainLesson = LessonLink(lesson: entry.lesson, card: entry.card)
+        clock.setLesson(open: true, at: Date())
+        save()
+    }
+
+    /// Every dismissal of the lesson sheet (✕, swipe down, tap outside) ends here. The clock runs again only if the
+    /// scene is active; repeated calls are no-ops.
+    func closeExplainLesson() {
+        guard explainLesson != nil else { return }
+        explainLesson = nil
+        clock.setLesson(open: false, at: Date())
     }
 
     /// 「从头讲」 / 「从当前讲」. Back to the current board starts afresh from the board as it is now (digits filled
@@ -250,6 +273,7 @@ final class GameModel {
     }
 
     func restart() {
+        closeExplainLesson()
         explain = nil
         state.restart()
         selected = nil
@@ -257,10 +281,7 @@ final class GameModel {
         isCompleted = false
         showsCompletion = false
         finalSeconds = 0
-        elapsedBase = 0
-        if runningSince != nil {
-            runningSince = Date()
-        }
+        clock.restart(at: Date())
         save()
     }
 
@@ -272,35 +293,25 @@ final class GameModel {
 
     /// Seconds played at `date`.
     func elapsed(at date: Date) -> Int {
-        var total: TimeInterval = elapsedBase
-        if let since = runningSince {
-            total += max(0, date.timeIntervalSince(since))
-        }
-        return Int(total)
+        return clock.elapsed(at: date)
     }
 
+    /// Scene active (load, foreground): the clock runs unless a lesson sheet is open or the game is stopped (frozen
+    /// fixture, completed, closed), so becoming active while the sheet is up does not restart it (PLAN-e4 §8.2).
     func resume() {
-        guard !frozenClock, !isCompleted, !isClosed, runningSince == nil else { return }
-        runningSince = Date()
+        clock.setScene(active: true, at: Date())
     }
 
     /// Disappear / backgrounding: stops the clock and saves, refreshing home's `recent` board.
     func pause() {
-        foldClock()
+        clock.setScene(active: false, at: Date())
         persist(refreshRecent: true)
     }
 
     /// Stops the clock; from now on the game never saves (skip). Call before its slot is cleared.
     func close() {
-        foldClock()
+        clock.stop(at: Date())
         isClosed = true
-    }
-
-    private func foldClock() {
-        if let since = runningSince {
-            elapsedBase += max(0, Date().timeIntervalSince(since))
-            runningSince = nil
-        }
     }
 
     // MARK: - Lifecycle
@@ -328,10 +339,12 @@ final class GameModel {
     }
 
     private func complete() {
+        closeExplainLesson()
         explain = nil
-        foldClock()
+        let now: Date = Date()
+        clock.stop(at: now)
         isCompleted = true
-        finalSeconds = Int(elapsedBase)
+        finalSeconds = clock.elapsed(at: now)
         let hints: Int = state.hintsUsed
         let mistakes: Int = state.mistakes
         if let app = app {

@@ -5,7 +5,8 @@ import SudokuCore
 /// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1`, `-uitest-fixture <name>`,
 /// since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`,
 /// since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|learn|more`, `-uitest-history 1`, `-uitest-record 1`,
-/// and since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`.
+/// since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`, and since teach E4b (PLAN-e4 §8.3)
+/// `-uitest-clock run`.
 struct UITestConfig {
     /// Any `-uitest*` argument present: hermetic storage, animations off.
     var isUITest: Bool = false
@@ -29,6 +30,9 @@ struct UITestConfig {
     /// `-uitest-explain open|<Technique raw value>`: after a fixture loads, open explain mode as 提示 does
     /// ("open"), or on the first step of that technique (`ExplainModel.focus`; else as "open").
     var explain: String? = nil
+    /// `-uitest-clock run`: fixture games are built with `frozenClock: false`, so their clock runs (the lesson-sheet
+    /// pause check of `test17`).
+    var runClock: Bool = false
 
     /// The technique of `-uitest-explain`, nil for "open" or an unknown name.
     var explainFocus: Technique? {
@@ -76,6 +80,9 @@ struct UITestConfig {
         }
         if let value = UITestConfig.value(after: "-uitest-explain", in: args), !value.isEmpty {
             explain = value
+        }
+        if let value = UITestConfig.value(after: "-uitest-clock", in: args) {
+            runClock = value == "run"
         }
     }
 

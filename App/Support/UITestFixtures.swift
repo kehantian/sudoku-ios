@@ -3,7 +3,8 @@ import SudokuCore
 
 /// Deterministic game states for UI tests (`-uitest-fixture <name>`, PLAN 4.2).
 /// Labelled as classic 简单 level 3 / killer 简单 level 2 (`infinite-almost`: classic 简单 infinite index 13);
-/// frozen clock; never saved, unless `-uitest-record 1` builds them with `persists: true` (PLAN-tabbar §6.1).
+/// frozen clock (running with `-uitest-clock run`, teach E4b); never saved, unless `-uitest-record 1` builds them with
+/// `persists: true` (PLAN-tabbar §6.1).
 @MainActor
 enum UITestFixtures {
     static let names: [String] = ["classic-progress", "classic-notes", "killer-progress", "classic-almost",
@@ -49,7 +50,7 @@ enum UITestFixtures {
                              noteMode: Bool, selected: Int?, app: AppModel) -> GameModel {
         let request = AppModel.levelRequest(mode: mode, preset: Preset.easy, level: level)
         return GameModel(state: state, request: request, baseSeed: 0, startedAt: nil, elapsedSeconds: elapsed,
-                         noteMode: noteMode, selected: selected, frozenClock: true,
+                         noteMode: noteMode, selected: selected, frozenClock: !app.config.runClock,
                          persists: app.config.recordFixtures, assisted: false, app: app)
     }
 
@@ -124,7 +125,7 @@ enum UITestFixtures {
         let request = GenerationRequest(mode: GameMode.classic, difficulty: Difficulty.preset(Preset.easy),
                                         source: SeedSource.infinite(13))
         return GameModel(state: classicAlmostState(), request: request, baseSeed: 0, startedAt: nil,
-                         elapsedSeconds: 754, noteMode: false, selected: nil, frozenClock: true,
+                         elapsedSeconds: 754, noteMode: false, selected: nil, frozenClock: !app.config.runClock,
                          persists: app.config.recordFixtures, assisted: false, app: app)
     }
 }
