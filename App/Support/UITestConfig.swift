@@ -30,8 +30,9 @@ struct UITestConfig {
     /// `-uitest-explain open|<Technique raw value>`: after a fixture loads, open explain mode as 提示 does
     /// ("open"), or on the first step of that technique (`ExplainModel.focus`; else as "open").
     var explain: String? = nil
-    /// `-uitest-clock run`: fixture games are built with `frozenClock: false`, so their clock runs (the lesson-sheet
-    /// pause check of `test17`).
+    /// `-uitest-clock run`: fixture games are built with `frozenClock: false`, so their clock runs, and the game
+    /// screen and the lesson sheet show the hidden clock probes `uitest_clock_probe` / `uitest_clock_probe_sheet`
+    /// (`ClockProbe`; the lesson-sheet pause check of `test17`).
     var runClock: Bool = false
 
     /// The technique of `-uitest-explain`, nil for "open" or an unknown name.

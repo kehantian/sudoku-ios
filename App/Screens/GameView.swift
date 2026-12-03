@@ -132,6 +132,7 @@ struct GameContent: View {
         .background {
             hapticsProbe
             lessonSheetHost
+            clockProbe
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -199,8 +200,27 @@ struct GameContent: View {
         NavigationStack {
             LessonView(link: link, close: { model.closeExplainLesson() })
         }
+        .overlay(alignment: .topLeading) {
+            sheetClockProbe
+        }
         .environment(app)
         .presentationDetents([.large])
+    }
+
+    /// UI-test-only clock probe on the game screen (`-uitest-clock run`, PLAN-e4b-fix §2.3); never built otherwise.
+    @ViewBuilder
+    private var clockProbe: some View {
+        if app.config.runClock {
+            ClockProbe(model: model, identifier: "uitest_clock_probe")
+        }
+    }
+
+    /// The same probe inside the lesson sheet (elements behind a `.large` sheet may be hidden from UI tests).
+    @ViewBuilder
+    private var sheetClockProbe: some View {
+        if app.config.runClock {
+            ClockProbe(model: model, identifier: "uitest_clock_probe_sheet")
+        }
     }
 
     /// Haptics live on an invisible background view that exists only while the setting is on, so turning the
