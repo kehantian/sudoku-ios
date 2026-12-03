@@ -137,12 +137,15 @@ public struct HistoryLog: Hashable, Sendable {
 
     /// True when an infinite puzzle (stream and index: the whole `request`) already has a `completed` or `skipped`
     /// record (fix-review H2: the app writes the history record before the progress, so a completion replayed after
-    /// an interrupted write must not append a second record). Always false for level and random requests, which may
-    /// legitimately be played more than once.
-    public func containsEnded(_ request: GenerationRequest) -> Bool {
+    /// an interrupted write must not append a second record). `outcome`: only records of that outcome count (nil =
+    /// completed or skipped). Always false for level and random requests, which may legitimately be played more than
+    /// once.
+    public func containsEnded(_ request: GenerationRequest, outcome: HistoryOutcome? = nil) -> Bool {
         guard case .infinite = request.source else { return false }
         for record in records.reversed() where record.request == request {
-            if record.outcome == HistoryOutcome.completed || record.outcome == HistoryOutcome.skipped {
+            if let wanted = outcome {
+                if record.outcome == wanted { return true }
+            } else if record.outcome == HistoryOutcome.completed || record.outcome == HistoryOutcome.skipped {
                 return true
             }
         }

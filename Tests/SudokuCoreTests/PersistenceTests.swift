@@ -325,6 +325,9 @@ final class PersistenceTests: XCTestCase {
         XCTAssertFalse(log.containsEnded(stale))
         log.append(record(.skipped, stale))
         XCTAssertTrue(log.containsEnded(stale))
+        XCTAssertTrue(log.containsEnded(stale, outcome: .skipped))
+        XCTAssertFalse(log.containsEnded(stale, outcome: .completed), "a skip is not a completion")
+        XCTAssertTrue(log.containsEnded(current, outcome: .completed))
         log.append(record(.completed, level))
         XCTAssertFalse(log.containsEnded(level), "levels can be completed again")
     }

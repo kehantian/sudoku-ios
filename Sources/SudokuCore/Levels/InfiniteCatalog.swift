@@ -35,6 +35,30 @@ public enum InfiniteCatalog {
         }
     }
 
+    /// `baseSeed(mode:difficulty:index:)` that returns nil once `isCancelled` returns true, checked between levels of
+    /// the exclusion set and between indices of the stream (fix-review H1). Work done so far stays cached as a valid
+    /// prefix, so later results are unchanged. With `isCancelled` nil it is `baseSeed` itself.
+    static func cancellableBaseSeed(mode: GameMode, difficulty: Difficulty, index: Int,
+                                    isCancelled: (() -> Bool)?) -> (seed: UInt64, subSeed: Int)? {
+        guard let cancelled = isCancelled else {
+            return baseSeed(mode: mode, difficulty: difficulty, index: index)
+        }
+        let n = max(1, index)
+        guard let excluded = LevelCatalog.cancellableAllFingerprints(mode: mode, isCancelled: cancelled) else {
+            return nil
+        }
+        let difficultyKey: String = difficulty.key
+        let key: String = streamKey(mode: mode, difficulty: difficulty)
+        let resolved: [Int]? = cache.subSeedsUnlessCancelled(key: key, through: n, excluded: excluded,
+                                                             isCancelled: cancelled) {
+            (i: Int, k: Int) -> UInt64 in
+            return InfiniteCatalog.seed(mode: mode, difficultyKey: difficultyKey, index: i, sub: k)
+        }
+        guard let ks = resolved else { return nil }
+        let k = ks[n - 1]
+        return (seed(mode: mode, difficultyKey: difficultyKey, index: n, sub: k), k)
+    }
+
     /// Base seed and sub-seed of stream index `index` (indices below 1 are treated as index 1).
     public static func baseSeed(mode: GameMode, difficulty: Difficulty, index: Int) -> (seed: UInt64, subSeed: Int) {
         let n = max(1, index)

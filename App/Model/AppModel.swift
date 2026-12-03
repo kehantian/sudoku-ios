@@ -78,12 +78,20 @@ final class AppModel {
 
     /// Decoded saves by slot key; not observed (the active game's entry changes after every move).
     @ObservationIgnored private var slotCache: [String: SaveGame] = [:]
+    /// Tickets of off-main game loads (fix-review H1): only the newest, uncancelled load of the active game applies.
+    @ObservationIgnored private var loadGate: GameLoadGate = GameLoadGate()
     private let files: FileStore
 
     init(config: UITestConfig) {
         let store: FileStore = config.isUITest ? FileStore.temporary() : FileStore.standard()
-        // One-time v0.1 -> v0.2 step (backup-v1/, store.json) before any store reads its file.
-        StoreMigration.run(directory: store.directory)
+        // One-time v0.1 -> v0.2 step (backup-v1/, store.json) before any store reads its file. If a backup copy failed
+        // (fix-review M3) no marker was written: the next launch retries, and until then this session never writes,
+        // deletes or renames the legacy files (their only copies).
+        let migration: StoreMigrationResult = StoreMigration.migrate(directory: store.directory)
+        if migration.isIncomplete {
+            store.protectedNames = Set(migration.legacyFiles)
+            NSLog("StoreMigration incomplete, retried at the next launch: %@", migration.failures.joined(separator: "; "))
+        }
         let settingsStore = SettingsStore(files: store)
         self.config = config
         self.files = store
@@ -155,10 +163,15 @@ final class AppModel {
         startInfinite(mode: mode, difficulty: AppModel.customDifficulty(mode: mode, classic: classic, killer: killer))
     }
 
-    /// Home's continue button: the most recently written slot.
-    func resumeRecent() {
-        guard let summary = recent else { return }
+    /// Home's continue button: the most recently written slot. The slot is read first (fix-review H2): a stale
+    /// infinite save (its puzzle is already completed or skipped) or an unreadable one is retired instead, `recent`
+    /// moves on, and false is returned.
+    @discardableResult
+    func resumeRecent() -> Bool {
+        guard let summary = recent else { return false }
+        guard loadSave(summary.slot) != nil else { return false }
         pushGame(GameLaunch.resume(summary.slot))
+        return true
     }
 
     /// What the home hero starts when there is no save: the first unfinished level of the selected mode
@@ -179,8 +192,7 @@ final class AppModel {
 
     /// Home hero: resume the most recent slot, else start `heroStartRequest()`.
     func startHero() {
-        if recent != nil {
-            resumeRecent()
+        if recent != nil && resumeRecent() {
             return
         }
         let request: GenerationRequest = heroStartRequest()
@@ -239,13 +251,21 @@ final class AppModel {
     /// `snapshot` (the closed game's `GameModel.snapshot()`), clears the slot and replaces the game with the
     /// stream's next puzzle. The caller closes its `GameModel` first (a closed game never saves).
     /// `record == false` (fixtures) only replaces the game.
+    /// Fix-review H2: the history record is written first (once per puzzle), then the progress; the slot is deleted
+    /// only when both are on disk, and a puzzle whose outcome is already committed is not recorded again.
     func skipInfinite(_ request: GenerationRequest, record: Bool, snapshot: SaveGame) {
         guard case .infinite(let n) = request.source else { return }
         if record {
-            infinite.recordSkipped(mode: request.mode, difficulty: request.difficulty, index: n)
-            history.append(HistoryLog.skipped(from: snapshot, endedAt: AppModel.nowSeconds(),
-                                              errorHints: settings.highlightErrors))
-            clearSave(for: request)
+            var durable = true
+            if !infinite.isStale(request) {
+                if !history.containsEnded(request, outcome: HistoryOutcome.skipped) {
+                    durable = history.append(HistoryLog.skipped(from: snapshot, endedAt: AppModel.nowSeconds(),
+                                                                errorHints: settings.highlightErrors))
+                }
+                infinite.recordSkipped(mode: request.mode, difficulty: request.difficulty, index: n)
+                durable = durable && infinite.lastWriteSucceeded
+            }
+            retireSave(for: request, durable: durable)
         }
         replaceTop(with: infiniteLaunch(mode: request.mode, difficulty: request.difficulty))
     }
@@ -331,6 +351,21 @@ final class AppModel {
         }
     }
 
+    /// Finished or skipped game (fix-review H2): deletes its slot (`clearSave`) once the outcome is on disk
+    /// (`durable`); if a progress or history write failed, the slot only leaves memory, so the file survives and the
+    /// next launch can still finish (and count) the puzzle.
+    private func retireSave(for request: GenerationRequest, durable: Bool) {
+        if durable {
+            clearSave(for: request)
+            return
+        }
+        let slot: String = SaveSlot.key(for: request)
+        dropSlot(slot)
+        if recent?.slot == slot {
+            setRecent(newestValidSummary())
+        }
+    }
+
     /// Deletes the slot of `request` (finished or skipped game). F2: the slot also leaves `slotKeys` and the
     /// cache, `mainRequest` is cleared for the main slot, and `recent` falls back to the newest remaining
     /// valid slot (or nil) when it pointed at this slot.
@@ -383,9 +418,16 @@ final class AppModel {
     }
 
     /// Cache, else file. On failure the slot is dropped (and an unreadable, non-empty file quarantined).
+    /// A stale infinite save (its index is below the stream's committed cursor: completed or skipped already, e.g. the
+    /// app stopped before the slot was deleted) is retired the same way (fix-review H2), so no resume path (home's
+    /// continue, the infinite picker, the completion sheet's next, the launch scan) can replay it.
     /// Never touches `recent`.
     private func readSlot(_ slot: String) -> SaveGame? {
         if let cached = slotCache[slot] {
+            if infinite.isStale(cached.request) {
+                retireStaleSlot(slot)
+                return nil
+            }
             return cached
         }
         let name: String = SaveSlot.fileName(slot)
@@ -394,6 +436,10 @@ final class AppModel {
             return nil
         }
         if let save = SaveCodec.decode(data), SaveSlot.key(for: save.request) == slot {
+            if infinite.isStale(save.request) {
+                retireStaleSlot(slot)
+                return nil
+            }
             slotCache[slot] = save
             if !slotKeys.contains(slot) {
                 slotKeys.insert(slot)
@@ -406,6 +452,15 @@ final class AppModel {
         files.quarantine(name)
         dropSlot(slot)
         return nil
+    }
+
+    /// A stale slot leaves memory; its file is deleted only while `infinite.json` is known to be on disk (after a
+    /// failed write the in-memory cursor is ahead of the file, and the next launch decides again).
+    private func retireStaleSlot(_ slot: String) {
+        if infinite.lastWriteSucceeded {
+            files.delete(SaveSlot.fileName(slot))
+        }
+        dropSlot(slot)
     }
 
     private func dropSlot(_ slot: String) {
@@ -488,20 +543,62 @@ final class AppModel {
         }
     }
 
-    /// Records a finished game and returns what the completion sheet shows. Level: progress (best time);
-    /// infinite: stats, streak (`assisted` breaks it) and cursor; legacy random: no progress. Every game, legacy
-    /// random included, also gets a `completed` history record with the summary's new-best flag and streak.
+    /// Records a finished game, retires its save slot and returns what the completion sheet shows. Level: progress
+    /// (best time); infinite: stats, streak (`assisted` breaks it) and cursor; legacy random: no progress. Every game,
+    /// legacy random included, also gets a `completed` history record with the summary's new-best flag and streak.
+    ///
+    /// Fix-review H2 (exactly once, durable): the history record is written first (an infinite puzzle that already
+    /// has its `completed` record is not appended again), then the progress (an infinite index below the committed
+    /// cursor is a no-op in Core); the slot is deleted only when both writes succeeded, otherwise it only leaves
+    /// memory. A completion of an already committed infinite puzzle counts nothing and just retires the slot.
     func recordCompleted(_ request: GenerationRequest, baseSeed: UInt64, startedAt: Int?, seconds: Int, hints: Int,
                          mistakes: Int, assisted: Bool) -> CompletionSummary {
-        let summary: CompletionSummary = recordProgress(request, seconds: seconds, hints: hints, mistakes: mistakes,
-                                                        assisted: assisted)
+        if infinite.isStale(request) {
+            let bucket: InfiniteStats = infinite.stats(mode: request.mode, difficulty: request.difficulty)
+            retireSave(for: request, durable: infinite.lastWriteSucceeded)
+            return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: false,
+                                     streak: bucket.currentStreak, isNewBestStreak: false)
+        }
+        // The values the progress write will produce, computed on copies (the history record goes first).
+        let expected: CompletionSummary = previewSummary(request, seconds: seconds, hints: hints, mistakes: mistakes,
+                                                         assisted: assisted)
         let entry = HistoryRecord(outcome: HistoryOutcome.completed, request: request,
                                   baseSeedHex: SaveGame.hex(baseSeed), startedAt: startedAt,
                                   endedAt: AppModel.nowSeconds(), seconds: seconds, mistakes: mistakes, hints: hints,
                                   assisted: assisted, errorHints: settings.highlightErrors,
-                                  newBest: summary.isNewBestTime, streak: summary.streak)
-        history.append(entry)
+                                  newBest: expected.isNewBestTime, streak: expected.streak)
+        var historyWritten = true
+        if !history.containsEnded(request, outcome: HistoryOutcome.completed) {
+            historyWritten = history.append(entry)
+        }
+        let summary: CompletionSummary = recordProgress(request, seconds: seconds, hints: hints, mistakes: mistakes,
+                                                        assisted: assisted)
+        let progressWritten: Bool
+        switch request.source {
+        case .level:
+            progressWritten = request.difficulty.preset == nil || progress.lastWriteSucceeded
+        case .random:
+            progressWritten = true
+        case .infinite:
+            progressWritten = infinite.lastWriteSucceeded
+        }
+        retireSave(for: request, durable: historyWritten && progressWritten)
         return summary
+    }
+
+    // MARK: - Game loads (fix-review H1)
+
+    /// A ticket for an off-main game load that is about to start; every earlier load is superseded.
+    func beginGameLoad() -> GameLoadGate.Ticket {
+        return loadGate.begin()
+    }
+
+    /// True when the load holding `ticket` may still show its game for `launch`: not cancelled, still the newest
+    /// load, and its game screen is still the top of the 「游戏」 stack. Otherwise the result must be dropped
+    /// without recording or saving anything.
+    func mayApplyGameLoad(_ ticket: GameLoadGate.Ticket, launch: GameLaunch, isCancelled: Bool) -> Bool {
+        let owns: Bool = path.last == Route.game(launch)
+        return loadGate.mayCommit(ticket, isCancelled: isCancelled, ownsDestination: owns)
     }
 
     /// Unix seconds now (history timestamps).

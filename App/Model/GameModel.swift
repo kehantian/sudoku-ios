@@ -349,10 +349,10 @@ final class GameModel {
         let mistakes: Int = state.mistakes
         if let app = app {
             if persists {
+                // Also retires the slot, once the outcome is on disk (fix-review H2).
                 summary = app.recordCompleted(request, baseSeed: baseSeed, startedAt: startedAt,
                                               seconds: finalSeconds, hints: hints, mistakes: mistakes,
                                               assisted: assisted)
-                app.clearSave(for: request)
             } else {
                 summary = app.previewSummary(request, seconds: finalSeconds, hints: hints, mistakes: mistakes,
                                              assisted: assisted)

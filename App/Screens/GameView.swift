@@ -87,8 +87,13 @@ struct GameView: View {
         if model != nil { return }
         switch launch {
         case .generate(let request):
+            let ticket: GameLoadGate.Ticket = app.beginGameLoad()
             let generated: GeneratedPuzzle? = await GameLoader.generate(request)
-            guard let result = generated, model == nil else { return }
+            // Fix-review H1: right after the await (on the main actor, nothing runs in between) a load that was
+            // cancelled, superseded by a newer launch, or whose game screen is no longer on top changes nothing: no
+            // abandoned record, no save, no model.
+            guard let result = generated, model == nil,
+                  app.mayApplyGameLoad(ticket, launch: launch, isCancelled: Task.isCancelled) else { return }
             let game = GameModel.fromGenerated(result, app: app)
             model = game
             game.didStart()

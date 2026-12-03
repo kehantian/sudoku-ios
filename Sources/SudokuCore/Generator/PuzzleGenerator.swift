@@ -30,9 +30,12 @@ public struct GeneratedPuzzle: Codable, Hashable, Sendable {
 
 /// Facade: GenerationRequest -> GeneratedPuzzle. Pure, synchronous and deterministic.
 public enum PuzzleGenerator {
-    /// Returns nil only if `isCancelled` returned true.
+    /// Returns nil only if `isCancelled` returned true. `isCancelled` is also polled during the seed resolution of
+    /// levels and infinite streams (between levels / indices, fix-review H1); that never changes a result.
     public static func generate(_ request: GenerationRequest, isCancelled: (() -> Bool)? = nil) -> GeneratedPuzzle? {
-        let seed = seeds(for: request)
+        if let cancelled = isCancelled, cancelled() { return nil }
+        guard let seed = cancellableSeeds(for: request, isCancelled: isCancelled) else { return nil }
+        if let cancelled = isCancelled, cancelled() { return nil }
         switch request.mode {
         case .classic:
             let band = Tuning.classicBand(for: request.difficulty)
@@ -50,6 +53,32 @@ public enum PuzzleGenerator {
             let puzzle = Puzzle(mode: .killer, givens: r.givens, solution: r.solution, cages: r.cages)
             return GeneratedPuzzle(request: request, puzzle: puzzle, grade: r.grade, baseSeed: seed.baseSeed,
                                    subSeed: seed.subSeed, attempts: r.attempts, inBand: r.inBand, workNodes: r.nodes)
+        }
+    }
+
+    /// `seeds(for:)` that returns nil once `isCancelled` returns true during a level or infinite seed resolution
+    /// (fix-review H1). With `isCancelled` nil, or for sources without a resolution, it is `seeds(for:)` itself.
+    static func cancellableSeeds(for request: GenerationRequest,
+                                 isCancelled: (() -> Bool)?) -> (baseSeed: UInt64, subSeed: Int)? {
+        guard isCancelled != nil else { return seeds(for: request) }
+        switch request.source {
+        case .level(let n):
+            if case .preset(let preset) = request.difficulty {
+                guard let resolved = LevelCatalog.cancellableBaseSeed(mode: request.mode, preset: preset,
+                                                                      level: max(1, n), isCancelled: isCancelled) else {
+                    return nil
+                }
+                return (resolved.seed, resolved.subSeed)
+            }
+            return seeds(for: request)
+        case .random:
+            return seeds(for: request)
+        case .infinite(let n):
+            guard let resolved = InfiniteCatalog.cancellableBaseSeed(mode: request.mode, difficulty: request.difficulty,
+                                                                     index: max(1, n), isCancelled: isCancelled) else {
+                return nil
+            }
+            return (resolved.seed, resolved.subSeed)
         }
     }
 

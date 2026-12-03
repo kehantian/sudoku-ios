@@ -43,6 +43,49 @@ public enum LevelCatalog {
         }
     }
 
+    /// `baseSeed(mode:preset:level:)` that stops between two levels of the sub-seed resolution once `isCancelled`
+    /// returns true (fix-review H1) and then returns nil. The levels resolved so far stay in the cache (a valid prefix),
+    /// so the result of a later call is unchanged. With `isCancelled` nil it is `baseSeed` itself.
+    static func cancellableBaseSeed(mode: GameMode, preset: Preset, level: Int,
+                                    isCancelled: (() -> Bool)?) -> (seed: UInt64, subSeed: Int)? {
+        guard let cancelled = isCancelled else {
+            return baseSeed(mode: mode, preset: preset, level: level)
+        }
+        let n = max(1, level)
+        let key = listKey(mode: mode, preset: preset)
+        let resolved: [Int]? = cache.subSeedsUnlessCancelled(key: key, through: n, excluded: [], isCancelled: cancelled) {
+            (lv: Int, k: Int) -> UInt64 in
+            return LevelCatalog.levelSeed(mode: mode, preset: preset, level: lv, sub: k)
+        }
+        guard let ks = resolved else { return nil }
+        let k = ks[n - 1]
+        return (levelSeed(mode: mode, preset: preset, level: n, sub: k), k)
+    }
+
+    /// `allFingerprints(mode:)` that returns nil once `isCancelled` returns true (checked between levels); nothing is
+    /// memoised for a cancelled call. With `isCancelled` nil it is `allFingerprints` itself.
+    static func cancellableAllFingerprints(mode: GameMode, isCancelled: (() -> Bool)?) -> Set<UInt64>? {
+        guard let cancelled = isCancelled else {
+            return allFingerprints(mode: mode)
+        }
+        if let known = fingerprintMemo.value(for: mode) {
+            return known
+        }
+        var all = Set<UInt64>()
+        for preset in Preset.allCases {
+            let key = listKey(mode: mode, preset: preset)
+            let part: Set<UInt64>? = cache.fingerprintsUnlessCancelled(key: key, through: levelCount,
+                                                                     isCancelled: cancelled) {
+                (lv: Int, k: Int) -> UInt64 in
+                return LevelCatalog.levelSeed(mode: mode, preset: preset, level: lv, sub: k)
+            }
+            guard let fingerprints = part else { return nil }
+            all.formUnion(fingerprints)
+        }
+        fingerprintMemo.store(all, for: mode)
+        return all
+    }
+
     /// Union of `fingerprints(mode:preset:)` over the four presets (memoised).
     public static func allFingerprints(mode: GameMode) -> Set<UInt64> {
         if let known = fingerprintMemo.value(for: mode) {
@@ -81,8 +124,13 @@ struct SubSeedState {
 
     /// A fingerprint in `seen` or in `excluded` advances k. Callers must pass the same
     /// `excluded` set every time they extend one state.
-    mutating func extend(to count: Int, excluded: Set<UInt64> = [], seedFor: (_ level: Int, _ k: Int) -> UInt64) {
+    /// `isCancelled` (fix-review H1) is checked before each level; when it returns true the loop stops with the levels
+    /// resolved so far (a valid prefix: extending it later gives the same result) and returns false.
+    @discardableResult
+    mutating func extend(to count: Int, excluded: Set<UInt64> = [], isCancelled: () -> Bool = { false },
+                         seedFor: (_ level: Int, _ k: Int) -> UInt64) -> Bool {
         while subSeeds.count < count {
+            if isCancelled() { return false }
             let level = subSeeds.count + 1
             var k = 0
             var found = false
@@ -99,6 +147,7 @@ struct SubSeedState {
                 }
             }
         }
+        return true
     }
 }
 
@@ -118,6 +167,41 @@ final class SubSeedCache: @unchecked Sendable {
             states[key] = state
         }
         return Array(state.subSeeds.prefix(n))
+    }
+
+    /// `subSeeds` that stops between levels once `isCancelled` returns true (fix-review H1) and then returns nil; the
+    /// levels resolved so far are kept (a valid prefix).
+    func subSeedsUnlessCancelled(key: String, through n: Int, excluded: Set<UInt64> = [],
+                                 isCancelled: () -> Bool,
+                                 seedFor: (_ level: Int, _ k: Int) -> UInt64) -> [Int]? {
+        lock.lock()
+        defer { lock.unlock() }
+        var state = states[key] ?? SubSeedState()
+        var complete = true
+        if state.subSeeds.count < n {
+            complete = state.extend(to: n, excluded: excluded, isCancelled: isCancelled, seedFor: seedFor)
+            states[key] = state
+        }
+        if !complete || state.subSeeds.count < n { return nil }
+        return Array(state.subSeeds.prefix(n))
+    }
+
+    /// `fingerprints` that stops between levels once `isCancelled` returns true (fix-review H1) and then returns nil;
+    /// the levels resolved so far are kept (a valid prefix).
+    func fingerprintsUnlessCancelled(key: String, through n: Int, excluded: Set<UInt64> = [],
+                                     isCancelled: () -> Bool,
+                                     seedFor: (_ level: Int, _ k: Int) -> UInt64) -> Set<UInt64>? {
+        if n <= 0 { return [] }
+        lock.lock()
+        defer { lock.unlock() }
+        var state = states[key] ?? SubSeedState()
+        var complete = true
+        if state.subSeeds.count < n {
+            complete = state.extend(to: n, excluded: excluded, isCancelled: isCancelled, seedFor: seedFor)
+            states[key] = state
+        }
+        if !complete || state.subSeeds.count < n { return nil }
+        return Set(state.orderedFingerprints.prefix(n))
     }
 
     /// Fingerprints of exactly levels 1...n of `key` (never of levels beyond n, even when

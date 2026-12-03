@@ -6,6 +6,9 @@ import SudokuCore
 /// JSON files in `Application Support/Sudoku/` (or a fresh temporary directory for UI tests).
 final class FileStore {
     let directory: URL
+    /// File names that must not be written, deleted or renamed in this session (fix-review M3): the legacy v0.1 files
+    /// while their migration backup is incomplete. Writes to them fail (return false) and are logged.
+    var protectedNames: Set<String> = []
 
     init(directory: URL) {
         self.directory = directory
@@ -33,13 +36,30 @@ final class FileStore {
         return try? Data(contentsOf: url(name))
     }
 
-    func write(_ data: Data, to name: String) {
+    /// Returns false when the file could not be written (fix-review H2: callers keep a save until the outcome that
+    /// retires it is on disk).
+    @discardableResult
+    func write(_ data: Data, to name: String) -> Bool {
+        if isProtected(name) { return false }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? data.write(to: url(name), options: .atomic)
+        do {
+            try data.write(to: url(name), options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 
     func delete(_ name: String) {
+        if isProtected(name) { return }
         try? FileManager.default.removeItem(at: url(name))
+    }
+
+    /// True (and logged) for a name in `protectedNames`.
+    private func isProtected(_ name: String) -> Bool {
+        guard protectedNames.contains(name) else { return false }
+        NSLog("FileStore: %@ is kept untouched until its migration backup succeeds", name)
+        return true
     }
 
     func exists(_ name: String) -> Bool {
@@ -68,6 +88,7 @@ final class FileStore {
 
     /// Renames `name` to `newName`, replacing an existing `newName`.
     func rename(_ name: String, to newName: String) {
+        if isProtected(name) || isProtected(newName) { return }
         let target = url(newName)
         if FileManager.default.fileExists(atPath: target.path) {
             try? FileManager.default.removeItem(at: target)
@@ -78,6 +99,7 @@ final class FileStore {
     /// Rule 5 of PLAN-v2 §8.2: a file that exists, is non-empty and failed to decode is renamed to
     /// `<name>.unreadable` before its store starts with defaults (so it is never overwritten).
     func quarantine(_ name: String) {
+        if isProtected(name) { return }
         StoreMigration.quarantine(name, in: directory)
     }
 
@@ -86,11 +108,12 @@ final class FileStore {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    func writeJSON<T: Encodable>(_ value: T, to name: String) {
+    @discardableResult
+    func writeJSON<T: Encodable>(_ value: T, to name: String) -> Bool {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(value) else { return }
-        write(data, to: name)
+        guard let data = try? encoder.encode(value) else { return false }
+        return write(data, to: name)
     }
 }
 
@@ -101,6 +124,8 @@ final class ProgressStore {
 
     /// Level records (Core `LevelProgress`, persisted as the bare v0.1 dictionary).
     private(set) var progress: LevelProgress
+    /// False when the last write of `progress.json` failed (fix-review H2).
+    @ObservationIgnored private(set) var lastWriteSucceeded: Bool = true
     private let files: FileStore
 
     init(files: FileStore) {
@@ -189,8 +214,11 @@ final class ProgressStore {
     }
 
     private func save() {
-        guard let data = progress.encoded() else { return }
-        files.write(data, to: ProgressStore.fileName)
+        guard let data = progress.encoded() else {
+            lastWriteSucceeded = false
+            return
+        }
+        lastWriteSucceeded = files.write(data, to: ProgressStore.fileName)
     }
 }
 
@@ -298,11 +326,19 @@ final class InfiniteStore {
     private static let fileName = "infinite.json"
 
     private(set) var progress: InfiniteProgress
+    /// False when the last write of `infinite.json` failed (fix-review H2): the in-memory cursor is then ahead of the
+    /// file, so a save below it is only hidden, never deleted, in this session.
+    @ObservationIgnored private(set) var lastWriteSucceeded: Bool = true
     private let files: FileStore
 
     init(files: FileStore) {
         self.files = files
         self.progress = InfiniteStore.load(files: files)
+    }
+
+    /// True when the save of `request` is for an infinite puzzle whose outcome is already committed (fix-review H2).
+    func isStale(_ request: GenerationRequest) -> Bool {
+        return progress.isStale(request)
     }
 
     private static func load(files: FileStore) -> InfiniteProgress {
@@ -411,8 +447,11 @@ final class InfiniteStore {
     }
 
     private func save() {
-        guard let data = progress.encoded() else { return }
-        files.write(data, to: InfiniteStore.fileName)
+        guard let data = progress.encoded() else {
+            lastWriteSucceeded = false
+            return
+        }
+        lastWriteSucceeded = files.write(data, to: InfiniteStore.fileName)
     }
 }
 
@@ -442,12 +481,19 @@ final class HistoryStore {
         return HistoryLog()
     }
 
-    /// Appends one ended game (seq assigned, oldest trimmed beyond the cap) and writes the file.
-    func append(_ record: HistoryRecord) {
+    /// Appends one ended game (seq assigned, oldest trimmed beyond the cap) and writes the file. Returns false when
+    /// the file could not be written (fix-review H2).
+    @discardableResult
+    func append(_ record: HistoryRecord) -> Bool {
         var updated: HistoryLog = log
         updated.append(record)
         log = updated
-        save()
+        return save()
+    }
+
+    /// True when the infinite puzzle of `request` already has a record of `outcome` (fix-review H2 dedupe).
+    func containsEnded(_ request: GenerationRequest, outcome: HistoryOutcome) -> Bool {
+        return log.containsEnded(request, outcome: outcome)
     }
 
     /// `-uitest-history 1` (PLAN-tabbar §6.1): 8 records, all strictly before today, on the local start of
@@ -506,12 +552,13 @@ final class HistoryStore {
                              newBest: newBest, streak: streak)
     }
 
-    private func save() {
-        guard let data = log.encoded() else { return }
+    @discardableResult
+    private func save() -> Bool {
+        guard let data = log.encoded() else { return false }
         if log.droppedOnDecode > 0 {
             // Keep what could not be read (no-op once the backup exists).
             files.copy(HistoryStore.fileName, toSubdirectory: HistoryStore.backupDirectory)
         }
-        files.write(data, to: HistoryStore.fileName)
+        return files.write(data, to: HistoryStore.fileName)
     }
 }
