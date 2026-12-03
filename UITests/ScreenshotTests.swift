@@ -439,6 +439,7 @@ final class ScreenshotTests: XCTestCase {
         let before: Int = timerSeconds(dark)
         pauseFor(2)
         let start: Int = timerSeconds(dark)
+        let sheetWall0: Date = Date()
         XCTAssertGreaterThanOrEqual(start - before, 1, "the fixture clock does not run with -uitest-clock run")
         tap(dark, "explain_lesson")
         waitFor(dark, "lesson_card")
@@ -453,7 +454,9 @@ final class ScreenshotTests: XCTestCase {
         tap(dark, "lesson_close")
         waitForDisappearance(dark, "lesson_card")
         let resumed: Int = timerSeconds(dark)
-        XCTAssertLessThanOrEqual(resumed - start, 3, "the clock ran while the lesson sheet was open")
+        let wallSeconds: Int = Int(Date().timeIntervalSince(sheetWall0))
+        XCTAssertLessThanOrEqual(resumed - start, wallSeconds - 4,
+                                 "the clock ran while the lesson sheet was open (clock +\(resumed - start) s, wall \(wallSeconds) s)")
         XCTAssertEqual(element(dark, "explain_counter").label, step, "the explain step changed")
         pauseFor(3)
         let later: Int = timerSeconds(dark)
