@@ -64,6 +64,10 @@ final class GameModel {
     private(set) var completionTick: Int = 0
     /// A closed game (skipped or finished) never saves and never restarts its clock (PLAN-v2 §7.5).
     private(set) var isClosed: Bool = false
+    /// Explain mode (teach E3, PLAN-teach §3.7); nil = the normal controls. Never saved (D9).
+    private(set) var explain: ExplainModel? = nil
+    /// Serial of explain traces (`ExplainModel.loadKey`); never repeats within a game.
+    @ObservationIgnored private var explainSerial: Int = 0
 
     let request: GenerationRequest
     let baseSeed: UInt64
@@ -184,12 +188,63 @@ final class GameModel {
         }
     }
 
+    // MARK: - Explain mode (teach E3, PLAN-teach D8, D9, §3.4, §3.5)
+
+    /// 提示: opens explain mode on the next digit (D8). Opening an unfinished game sets the sticky `assisted` flag
+    /// and saves at once (D9); `hintsUsed` grows only with 「填入」. `focus` is the `-uitest-explain` hook.
+    func openExplain(focus: Technique? = nil) {
+        guard !isCompleted, explain == nil else { return }
+        let values: [UInt8] = state.cells.map { (cell: CellState) -> UInt8 in cell.value }
+        explainSerial += 1
+        explain = ExplainModel(puzzle: state.puzzle, playerValues: values, focus: focus, loadKey: explainSerial)
+        assisted = true
+        save()
+    }
+
+    /// ✕: back to the normal controls; the player's board and notes were never touched.
+    func closeExplain() {
+        explain = nil
+    }
+
+    /// 「从头讲」 / 「从当前讲」.
+    func toggleExplainSource() {
+        guard let current = explain else { return }
+        explainSerial += 1
+        current.toggleSource(newKey: explainSerial)
+    }
+
+    /// The cell 「填入」 would fill: the current step's placement, from the current board only, while that cell is
+    /// still editable and not yet correct (so `GameState.hint(preferred:)` fills exactly this cell).
+    var explainApplyCell: Int? {
+        guard !isCompleted, let current = explain, !current.fromGivens, !current.isMistakeCard,
+              let placement = current.currentPlacement else { return nil }
+        let i: Int = placement.cell
+        guard i >= 0, i < 81, i < state.cells.count, i < state.puzzle.solution.count else { return nil }
+        let cell: CellState = state.cells[i]
+        if cell.isGiven || cell.isHinted || cell.value == state.puzzle.solution[i] {
+            return nil
+        }
+        return i
+    }
+
+    /// 「填入」: places the explained digit as a hint (counted, not undoable), then one step on. Completing the
+    /// puzzle closes explain mode (see `complete()`).
+    func applyExplainedStep() {
+        guard let target = explainApplyCell, let current = explain else { return }
+        guard let i = state.hint(preferred: target) else { return }
+        selected = i
+        assisted = true
+        current.advanceAfterApply()
+        afterMutation()
+    }
+
     func toggleNotes() {
         noteMode.toggle()
         save()
     }
 
     func restart() {
+        explain = nil
         state.restart()
         selected = nil
         noteMode = false
@@ -267,6 +322,7 @@ final class GameModel {
     }
 
     private func complete() {
+        explain = nil
         foldClock()
         isCompleted = true
         finalSeconds = Int(elapsedBase)

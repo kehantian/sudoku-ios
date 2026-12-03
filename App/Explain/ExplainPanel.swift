@@ -1,0 +1,255 @@
+import SwiftUI
+import UIKit
+import SudokuCore
+
+/// Glass panel of explain mode (PLAN-teach §3.7, D11): it takes the frame of the action bar + number pad.
+/// Title row (technique name, 「从头讲」, counter), one sentence (spinner while the trace is computed), killer
+/// combination chips, then the keys ✕ ◀ ▶ ⏭ ✓. Only the existing `glassCard` / `glassKey` wrappers; chips are
+/// tinted fills.
+struct ExplainPanel: View {
+    let model: GameModel
+    let explain: ExplainModel
+    let width: CGFloat
+    let height: CGFloat
+    let keyHeight: CGFloat
+    let keyCornerRadius: CGFloat
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let padding: CGFloat = 14
+    private static let keySpacing: CGFloat = 8
+
+    /// iPad portrait: text left, keys right.
+    private var isWide: Bool {
+        return width >= 560
+    }
+
+    private var keyCount: Int {
+        return explain.fromGivens ? 4 : 5
+    }
+
+    /// Width of the key row in the wide arrangement.
+    private var wideKeysWidth: CGFloat {
+        let key: CGFloat = max(56, min(72, keyHeight * 1.15))
+        return CGFloat(keyCount) * key + CGFloat(keyCount - 1) * ExplainPanel.keySpacing
+    }
+
+    var body: some View {
+        content
+            .padding(ExplainPanel.padding)
+            .frame(width: width, height: height, alignment: Alignment.topLeading)
+            .glassCard(cornerRadius: 24)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("explain_panel")
+            .onChange(of: explain.position) { _, _ in
+                announce()
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if isWide {
+            HStack(alignment: .bottom, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    header
+                    sentence(lines: explain.chips.isEmpty ? 3 : 2)
+                    chipRow(available: width - 2 * ExplainPanel.padding - wideKeysWidth - 16)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment.topLeading)
+                keys
+                    .frame(width: wideKeysWidth)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                header
+                sentence(lines: 4)
+                chipRow(available: width - 2 * ExplainPanel.padding)
+                Spacer(minLength: 0)
+                keys
+            }
+        }
+    }
+
+    // MARK: - Title row
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Text(verbatim: explain.title)
+                .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityIdentifier("explain_title")
+            Spacer(minLength: 4)
+            restartButton
+            counter
+        }
+        .frame(height: 28)
+    }
+
+    private var restartButton: some View {
+        let toCurrent: Bool = explain.fromGivens
+        return Button {
+            perform {
+                model.toggleExplainSource()
+            }
+        } label: {
+            Image(systemName: toCurrent ? "forward.end" : "backward.end")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.primary)
+                .frame(width: 36, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(explain.isLoading)
+        .opacity(explain.isLoading ? 0.4 : 1)
+        .accessibilityLabel(toCurrent ? S.explainFromCurrent : S.explainFromStart)
+        .accessibilityIdentifier("explain_restart")
+    }
+
+    @ViewBuilder
+    private var counter: some View {
+        if !explain.isLoading && explain.stepCount > 0 {
+            Text(verbatim: S.explainCounter(explain.counterValue, of: explain.stepCount))
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Color.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityLabel(S.explainCounterSpoken(explain.counterValue, of: explain.stepCount))
+                .accessibilityIdentifier("explain_counter")
+        }
+    }
+
+    // MARK: - Sentence and chips
+
+    @ViewBuilder
+    private func sentence(lines: Int) -> some View {
+        if explain.isLoading {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text(verbatim: S.explainLoading)
+                    .font(.body)
+                    .foregroundStyle(Color.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("explain_loading")
+        } else {
+            Text(verbatim: explain.sentence)
+                .font(.body)
+                .lineLimit(lines)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: Alignment.leading)
+                .id(explain.position)
+                .transition(.opacity)
+                .accessibilityLabel(explain.spokenSentence)
+                .accessibilityIdentifier("explain_text")
+        }
+    }
+
+    /// Chips that fit `available` points (estimated per digit), then "+n".
+    @ViewBuilder
+    private func chipRow(available: CGFloat) -> some View {
+        let combos: [UInt16] = explain.chips
+        if !combos.isEmpty {
+            let shown: Int = ExplainPanel.fittingChips(combos, available: available)
+            HStack(spacing: 6) {
+                ForEach(0..<shown, id: \.self) { (k: Int) in
+                    chip(S.explainComboChip(combos[k]))
+                }
+                if shown < combos.count {
+                    chip("+" + String(combos.count - shown))
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(S.explainComboList(combos))
+            .accessibilityIdentifier("explain_chips")
+        }
+    }
+
+    private func chip(_ text: String) -> some View {
+        return Text(verbatim: text)
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .foregroundStyle(Color.accentColor)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background {
+                Capsule().fill(Color.accentColor.opacity(0.15))
+            }
+    }
+
+    /// How many chips fit: about 9 pt per digit, 4 pt per gap, 16 pt padding, 6 pt spacing, room for "+n".
+    static func fittingChips(_ combos: [UInt16], available: CGFloat) -> Int {
+        var used: CGFloat = 0
+        var count: Int = 0
+        let reserve: CGFloat = 40
+        for (k, mask) in combos.enumerated() {
+            let digits: CGFloat = CGFloat(mask.nonzeroBitCount)
+            let w: CGFloat = 16 + digits * 9 + max(0, digits - 1) * 4 + (k > 0 ? 6 : 0)
+            let isLast: Bool = k == combos.count - 1
+            if used + w + (isLast ? 0 : reserve) > available {
+                break
+            }
+            used += w
+            count += 1
+        }
+        return min(count, 8)
+    }
+
+    // MARK: - Keys
+
+    private var keys: some View {
+        GlassGroup(spacing: ExplainPanel.keySpacing) {
+            HStack(spacing: ExplainPanel.keySpacing) {
+                ActionButton(icon: "xmark", label: S.explainClose, identifier: "explain_close", selected: false,
+                             height: keyHeight, cornerRadius: keyCornerRadius) {
+                    model.closeExplain()
+                }
+                ActionButton(icon: "chevron.left", label: S.explainPrev, identifier: "explain_prev", selected: false,
+                             height: keyHeight, cornerRadius: keyCornerRadius) {
+                    perform { explain.goBack() }
+                }
+                .disabled(!explain.canGoBack)
+                ActionButton(icon: "chevron.right", label: S.explainNext, identifier: "explain_next",
+                             selected: false, height: keyHeight, cornerRadius: keyCornerRadius) {
+                    perform { explain.goForward() }
+                }
+                .disabled(!explain.canGoForward)
+                ActionButton(icon: "forward.end", label: S.explainNextDigit, identifier: "explain_next_digit",
+                             selected: false, height: keyHeight, cornerRadius: keyCornerRadius) {
+                    perform { explain.goToNextDigit() }
+                }
+                .disabled(explain.nextDigitIndex == nil)
+                if !explain.fromGivens {
+                    ActionButton(icon: "checkmark", label: S.explainApply, identifier: "explain_apply",
+                                 selected: false, height: keyHeight, cornerRadius: keyCornerRadius) {
+                        perform { model.applyExplainedStep() }
+                    }
+                    .disabled(model.explainApplyCell == nil)
+                }
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    /// Step changes cross-fade (0.15 s), except with Reduce Motion or in UI tests.
+    private func perform(_ change: () -> Void) {
+        if reduceMotion || app.config.isUITest {
+            change()
+        } else {
+            withAnimation(Animation.easeInOut(duration: 0.15)) {
+                change()
+            }
+        }
+    }
+
+    /// VoiceOver: read the new step.
+    private func announce() {
+        guard UIAccessibility.isVoiceOverRunning, !explain.isLoading else { return }
+        let text: String = explain.title + "。" + explain.spokenSentence
+        UIAccessibility.post(notification: UIAccessibility.Notification.announcement, argument: text)
+    }
+}

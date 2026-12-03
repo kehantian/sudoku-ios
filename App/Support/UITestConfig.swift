@@ -1,9 +1,11 @@
 import SwiftUI
+import SudokuCore
 
 /// Launch arguments understood by the app (PLAN 4.2):
 /// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1`, `-uitest-fixture <name>`,
 /// since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`,
-/// and since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|more`, `-uitest-history 1`, `-uitest-record 1`.
+/// since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|more`, `-uitest-history 1`, `-uitest-record 1`,
+/// and since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`.
 struct UITestConfig {
     /// Any `-uitest*` argument present: hermetic storage, animations off.
     var isUITest: Bool = false
@@ -24,6 +26,15 @@ struct UITestConfig {
     /// `-uitest-record 1`: fixture games are built with `persists: true` (they save, record progress and write
     /// history like a real game; storage is hermetic).
     var recordFixtures: Bool = false
+    /// `-uitest-explain open|<Technique raw value>`: after a fixture loads, open explain mode as 提示 does
+    /// ("open"), or on the first step of that technique (`ExplainModel.focus`; else as "open").
+    var explain: String? = nil
+
+    /// The technique of `-uitest-explain`, nil for "open" or an unknown name.
+    var explainFocus: Technique? {
+        guard let name = explain else { return nil }
+        return Technique(rawValue: name)
+    }
 
     init() {}
 
@@ -62,6 +73,9 @@ struct UITestConfig {
         }
         if let value = UITestConfig.value(after: "-uitest-record", in: args) {
             recordFixtures = UITestConfig.isOn(value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-explain", in: args), !value.isEmpty {
+            explain = value
         }
     }
 

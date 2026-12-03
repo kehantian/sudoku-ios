@@ -104,6 +104,10 @@ struct GameView: View {
         case .fixture(let name):
             let game = UITestFixtures.model(named: name, app: app) ?? UITestFixtures.classicProgress(app: app)
             model = game
+            if app.config.explain != nil {
+                // `-uitest-explain` (PLAN-teach §6.2): open explain mode as a tap on 提示 does.
+                game.openExplain(focus: app.config.explainFocus)
+            }
         }
     }
 }
@@ -135,6 +139,13 @@ struct GameContent: View {
         }
         .task(id: model.noticeToken) {
             await showNotice(token: model.noticeToken)
+        }
+        .task(id: model.explain?.loadKey) {
+            // Off-main explanation (PLAN-teach §3.6). Lives here, not in the panel, so a rotation that rebuilds the
+            // panel does not restart it; closing explain mode or leaving the game cancels it.
+            if let current = model.explain {
+                await current.load()
+            }
         }
     }
 
@@ -173,6 +184,27 @@ struct GameContent: View {
             .zIndex(1)
     }
 
+    /// The board slot: `BoardView`, or in explain mode the read-only `ExplainBoardView` with the same frame and shadow.
+    @ViewBuilder
+    private func boardSlot(_ metrics: GameMetrics, highlight: Bool) -> some View {
+        if let current = model.explain {
+            ExplainBoardView(scene: current.scene(cages: model.state.puzzle.cages), cages: model.state.puzzle.cages,
+                             cageOf: model.cageOf, isKiller: model.isKiller, boardSide: metrics.boardSide)
+                .compositingGroup()
+                .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+                .zIndex(1)
+        } else {
+            board(metrics, highlight: highlight)
+        }
+    }
+
+    /// The explain panel in the frame of the action bar + number pad.
+    private func explainPanel(_ current: ExplainModel, metrics: GameMetrics) -> some View {
+        return ExplainPanel(model: model, explain: current, width: metrics.controlsWidth,
+                            height: metrics.controlsHeight, keyHeight: min(metrics.actionHeight, 60),
+                            keyCornerRadius: metrics.actionCornerRadius)
+    }
+
     @ViewBuilder
     private func noticeOverlay(inside: Bool, gap: CGFloat) -> some View {
         if showsNotice {
@@ -193,41 +225,55 @@ struct GameContent: View {
         let highlight: Bool = app.settings.highlightErrors
         if metrics.isWide {
             HStack(spacing: metrics.columnGap) {
-                board(metrics, highlight: highlight)
-                VStack(spacing: metrics.stackSpacing) {
-                    ActionBar(model: model, columns: 2, height: metrics.actionHeight, spacing: metrics.actionSpacing,
-                              cornerRadius: metrics.actionCornerRadius)
-                    NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
-                              buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
-                              cornerRadius: metrics.keyCornerRadius)
+                boardSlot(metrics, highlight: highlight)
+                if let current = model.explain {
+                    explainPanel(current, metrics: metrics)
+                } else {
+                    VStack(spacing: metrics.stackSpacing) {
+                        ActionBar(model: model, columns: 2, height: metrics.actionHeight,
+                                  spacing: metrics.actionSpacing, cornerRadius: metrics.actionCornerRadius)
+                        NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
+                                  buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
+                                  cornerRadius: metrics.keyCornerRadius)
+                    }
+                    .frame(width: metrics.controlsWidth)
                 }
-                .frame(width: metrics.controlsWidth)
             }
         } else if metrics.topAligned {
             // iPhone: board just below the navigation bar, then the action row and the number pad
             // (3×3 grid or one row, `GameMetrics.phonePad`); the rest of the height stays below the pad.
+            // Explain mode: the panel takes the frame of action row + pad (`controlsHeight`).
             VStack(spacing: 0) {
-                board(metrics, highlight: highlight)
-                ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing,
-                          cornerRadius: metrics.actionCornerRadius)
-                    .frame(width: metrics.controlsWidth)
-                    .padding(.top, metrics.boardToActions)
-                NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
-                          buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
-                          cornerRadius: metrics.keyCornerRadius)
-                    .padding(.top, metrics.groupGap)
+                boardSlot(metrics, highlight: highlight)
+                if let current = model.explain {
+                    explainPanel(current, metrics: metrics)
+                        .padding(.top, metrics.boardToActions)
+                } else {
+                    ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing,
+                              cornerRadius: metrics.actionCornerRadius)
+                        .frame(width: metrics.controlsWidth)
+                        .padding(.top, metrics.boardToActions)
+                    NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
+                              buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
+                              cornerRadius: metrics.keyCornerRadius)
+                        .padding(.top, metrics.groupGap)
+                }
             }
             .padding(.top, metrics.topInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             VStack(spacing: metrics.stackSpacing) {
-                board(metrics, highlight: highlight)
-                ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing,
-                          cornerRadius: metrics.actionCornerRadius)
-                    .frame(width: metrics.controlsWidth)
-                NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
-                          buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
-                          cornerRadius: metrics.keyCornerRadius)
+                boardSlot(metrics, highlight: highlight)
+                if let current = model.explain {
+                    explainPanel(current, metrics: metrics)
+                } else {
+                    ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing,
+                              cornerRadius: metrics.actionCornerRadius)
+                        .frame(width: metrics.controlsWidth)
+                    NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
+                              buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
+                              cornerRadius: metrics.keyCornerRadius)
+                }
             }
         }
     }
@@ -422,6 +468,16 @@ struct GameMetrics {
     let keyCornerRadius: CGFloat
     /// Corner radius of the action keys (14 everywhere except the phone grid, which uses `keyCornerRadius`).
     let actionCornerRadius: CGFloat
+
+    /// Height of the action bar + number pad block (the explain panel's frame, teach E3): action rows (2 in the wide
+    /// layout, else 1), the action → pad gap (`groupGap`, which equals `stackSpacing` in the iPad layouts) and the pad
+    /// rows (1 when `padColumns` is 9, else 3).
+    var controlsHeight: CGFloat {
+        let actionRows: CGFloat = isWide ? 2 : 1
+        let padRows: CGFloat = padColumns >= 9 ? 1 : 3
+        return actionRows * actionHeight + (actionRows - 1) * actionSpacing + groupGap
+            + padRows * padButtonHeight + (padRows - 1) * padSpacing
+    }
 
     /// Board → action row distance in the top-aligned (iPhone) layout.
     var boardToActions: CGFloat {

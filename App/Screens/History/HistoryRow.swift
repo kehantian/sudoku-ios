@@ -2,10 +2,10 @@ import SwiftUI
 import SudokuCore
 
 /// One row of 「记录」 (PLAN-tabbar §2.3), icons and numbers only: outcome icon · "经典 · 简单 · 3" ·
-/// lightbulb n / xmark n (only when > 0) · play time · star when it was a new best. Completed rows are normal;
-/// skipped and abandoned rows are dimmed (secondary). One accessibility element `history_row_<index>` whose Chinese
-/// label includes the clock text. No tap action and no chevron. The plain tinted fill is the list row background
-/// set by `HistoryView` (no glass).
+/// lightbulb n / xmark n (only when > 0; a bare lightbulb for an assisted game without filled hints) · play time ·
+/// star when it was a new best. Completed rows are normal; skipped and abandoned rows are dimmed (secondary). One
+/// accessibility element `history_row_<index>` whose Chinese label includes the clock text. No tap action and no
+/// chevron. The plain tinted fill is the list row background set by `HistoryView` (no glass).
 struct HistoryRow: View {
     let record: HistoryRecord
     /// Position in the whole list, 0 = newest (display order).
@@ -47,8 +47,14 @@ struct HistoryRow: View {
         return isCompleted ? Color.primary : Color.secondary
     }
 
+    /// Explained but nothing filled in (teach E3, PLAN-teach §3.5): a lightbulb without a number, so the game is
+    /// never shown as unassisted.
+    private var isBareHint: Bool {
+        return record.assisted && record.hints == 0
+    }
+
     private var hasCounters: Bool {
-        return record.hints > 0 || record.mistakes > 0
+        return record.hints > 0 || record.mistakes > 0 || isBareHint
     }
 
     var body: some View {
@@ -86,6 +92,10 @@ struct HistoryRow: View {
         HStack(spacing: 8) {
             if record.hints > 0 {
                 figure(icon: "lightbulb", value: record.hints)
+            } else if isBareHint {
+                Image(systemName: "lightbulb")
+                    .font(Font.footnote)
+                    .foregroundStyle(Color.secondary)
             }
             if record.mistakes > 0 {
                 figure(icon: "xmark", value: record.mistakes)

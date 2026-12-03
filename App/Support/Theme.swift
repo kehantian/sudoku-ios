@@ -75,6 +75,11 @@ enum Theme {
         return max(0, min(width - 96, regularColumnMaxWidth))
     }
     static let boardCornerRadius: CGFloat = 10
+
+    /// Explain board (teach E3, PLAN-teach §3.7): wrong cell / dead cell of a trial, and the opacity of digits in
+    /// cells a step does not involve.
+    static let explainWrongFill: Color = Color.red.opacity(0.20)
+    static let explainDimOpacity: Double = 0.35
 }
 
 /// Page background: the static, mode-tinted mesh of `Backgrounds.swift` (fills the safe area).

@@ -1,7 +1,7 @@
 import SwiftUI
 import SudokuCore
 
-/// 撤销 / 擦除 / 笔记 / 提示 as icon-only glass controls.
+/// 撤销 / 擦除 / 笔记 / 提示 as icon-only glass controls. 提示 opens explain mode (teach E3).
 struct ActionBar: View {
     let model: GameModel
     /// 4 = one row (tall layout), 2 = 2x2 grid (wide layout).
@@ -60,7 +60,8 @@ struct ActionBar: View {
     private var hintButton: some View {
         ActionButton(icon: "lightbulb", label: S.hint, identifier: "action_hint",
                      selected: false, height: height, cornerRadius: cornerRadius) {
-            model.hint()
+            // Teach E3 (PLAN-teach D8, Q1): explain the next digit first; 「填入」 in the panel fills it.
+            model.openExplain()
         }
         .disabled(model.isCompleted)
     }
