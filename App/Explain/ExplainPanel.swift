@@ -17,7 +17,7 @@ struct ExplainPanel: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let padding: CGFloat = 14
+    private static let inset: CGFloat = 14
     private static let keySpacing: CGFloat = 8
 
     /// iPad portrait: text left, keys right.
@@ -37,7 +37,7 @@ struct ExplainPanel: View {
 
     var body: some View {
         content
-            .padding(ExplainPanel.padding)
+            .padding(ExplainPanel.inset)
             .frame(width: width, height: height, alignment: Alignment.topLeading)
             .glassCard(cornerRadius: 24)
             .accessibilityElement(children: .contain)
@@ -54,7 +54,7 @@ struct ExplainPanel: View {
                 VStack(alignment: .leading, spacing: 6) {
                     header
                     sentence(lines: explain.chips.isEmpty ? 3 : 2)
-                    chipRow(available: width - 2 * ExplainPanel.padding - wideKeysWidth - 16)
+                    chipRow(available: width - 2 * ExplainPanel.inset - wideKeysWidth - 16)
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment.topLeading)
@@ -65,7 +65,7 @@ struct ExplainPanel: View {
             VStack(alignment: .leading, spacing: 8) {
                 header
                 sentence(lines: 4)
-                chipRow(available: width - 2 * ExplainPanel.padding)
+                chipRow(available: width - 2 * ExplainPanel.inset)
                 Spacer(minLength: 0)
                 keys
             }

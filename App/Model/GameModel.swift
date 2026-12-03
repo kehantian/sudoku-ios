@@ -206,11 +206,17 @@ final class GameModel {
         explain = nil
     }
 
-    /// 「从头讲」 / 「从当前讲」.
+    /// 「从头讲」 / 「从当前讲」. Back to the current board starts afresh from the board as it is now (digits filled
+    /// with 「填入」 since opening included, mistakes re-checked).
     func toggleExplainSource() {
         guard let current = explain else { return }
         explainSerial += 1
-        current.toggleSource(newKey: explainSerial)
+        if current.fromGivens {
+            let values: [UInt8] = state.cells.map { (cell: CellState) -> UInt8 in cell.value }
+            explain = ExplainModel(puzzle: state.puzzle, playerValues: values, focus: nil, loadKey: explainSerial)
+        } else {
+            current.toggleSource(newKey: explainSerial)
+        }
     }
 
     /// The cell 「填入」 would fill: the current step's placement, from the current board only, while that cell is
