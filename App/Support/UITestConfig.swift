@@ -6,7 +6,8 @@ import SudokuCore
 /// since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`,
 /// since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|learn|more`, `-uitest-history 1`, `-uitest-record 1`,
 /// since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`, since teach E4b (PLAN-e4 §8.3)
-/// `-uitest-clock run`, and since APP-11 (PLAN-app11 §2.6) `-uitest-animations on` and `-uitest-nav-probe on`.
+/// `-uitest-clock run`, since APP-11 (PLAN-app11 §2.6) `-uitest-animations on` and `-uitest-nav-probe on`, and since
+/// teach E4c (PLAN-e4 §9.1) `-uitest-motion 1`.
 struct UITestConfig {
     /// Any `-uitest*` argument present: hermetic storage, animations off (unless `-uitest-animations on`).
     var isUITest: Bool = false
@@ -41,6 +42,9 @@ struct UITestConfig {
     /// `uitest_nav_probe_play` / `uitest_nav_probe_learn` (`NavPopProbe`, `App/Support/UITestNavProbe.swift`).
     /// Never built otherwise.
     var navProbe: Bool = false
+    /// `-uitest-motion 1`: lesson figures take the time path (they animate) in UI-test mode; without it every
+    /// `-uitest` run shows the frozen final frame (PLAN-e4 §9.1). Only `test19_LessonFigures` launch 1 uses it.
+    var motion: Bool = false
 
     /// The technique of `-uitest-explain`, nil for "open" or an unknown name.
     var explainFocus: Technique? {
@@ -97,6 +101,9 @@ struct UITestConfig {
         }
         if let value = UITestConfig.value(after: "-uitest-nav-probe", in: args) {
             navProbe = value == "on" || UITestConfig.isOn(value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-motion", in: args) {
+            motion = value == "on" || UITestConfig.isOn(value)
         }
     }
 

@@ -1,34 +1,53 @@
 import SwiftUI
 import SudokuCore
 
-/// A lesson figure (PLAN-e4 §9.1, E4b part): the stages of a board figure drawn by `ExplainBoardView`.
-/// - Frozen path (Reduce Motion, or any `-uitest` run): the final stage at once; a tap steps to the next stage
-///   (after the last: the first again).
-/// - Timed path: the stages step on their own, one every `stepSeconds`, ending on the final stage; a tap replays.
-///   (E4c adds the drawn, time-driven path.)
-/// One accessibility element `lesson_figure`; its value is the stage shown, "2/3". The owner gives each card (and
-/// each demo step) its own identity with `.id`, so the state starts afresh.
+/// A lesson figure (PLAN-e4 §9.1, D9): the stages of a board figure plus its overlay marks, drawn by
+/// `BoardAnimationView`.
+/// - Frozen path (Reduce Motion, or `-uitest` without `-uitest-motion 1`): the final key frame at once (progress 1),
+///   so screenshots are deterministic; a tap steps to the next key frame (after the last: the first again).
+/// - Time path: plays once on appear: `TimelineView(.periodic(from:by: 1/30))` drives
+///   `progress = (now − start) / duration`; when the play ends the `TimelineView` is replaced by the static final
+///   frame, so an idle card does not redraw. A tap replays.
+/// One accessibility element `lesson_figure`; its value is the key frame reached, "2/3" (it changes at most once per
+/// key frame). The owner gives each card (and each demo step) its own identity with `.id`, so the state starts afresh.
 struct FigurePlayer: View {
     let stages: [ExplainScene]
+    let marks: FigureMarks
     let side: CGFloat
     let frozen: Bool
 
-    @State private var stageIndex: Int
-    /// +1 per tap on the timed path: restarts the stepping task.
+    /// Frozen path: the key frame shown. Time path: the last key frame reached.
+    @State private var keyIndex: Int
+    /// +1 per tap on the time path: restarts the play task.
     @State private var replays: Int = 0
+    /// Time path: start of the current play, and whether it is still running.
+    @State private var start: Date = Date()
+    @State private var playing: Bool = false
 
-    static let stepSeconds: Double = 1.1
+    /// Length of one play (PLAN-e4 §9.1).
+    static let duration: Double = 2.4
 
-    init(stages: [ExplainScene], side: CGFloat, frozen: Bool) {
+    init(stages: [ExplainScene], marks: FigureMarks, side: CGFloat, frozen: Bool) {
         self.stages = stages
+        self.marks = marks
         self.side = side
         self.frozen = frozen
-        let last: Int = max(0, stages.count - 1)
-        _stageIndex = State(initialValue: frozen ? last : 0)
+        let last: Int = max(0, BoardAnimationView.keyFrames(stages.count).count - 1)
+        let moves: Bool = !frozen && (stages.count > 1 || !marks.isEmpty)
+        _keyIndex = State(initialValue: moves ? 0 : last)
     }
 
-    private var shownIndex: Int {
-        return min(max(stageIndex, 0), max(0, stages.count - 1))
+    /// The time path has something to play.
+    private var animates: Bool {
+        return !frozen && !stages.isEmpty && (stages.count > 1 || !marks.isEmpty)
+    }
+
+    private var frames: [Double] {
+        return BoardAnimationView.keyFrames(stages.count)
+    }
+
+    private var shownKey: Int {
+        return min(max(keyIndex, 0), frames.count - 1)
     }
 
     var body: some View {
@@ -39,7 +58,7 @@ struct FigurePlayer: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
-            .accessibilityValue(S.lessonFigureStage(shownIndex + 1, of: max(1, stages.count)))
+            .accessibilityValue(S.lessonFigureStage(shownKey + 1, of: frames.count))
             .accessibilityAddTraits(AccessibilityTraits.isButton)
             .accessibilityIdentifier("lesson_figure")
             .task(id: replays) {
@@ -51,14 +70,32 @@ struct FigurePlayer: View {
     private var board: some View {
         if stages.isEmpty {
             BoardPlaceholder(boardSide: side)
+        } else if playing {
+            TimelineView(.periodic(from: start, by: 1.0 / 30)) { context in
+                BoardAnimationView(stages: stages, marks: marks, progress: progress(at: context.date), side: side)
+            }
         } else {
-            ExplainBoardView(scene: stages[shownIndex], cages: [], cageOf: [], isKiller: false, boardSide: side)
+            BoardAnimationView(stages: stages, marks: marks, progress: stillProgress, side: side)
         }
+    }
+
+    /// Progress of the still frame: the key frame on the frozen path; on the time path the end (or the start, just
+    /// before the first play begins).
+    private var stillProgress: Double {
+        if frozen || !animates {
+            return frames[shownKey]
+        }
+        return shownKey >= frames.count - 1 ? 1.0 : 0.0
+    }
+
+    private func progress(at date: Date) -> Double {
+        let elapsed: Double = date.timeIntervalSince(start)
+        return min(max(elapsed / FigurePlayer.duration, 0), 1)
     }
 
     private var label: String {
         guard !stages.isEmpty else { return S.lessonFigure }
-        let spoken: [Int] = stages[shownIndex].spoken
+        let spoken: [Int] = stages[stages.count - 1].spoken
         if spoken.isEmpty {
             return S.lessonFigure
         }
@@ -66,25 +103,31 @@ struct FigurePlayer: View {
     }
 
     private func tapped() {
-        guard stages.count > 1 else { return }
         if frozen {
-            stageIndex = (shownIndex + 1) % stages.count
-        } else {
+            guard frames.count > 1 else { return }
+            keyIndex = (shownKey + 1) % frames.count
+        } else if animates {
             replays += 1
         }
     }
 
-    /// Timed path: from the first stage, one step every `stepSeconds`, to the last. Cancelled with the view.
+    /// Time path: one play from progress 0 to 1; `keyIndex` follows the key frames. Cancelled with the view or by
+    /// a replay (the new task starts over).
     private func play() async {
-        let last: Int = stages.count - 1
-        if frozen || last <= 0 {
-            return
-        }
-        stageIndex = 0
-        while stageIndex < last {
-            try? await Task.sleep(for: .seconds(FigurePlayer.stepSeconds))
+        guard animates else { return }
+        let begin: Date = Date()
+        let keys: [Double] = frames
+        start = begin
+        keyIndex = 0
+        playing = true
+        for (k, frame) in keys.enumerated() {
+            let wait: Double = begin.addingTimeInterval(frame * FigurePlayer.duration).timeIntervalSinceNow
+            if wait > 0 {
+                try? await Task.sleep(for: .seconds(wait))
+            }
             if Task.isCancelled { return }
-            stageIndex += 1
+            keyIndex = k
         }
+        playing = false
     }
 }
