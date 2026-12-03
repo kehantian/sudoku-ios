@@ -64,9 +64,8 @@ enum S {
     static let tabPlay = "游戏"
     static let tabHistory = "记录"
     static let historyEmpty = "暂无记录"
-    /// 「教学」 tab (teach E4a, PLAN-e4 §3.1); `learnEmpty` is the E4a placeholder (E4b replaces it with the lessons).
+    /// 「教学」 tab (teach E4a, PLAN-e4 §3.1); also the large title of the lesson list (teach E4b).
     static let tabLearn = "教学"
-    static let learnEmpty = "课程准备中"
     /// 「更多」 easter egg (seven quick taps on the version line).
     static let moreEgg = "\u{2764}\u{FE0F}兽王"
 
@@ -985,5 +984,46 @@ extension S {
         }
         let m: Int = step.eliminations.count
         return "\(lead)把各格候选一一配过，标红的 \(m) 个候选都配不出 \(r)，划掉。"
+    }
+}
+
+// MARK: - Lessons (teach E4b, PLAN-e4 §7.5, §8.1). Titles and card texts live in `LessonCopy`.
+
+extension S {
+    static let lessonPrev = "上一张"
+    static let lessonNext = "下一张"
+    static let lessonClose: String = S.explainClose
+    /// Chip in the explain title row that opens the lesson sheet (「教学 ›」).
+    static let explainLessonChip = "教学 ›"
+    static let lessonFigure = "图示"
+
+    /// Visible card counter "2/4".
+    static func lessonCounter(_ card: Int, of count: Int) -> String {
+        return String(card) + "/" + String(count)
+    }
+
+    /// Spoken card counter "第 2 张，共 4 张".
+    static func lessonCounterSpoken(_ card: Int, of count: Int) -> String {
+        return "第 \(card) 张，共 \(count) 张"
+    }
+
+    /// Visible card count of a list row: "3 张".
+    static func lessonCardCount(_ count: Int) -> String {
+        return "\(count) 张"
+    }
+
+    /// List row: "区块，3 张卡片".
+    static func lessonRowLabel(_ title: String, cards count: Int) -> String {
+        return "\(title)，\(count) 张卡片"
+    }
+
+    /// Spoken label of the explain chip: "打开教学：排除".
+    static func explainLessonLabel(_ technique: String) -> String {
+        return "打开教学：" + technique
+    }
+
+    /// Figure value: the stage shown, "2/3".
+    static func lessonFigureStage(_ stage: Int, of count: Int) -> String {
+        return String(stage) + "/" + String(count)
     }
 }

@@ -1,0 +1,279 @@
+import SwiftUI
+import SudokuCore
+
+/// One lesson (PLAN-e4 §7.6): the figure (a square of at most 520 pt), the engine sentence under trace figures, on
+/// the demo card an inline ‹ 4/51 › row that steps the real trace, the card text, and at the bottom the dots, the
+/// counter 「2/4」 and ◀ ▶, which always step cards. Read-only: no 填入, no route into a game, nothing saved.
+/// Pushed on the 「教学」 stack (tab bar hidden by the destination) or shown in the explain sheet (`close` set: a ✕
+/// in the toolbar, `lesson_close`).
+@MainActor
+struct LessonView: View {
+    let link: LessonLink
+    let close: (() -> Void)?
+
+    @State private var model: LessonModel
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(link: LessonLink, close: (() -> Void)? = nil) {
+        self.link = link
+        self.close = close
+        _model = State(initialValue: LessonModel(link: link))
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let metrics: LessonMetrics = LessonMetrics(size: geo.size)
+            layout(metrics)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: Alignment.top)
+        }
+        .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.list) }
+        .navigationTitle(model.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .modifier(LessonCloseButton(close: close))
+        .task {
+            await model.load()
+        }
+    }
+
+    /// Final stage at once with Reduce Motion or in UI tests (PLAN-e4 §9.1).
+    private var frozen: Bool {
+        return reduceMotion || app.config.isUITest
+    }
+
+    @ViewBuilder
+    private func layout(_ metrics: LessonMetrics) -> some View {
+        if let card = model.currentCard {
+            let figure: LessonFigure = model.figure(for: card)
+            if metrics.isWide {
+                HStack(alignment: .center, spacing: LessonMetrics.columnGap) {
+                    figureView(card, figure, side: metrics.figureSide)
+                    column(card, figure)
+                        .frame(width: metrics.columnWidth, height: metrics.figureSide)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("lesson_card")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                VStack(alignment: .leading, spacing: LessonMetrics.rowSpacing) {
+                    figureView(card, figure, side: metrics.figureSide)
+                        .frame(maxWidth: .infinity)
+                    column(card, figure)
+                }
+                .frame(width: metrics.columnWidth)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("lesson_card")
+                .padding(.top, LessonMetrics.topInset)
+                .padding(.bottom, LessonMetrics.bottomInset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment.top)
+            }
+        }
+    }
+
+    /// The figure; a new identity per card, demo step and loaded state, so its stages start afresh.
+    private func figureView(_ card: DeckCard, _ figure: LessonFigure, side: CGFloat) -> some View {
+        let step: Int = figure.demoStep ?? 0
+        let identity: String = String(card.index) + "-" + String(step) + "-" + String(figure.stages.count)
+        return FigurePlayer(stages: figure.stages, side: side, frozen: frozen)
+            .id(identity)
+            .compositingGroup()
+            .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+    }
+
+    private func column(_ card: DeckCard, _ figure: LessonFigure) -> some View {
+        VStack(alignment: .leading, spacing: LessonMetrics.rowSpacing) {
+            caption(figure)
+            demoRow(figure)
+            Text(verbatim: card.text)
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: Alignment.leading)
+            Spacer(minLength: 0)
+            stepper
+        }
+    }
+
+    // MARK: - Caption and demo row
+
+    @ViewBuilder
+    private func caption(_ figure: LessonFigure) -> some View {
+        if let text = figure.caption {
+            Text(verbatim: text)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
+                .lineLimit(3)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, alignment: Alignment.leading)
+                .accessibilityLabel(figure.spokenCaption ?? text)
+                .accessibilityIdentifier("lesson_caption")
+        }
+    }
+
+    @ViewBuilder
+    private func demoRow(_ figure: LessonFigure) -> some View {
+        if model.isDemoCard {
+            HStack(spacing: 4) {
+                demoButton(icon: "chevron.left", label: S.explainPrev, identifier: "lesson_demo_prev",
+                           enabled: model.canStepDemoBack) {
+                    model.stepDemoBack()
+                }
+                demoCounter(figure)
+                demoButton(icon: "chevron.right", label: S.explainNext, identifier: "lesson_demo_next",
+                           enabled: model.canStepDemoForward) {
+                    model.stepDemoForward()
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(height: LessonMetrics.demoRowHeight)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("lesson_demo")
+        }
+    }
+
+    @ViewBuilder
+    private func demoCounter(_ figure: LessonFigure) -> some View {
+        if let step = figure.demoStep, let count = figure.demoCount {
+            Text(verbatim: S.explainCounter(step, of: count))
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Color.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: 56)
+                .accessibilityLabel(S.explainCounterSpoken(step, of: count))
+                .accessibilityIdentifier("lesson_demo_counter")
+        } else {
+            ProgressView()
+                .frame(minWidth: 56)
+        }
+    }
+
+    private func demoButton(icon: String, label: String, identifier: String, enabled: Bool,
+                            action: @escaping () -> Void) -> some View {
+        return Button(action: action) {
+            Image(systemName: icon)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 44, height: LessonMetrics.demoRowHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: - Card stepper
+
+    private var stepper: some View {
+        HStack(spacing: 12) {
+            dots
+            Text(verbatim: S.lessonCounter(model.cardIndex + 1, of: model.cardCount))
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Color.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityLabel(S.lessonCounterSpoken(model.cardIndex + 1, of: model.cardCount))
+                .accessibilityIdentifier("lesson_counter")
+            Spacer(minLength: 0)
+            GlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
+                    ActionButton(icon: "chevron.left", label: S.lessonPrev, identifier: "lesson_prev",
+                                 selected: false, height: LessonMetrics.keyHeight,
+                                 cornerRadius: LessonMetrics.keyCornerRadius) {
+                        model.goBack()
+                    }
+                    .frame(width: LessonMetrics.keyWidth)
+                    .disabled(!model.canGoBack)
+                    ActionButton(icon: "chevron.right", label: S.lessonNext, identifier: "lesson_next",
+                                 selected: false, height: LessonMetrics.keyHeight,
+                                 cornerRadius: LessonMetrics.keyCornerRadius) {
+                        model.goForward()
+                    }
+                    .frame(width: LessonMetrics.keyWidth)
+                    .disabled(!model.canGoForward)
+                }
+            }
+        }
+        .frame(height: LessonMetrics.stepperHeight)
+    }
+
+    private var dots: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<model.cardCount, id: \.self) { (k: Int) in
+                Circle()
+                    .fill(k == model.cardIndex ? Color.accentColor : Color.secondary.opacity(0.35))
+                    .frame(width: 7, height: 7)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The ✕ of the explain sheet (only when `close` is set).
+struct LessonCloseButton: ViewModifier {
+    let close: (() -> Void)?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let action = close {
+            content
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            action()
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .accessibilityLabel(S.lessonClose)
+                        .accessibilityIdentifier("lesson_close")
+                    }
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// Layout numbers of a lesson card (pure; PLAN-e4 §7.6). Tall: one column, the figure on top,
+/// `figureSide = snap(min(column, 520, height − reserved))`. Wide (iPad landscape): the figure left, a column of at
+/// most 440 pt right, both centred.
+struct LessonMetrics {
+    static let maxFigure: CGFloat = 520
+    static let maxColumn: CGFloat = 440
+    /// Caption 66 + demo row 36 + text 56 + stepper 56 + gaps and insets 60 (PLAN-e4 §7.6).
+    static let reserved: CGFloat = 274
+    static let columnGap: CGFloat = 32
+    static let rowSpacing: CGFloat = 12
+    static let topInset: CGFloat = 12
+    static let bottomInset: CGFloat = 12
+    static let demoRowHeight: CGFloat = 36
+    static let stepperHeight: CGFloat = 56
+    static let keyHeight: CGFloat = 52
+    static let keyWidth: CGFloat = 64
+    static let keyCornerRadius: CGFloat = 18
+
+    let isWide: Bool
+    let figureSide: CGFloat
+    let columnWidth: CGFloat
+
+    init(size: CGSize) {
+        let width: CGFloat = max(size.width, 1)
+        let height: CGFloat = max(size.height, 1)
+        let wide: Bool = width >= 700 && width > height * 1.1
+        isWide = wide
+        if wide {
+            let pad: CGFloat = 24
+            let column: CGFloat = min(LessonMetrics.maxColumn, max(240, width * 0.36))
+            let room: CGFloat = width - 2 * pad - LessonMetrics.columnGap - column
+            let raw: CGFloat = min(height - 2 * pad, LessonMetrics.maxFigure, room)
+            figureSide = GameMetrics.snap(max(raw, 120))
+            columnWidth = column
+        } else {
+            let column: CGFloat = max(120, min(width - 32, 560))
+            let raw: CGFloat = min(column, LessonMetrics.maxFigure, height - LessonMetrics.reserved)
+            figureSide = GameMetrics.snap(max(raw, 120))
+            columnWidth = column
+        }
+    }
+}

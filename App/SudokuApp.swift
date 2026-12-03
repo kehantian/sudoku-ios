@@ -65,10 +65,15 @@ struct RootView: View {
         }
     }
 
-    /// 「教学」: the lesson list (an E4a placeholder); E4b adds the lesson destination for `LessonLink`.
+    /// 「教学」: the lesson list; a lesson is pushed as a `LessonLink` and hides the tab bar like `RouteView` does
+    /// (PLAN-e4 §3.2; fallback F1 `.toolbar(.hidden, for: .tabBar)`).
     private var learnStack: some View {
         NavigationStack(path: $app.learnPath) {
             LearnListView()
+                .navigationDestination(for: LessonLink.self) { (link: LessonLink) in
+                    LessonView(link: link)
+                        .toolbarVisibility(.hidden, for: .tabBar)
+                }
         }
     }
 }
