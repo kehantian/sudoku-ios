@@ -64,6 +64,8 @@ struct ExplainBoardView: View {
             for k in scene.outlined where k >= 0 && k < cages.count {
                 drawOutline(in: &context, cells: cages[k].cells, side: side)
             }
+            drawOutlinedSums(in: &context, cages: cages, outlined: scene.outlined, side: side, fills: fills,
+                             dark: dark, patch: patch)
         }
         for i in 0..<81 {
             let hasSum: Bool = i < sumFlags.count && sumFlags[i]
@@ -159,6 +161,38 @@ struct ExplainBoardView: View {
             }
         }
         context.stroke(path, with: GraphicsContext.Shading.color(Color.accentColor), lineWidth: 2)
+    }
+
+    /// Redraws the sum of every outlined cage above its accent outline (teach E4a, PLAN-e4 §6): the opaque patch, the
+    /// cell's highlight, then the sum, with `BoardOverlay.drawCages`' geometry. The patch starts 1 pt higher (never
+    /// onto the box line at the cell's top edge) and keeps its bottom, so it also hides the 2-pt stroke's upper half;
+    /// the outline then breaks around the sum like the dashed outline does. `BoardOverlay` itself is unchanged.
+    private nonisolated static func drawOutlinedSums(in context: inout GraphicsContext, cages: [Cage], outlined: [Int],
+                                                     side: CGFloat, fills: [CellFill], dark: Bool, patch: Color) {
+        let fontSize: CGFloat = CageLabelMetrics.fontSize(side)
+        let baseTop: CGFloat = CageLabelMetrics.patchTop(side)
+        let patchTop: CGFloat = max(0.8, baseTop - 1)
+        let patchHeight: CGFloat = CageLabelMetrics.patchHeight(side) + (baseTop - patchTop)
+        let sumColor: Color = Theme.cageSum(dark: dark)
+        for k in outlined where k >= 0 && k < cages.count {
+            guard let cell = CageLabelMetrics.labelCell(cages[k]) else { continue }
+            let origin: CGPoint = CageLabelMetrics.origin(side, cell: cell)
+            let cellY: CGFloat = CGFloat(cell / 9) * side
+            let x: CGFloat = CGFloat(cell % 9) * side + origin.x
+            let y: CGFloat = cellY + origin.y
+            let label: Text = Text(verbatim: String(cages[k].sum))
+                .font(.system(size: fontSize, weight: .semibold, design: .rounded))
+                .foregroundStyle(sumColor)
+            let resolved: GraphicsContext.ResolvedText = context.resolve(label)
+            let measured: CGSize = resolved.measure(in: CGSize(width: side, height: side))
+            let patchRect = CGRect(x: x - 1, y: cellY + patchTop, width: measured.width + 2.5, height: patchHeight)
+            let patchPath = Path(roundedRect: patchRect, cornerRadius: min(3, fontSize * 0.2))
+            context.fill(patchPath, with: GraphicsContext.Shading.color(patch))
+            if cell < fills.count, let highlight = Theme.fillColor(fills[cell]) {
+                context.fill(patchPath, with: GraphicsContext.Shading.color(highlight))
+            }
+            context.draw(resolved, at: CGPoint(x: x, y: y), anchor: .topLeading)
+        }
     }
 
     private nonisolated static func line(_ path: inout Path, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat,
