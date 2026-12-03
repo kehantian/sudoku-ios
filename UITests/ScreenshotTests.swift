@@ -172,7 +172,8 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The tabs through real tab-bar taps: 「更多」 (settings rows, version), 「记录」 (empty state), back to 「游戏」.
+    /// The tabs through real tab-bar taps: 「更多」 (settings rows, version), 「记录」 (empty state), 「教学」
+    /// (placeholder, teach E4a), back to 「游戏」.
     @MainActor
     func test11_Settings() throws {
         for appearance in UITestSupport.appearances {
@@ -185,6 +186,9 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "history_empty")
             waitFor(app, "stats_strip")
             snap("18-history-empty", appearance: appearance)
+            tapTab(app, identifier: "tab_learn", title: UITestSupport.tabLearnTitle)
+            waitFor(app, "learn_empty")
+            snap("24-learn", appearance: appearance)
             tapTab(app, identifier: "tab_play", title: UITestSupport.tabPlayTitle)
             waitFor(app, "home_title")
             app.terminate()
@@ -330,7 +334,7 @@ final class ScreenshotTests: XCTestCase {
     /// Dark, `-uitest-explain hiddenSingle`: the fixture's current board has no hidden single, so the app opens the
     /// trace from the givens on its first hidden single; snap only.
     /// `killer-progress` + `-uitest-explain cageCombination`, light and dark: ▶ once, to the first cage step with
-    /// several combinations (chips); snap `23-explain-killer`.
+    /// several combinations (chips); its sentence contains 「剩下 3 格要凑 19」 (teach E4a); snap `23-explain-killer`.
     @MainActor
     func test16_Explain() throws {
         let app = launchApp(appearance: "light", extraArguments: UITestSupport.fixtureArguments("classic-progress"))
@@ -378,6 +382,7 @@ final class ScreenshotTests: XCTestCase {
             waitForLabel(killer, "explain_counter", containing: UITestSupport.explainFirstStep)
             tap(killer, "explain_next")
             waitForLabel(killer, "explain_counter", containing: UITestSupport.explainSecondStep)
+            waitForLabel(killer, "explain_text", containing: UITestSupport.explainKillerSentence)
             waitFor(killer, "explain_board")
             snap("23-explain-killer", appearance: appearance)
             killer.terminate()

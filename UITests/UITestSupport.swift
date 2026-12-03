@@ -23,6 +23,8 @@ enum UITestSupport {
     static let tabPlayTitle: String = "游戏"
     static let tabHistoryTitle: String = "记录"
     static let tabMoreTitle: String = "更多"
+    /// `S.tabLearn` (teach E4a).
+    static let tabLearnTitle: String = "教学"
 
     static func fixtureArguments(_ name: String) -> [String] {
         return ["-uitest-fixture", name]
@@ -39,6 +41,9 @@ enum UITestSupport {
     /// Spoken counter of the first step ("第 1 步，共 n 步").
     static let explainFirstStep: String = "第 1 步，"
     static let explainSecondStep: String = "第 2 步，"
+    /// Part of the killer sentence on step 2 of `killer-progress` (teach E4a, KT's example: 「这个笼子 4 格总和 26，已填
+    /// 7，剩下 3 格要凑 19。…」), from `S.explainSentence`.
+    static let explainKillerSentence: String = "剩下 3 格要凑 19"
 
     /// Returns the PNG rotated to upright landscape when the device is in landscape but the pixels are
     /// still portrait (taller than wide); nil when no rotation is needed or anything fails.
