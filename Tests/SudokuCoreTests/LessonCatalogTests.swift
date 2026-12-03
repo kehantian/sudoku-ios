@@ -66,7 +66,7 @@ final class LessonCatalogTests: XCTestCase {
     }
 
     func testCardShapes() {
-        let counts: [LessonID: Int] = [.rules: 4, .singles: 3, .locked: 3, .pairs: 4, .xwing: 3]
+        let counts: [LessonID: Int] = [.rules: 5, .singles: 4, .locked: 4, .pairs: 5, .xwing: 4]
         var boardNames: [String] = []
         for lesson in LessonCatalog.lessons {
             XCTAssertEqual(lesson.cards.count, counts[lesson.id], lesson.id.rawValue)
@@ -83,12 +83,26 @@ final class LessonCatalogTests: XCTestCase {
                     XCTAssertLessThan(index, lesson.cards.count - 1, label)
                 case .demo(let demo):
                     XCTAssertTrue(lesson.techniques.contains(demo.technique), label)
-                    XCTAssertEqual(index, lesson.cards.count - 1, "\(label): the demo is the last card")
+                    XCTAssertEqual(index, lesson.cards.count - 2, "\(label): the demo comes right before the practice")
+                case .practice(let demo, _):
+                    XCTAssertTrue(lesson.techniques.contains(demo.technique), label)
+                    XCTAssertEqual(index, lesson.cards.count - 1, "\(label): the practice is the last card")
+                case .exercise(let name):
+                    XCTAssertEqual(name, "rules4", label)
+                    XCTAssertEqual(lesson.id, .rules, label)
+                    XCTAssertEqual(index, lesson.cards.count - 1, label)
+                default:
+                    XCTFail("\(label): unexpected card kind")
                 }
             }
             if lesson.group == .techniques {
                 XCTAssertFalse(lesson.techniques.isEmpty, lesson.id.rawValue)
                 XCTAssertNotNil(lesson.cards.last?.demo, lesson.id.rawValue)
+                var lastIsPractice: Bool = false
+                if let last = lesson.cards.last, case .practice = last.kind {
+                    lastIsPractice = true
+                }
+                XCTAssertTrue(lastIsPractice, "\(lesson.id.rawValue): the last card is not a practice card")
             } else {
                 XCTAssertTrue(lesson.techniques.isEmpty, lesson.id.rawValue)
             }
