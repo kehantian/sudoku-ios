@@ -145,7 +145,10 @@ UI tests run with animations off. Only `test18_TabBarPop` passes `-uitest-animat
 `-uitest-nav-probe on`: hidden probes on the 「游戏」 and 「教学」 stack roots record, in the app, when the path became
 empty and when the root's height settled at its tab-bar value. The test asserts that this takes at most 0.4 s and that
 the root never grows to a no-bar height and shrinks back, covers a pop from the game to the level list and a cancelled
-edge swipe (the bar stays hidden), and runs in one launch.
+edge swipe (the bar stays hidden), and runs in one launch. Probe labels are parsed strictly (`NavProbeRecord`; a missing
+or malformed field fails the test, `NavProbeParserTests` checks the parser without a launch); the pop must be in the
+probe's own record (after the Back tap, ending at the bar height), and the cancelled swipe must show that the
+interactive pop started (the root appeared and left again, or moved) without a committed pop.
 
 ## License
 

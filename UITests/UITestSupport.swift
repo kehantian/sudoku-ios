@@ -173,6 +173,118 @@ enum UITestSupport {
     }
 }
 
+/// One `<ms>:<h>` entry of a nav probe's `ev=` list.
+struct NavProbeEvent: Equatable {
+    let time: Int
+    let height: Double
+}
+
+/// A nav probe label (`NavPopProbe` in the app), parsed strictly (fix-review M1): the nine fields
+/// `n h empty push ph ap dis mv ev`, in this order, each well-formed (integers >= 0, heights with one decimal,
+/// `ev` = comma-separated `<ms>:<h>` in time order). Anything else, including the pre-fix-review four-field label,
+/// is rejected, so a missing or garbled probe can never let a timing check pass.
+struct NavProbeRecord: Equatable {
+    let pops: Int
+    let height: Double
+    let emptyAt: Int
+    let pushAt: Int
+    let popHeight: Double
+    let appears: Int
+    let disappears: Int
+    let moves: Int
+    let events: [NavProbeEvent]
+
+    static let keys: [String] = ["n", "h", "empty", "push", "ph", "ap", "dis", "mv", "ev"]
+
+    /// nil unless `label` has exactly the probe's shape.
+    static func parse(_ label: String) -> NavProbeRecord? {
+        let words: [String] = label.components(separatedBy: " ")
+        guard words.count == keys.count else { return nil }
+        var values: [String] = []
+        for (index, word) in words.enumerated() {
+            let prefix: String = keys[index] + "="
+            guard word.hasPrefix(prefix) else { return nil }
+            values.append(String(word.dropFirst(prefix.count)))
+        }
+        guard let pops = wholeNumber(values[0]), let height = points(values[1]), let emptyAt = wholeNumber(values[2]),
+              let pushAt = wholeNumber(values[3]), let popHeight = points(values[4]), let appears = wholeNumber(values[5]),
+              let disappears = wholeNumber(values[6]), let moves = wholeNumber(values[7]) else {
+            return nil
+        }
+        var events: [NavProbeEvent] = []
+        if !values[8].isEmpty {
+            for entry in values[8].components(separatedBy: ",") {
+                let pair: [String] = entry.components(separatedBy: ":")
+                guard pair.count == 2, let time = wholeNumber(pair[0]), let h = points(pair[1]) else { return nil }
+                if let previous = events.last, previous.time > time { return nil }
+                events.append(NavProbeEvent(time: time, height: h))
+            }
+        }
+        return NavProbeRecord(pops: pops, height: height, emptyAt: emptyAt, pushAt: pushAt, popHeight: popHeight,
+                              appears: appears, disappears: disappears, moves: moves, events: events)
+    }
+
+    /// A non-negative decimal integer (digits only).
+    private static func wholeNumber(_ text: String) -> Int? {
+        guard !text.isEmpty, text.allSatisfy({ (c: Character) -> Bool in c.isASCII && c.isNumber }) else { return nil }
+        return Int(text)
+    }
+
+    /// A non-negative height with exactly one decimal (`%.1f`), e.g. "712.0".
+    private static func points(_ text: String) -> Double? {
+        let halves: [String] = text.components(separatedBy: ".")
+        guard halves.count == 2, wholeNumber(halves[0]) != nil, halves[1].count == 1, wholeNumber(halves[1]) != nil else {
+            return nil
+        }
+        return Double(text)
+    }
+
+    /// Why this record does not show a timely pop to a bar-visible root, or nil if it does (fix-review M1). Requires:
+    /// a pop recorded by the probe after the runner tapped Back (`emptyAt >= tappedAt`, after the last push); the
+    /// probe's own height `h` and the last point of its timeline (the `ev` changes plus the pop sample `ph` at
+    /// `emptyAt`) at the bar-visible height; the start of the final run of bar-height points within `budget` ms of
+    /// `emptyAt`; and no height change above the bar height at or after `tappedAt` (no grow-then-shrink).
+    func popProblem(barHeight bar: Double, tappedAt: Int, budget: Int, slack: Double) -> String? {
+        if pops < 1 { return "no pop recorded (n=0)" }
+        if emptyAt < tappedAt { return "the last pop (\(emptyAt)) is older than the Back tap (\(tappedAt))" }
+        if pushAt >= emptyAt { return "the last push (\(pushAt)) is not before the pop (\(emptyAt))" }
+        if abs(height - bar) > slack { return "h=\(height) is not the bar height \(bar)" }
+        var timeline: [NavProbeEvent] = []
+        var sampleAdded = false
+        for event in events {
+            if !sampleAdded && event.time > emptyAt {
+                timeline.append(NavProbeEvent(time: emptyAt, height: popHeight))
+                sampleAdded = true
+            }
+            timeline.append(event)
+        }
+        if !sampleAdded {
+            timeline.append(NavProbeEvent(time: emptyAt, height: popHeight))
+        }
+        guard let last = timeline.last, abs(last.height - bar) <= slack else {
+            return "the last recorded height is not the bar height \(bar)"
+        }
+        var settledAt: Int? = nil
+        for point in timeline {
+            if abs(point.height - bar) <= slack {
+                if settledAt == nil {
+                    settledAt = point.time
+                }
+            } else {
+                settledAt = nil
+            }
+        }
+        guard let settled = settledAt else { return "the height never settled at the bar height \(bar)" }
+        if settled - emptyAt > budget {
+            return "the height settled \(settled - emptyAt) ms after the path became empty (budget \(budget) ms)"
+        }
+        for event in events where event.time >= tappedAt && event.height > bar + slack {
+            return "the root grew to \(event.height) (no-bar height) after Back at \(event.time)"
+        }
+        return nil
+    }
+}
+
 extension XCTestCase {
     /// Launches a fresh app instance in hermetic UI-test mode with the given appearance.
     @MainActor
