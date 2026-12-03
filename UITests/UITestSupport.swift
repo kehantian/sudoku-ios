@@ -28,6 +28,18 @@ enum UITestSupport {
         return ["-uitest-fixture", name]
     }
 
+    /// `-uitest-explain open|<Technique raw value>` (teach E3): open explain mode after the fixture loads.
+    static func explainArguments(_ value: String) -> [String] {
+        return ["-uitest-explain", value]
+    }
+
+    /// Explain-mode texts the UI test asserts (equal to `S.explainCellName` / `S.explainCounterSpoken` in the app).
+    /// The `classic-progress` fixture has one wrong digit, at r5c2; the mistake card names it.
+    static let explainMistakeCell: String = "第 5 行第 2 列"
+    /// Spoken counter of the first step ("第 1 步，共 n 步").
+    static let explainFirstStep: String = "第 1 步，"
+    static let explainSecondStep: String = "第 2 步，"
+
     /// Returns the PNG rotated to upright landscape when the device is in landscape but the pixels are
     /// still portrait (taller than wide); nil when no rotation is needed or anything fails.
     /// Observed with `.landscapeLeft`: the top of the UI sits on the right edge of the portrait PNG,

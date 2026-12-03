@@ -321,6 +321,80 @@ final class ScreenshotTests: XCTestCase {
         snap("19-history-end", appearance: "light")
     }
 
+    // MARK: - Teach E3: explain mode
+
+    /// Explain mode (PLAN-teach §6.2), four launches.
+    /// Light, `classic-progress`: a real tap on 提示 opens the mistake card (the wrong 5 at r5c2); ▶ goes to step 1
+    /// (the first digit); snap `22-explain` (iPad also `22-explain-landscape`); ◀ and ▶ move the counter away and back;
+    /// ✓ fills the digit and moves to step 2; ✕ brings back the number pad.
+    /// Dark, `-uitest-explain hiddenSingle`: the fixture's current board has no hidden single, so the app opens the
+    /// trace from the givens on its first hidden single; snap only.
+    /// `killer-progress` + `-uitest-explain cageCombination`, light and dark: ▶ once, to the first cage step with
+    /// several combinations (chips); snap `23-explain-killer`.
+    @MainActor
+    func test16_Explain() throws {
+        let app = launchApp(appearance: "light", extraArguments: UITestSupport.fixtureArguments("classic-progress"))
+        tap(app, "action_hint")
+        waitFor(app, "explain_panel")
+        // The counter appears once the trace is there.
+        waitFor(app, "explain_counter", timeout: 30)
+        let mistake: String = element(app, "explain_text").label
+        XCTAssertTrue(mistake.contains(UITestSupport.explainMistakeCell),
+                      "mistake card does not name r5c2: '" + mistake + "'")
+        tap(app, "explain_next")
+        waitForLabel(app, "explain_counter", containing: UITestSupport.explainFirstStep)
+        let first: String = element(app, "explain_counter").label
+        waitFor(app, "explain_board")
+        snap("22-explain", appearance: "light")
+        if isPad {
+            snapLandscape(app, "22-explain-landscape", appearance: "light", waitIdentifier: "explain_panel")
+        }
+        tap(app, "explain_prev")
+        let back: String = element(app, "explain_counter").label
+        XCTAssertNotEqual(back, first, "explain_prev did not change the counter")
+        tap(app, "explain_next")
+        waitForLabel(app, "explain_counter", containing: UITestSupport.explainFirstStep)
+        XCTAssertEqual(element(app, "explain_counter").label, first, "explain_next did not return to step 1")
+        tap(app, "explain_apply")
+        waitForLabel(app, "explain_counter", containing: UITestSupport.explainSecondStep)
+        tap(app, "explain_close")
+        waitForDisappearance(app, "explain_panel")
+        waitFor(app, "pad_1")
+        app.terminate()
+
+        var darkArgs: [String] = UITestSupport.fixtureArguments("classic-progress")
+        darkArgs.append(contentsOf: UITestSupport.explainArguments("hiddenSingle"))
+        let dark = launchApp(appearance: "dark", extraArguments: darkArgs)
+        waitFor(dark, "explain_counter", timeout: 30)
+        waitFor(dark, "explain_board")
+        snap("22-explain", appearance: "dark")
+        dark.terminate()
+
+        for appearance in UITestSupport.appearances {
+            var args: [String] = UITestSupport.fixtureArguments("killer-progress")
+            args.append(contentsOf: UITestSupport.explainArguments("cageCombination"))
+            let killer = launchApp(appearance: appearance, extraArguments: args)
+            waitFor(killer, "explain_counter", timeout: 60)
+            waitForLabel(killer, "explain_counter", containing: UITestSupport.explainFirstStep)
+            tap(killer, "explain_next")
+            waitForLabel(killer, "explain_counter", containing: UITestSupport.explainSecondStep)
+            waitFor(killer, "explain_board")
+            snap("23-explain-killer", appearance: appearance)
+            killer.terminate()
+        }
+    }
+
+    /// Waits until the element's label contains `text`; fails the test otherwise.
+    @MainActor
+    private func waitForLabel(_ app: XCUIApplication, _ identifier: String, containing text: String) {
+        let predicate = NSPredicate(format: "identifier == %@ AND label CONTAINS %@", identifier, text)
+        let match: XCUIElement = app.descendants(matching: .any).matching(predicate).firstMatch
+        if !match.waitForExistence(timeout: UITestSupport.defaultTimeout) {
+            let shown: String = element(app, identifier).label
+            XCTFail(identifier + " label lacks '" + text + "': '" + shown + "'")
+        }
+    }
+
     /// Top edge of the tab bar: the tab bar element, else the 「记录」 tab button (see `tapTab`).
     @MainActor
     private func tabBarTop(_ app: XCUIApplication) -> CGFloat {

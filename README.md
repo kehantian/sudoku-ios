@@ -123,6 +123,8 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 | `19-history` | 「记录」 tab with games; iPad also `19-history-landscape` (light only) |
 | `19-history-end` | iPhone only (light): the 「记录」 list scrolled to its end, above the tab bar |
 | `20-home-screen`, `21-home-icon` | Home screen of the simulator with the app icon, and a crop around the icon (light only) |
+| `22-explain` | Explain mode (提示): light = step 1 of the `classic-progress` fixture, dark = a hidden single from the givens; iPad also `22-explain-landscape` (light only) |
+| `23-explain-killer` | Explain mode on the killer fixture: a cage-combination step with its combination chips |
 
 Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of
 any failing device is uploaded too (`xcresult-<device>`, and `xcresult-unit` for the unit tests).
