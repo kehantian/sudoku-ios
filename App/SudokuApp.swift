@@ -66,12 +66,12 @@ struct RootView: View {
     private var playStack: some View {
         NavigationStack(path: $app.path) {
             HomeView()
-                .navPopProbe(enabled: app.config.navProbe, isEmpty: app.path.isEmpty,
-                             identifier: "uitest_nav_probe_play")
+                .navPopProbeSensor(enabled: app.config.navProbe, isEmpty: app.path.isEmpty)
                 .navigationDestination(for: Route.self) { (route: Route) in
                     RouteView(route: route)
                 }
         }
+        .navPopProbeLabel(enabled: app.config.navProbe, identifier: "uitest_nav_probe_play")
         .toolbarVisibility(app.path.isEmpty ? Visibility.visible : Visibility.hidden, for: .tabBar)
     }
 
@@ -80,12 +80,12 @@ struct RootView: View {
     private var learnStack: some View {
         NavigationStack(path: $app.learnPath) {
             LearnListView()
-                .navPopProbe(enabled: app.config.navProbe, isEmpty: app.learnPath.isEmpty,
-                             identifier: "uitest_nav_probe_learn")
+                .navPopProbeSensor(enabled: app.config.navProbe, isEmpty: app.learnPath.isEmpty)
                 .navigationDestination(for: LessonLink.self) { (link: LessonLink) in
                     LessonView(link: link)
                 }
         }
+        .navPopProbeLabel(enabled: app.config.navProbe, identifier: "uitest_nav_probe_learn")
         .toolbarVisibility(app.learnPath.isEmpty ? Visibility.visible : Visibility.hidden, for: .tabBar)
     }
 }
