@@ -13,9 +13,11 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **难度评级**：由逻辑求解器按所需技巧评定。经典模式的技巧依次为唯余、排除、区块、数对、数组、X 翼；杀手模式另有笼子组合与 45 法则。
 - **关卡**：每种模式、每档预设各有 300 个确定性关卡。同一关卡在任何设备上都是同一道题，且关卡之间互不重复。关卡列表顶部显示进度、最快用时与总用时。
 - **无限**：每种模式、每档难度（含自定义）都有一条源源不断的题目流，题目不重复，也不与关卡重复。记录完成数、连胜与最佳连胜；使用提示或跳过会中断连胜。无限题目与关卡各自保存进度，互不覆盖。
-- **四个标签页**：「游戏」「记录」「教学」「更多」。进入关卡列表、无限题目选择和游戏画面时，标签栏自动隐藏。「教学」的课程正在准备中。
+- **四个标签页**：「游戏」「记录」「教学」「更多」。进入关卡列表、无限题目选择、游戏画面和课程时，标签栏自动隐藏。
 - **「游戏」（首页）**：继续最近的游戏（或开始下一关），切换模式，进入各难度、无限与自定义。
 - **「记录」**：顶部一栏显示总完成数、当前连胜与最佳连胜；下方按天分组列出已结束的游戏（今天、昨天、日期），每行显示结果图标、模式 · 难度/关卡、提示数与错误数、用时，以及新纪录星标。记录完成、跳过与放弃（玩过 60 秒以上）的游戏，后两种显示为浅色。最多保留最近 1000 局；更新后记录从空开始，不补录旧游戏。
+- **「教学」**：分「基础」「技巧」两组共五课——数独是什么、最后一个数（唯余、排除）、区块、数对与数组、X翼，每课 3–4 张卡片，用 ◀ ▶ 翻看。棋盘图示取自真实解题步骤，下方是讲解的那句话；每课最后一张是一道真题，用棋盘下的 ‹ › 一步一步看。
+- **讲解里的「教学 ›」**：讲解到唯余、排除、区块、数对、数组或 X翼 时，标题旁的「教学 ›」会打开对应的课程；课程打开时计时暂停，关闭后继续。
 - **「更多」**：四项设置——错误提示（关闭后不标红，错误只在完成时统计）、计时、触感反馈、外观（自动 / 浅色 / 深色），以及版本号。
 - **辅助**：笔记、撤销、擦除、提示；选中格所在行、列、宫以及相同数字的高亮。
 - **其他**：数字键盘显示每个数字的剩余个数；计时器在应用进入后台时暂停；游戏自动保存；完成后显示用时、提示数、错误数（无限模式显示连胜）。
@@ -30,13 +32,17 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **Grading:** a logic solver rates each puzzle by the techniques it needs: naked and hidden singles, locked candidates, pairs, triples and X-Wing, plus cage combinations and the rule of 45 for killer.
 - **Levels:** 300 deterministic levels per mode and preset. Level N is the same puzzle on every device, and no two levels repeat. The level list shows progress, the fastest time and the total of the best times.
 - **Infinite (无限):** an endless stream of puzzles per mode and difficulty, including custom. Streams never repeat a puzzle and never repeat a level. Each stream tracks puzzles solved, the current streak and the best streak; a hint or a skip ends the streak. Infinite games and level games are saved separately, so starting one never discards the other.
-- **Four tabs:** 「游戏」 (play), 「记录」 (history), 「教学」 (learn) and 「更多」 (more). The tab bar is hidden on pushed screens: the level list, the infinite picker and the game. The 「教学」 lessons are in preparation.
+- **Four tabs:** 「游戏」 (play), 「记录」 (history), 「教学」 (learn) and 「更多」 (more). The tab bar is hidden on pushed screens: the level list, the infinite picker, the game and a lesson.
 - **「游戏」 (home):** continue the most recent game (or start the next level), switch modes, open the presets, the infinite picker and custom.
 - **「记录」 (history):**
   - a strip on top with the total solved, the current streak and the best streak;
   - below it, the ended games grouped by day (today, yesterday, then the date), each with an outcome icon, mode · difficulty or level, hints and mistakes, the time, and a star for a new best;
   - completed, skipped and abandoned games (played for at least 60 s); the last two are dimmed;
   - the newest 1000 games are kept. The list starts empty after the update; older games are not back-filled.
+- **「教学」 (learn):** five lessons in two groups, 基础 (basics) and 技巧 (techniques): what sudoku is, the last digit (naked and hidden singles), locked candidates, pairs and triples, and X-Wing.
+  - Each lesson has 3–4 cards, stepped with ◀ ▶. The board figures come from real solving steps, with the explain sentence under them.
+  - The last card of a technique lesson is a real puzzle, stepped with the ‹ › under the board.
+- **「教学 ›」 in explain mode:** on a naked or hidden single, locked candidates, a pair, a triple or an X-Wing, the chip next to the title opens that lesson as a sheet. The game clock pauses while the sheet is open and runs again when it closes.
 - **「更多」 (more):** the version line and four settings:
   - error hints: when off, nothing turns red and mistakes are only counted for the completion screen;
   - timer, haptics, and appearance (auto, light or dark).
@@ -125,7 +131,10 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 | `20-home-screen`, `21-home-icon` | Home screen of the simulator with the app icon, and a crop around the icon (light only) |
 | `22-explain` | Explain mode (提示): light = step 1 of the `classic-progress` fixture, dark = a hidden single from the givens; iPad also `22-explain-landscape` (light only) |
 | `23-explain-killer` | Explain mode on the killer fixture: a cage-combination step with its combination chips |
-| `24-learn` | 「教学」 tab (placeholder until the lessons ship) |
+| `24-learn` | 「教学」 tab: the lesson list |
+| `25-lesson` | A lesson card (最后一个数, card 1: the figure, the explain sentence, the card text; light only); iPad also `25-lesson-landscape` |
+| `26-lesson-demo` | The demo card of 最后一个数: a real puzzle stepped with ‹ › (light only) |
+| `27-lesson-sheet` | Explain mode → 「教学 ›」: the lesson as a sheet over the game, clock paused (dark only) |
 
 Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of
 any failing device is uploaded too (`xcresult-<device>`, and `xcresult-unit` for the unit tests).

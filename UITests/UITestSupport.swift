@@ -45,6 +45,29 @@ enum UITestSupport {
     /// 7，剩下 3 格要凑 19。…」), from `S.explainSentence`.
     static let explainKillerSentence: String = "剩下 3 格要凑 19"
 
+    /// 「教学」 (teach E4b): launch on the lesson list.
+    static let learnArguments: [String] = ["-uitest-tab", "learn"]
+    /// Fixture clocks run (`-uitest-clock run`, teach E4b), for the lesson-sheet pause check.
+    static let clockRunArguments: [String] = ["-uitest-clock", "run"]
+    /// Cards per lesson as the list rows say them (「区块，3 张卡片」); E4c makes rules 5.
+    static let lessonCardCounts: [String: Int] = ["rules": 4, "singles": 3, "locked": 3, "pairs": 4, "xwing": 3]
+    /// Spoken card counters (`S.lessonCounterSpoken`: 「第 2 张，共 4 张」).
+    static let lessonFirstCard: String = "第 1 张，"
+    static let lessonSecondCard: String = "第 2 张，"
+    static let lessonThirdCard: String = "第 3 张，"
+
+    /// Seconds of a 「mm:ss」 or 「h:mm:ss」 timer label; nil if it is not one.
+    static func timerSeconds(_ text: String) -> Int? {
+        let parts: [Substring] = text.split(separator: ":")
+        guard parts.count == 2 || parts.count == 3 else { return nil }
+        var total: Int = 0
+        for part in parts {
+            guard let value = Int(part.trimmingCharacters(in: CharacterSet.whitespaces)) else { return nil }
+            total = total * 60 + value
+        }
+        return total
+    }
+
     /// Returns the PNG rotated to upright landscape when the device is in landscape but the pixels are
     /// still portrait (taller than wide); nil when no rotation is needed or anything fails.
     /// Observed with `.landscapeLeft`: the top of the UI sits on the right edge of the portrait PNG,

@@ -173,7 +173,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// The tabs through real tab-bar taps: 「更多」 (settings rows, version), 「记录」 (empty state), 「教学」
-    /// (placeholder, teach E4a), back to 「游戏」.
+    /// (the lesson list since teach E4b: first and last row), back to 「游戏」.
     @MainActor
     func test11_Settings() throws {
         for appearance in UITestSupport.appearances {
@@ -187,7 +187,8 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "stats_strip")
             snap("18-history-empty", appearance: appearance)
             tapTab(app, identifier: "tab_learn", title: UITestSupport.tabLearnTitle)
-            waitFor(app, "learn_empty")
+            waitFor(app, "learn_lesson_rules")
+            waitFor(app, "learn_lesson_xwing")
             snap("24-learn", appearance: appearance)
             tapTab(app, identifier: "tab_play", title: UITestSupport.tabPlayTitle)
             waitFor(app, "home_title")
@@ -386,6 +387,108 @@ final class ScreenshotTests: XCTestCase {
             waitFor(killer, "explain_board")
             snap("23-explain-killer", appearance: appearance)
             killer.terminate()
+        }
+    }
+
+    // MARK: - Teach E4b: lessons and the lesson sheet
+
+    /// Lessons (PLAN-e4 §13.2), two launches.
+    /// Light, `-uitest-tab learn`: every row names its card count; 最后一个数 opens on card 1 with the engine caption
+    /// (snap `25-lesson`, iPad also `25-lesson-landscape`); a tap on the figure changes its stage (frozen path); ▶ twice
+    /// to the demo card, whose ‹ › step the trace and come back; ▶ is disabled on the last card; snap `26-lesson-demo`.
+    /// Dark, `classic-progress` + `-uitest-explain hiddenSingle` + `-uitest-clock run`: the clock really runs; 「教学 ›」
+    /// opens 最后一个数 on card 2 as a sheet (snap `27-lesson-sheet`); with the sheet up, including a trip to the home
+    /// screen and back, the clock stays paused; after ✕ the explain step is unchanged and the clock runs again.
+    @MainActor
+    func test17_Learn() throws {
+        let app = launchApp(appearance: "light", extraArguments: UITestSupport.learnArguments)
+        for (lesson, count) in UITestSupport.lessonCardCounts {
+            waitFor(app, "learn_lesson_" + lesson)
+            waitForLabel(app, "learn_lesson_" + lesson, containing: String(count) + " 张")
+        }
+        tap(app, "learn_lesson_singles")
+        waitFor(app, "lesson_card")
+        waitFor(app, "lesson_caption")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        snap("25-lesson", appearance: "light")
+        if isPad {
+            snapLandscape(app, "25-lesson-landscape", appearance: "light", waitIdentifier: "lesson_card")
+        }
+        let figure: XCUIElement = waitFor(app, "lesson_figure")
+        let stage: String = (figure.value as? String) ?? ""
+        figure.tap()
+        waitForValue(app, "lesson_figure", differentFrom: stage)
+        tap(app, "lesson_next")
+        tap(app, "lesson_next")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonThirdCard)
+        let demo: String = waitFor(app, "lesson_demo_counter").label
+        tap(app, "lesson_demo_next")
+        XCTAssertNotEqual(element(app, "lesson_demo_counter").label, demo, "lesson_demo_next did not step the demo")
+        tap(app, "lesson_demo_prev")
+        XCTAssertEqual(element(app, "lesson_demo_counter").label, demo, "lesson_demo_prev did not step back")
+        XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
+        snap("26-lesson-demo", appearance: "light")
+        app.terminate()
+
+        var args: [String] = UITestSupport.fixtureArguments("classic-progress")
+        args.append(contentsOf: UITestSupport.explainArguments("hiddenSingle"))
+        args.append(contentsOf: UITestSupport.clockRunArguments)
+        let dark = launchApp(appearance: "dark", extraArguments: args)
+        waitFor(dark, "explain_counter", timeout: 30)
+        let step: String = element(dark, "explain_counter").label
+        let before: Int = timerSeconds(dark)
+        pauseFor(2)
+        let start: Int = timerSeconds(dark)
+        XCTAssertGreaterThanOrEqual(start - before, 1, "the fixture clock does not run with -uitest-clock run")
+        tap(dark, "explain_lesson")
+        waitFor(dark, "lesson_card")
+        waitForLabel(dark, "lesson_counter", containing: UITestSupport.lessonSecondCard)
+        snap("27-lesson-sheet", appearance: "dark")
+        pauseFor(3)
+        XCUIDevice.shared.press(.home)
+        pauseFor(2)
+        dark.activate()
+        waitFor(dark, "lesson_card")
+        pauseFor(1)
+        tap(dark, "lesson_close")
+        waitForDisappearance(dark, "lesson_card")
+        let resumed: Int = timerSeconds(dark)
+        XCTAssertLessThanOrEqual(resumed - start, 3, "the clock ran while the lesson sheet was open")
+        XCTAssertEqual(element(dark, "explain_counter").label, step, "the explain step changed")
+        pauseFor(3)
+        let later: Int = timerSeconds(dark)
+        XCTAssertGreaterThanOrEqual(later - resumed, 2, "the clock did not run again after the sheet closed")
+        dark.terminate()
+    }
+
+    /// Seconds shown by `game_timer`; fails the test (and returns 0) if the label is not a time.
+    @MainActor
+    private func timerSeconds(_ app: XCUIApplication) -> Int {
+        let text: String = waitFor(app, "game_timer").label
+        guard let seconds = UITestSupport.timerSeconds(text) else {
+            XCTFail("game_timer label is not mm:ss: '" + text + "'")
+            return 0
+        }
+        return seconds
+    }
+
+    /// Lets `seconds` pass (the clock checks of `test17`).
+    @MainActor
+    private func pauseFor(_ seconds: TimeInterval) {
+        let never = XCTestExpectation(description: "pause")
+        _ = XCTWaiter().wait(for: [never], timeout: seconds)
+    }
+
+    /// Waits until the element's accessibility value differs from `old`; fails the test otherwise.
+    @MainActor
+    private func waitForValue(_ app: XCUIApplication, _ identifier: String, differentFrom old: String) {
+        let el: XCUIElement = element(app, identifier)
+        let predicate = NSPredicate(format: "value != %@", old)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        let result = XCTWaiter().wait(for: [expectation], timeout: 5)
+        if result != XCTWaiter.Result.completed {
+            let shown: String = (el.value as? String) ?? ""
+            XCTFail(identifier + " value did not change from '" + old + "': '" + shown + "'")
         }
     }
 
