@@ -1,0 +1,73 @@
+# Expected screenshots per device class (fix-review M5), checked by scripts/check-screenshots.py in the CI
+# collect job. One line per file base name (without .png): <name> <all|iphone|ipad>. Device class: a device slug
+# starting with "iPad" is ipad, every other slug is iphone. Derived from the last green run (47086228934: 55 files
+# per iPhone, 65 on iPad) plus light-28-home-after-pop (test18_TabBarPop, APP-11). A new snap() in the UI tests
+# needs a line here, a removed one needs its line removed, or the collect job fails.
+
+dark-01-home all
+light-01-home all
+dark-01-home-landscape ipad
+light-01-home-landscape ipad
+dark-02-home-killer all
+light-02-home-killer all
+dark-03-levels all
+light-03-levels all
+dark-04-custom-classic all
+light-04-custom-classic all
+dark-05-custom-killer all
+light-05-custom-killer all
+dark-06-classic-board all
+light-06-classic-board all
+dark-06-classic-board-landscape ipad
+light-06-classic-board-landscape ipad
+dark-07-classic-notes all
+light-07-classic-notes all
+dark-08-killer-board all
+light-08-killer-board all
+dark-08-killer-board-landscape ipad
+light-08-killer-board-landscape ipad
+dark-09-completion all
+light-09-completion all
+dark-10-generated-classic-expert all
+light-10-generated-classic-expert all
+dark-11-generated-killer-expert all
+light-11-generated-killer-expert all
+dark-12-home-continue all
+light-12-home-continue all
+dark-12-home-continue-landscape ipad
+light-12-home-continue-landscape ipad
+dark-13-more all
+light-13-more all
+dark-14-infinite all
+light-14-infinite all
+dark-15-infinite-board all
+light-15-infinite-board all
+dark-16-errors-off all
+light-16-errors-off all
+dark-17-infinite-completion all
+light-17-infinite-completion all
+dark-18-history-empty all
+light-18-history-empty all
+dark-19-history all
+light-19-history all
+light-19-history-end iphone
+light-19-history-landscape ipad
+light-20-home-screen all
+light-21-home-icon all
+dark-22-explain all
+light-22-explain all
+light-22-explain-landscape ipad
+dark-23-explain-killer all
+light-23-explain-killer all
+dark-24-learn all
+light-24-learn all
+dark-25-lesson all
+light-25-lesson all
+light-25-lesson-landscape ipad
+dark-26-lesson-demo all
+light-26-lesson-demo all
+dark-27-lesson-sheet all
+light-27-lesson-sheet all
+dark-27-lesson-sheet-closed all
+light-27-lesson-sheet-closed all
+light-28-home-after-pop all

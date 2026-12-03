@@ -227,6 +227,10 @@ jobs:
       # Must match matrix.include[*].slug of the app job.
       SLUGS: "iPhone-17 iPhone-17e iPhone-17-Pro-Max iPad-Pro-13-inch-M5"
     steps:
+      - uses: actions/checkout@v4
+        with:
+          # Only the screenshot manifest and its checker are needed here.
+          sparse-checkout: scripts
       - name: Download per-device screenshots
         uses: actions/download-artifact@v4
         with:
@@ -248,19 +252,20 @@ jobs:
           name: screenshots
           path: shots
           if-no-files-found: warn
-      - name: Check one folder per device
+      - name: Check the expected screenshots per device
         if: ${{ !cancelled() }}
         run: |
-          MISSING=0
-          for s in $SLUGS; do
-            n=$(find "shots/$s" -maxdepth 1 -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
-            echo "$s: $n"
-            if [ "$n" -eq 0 ]; then MISSING=1; fi
-          done
-          if [ "$MISSING" -ne 0 ] && [ "$APP_RESULT" = "success" ]; then
-            echo "collect: the app matrix succeeded but a device folder is missing or empty"
+          # Every device folder must hold exactly the PNGs listed for its class in scripts/expected-screenshots.txt
+          # (missing, duplicate-named and unexpected files are listed per device). Enforced when the app matrix
+          # succeeded; after a failed matrix the report is informational (the result gate fails anyway).
+          if python3 scripts/check-screenshots.py scripts/expected-screenshots.txt shots $SLUGS; then
+            exit 0
+          fi
+          if [ "$APP_RESULT" = "success" ]; then
+            echo "collect: the app matrix succeeded but the screenshot set is incomplete or has unexpected files (see above)"
             exit 1
           fi
+          echo "collect: screenshot set incomplete after a failed app matrix (not enforced here)"
           exit 0
 
   result:

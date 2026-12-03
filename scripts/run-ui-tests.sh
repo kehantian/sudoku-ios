@@ -132,6 +132,8 @@ rm -f "$ATTEMPT_FILE"
 ./scripts/export-screenshots.sh "$RESULT" "$SHOTS" >>"$LOG" 2>&1 || true
 COUNT=$(find "$SHOTS" -maxdepth 1 -name "*.png" | wc -l | tr -d ' ')
 echo "run-ui-tests: $SLUG exported $COUNT named screenshot(s)"
+# Informational here (fix-review M5): the collect job enforces the manifest for every device.
+python3 scripts/check-screenshots.py scripts/expected-screenshots.txt shots "$SLUG" || true
 
 xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
 

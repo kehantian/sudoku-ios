@@ -110,7 +110,12 @@ previous run's app jobs, device by device. A `[core-only]` push leaves them runn
 logs still arrive.
 
 Screenshots are uploaded as a single `screenshots` artifact with one folder per device (the app jobs upload
-`shots-<device>` intermediates for it). Each file is named `<light|dark>-<name>.png`:
+`shots-<device>` intermediates for it). The collect job checks every folder against
+`scripts/expected-screenshots.txt` (`scripts/check-screenshots.py`: per device class, missing and unexpected files are
+listed and fail the job when the app matrix succeeded); a new or removed `snap` needs its manifest line. For a retried
+test the exporter names the attachment of the last (passing) attempt and moves earlier attempts to `retries/`; a name
+attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the check fails. Each file is named
+`<light|dark>-<name>.png`:
 
 | Name | Screen |
 |---|---|
