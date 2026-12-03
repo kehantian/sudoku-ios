@@ -64,12 +64,13 @@ struct NavPopProbe: ViewModifier {
                     events = []
                 }
             }
-            .overlay(alignment: Alignment.topLeading) {
-                probeText
+            .background(alignment: Alignment.topLeading) {
+                NavProbeLabel(text: probeLabel, identifier: identifier)
             }
     }
 
-    private var probeText: some View {
+    /// The label text (see the type comment for the fields and their order).
+    private var probeLabel: String {
         var parts: [String] = []
         parts.append("n=" + String(pops))
         parts.append("h=" + NavPopProbe.points(height))
@@ -80,14 +81,7 @@ struct NavPopProbe: ViewModifier {
         parts.append("dis=" + String(disappears))
         parts.append("mv=" + String(moves))
         parts.append("ev=" + events.joined(separator: ","))
-        let text: String = parts.joined(separator: " ")
-        return Text(verbatim: text)
-            .font(.system(size: 1))
-            .foregroundStyle(Color.clear)
-            .frame(width: 1, height: 1)
-            .allowsHitTesting(false)
-            .accessibilityLabel(Text(verbatim: text))
-            .accessibilityIdentifier(identifier)
+        return parts.joined(separator: " ")
     }
 
     private func record(_ newValue: CGFloat) {
@@ -105,6 +99,24 @@ struct NavPopProbe: ViewModifier {
     /// One decimal, e.g. `712.0`.
     private static func points(_ value: CGFloat) -> String {
         return String(format: "%.1f", Double(value))
+    }
+}
+
+/// The nav probe's visible-to-XCUITest element, placed like `ClockProbe`: a standalone view in a `.background` of
+/// the stack root (not an `.overlay`, which `test18_TabBarPop` never found in CI run 47102533481), an invisible
+/// 1-pt text whose accessibility label is `text` verbatim.
+struct NavProbeLabel: View {
+    let text: String
+    let identifier: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.system(size: 1))
+            .foregroundStyle(Color.clear)
+            .frame(width: 1, height: 1)
+            .allowsHitTesting(false)
+            .accessibilityLabel(Text(verbatim: text))
+            .accessibilityIdentifier(identifier)
     }
 }
 
