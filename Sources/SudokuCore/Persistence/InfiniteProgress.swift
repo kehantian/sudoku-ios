@@ -122,6 +122,12 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
         return result
     }
 
+    /// The bucket of (mode, difficulty) has a stored best time (APP-8: read before `recordCompleted`).
+    public func hasBestTime(mode: GameMode, difficulty: Difficulty) -> Bool {
+        let bucket: String = InfiniteProgress.bucketKey(mode: mode, difficulty: difficulty)
+        return (stats[bucket]?.bestSeconds ?? 0) > 0
+    }
+
     /// True when puzzle `index` of the stream already has its outcome committed (fix-review H2): it lies below the
     /// stream's cursor, so it was completed or skipped (the cursor only moves past an index through
     /// `recordCompleted` / `recordSkipped`). A save of such an index is stale and must not be resumed, and recording it

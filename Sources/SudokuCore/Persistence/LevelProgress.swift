@@ -66,6 +66,13 @@ public struct LevelProgress: Hashable, Sendable {
         return records[LevelProgress.key(mode: mode, preset: preset, level: level)]
     }
 
+    /// A completed record with a best time exists for the level (APP-8: read before `markCompleted`, so the victory
+    /// screen can tell a first clear from a beaten best).
+    public func hasBestTime(mode: GameMode, preset: Preset, level: Int) -> Bool {
+        guard let r = record(mode: mode, preset: preset, level: level) else { return false }
+        return r.completed && r.bestSeconds > 0
+    }
+
     public func completedCount(mode: GameMode, preset: Preset) -> Int {
         let prefix = LevelProgress.prefix(mode: mode, preset: preset)
         var n = 0
