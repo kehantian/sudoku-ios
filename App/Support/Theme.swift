@@ -82,6 +82,43 @@ enum Theme {
     static let explainDimOpacity: Double = 0.35
 }
 
+/// Colours of the victory screen (APP-8, PLAN-app8 §2.6): deep gold on light glass, bright gold in dark mode, a warm
+/// glow behind the card, and the confetti palette (3 golds, white, one hue of the mode's mesh, D6).
+enum VictoryPalette {
+    static let goldLight: Color = Color(red: 0xC9 / 255.0, green: 0x8A / 255.0, blue: 0x0E / 255.0)
+    static let goldDark: Color = Color(red: 0xFF / 255.0, green: 0xD1 / 255.0, blue: 0x5C / 255.0)
+    static let glowLight: Color = Color(red: 0xF5 / 255.0, green: 0xB8 / 255.0, blue: 0x3D / 255.0)
+    static let goldMid: Color = Color(red: 0xE8 / 255.0, green: 0xA8 / 255.0, blue: 0x2A / 255.0)
+    /// 18 % gold tint of the glass card.
+    static let cardTint: Color = glowLight.opacity(0.18)
+
+    /// Stars, trophy, gold chip icons, seal.
+    static func gold(dark: Bool) -> Color {
+        return dark ? goldDark : goldLight
+    }
+
+    static func goldGradient(dark: Bool) -> LinearGradient {
+        let top: Color = dark ? goldDark : glowLight
+        let bottom: Color = dark ? glowLight : goldLight
+        return LinearGradient(colors: [top, bottom], startPoint: UnitPoint.top, endPoint: UnitPoint.bottom)
+    }
+
+    static func glow(dark: Bool) -> Color {
+        return dark ? goldDark : glowLight
+    }
+
+    /// Peak opacity of the glow (35 % light, 45 % dark).
+    static func glowPeak(dark: Bool) -> Double {
+        return dark ? 0.45 : 0.35
+    }
+
+    /// Confetti colour slots 0...4 (`ConfettiPiece.colorSlot`): three golds, white, the mode's centre mesh hue.
+    static func confetti(mode: GameMode) -> [Color] {
+        let hue: Color = MeshPalette.color(MeshPalette.anchors(mode: mode).b)
+        return [goldDark, glowLight, goldMid, Color.white, hue]
+    }
+}
+
 /// Page background: the static, mode-tinted mesh of `Backgrounds.swift` (fills the safe area).
 /// Call sites pass the mode explicitly (home: selected mode, levels: list mode, game: the game's mode).
 struct PageBackground: View {

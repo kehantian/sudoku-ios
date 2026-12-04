@@ -175,6 +175,11 @@ enum S {
     }
 
     /// "最佳连胜 9".
+    /// VoiceOver label of the victory screen's star row (APP-8, `completion_stars`): 「3 颗星中的 2 颗」.
+    static func starsSpoken(earned: Int) -> String {
+        return "3 颗星中的 " + String(earned) + " 颗"
+    }
+
     static func bestStreakCount(_ n: Int) -> String {
         return bestStreak + " " + String(n)
     }
