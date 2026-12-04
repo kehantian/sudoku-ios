@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/run-ui-tests.sh "<device name>" "<fallback 1>|<fallback 2>" <slug> [<deadline minutes>]
+# Usage: scripts/run-ui-tests.sh "<device name>" "<fallback 1>|<fallback 2>" <slug> [<deadline minutes>] [<shard>]
 # Runs the already built UI tests (build-for-testing must have produced build/DerivedData) on one
 # simulator, exports the screenshots to shots/<slug>/ and writes logs/ui-<slug>.log and
 # build/xcresults/<slug>.xcresult. Always exports and shuts the simulator down; exits with the test status.
@@ -12,11 +12,16 @@
 #   above), the simulator is rebooted and the run is attempted once more without those options;
 # - with a deadline (4th argument, minutes; 0 or empty = none), a one-shot watchdog stops xcodebuild when the
 #   deadline is reached, so the export and the shutdown below still run inside the CI step's own timeout.
+#
+# Shards (5th argument, CI fixes): 1 = the tests in SHARD1 below; 2 = every other UI test (the whole SudokuUITests
+# target minus SHARD1, so a new test or test class always runs somewhere); empty or 0 = all UI tests. Each device
+# runs both shards in separate CI jobs; the collect job merges their screenshots into one folder per device.
 set -uo pipefail
 DEVICE="$1"
 FALLBACKS="${2:-}"
 SLUG="$3"
 DEADLINE_MIN="${4:-0}"
+SHARD="${5:-0}"
 ROOT="$(pwd)"
 RESULT="build/xcresults/$SLUG.xcresult"
 LOG="logs/ui-$SLUG.log"
@@ -24,6 +29,32 @@ SHOTS="shots/$SLUG"
 # Test options that make a single flaky launch or hang survivable. Allowances are rounded up to whole minutes.
 EXTRA_OPTIONS=(-retry-tests-on-failure -test-iterations 2
   -test-timeouts-enabled YES -default-test-execution-time-allowance 360 -maximum-test-execution-time-allowance 360)
+
+# Shard 1: about half of the UI time on every device (CI run 47307200644: iPad ~17 of ~32 min); shard 2 is the rest.
+SHARD1=(SudokuUITests/HomeScreenIconTests
+  SudokuUITests/ScreenshotTests/test01_Home SudokuUITests/ScreenshotTests/test02_LevelGrid
+  SudokuUITests/ScreenshotTests/test03_CustomSheet SudokuUITests/ScreenshotTests/test04_ClassicBoard
+  SudokuUITests/ScreenshotTests/test05_Notes SudokuUITests/ScreenshotTests/test06_KillerBoard
+  SudokuUITests/ScreenshotTests/test07_Completion SudokuUITests/ScreenshotTests/test08_GenerateClassic
+  SudokuUITests/ScreenshotTests/test09_GenerateKiller SudokuUITests/ScreenshotTests/test10_HomeContinue
+  SudokuUITests/ScreenshotTests/test11_Settings SudokuUITests/ScreenshotTests/test12_InfinitePicker
+  SudokuUITests/ScreenshotTests/test13_ErrorsOff SudokuUITests/ScreenshotTests/test14_InfiniteCompletion
+  SudokuUITests/ScreenshotTests/test15_History)
+case "$SHARD" in
+  1)
+    SELECTION=()
+    for t in "${SHARD1[@]}"; do SELECTION+=("-only-testing:$t"); done
+    ;;
+  2)
+    # -skip-testing takes precedence over -only-testing (xcodebuild -help).
+    SELECTION=(-only-testing:SudokuUITests)
+    for t in "${SHARD1[@]}"; do SELECTION+=("-skip-testing:$t"); done
+    ;;
+  *)
+    SHARD=0
+    SELECTION=(-only-testing:SudokuUITests)
+    ;;
+esac
 
 case "$DEADLINE_MIN" in
   ''|*[!0-9]*) DEADLINE_MIN=0 ;;
@@ -39,7 +70,7 @@ if [ -z "$UDID" ]; then
   exit 1
 fi
 NAME=$(xcrun simctl list devices 2>/dev/null | grep "$UDID" | head -1 | sed -E 's/^ *//' || true)
-echo "run-ui-tests: $SLUG -> $NAME" | tee "$LOG"
+echo "run-ui-tests: $SLUG -> $NAME (shard ${SHARD}; 0 = all)" | tee "$LOG"
 
 boot_simulator() {
   xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
@@ -53,7 +84,7 @@ run_tests() {
   local use_extra="$1"
   local args=(test-without-building -project Sudoku.xcodeproj -scheme Sudoku
     -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData
-    -only-testing:SudokuUITests -parallel-testing-enabled NO
+    "${SELECTION[@]}" -parallel-testing-enabled NO
     -resultBundlePath "$RESULT")
   if [ "$use_extra" = "1" ]; then
     args+=("${EXTRA_OPTIONS[@]}")
@@ -134,9 +165,14 @@ fi
 rm -f "$ATTEMPT_FILE"
 
 ./scripts/export-screenshots.sh "$RESULT" "$SHOTS" >>"$LOG" 2>&1 || true
+if [ "$SHARD" != "0" ] && [ -f "$SHOTS/raw/manifest.json" ]; then
+  # The two shards of a device are merged into one folder by the collect job: keep both raw manifests.
+  mv "$SHOTS/raw/manifest.json" "$SHOTS/raw/manifest-shard$SHARD.json"
+fi
 COUNT=$(find "$SHOTS" -maxdepth 1 -name "*.png" | wc -l | tr -d ' ')
 echo "run-ui-tests: $SLUG exported $COUNT named screenshot(s)"
-# Informational here (fix-review M5): the collect job enforces the manifest for every device.
+# Informational here (fix-review M5): the collect job enforces the manifest for every device. A shard holds only
+# part of its device's set, so the other shard's names are listed as missing here.
 python3 scripts/check-screenshots.py scripts/expected-screenshots.txt shots "$SLUG" || true
 
 xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true

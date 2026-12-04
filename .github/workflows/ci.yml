@@ -54,48 +54,85 @@ jobs:
           if-no-files-found: warn
 
   app:
-    name: App (${{ matrix.slug }})
+    name: App (${{ matrix.slug }} ${{ matrix.shard }}/2)
     # Skipped when the head commit message contains [core-only] (case-insensitive; PR and manual runs have no
     # head commit message, so they always run everything).
     if: ${{ !contains(github.event.head_commit.message, '[core-only]') }}
     runs-on: macos-26
-    # Worst case on iPhone-17 (the only cell with icon, localization and unit steps): build 20 + icon 4 +
+    # Worst case on iPhone-17 shard 1 (the only cell with icon, localization and unit steps): build 20 + icon 4 +
     # localizations 2 + render 6 + unit 8 + UI 30 = 70 minutes of step timeouts; the other cells need at most 50 + setup.
     timeout-minutes: 72
-    # One group per device: the four cells of one run never cancel each other; a newer full push cancels the
-    # previous run's job for the same device.
+    # One group per device and shard: the eight cells of one run never cancel each other; a newer full push cancels
+    # the previous run's job for the same device and shard.
     concurrency:
-      group: ci-app-${{ github.workflow }}-${{ github.ref }}-${{ matrix.slug }}-${{ contains(github.event.head_commit.message, '[core-only]') && github.run_id || 'full' }}
+      group: ci-app-${{ github.workflow }}-${{ github.ref }}-${{ matrix.slug }}-${{ matrix.shard }}-${{ contains(github.event.head_commit.message, '[core-only]') && github.run_id || 'full' }}
       cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
+        # Every device runs its UI tests in two shards (CI fixes, `scripts/run-ui-tests.sh` 5th argument): shard 1 =
+        # HomeScreenIconTests + test01-test15, shard 2 = every other UI test. Each cell builds on its own, so one
+        # failing or flaky shard never stops another (fail-fast off). The collect job merges both shards of a device.
+        # langs (APP-7, PLAN-app7 §8.3): the extra language launches of this device (test30_LanguageEnglish: en,
+        # test31_LanguageTraditional: zh-Hant, both in shard 2); every other UI test pins zh-Hans in launchApp.
+        # primary: the one cell with the icon checks, the localization check and the unit tests.
         include:
-          # langs (APP-7, PLAN-app7 §8.3): the extra language launches of this device (test30_LanguageEnglish: en,
-          # test31_LanguageTraditional: zh-Hant); every other UI test pins zh-Hans in launchApp.
           - device: "iPhone 17"
             fallbacks: "iPhone 17 Pro|iPhone Air"
             slug: "iPhone-17"
+            shard: 1
             langs: "zh-Hant"
+            primary: true
+          - device: "iPhone 17"
+            fallbacks: "iPhone 17 Pro|iPhone Air"
+            slug: "iPhone-17"
+            shard: 2
+            langs: "zh-Hant"
+            primary: false
           - device: "iPhone 17e"
             fallbacks: "iPhone 16e|iPhone 17"
             slug: "iPhone-17e"
+            shard: 1
             langs: "en"
+            primary: false
+          - device: "iPhone 17e"
+            fallbacks: "iPhone 16e|iPhone 17"
+            slug: "iPhone-17e"
+            shard: 2
+            langs: "en"
+            primary: false
           - device: "iPhone 17 Pro Max"
             fallbacks: "iPhone 17 Pro"
             slug: "iPhone-17-Pro-Max"
+            shard: 1
             langs: ""
+            primary: false
+          - device: "iPhone 17 Pro Max"
+            fallbacks: "iPhone 17 Pro"
+            slug: "iPhone-17-Pro-Max"
+            shard: 2
+            langs: ""
+            primary: false
           - device: "iPad Pro 13-inch (M5)"
             fallbacks: "iPad (A16)|iPad Air 13-inch (M4)"
             slug: "iPad-Pro-13-inch-M5"
+            shard: 1
             langs: ""
+            primary: false
+          - device: "iPad Pro 13-inch (M5)"
+            fallbacks: "iPad (A16)|iPad Air 13-inch (M4)"
+            slug: "iPad-Pro-13-inch-M5"
+            shard: 2
+            langs: ""
+            primary: false
     env:
       DEVICE: ${{ matrix.device }}
       FALLBACKS: ${{ matrix.fallbacks }}
       SLUG: ${{ matrix.slug }}
       LANGS: ${{ matrix.langs }}
-      # Icon checks and unit tests run only in the iPhone 17 cell.
-      PRIMARY: ${{ matrix.slug == 'iPhone-17' }}
+      SHARD: ${{ matrix.shard }}
+      # Icon checks and unit tests run only in the iPhone 17 shard 1 cell.
+      PRIMARY: ${{ matrix.primary }}
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -145,7 +182,7 @@ jobs:
           grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log
       - name: Verify app icon
         id: icon
-        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.primary && steps.build.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 4
         run: |
@@ -157,7 +194,7 @@ jobs:
             Sudoku.xcodeproj/project.pbxproj logs/build.log 2>&1 | tee logs/verify-icon.log
       - name: Verify localizations
         id: l10n
-        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.primary && steps.build.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 2
         run: |
@@ -166,7 +203,7 @@ jobs:
           ./scripts/verify-localizations.sh "${APP:-build/DerivedData/Build/Products/Debug-iphonesimulator/Sudoku.app}" \
             Sudoku.xcodeproj/project.pbxproj 2>&1 | tee logs/verify-localizations.log
       - name: Render app icon (ictool)
-        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' }}
+        if: ${{ !cancelled() && matrix.primary }}
         continue-on-error: true
         timeout-minutes: 6
         run: |
@@ -176,7 +213,7 @@ jobs:
           fi
           ./scripts/render-icon.sh App/AppIcon.icon icon-renders "$APP" || true
       - name: Upload icon renders
-        if: ${{ always() && matrix.slug == 'iPhone-17' }}
+        if: ${{ always() && matrix.primary }}
         uses: actions/upload-artifact@v4
         with:
           name: icon-renders
@@ -185,7 +222,7 @@ jobs:
       # SudokuCoreTests and the hosted SudokuAppTests (APP-7: String Catalog, language resolution, S goldens).
       - name: Unit tests (iPhone 17)
         id: unit
-        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.primary && steps.build.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 8
         run: |
@@ -200,25 +237,26 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 30
-        run: ./scripts/run-ui-tests.sh "$DEVICE" "$FALLBACKS" "$SLUG" 27
-      # Per-device intermediates; the collect job merges them into the single `screenshots` artifact.
-      # Named shots-<slug> (not screenshots-<slug>) so that `gh run download -p 'screenshots*'` gets only the merged one.
+        run: ./scripts/run-ui-tests.sh "$DEVICE" "$FALLBACKS" "$SLUG" 27 "$SHARD"
+      # Per-device, per-shard intermediates (both hold shots/<slug>/); the collect job merges them into the single
+      # `screenshots` artifact. Named shots-<slug>-s<shard> (not screenshots-…) so that
+      # `gh run download -p 'screenshots*'` gets only the merged one.
       - name: Upload screenshots (this device)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: shots-${{ matrix.slug }}
+          name: shots-${{ matrix.slug }}-s${{ matrix.shard }}
           path: shots
           if-no-files-found: warn
       - name: Upload logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: logs-app-${{ matrix.slug }}
+          name: logs-app-${{ matrix.slug }}-s${{ matrix.shard }}
           path: logs
           if-no-files-found: warn
       - name: Upload unit-test xcresult
-        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' && steps.unit.outcome == 'failure' }}
+        if: ${{ !cancelled() && matrix.primary && steps.unit.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
           name: xcresult-unit
@@ -228,7 +266,7 @@ jobs:
         if: ${{ !cancelled() && steps.ui.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
-          name: xcresult-${{ matrix.slug }}
+          name: xcresult-${{ matrix.slug }}-s${{ matrix.shard }}
           path: build/xcresults/${{ matrix.slug }}.xcresult
           if-no-files-found: ignore
       - name: Result gate
@@ -240,7 +278,7 @@ jobs:
           UNIT: ${{ steps.unit.outcome }}
           UI: ${{ steps.ui.outcome }}
         run: |
-          echo "$SLUG: build=$BUILD icon=$ICON l10n=$L10N unit=$UNIT ui=$UI (icon/l10n/unit required: $PRIMARY)"
+          echo "$SLUG shard $SHARD: build=$BUILD icon=$ICON l10n=$L10N unit=$UNIT ui=$UI (icon/l10n/unit required: $PRIMARY)"
           grep -hn -E "error:|failed|XCTAssert" logs/*.log 2>/dev/null | head -200 || true
           OUTCOMES=("$BUILD" "$UI")
           if [ "$PRIMARY" = "true" ]; then
@@ -255,7 +293,7 @@ jobs:
   collect:
     name: Collect screenshots
     needs: app
-    # Runs when the matrix ran, even if a device failed; skipped with the matrix on [core-only].
+    # Runs when the matrix ran, even if a device or shard failed; skipped with the matrix on [core-only].
     if: ${{ always() && needs.app.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -264,7 +302,7 @@ jobs:
       cancel-in-progress: true
     env:
       APP_RESULT: ${{ needs.app.result }}
-      # Must match matrix.include[*].slug of the app job.
+      # Must match matrix.include[*].slug of the app job (each slug's two shards merge into one folder).
       SLUGS: "iPhone-17 iPhone-17e iPhone-17-Pro-Max iPad-Pro-13-inch-M5"
     steps:
       - uses: actions/checkout@v4
