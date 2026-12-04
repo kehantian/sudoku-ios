@@ -54,6 +54,12 @@ enum LessonCopy {
             return L10n.string("lesson.sum45.title", "为什么总是 45")
         case .cages:
             return L10n.string("lesson.cages.title", "笼子：凑数")
+        case .pair45:
+            return L10n.string("lesson.pair45.title", "两格的 45")
+        case .cageLock:
+            return L10n.string("lesson.cageLock.title", "每组都有的数")
+        case .cageClash:
+            return L10n.string("lesson.cageClash.title", "两个笼子抢数")
         }
     }
 
@@ -188,6 +194,29 @@ enum LessonCopy {
                 L10n.string("lesson.cages.card.3", "越靠中间，凑法越多。2 格凑 10 有 4 组，凑 3 或 17 只有 1 组。"),
                 L10n.string("lesson.cages.card.4", "这是真题里的「笼子组合」。用小箭头前后看看。"),
                 L10n.string("lesson.cages.card.5", "试一试：哪个笼子的每一组里都没有某个数？点出要划掉它的格子。"),
+            ]
+        case .pair45:
+            return [
+                L10n.string("lesson.pair45.card.1", "整块在这一行里的笼子共 31，还差两格。这两格加起来，就是 45 − 31 = 14。"),
+                L10n.string("lesson.pair45.card.2", "两格凑 14，就像一个看不见的 2 格笼子：只能是 5+9、6+8。"),
+                L10n.string("lesson.pair45.card.3", "一格在里、一格伸出去时，算出的是差：伸出去的那格比里面那格大 2。"),
+                L10n.string("lesson.pair45.card.4", "这是真题里的「45 法则（两格）」。用小箭头前后看看。"),
+                L10n.string("lesson.pair45.card.5", "试一试：哪一行、列或宫里，只有两格不在整块的笼子里？点出这两格。"),
+            ]
+        case .cageLock:
+            return [
+                L10n.string("lesson.cageLock.card.1", "两份套餐都有米饭，点哪份，米饭都会上。每组都有的数，一定在笼子里。"),
+                L10n.string("lesson.cageLock.card.2", "3 格凑 8，只能是 1+2+5、1+3+4，都有 1。这 3 格都在一个宫里，宫里别处就不会是 1。"),
+                L10n.string("lesson.cageLock.card.3", "这是真题里的「笼子必有数」。用小箭头前后看看。"),
+                L10n.string("lesson.cageLock.card.4", "试一试：哪个笼子的每一组里都有这个数？点出笼子外面要划掉它的格子。"),
+            ]
+        case .cageClash:
+            return [
+                L10n.string("lesson.cageClash.card.1", "两个人抢一把椅子，只有一个能坐。同一行的两个笼子，也不能都用同一个数。"),
+                L10n.string("lesson.cageClash.card.2", "右边 3 格凑 22，只能是 5+8+9、6+7+9，一定有 9。"),
+                L10n.string("lesson.cageClash.card.3", "左边 2 格凑 10，就不能是 1+9，只剩 2+8、3+7、4+6。所以划掉 1 和 9。"),
+                L10n.string("lesson.cageClash.card.4", "这是真题里的「笼间组合」。用小箭头前后看看。"),
+                L10n.string("lesson.cageClash.card.5", "试一试：这两个笼子在抢同一个数。点出抢不到的笼子里要划掉数的格子。"),
             ]
         }
     }

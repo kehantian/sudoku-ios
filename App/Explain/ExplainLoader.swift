@@ -31,7 +31,9 @@ enum ExplainLoader {
 
     /// Runs inside the detached task.
     private static func compute(puzzle: Puzzle, values: [UInt8]?) -> ExplainData? {
-        let traced: SolveTrace? = Explainer.trace(puzzle: puzzle, from: values, isCancelled: { Task.isCancelled })
+        // Teach E6: the app explains killer puzzles with the three explain-only killer techniques (before trials).
+        let traced: SolveTrace? = Explainer.trace(puzzle: puzzle, from: values, isCancelled: { Task.isCancelled },
+                                                  killerExtras: true)
         guard let trace = traced else { return nil }
         let count: Int = trace.steps.count
         var boards: [BoardSnapshot] = []

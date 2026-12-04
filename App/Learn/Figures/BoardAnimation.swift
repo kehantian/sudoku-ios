@@ -178,6 +178,33 @@ struct FigureMarks: Equatable {
             marks.cages = LessonMath.sum45Cages
             marks.pulses = [loose]
             marks.places = [[loose]]
+        case "pair45.sum":
+            marks.cages = LessonMath.pairSumCages
+            marks.pulses = LessonMath.pairSumCells
+            if occurrence == 0 {
+                marks.sweeps = [House.row(LessonMath.pairRow).cells]
+            }
+        case "pair45.diff":
+            let cells: [Int] = [LessonMath.pairDiffInnie, LessonMath.pairDiffOutie]
+            marks.sweeps = [House.row(LessonMath.pairRow).cells]
+            marks.cages = LessonMath.pairDiffCages
+            marks.pulses = cells
+            marks.places = [cells]
+        case "cageLock.menu":
+            marks.cages = [LessonMath.lockCage]
+        case "cageLock.box":
+            marks.cages = [LessonMath.lockCage]
+            marks.sweeps = [House.box(LessonMath.lockBox).cells]
+            marks.strikes = LessonMath.lockOthers
+        case "cageClash.row":
+            marks.cages = [LessonMath.clashLeft, LessonMath.clashRight]
+            if occurrence == 0 {
+                marks.sweeps = [House.row(LessonMath.pairRow).cells]
+            } else if occurrence == 1 {
+                marks.pulses = LessonMath.clashRight.cells
+            } else {
+                marks.strikes = LessonMath.clashLeft.cells
+            }
         default:
             return FigureMarks.handBuilt(name)
         }

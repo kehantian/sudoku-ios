@@ -166,6 +166,16 @@ enum BoardFigures {
                     BoardFigures.solved(puzzle, banded: House.box(4).cells)]
         case "sum45.innie":
             return [BoardFigures.sum45Innie(placed: false), BoardFigures.sum45Innie(placed: true)]
+        case "pair45.sum":
+            return [BoardFigures.pairSum(candidates: occurrence > 0)]
+        case "pair45.diff":
+            return [BoardFigures.pairDiff(placed: false), BoardFigures.pairDiff(placed: true)]
+        case "cageLock.menu":
+            return [BoardFigures.lockBox(struck: false)]
+        case "cageLock.box":
+            return [BoardFigures.lockBox(struck: true)]
+        case "cageClash.row":
+            return [BoardFigures.clashRow(occurrence)]
         case "gauss.houses":
             let row: [Int] = House.row(4).cells
             let column: [Int] = House.column(4).cells
@@ -246,6 +256,127 @@ enum BoardFigures {
             scene.cells[loose].placing = UInt8(LessonMath.sum45LooseDigit)
         }
         scene.spoken = [loose]
+        return scene
+    }
+
+    // MARK: Teach E6 boards (COPY-E5-E6-FINAL §3.4; numbers from `LessonMath`; the overlay draws the cages)
+
+    /// An empty board with `banded` cells tinted.
+    private static func emptyBanded(_ banded: [Int]) -> ExplainScene {
+        let none: [UInt8] = [UInt8](repeating: 0, count: 81)
+        let givens: [Bool] = [Bool](repeating: false, count: 81)
+        var scene: ExplainScene = ExplainScene.plain(values: none, givens: givens, wrong: [], wrongValues: [])
+        for c in banded where c >= 0 && c < 81 {
+            scene.cells[c].fill = ExplainFill.house
+        }
+        return scene
+    }
+
+    /// Candidate mask of the digits 1...9 in `digits`.
+    private static func mask(_ digits: [UInt8]) -> UInt16 {
+        var m: UInt16 = 0
+        for d in digits where d >= 1 && d <= 9 {
+            m |= Board.bit(d)
+        }
+        return m
+    }
+
+    /// 两格的 45 cards 1–2: row 5 banded, the two loose cells lit; card 2 shows their candidates 5, 6, 8, 9 (the
+    /// digits of 5+9 and 6+8) in the accent colour.
+    private static func pairSum(candidates: Bool) -> ExplainScene {
+        var scene: ExplainScene = BoardFigures.emptyBanded(House.row(LessonMath.pairRow).cells)
+        var union: UInt16 = 0
+        for m in CageCombinations.masks(count: 2, sum: LessonMath.pairSumValue) {
+            union |= m
+        }
+        for c in LessonMath.pairSumCells where c >= 0 && c < 81 {
+            scene.cells[c].fill = ExplainFill.pattern
+            if candidates {
+                scene.cells[c].candidates = union
+                scene.cells[c].kept = union
+            }
+        }
+        scene.spoken = LessonMath.pairSumCells
+        return scene
+    }
+
+    /// 两格的 45 card 3: row 5 banded, the uncovered cell and the cell sticking out lit; the second stage shows their
+    /// digits 1 and 3.
+    private static func pairDiff(placed: Bool) -> ExplainScene {
+        var scene: ExplainScene = BoardFigures.emptyBanded(House.row(LessonMath.pairRow).cells)
+        let cells: [Int] = [LessonMath.pairDiffInnie, LessonMath.pairDiffOutie]
+        let digits: [UInt8] = [LessonMath.pairDiffInnieDigit, LessonMath.pairDiffOutieDigit]
+        for (k, c) in cells.enumerated() where c >= 0 && c < 81 {
+            scene.cells[c].fill = placed ? ExplainFill.target : ExplainFill.pattern
+            if placed {
+                scene.cells[c].placing = digits[k]
+            }
+        }
+        scene.spoken = cells
+        return scene
+    }
+
+    /// 每组都有的数: the cage of 8 in box 5 with its candidates 1–5, the 1 in the accent colour; card 2 bands the box
+    /// and strikes the 1 in its six other cells.
+    private static func lockBox(struck: Bool) -> ExplainScene {
+        let box: [Int] = House.box(LessonMath.lockBox).cells
+        var scene: ExplainScene = BoardFigures.emptyBanded(struck ? box : [])
+        var union: UInt16 = 0
+        for m in LessonMath.lockCombos {
+            union |= m
+        }
+        let bit: UInt16 = Board.bit(LessonMath.lockDigit)
+        for c in LessonMath.lockCage.cells where c >= 0 && c < 81 {
+            scene.cells[c].fill = ExplainFill.pattern
+            scene.cells[c].candidates = union
+            scene.cells[c].kept = bit
+        }
+        if struck {
+            for c in LessonMath.lockOthers where c >= 0 && c < 81 {
+                scene.cells[c].candidates = bit
+                scene.cells[c].struck = bit
+            }
+        }
+        scene.spoken = LessonMath.lockCage.cells
+        return scene
+    }
+
+    /// 两个笼子抢数: row 5 banded with the left cage (10) and the right cage (22); card 2 shows the right cage's
+    /// candidates 5–9 with 9 in the accent colour; card 3 the left cage's candidates of 10 with 1 and 9 struck.
+    private static func clashRow(_ occurrence: Int) -> ExplainScene {
+        var scene: ExplainScene = BoardFigures.emptyBanded(House.row(LessonMath.pairRow).cells)
+        let right: [Int] = LessonMath.clashRight.cells
+        let left: [Int] = LessonMath.clashLeft.cells
+        let shared: UInt16 = Board.bit(LessonMath.clashShared)
+        if occurrence == 1 {
+            var union: UInt16 = 0
+            for m in LessonMath.clashRightCombos {
+                union |= m
+            }
+            for c in right where c >= 0 && c < 81 {
+                scene.cells[c].fill = ExplainFill.pattern
+                scene.cells[c].candidates = union
+                scene.cells[c].kept = shared
+            }
+            scene.spoken = right
+        } else if occurrence >= 2 {
+            var kept: UInt16 = 0
+            for m in LessonMath.clashLeftKept {
+                kept |= m
+            }
+            var dropped: UInt16 = 0
+            for m in LessonMath.clashLeftDropped {
+                dropped |= m
+            }
+            for c in left where c >= 0 && c < 81 {
+                scene.cells[c].fill = ExplainFill.pattern
+                scene.cells[c].candidates = kept | dropped
+                scene.cells[c].struck = dropped
+            }
+            scene.spoken = left
+        } else {
+            scene.spoken = left + right
+        }
         return scene
     }
 

@@ -47,14 +47,19 @@ struct PracticeBoardView: View {
         return S.practicePartial(practice.remaining)
     }
 
-    /// What the board draws: the board before the step without the answer; 区块 / X翼 show the digit's candidates in
-    /// the accent colour, 数对 every empty cell's candidates, 唯余 digits only. Found cells: selected fill; the last
+    /// What the board draws: the board before the step without the answer; 区块 / X翼 / 每组都有的数 show the digit's
+    /// candidates in the accent colour, 数对 every empty cell's candidates, 两个笼子抢数 the candidates of its two
+    /// outlined cages, 唯余 and the other killer goals digits only. Found cells: selected fill; the last
     /// wrong tap: wrong fill.
     static func scene(_ practice: LessonPractice, puzzle: Puzzle) -> ExplainScene {
         let board: BoardSnapshot = practice.board
         let givens: [Bool] = BoardFigures.givenFlags(puzzle)
         var scene: ExplainScene = ExplainScene.plain(values: board.values, givens: givens, wrong: [], wrongValues: [])
         let bit: UInt16 = Board.bit(practice.digit)
+        var clashCells: Set<Int> = []
+        for k in practice.outlined where k >= 0 && k < puzzle.cages.count {
+            clashCells.formUnion(puzzle.cages[k].cells)
+        }
         for i in 0..<min(81, scene.cells.count) where i < board.values.count && board.values[i] == 0 {
             let candidates: UInt16 = i < board.candidates.count ? board.candidates[i] : 0
             switch practice.goal {
@@ -67,11 +72,23 @@ struct PracticeBoardView: View {
                     scene.cells[i].candidates = bit
                     scene.cells[i].kept = bit
                 }
-            case .innieCell, .cageEliminations:
-                // Killer (teach E5b, COPY-E5-E6-FINAL §6): values, cage outlines and sums only, no candidates.
+            case .innieCell, .cageEliminations, .pairCells:
+                // Killer (teach E5b, E6; COPY-E5-E6-FINAL §6): values, cage outlines and sums only, no candidates.
                 break
+            case .cageLockCells:
+                // 每组都有的数 (teach E6, §6.4): the digit's candidates in the accent colour, as 区块.
+                if candidates & bit != 0 {
+                    scene.cells[i].candidates = bit
+                    scene.cells[i].kept = bit
+                }
+            case .cageClashCells:
+                // 两个笼子抢数 (teach E6, §6.5): every candidate of the two outlined cages' empty cells.
+                if clashCells.contains(i) {
+                    scene.cells[i].candidates = candidates
+                }
             }
         }
+        scene.outlined = practice.outlined
         for c in practice.found where c >= 0 && c < scene.cells.count {
             scene.cells[c].fill = ExplainFill.target
         }

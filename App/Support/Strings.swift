@@ -425,6 +425,12 @@ extension S {
                 return L10n.string("technique.ruleOf45.columns", "45 法则（多列）")
             }
             return L10n.string("technique.ruleOf45.rows", "45 法则（多行）")
+        case .ruleOf45Pair:
+            return L10n.string("technique.ruleOf45Pair", "45 法则（两格）")
+        case .cageLock:
+            return L10n.string("technique.cageLock", "笼子必有数")
+        case .cageClash:
+            return L10n.string("technique.cageClash", "笼间组合")
         case .trial:
             return L10n.string("technique.trial", "试数")
         case .reveal:
@@ -581,6 +587,12 @@ extension S {
             return explainRuleOf45(step, evidence: evidence, cages: cages, voice: voice)
         case .cageEnumeration:
             return explainCageEnumeration(step, evidence: evidence, voice: voice)
+        case .ruleOf45Pair:
+            return explainPairOf45(step, evidence: evidence, cages: cages)
+        case .cageLock:
+            return explainCageLock(step, evidence: evidence)
+        case .cageClash:
+            return explainCageClash(step, evidence: evidence)
         case .trial:
             return explainTrial(step, voice: voice)
         case .reveal:
@@ -599,10 +611,12 @@ extension S {
         return L10n.string("explain.combos.spoken", "%1$@组合：%2$@。", .str(sentence), .str(explainComboList(combos)))
     }
 
-    /// Combinations shown as chips: a cage-combination step with at least two surviving sets; else [].
+    /// Combinations shown as chips: a cage-combination step with at least two surviving sets; else []. Teach E6: the
+    /// 2-digit combinations of a 45 法则（两格） sum form, a 笼子必有数 cage's combinations, a 笼间组合 cage's kept ones
+    /// (`sum.combos` of the step, at least two).
     static func explainChipCombos(_ step: SolveStep) -> [UInt16] {
         switch step.technique {
-        case .cageCombination:
+        case .cageCombination, .ruleOf45Pair, .cageLock, .cageClash:
             guard let sum = step.sum, sum.combos.count >= 2 else { return [] }
             return sum.combos
         case .nakedSingle, .hiddenSingle, .lockedCandidates, .pair, .triple, .xWing, .ruleOf45, .cageEnumeration,
@@ -611,8 +625,18 @@ extension S {
         }
     }
 
-    /// True unless the cage-combination sentence says 「只能是下面 n 组」 (more than 3 combinations).
+    /// True unless the sentence says 「只能是下面 n 组」 for the chips' combinations: a cage combination with more than 3,
+    /// a 45 法则（两格） sum form with more than 2, a 笼子必有数 chips form (teach E6). 笼间组合 never does (its chips are the
+    /// kept combinations, which the sentence does not list).
     static func explainSentenceListsCombos(_ step: SolveStep, evidence: StepEvidence) -> Bool {
+        if step.technique == Technique.ruleOf45Pair {
+            guard let p = evidence.pair45 else { return true }
+            return p.allowed.count <= 2
+        }
+        if step.technique == Technique.cageLock {
+            guard let lock = evidence.cageLock else { return true }
+            return explainCageLockInline(lock.cage)
+        }
         guard step.technique == Technique.cageCombination, let cage = evidence.cage else { return true }
         if cage.cellCount <= 1 || cage.emptyCells.count <= 1 {
             return true
@@ -1185,9 +1209,10 @@ extension S {
         }
     }
 
-    /// 「笼子 14、9、15 共 38」 for at most 4 cages, else 「 9 个笼子共 130」 (zh-Hans: leading space).
-    private static func explainCageSums(_ indices: [Int], cages: [Cage], total: Int) -> String {
-        if indices.count <= 4 {
+    /// 「笼子 14、9、15 共 38」 for at most `maxListed` cages (4 for the rule of 45, 3 for 45 法则（两格）, COPY-E5-E6-FINAL
+    /// §5), else 「 9 个笼子共 130」 (zh-Hans: leading space).
+    private static func explainCageSums(_ indices: [Int], cages: [Cage], total: Int, maxListed: Int = 4) -> String {
+        if indices.count <= maxListed {
             let sums: [Int] = indices.map { (k: Int) -> Int in k >= 0 && k < cages.count ? cages[k].sum : 0 }
             return L10n.string("explain.sums.list", "笼子 %1$@ 共 %2$lld", .str(explainNumberList(sums)), .int(total))
         }
@@ -1272,6 +1297,205 @@ extension S {
         let m: Int = step.eliminations.count
         return L10n.string("explain.enum.many", "%1$@把各格候选一一配过，标红的 %2$lld 个候选都配不出 %3$lld，划掉。",
                            .str(lead), .int(m), .int(r))
+    }
+
+    // MARK: Teach E6 forms (COPY-E5-E6-FINAL §5)
+
+    /// 45 法则（两格）: sum forms (the pair's combinations, or the split form when the two cells share no house) and the
+    /// difference forms (more / less / equal).
+    private static func explainPairOf45(_ step: SolveStep, evidence ev: StepEvidence, cages: [Cage]) -> String {
+        let removed: [Int] = explainEliminatedDigits(step)
+        guard let p = ev.pair45 else {
+            return L10n.string("explain.cage.noCage", "按这个笼子的总和，划掉 %@。", .str(explainDigitList(removed)))
+        }
+        let m: Int = step.eliminations.count
+        let region: String = explainRegion(p.houses)
+        if step.variant == StepVariant.outie {
+            let sums: String = explainCageSums(p.usedCages, cages: cages, total: p.usedSum, maxListed: 3)
+                .trimmingCharacters(in: CharacterSet.whitespaces)
+            if p.value > 0 {
+                return L10n.string("explain.pair45.diff.more",
+                                   "%1$@，盖住%2$@的 %3$lld 格，还伸出去 1 格。比 %4$lld 多 %5$lld，伸出去的那格就比剩下的那格大 %5$lld，配不上的 %6$lld 个候选划掉。",
+                                   .str(sums), .str(region), .int(p.covered), .int(p.total), .int(p.value), .int(m))
+            }
+            if p.value < 0 {
+                return L10n.string("explain.pair45.diff.less",
+                                   "%1$@，盖住%2$@的 %3$lld 格，还伸出去 1 格。比 %4$lld 少 %5$lld，伸出去的那格就比剩下的那格小 %5$lld，配不上的 %6$lld 个候选划掉。",
+                                   .str(sums), .str(region), .int(p.covered), .int(p.total), .int(-p.value), .int(m))
+            }
+            return L10n.string("explain.pair45.diff.equal",
+                               "%1$@，盖住%2$@的 %3$lld 格，还伸出去 1 格。和 %4$lld 一样多，伸出去的那格就和剩下的那格一样大，配不上的 %5$lld 个候选划掉。",
+                               .str(sums), .str(region), .int(p.covered), .int(p.total), .int(m))
+        }
+        let this: String = explainRegionThis(p.houses)
+        let known: Int = p.insideSum + p.filledLoose
+        let source: String = p.filledLoose > 0
+            ? L10n.string("explain.pair45.source.filled", "笼子和已填的数共 %lld", .int(known))
+            : explainCageSums(p.insideCages, cages: cages, total: known, maxListed: 3)
+        if !p.sharesHouse {
+            return L10n.string("explain.pair45.split",
+                               "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，配不出 %6$lld 的 %7$lld 个候选划掉。",
+                               .str(region), .int(p.total), .str(this), .str(source), .int(known), .int(p.value), .int(m))
+        }
+        if p.allowed.count == 1, let only = p.allowed.first {
+            let keep: String = explainDigitPhrase(explainDigits(only))
+            return L10n.string("explain.pair45.sum.one",
+                               "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是 %7$@，所以这 2 格只留 %8$@。",
+                               .str(region), .int(p.total), .str(this), .str(source), .int(known), .int(p.value),
+                               .str(explainCombo(only)), .str(keep))
+        }
+        let rest: Bool = removed.count > 3
+        if p.allowed.count <= 2 {
+            let inline: String = explainComboList(p.allowed)
+            if rest {
+                return L10n.string("explain.pair45.sum.rest",
+                                   "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是 %7$@，所以这 2 格别的候选都划掉。",
+                                   .str(region), .int(p.total), .str(this), .str(source), .int(known), .int(p.value),
+                                   .str(inline))
+            }
+            return L10n.string("explain.pair45.sum",
+                               "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是 %7$@，所以这 2 格划掉 %8$@。",
+                               .str(region), .int(p.total), .str(this), .str(source), .int(known), .int(p.value),
+                               .str(inline), .str(explainDigitList(removed)))
+        }
+        if rest {
+            return L10n.string("explain.pair45.sum.chips.rest",
+                               "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是下面 %7$lld 组，所以这 2 格别的候选都划掉。",
+                               .str(region), .int(p.total), .str(this), .str(source), .int(known), .int(p.value),
+                               .int(p.allowed.count))
+        }
+        return L10n.string("explain.pair45.sum.chips",
+                           "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是下面 %7$lld 组，所以这 2 格划掉 %8$@。",
+                           .str(region), .int(p.total), .str(this), .str(source), .int(known), .int(p.value),
+                           .int(p.allowed.count), .str(explainDigitList(removed)))
+    }
+
+    /// 笼子必有数: the combinations are written out when there is one of at most 4 digits, or two of at most 3 digits
+    /// with at most 2 filled digits (COPY-E5-E6-FINAL §5 caps); else 「下面 m 组」 with chips.
+    static func explainCageLockInline(_ cage: CageFacts) -> Bool {
+        let combos: [UInt16] = cage.allowed
+        if combos.count == 1, let only = combos.first {
+            return only.nonzeroBitCount <= 4
+        }
+        if combos.count == 2 {
+            let short: Bool = combos.allSatisfy { (m: UInt16) -> Bool in m.nonzeroBitCount <= 3 }
+            return short && cage.filled.count <= 2
+        }
+        return false
+    }
+
+    /// 笼子必有数 (form A): the cage's combinations all hold d; the cage cells that can hold d lie in one unit, so the
+    /// unit's other cells lose d.
+    private static func explainCageLock(_ step: SolveStep, evidence ev: StepEvidence) -> String {
+        guard let lock = ev.cageLock else {
+            return L10n.string("explain.cage.noCage", "按这个笼子的总和，划掉 %@。",
+                               .str(explainDigitList(explainEliminatedDigits(step))))
+        }
+        let c: CageFacts = lock.cage
+        let d: Int = Int(lock.digit)
+        let unit: String = explainHouseName(lock.unit)
+        let m: Int = ev.changed.count
+        let inline: Bool = explainCageLockInline(c)
+        let one: Bool = inline && c.allowed.count == 1
+        let combos: String = explainComboList(c.allowed)
+        if c.filled.isEmpty {
+            if one {
+                return L10n.string("explain.cageLock.one",
+                                   "这个笼子 %1$lld 格总和 %2$lld，只能是 %3$@，一定有 %4$lld。能放 %4$lld 的格都在%5$@，所以%5$@别处另外 %6$lld 格划掉 %4$lld。",
+                                   .int(c.cellCount), .int(c.total), .str(combos), .int(d), .str(unit), .int(m))
+            }
+            if inline {
+                return L10n.string("explain.cageLock",
+                                   "这个笼子 %1$lld 格总和 %2$lld，只能是 %3$@，都有 %4$lld。能放 %4$lld 的格都在%5$@，所以%5$@别处另外 %6$lld 格划掉 %4$lld。",
+                                   .int(c.cellCount), .int(c.total), .str(combos), .int(d), .str(unit), .int(m))
+            }
+            return L10n.string("explain.cageLock.chips",
+                               "这个笼子 %1$lld 格总和 %2$lld，只能是下面 %3$lld 组，都有 %4$lld。能放 %4$lld 的格都在%5$@，所以%5$@别处另外 %6$lld 格划掉 %4$lld。",
+                               .int(c.cellCount), .int(c.total), .int(c.allowed.count), .int(d), .str(unit), .int(m))
+        }
+        let filled: String = explainDigitList(explainInts(c.filled))
+        let k: Int = c.emptyCells.count
+        if one {
+            return L10n.string("explain.cageLock.filled.one",
+                               "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 %4$lld 格要凑 %5$lld，只能是 %6$@，一定有 %7$lld。这几格都在%8$@，所以%8$@别处另外 %9$lld 格划掉 %7$lld。",
+                               .int(c.cellCount), .int(c.total), .str(filled), .int(k), .int(c.remaining), .str(combos),
+                               .int(d), .str(unit), .int(m))
+        }
+        if inline {
+            return L10n.string("explain.cageLock.filled",
+                               "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 %4$lld 格要凑 %5$lld，只能是 %6$@，都有 %7$lld。这几格都在%8$@，所以%8$@别处另外 %9$lld 格划掉 %7$lld。",
+                               .int(c.cellCount), .int(c.total), .str(filled), .int(k), .int(c.remaining), .str(combos),
+                               .int(d), .str(unit), .int(m))
+        }
+        return L10n.string("explain.cageLock.filled.chips",
+                           "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 %4$lld 格要凑 %5$lld，只能是下面 %6$lld 组，都有 %7$lld。这几格都在%8$@，所以%8$@别处另外 %9$lld 格划掉 %7$lld。",
+                           .int(c.cellCount), .int(c.total), .str(filled), .int(k), .int(c.remaining),
+                           .int(c.allowed.count), .int(d), .str(unit), .int(m))
+    }
+
+    /// 「行」 / 「列」 / 「宫」 after 「同一」 (whole keys, COPY-E5-E6-FINAL §5.3).
+    private static func explainCageClashKind(_ house: House) -> String {
+        switch house {
+        case .row:
+            return L10n.string("explain.cageClash.kind.row", "行")
+        case .column:
+            return L10n.string("explain.cageClash.kind.column", "列")
+        case .box:
+            return L10n.string("explain.cageClash.kind.box", "宫")
+        }
+    }
+
+    /// 笼间组合: shared forms (the other cage always has d), the general form (one dropped combination of at most 5
+    /// digits) and the counted form.
+    private static func explainCageClash(_ step: SolveStep, evidence ev: StepEvidence) -> String {
+        let removed: [Int] = explainEliminatedDigits(step)
+        guard let clash = ev.cageClash else {
+            return L10n.string("explain.cage.noCage", "按这个笼子的总和，划掉 %@。", .str(explainDigitList(removed)))
+        }
+        let c: CageFacts = clash.cage
+        let o: CageFacts = clash.other
+        let k: Int = c.emptyCells.count
+        let m: Int = step.eliminations.count
+        let list: String = explainDigitList(removed)
+        if let shared = clash.sharedDigit {
+            let d: Int = Int(shared)
+            let kind: String = explainCageClashKind(clash.unit)
+            let inlineOther: Bool = o.allowed.count <= 2
+            let otherList: String = explainComboList(o.allowed)
+            if clash.dropped.count == 1, let only = clash.dropped.first {
+                if inlineOther {
+                    return L10n.string("explain.cageClash.shared",
+                                       "同一%1$@的另一个笼子 %2$lld 格总和 %3$lld，只能是 %4$@，都有 %5$lld。所以这个笼子 %6$lld 格总和 %7$lld 不能是 %8$@，这 %9$lld 格划掉 %10$@。",
+                                       .str(kind), .int(o.cellCount), .int(o.total), .str(otherList), .int(d),
+                                       .int(c.cellCount), .int(c.total), .str(explainCombo(only)), .int(k), .str(list))
+                }
+                return L10n.string("explain.cageClash.shared.count",
+                                   "同一%1$@的另一个笼子 %2$lld 格总和 %3$lld，%4$lld 组凑法都有 %5$lld。所以这个笼子 %6$lld 格总和 %7$lld 不能是 %8$@，这 %9$lld 格划掉 %10$@。",
+                                   .str(kind), .int(o.cellCount), .int(o.total), .int(o.allowed.count), .int(d),
+                                   .int(c.cellCount), .int(c.total), .str(explainCombo(only)), .int(k), .str(list))
+            }
+            if inlineOther {
+                return L10n.string("explain.cageClash.shared.any",
+                                   "同一%1$@的另一个笼子 %2$lld 格总和 %3$lld，只能是 %4$@，都有 %5$lld。所以这个笼子 %6$lld 格总和 %7$lld 不能带 %5$lld，这 %8$lld 格划掉 %9$@。",
+                                   .str(kind), .int(o.cellCount), .int(o.total), .str(otherList), .int(d),
+                                   .int(c.cellCount), .int(c.total), .int(k), .str(list))
+            }
+            return L10n.string("explain.cageClash.shared.count.any",
+                               "同一%1$@的另一个笼子 %2$lld 格总和 %3$lld，%4$lld 组凑法都有 %5$lld。所以这个笼子 %6$lld 格总和 %7$lld 不能带 %5$lld，这 %8$lld 格划掉 %9$@。",
+                               .str(kind), .int(o.cellCount), .int(o.total), .int(o.allowed.count), .int(d),
+                               .int(c.cellCount), .int(c.total), .int(k), .str(list))
+        }
+        let unit: String = explainHouseName(clash.unit)
+        if clash.dropped.count == 1, let only = clash.dropped.first, only.nonzeroBitCount <= 5 {
+            return L10n.string("explain.cageClash.general",
+                               "这个笼子 %1$lld 格总和 %2$lld，如果是 %3$@，同在%4$@的另一个笼子 %5$lld 格总和 %6$lld 就凑不出来，所以不能是 %3$@，标红的 %7$lld 个候选划掉。",
+                               .int(c.cellCount), .int(c.total), .str(explainCombo(only)), .str(unit), .int(o.cellCount),
+                               .int(o.total), .int(m))
+        }
+        return L10n.string("explain.cageClash.counted",
+                           "这个笼子 %1$lld 格总和 %2$lld，有 %3$lld 组会让同在%4$@的另一个笼子 %5$lld 格总和 %6$lld 凑不出来，标红的 %7$lld 个候选划掉。",
+                           .int(c.cellCount), .int(c.total), .int(clash.dropped.count), .str(unit), .int(o.cellCount),
+                           .int(o.total), .int(m))
     }
 }
 
