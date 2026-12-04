@@ -50,24 +50,28 @@ final class LessonCatalogTests: XCTestCase {
 
     func testEveryLessonAppearsOnce() {
         let ids: [LessonID] = LessonCatalog.lessons.map { (l: Lesson) -> LessonID in l.id }
-        XCTAssertEqual(ids, [.rules, .singles, .locked, .pairs, .xwing])
+        XCTAssertEqual(ids, [.rules, .singles, .locked, .pairs, .xwing,
+                             .latin, .count, .seventeen, .coloring, .killerMath, .gauss])
         XCTAssertEqual(Set(ids).count, ids.count)
         for id in LessonID.allCases {
             XCTAssertEqual(ids.filter { (x: LessonID) -> Bool in x == id }.count, 1, id.rawValue)
             XCTAssertEqual(LessonCatalog.lesson(id)?.id, id, id.rawValue)
         }
-        XCTAssertEqual(LessonCatalog.groups, [.basics, .techniques])
+        XCTAssertEqual(LessonCatalog.groups, [.basics, .techniques, .math])
         XCTAssertEqual(LessonCatalog.lessons(in: .basics).map { (l: Lesson) -> LessonID in l.id }, [.rules])
         XCTAssertEqual(LessonCatalog.lessons(in: .techniques).map { (l: Lesson) -> LessonID in l.id },
                        [.singles, .locked, .pairs, .xwing])
         XCTAssertEqual(LessonCatalog.lessons(in: .killer), [])
-        XCTAssertEqual(LessonCatalog.lessons(in: .math), [])
+        XCTAssertEqual(LessonCatalog.lessons(in: .math).map { (l: Lesson) -> LessonID in l.id },
+                       [.latin, .count, .seventeen, .coloring, .killerMath, .gauss])
         XCTAssertEqual(LessonGroup.allCases, [.basics, .techniques, .killer, .math])
     }
 
     func testCardShapes() {
-        let counts: [LessonID: Int] = [.rules: 5, .singles: 4, .locked: 4, .pairs: 5, .xwing: 4]
+        let counts: [LessonID: Int] = [.rules: 5, .singles: 4, .locked: 4, .pairs: 5, .xwing: 4,
+                                       .latin: 5, .count: 4, .seventeen: 3, .coloring: 4, .killerMath: 5, .gauss: 4]
         var boardNames: [String] = []
+        var figureNames: [String] = []
         for lesson in LessonCatalog.lessons {
             XCTAssertEqual(lesson.cards.count, counts[lesson.id], lesson.id.rawValue)
             for (index, card) in lesson.cards.enumerated() {
@@ -76,7 +80,7 @@ final class LessonCatalogTests: XCTestCase {
                 case .board(let name):
                     XCTAssertFalse(name.isEmpty, label)
                     boardNames.append(name)
-                    XCTAssertEqual(lesson.group, .basics, label)
+                    XCTAssertTrue(lesson.group == .basics || lesson.group == .math, label)
                 case .pattern(let demo, let firstStage, let lastStage):
                     XCTAssertTrue(0 <= firstStage && firstStage <= lastStage && lastStage <= 2, label)
                     XCTAssertTrue(lesson.techniques.contains(demo.technique), label)
@@ -88,9 +92,19 @@ final class LessonCatalogTests: XCTestCase {
                     XCTAssertTrue(lesson.techniques.contains(demo.technique), label)
                     XCTAssertEqual(index, lesson.cards.count - 1, "\(label): the practice is the last card")
                 case .exercise(let name):
-                    XCTAssertEqual(name, "rules4", label)
-                    XCTAssertEqual(lesson.id, .rules, label)
-                    XCTAssertEqual(index, lesson.cards.count - 1, label)
+                    XCTAssertNotNil(LatinExercise.named(name), label)
+                    if lesson.id == .rules {
+                        XCTAssertEqual(name, "rules4", label)
+                        XCTAssertEqual(index, lesson.cards.count - 1, label)
+                    } else {
+                        XCTAssertEqual(lesson.id, .latin, label)
+                        XCTAssertEqual(name, "latin4", label)
+                        XCTAssertEqual(index, 1, label)
+                    }
+                case .figure(let name):
+                    XCTAssertFalse(name.isEmpty, label)
+                    XCTAssertEqual(lesson.group, .math, label)
+                    figureNames.append(name)
                 default:
                     XCTFail("\(label): unexpected card kind")
                 }
@@ -107,7 +121,37 @@ final class LessonCatalogTests: XCTestCase {
                 XCTAssertTrue(lesson.techniques.isEmpty, lesson.id.rawValue)
             }
         }
-        XCTAssertEqual(boardNames, ["rules.grid", "rules.lines", "rules.box", "rules.clash"])
+        XCTAssertEqual(boardNames, ["rules.grid", "rules.lines", "rules.box", "rules.clash",
+                                    "count.swap4", "seventeen.two", "seventeen.two", "seventeen.two",
+                                    "coloring.dots", "coloring.peers", "coloring.colors", "coloring.row",
+                                    "killer.row45", "gauss.houses"])
+        XCTAssertEqual(figureNames, ["latin.square", "latin.officers", "latin.pair3", "latin.officers",
+                                     "count.roll", "count.scale", "count.ess",
+                                     "killer.chips", "killer.chips", "killer.mirror", "killer.odd",
+                                     "gauss.bars", "gauss.staircase", "gauss.squares"])
+    }
+
+    /// The 数学 group (teach E5, PLAN-e4 §10.1): listed after the technique groups, 3–5 cards per lesson, no
+    /// techniques and no real-puzzle cards, so no explain chip ever links to a math lesson.
+    func testMathGroup() {
+        let math: [Lesson] = LessonCatalog.lessons(in: .math)
+        XCTAssertEqual(math.count, 6)
+        for lesson in math {
+            XCTAssertTrue(lesson.techniques.isEmpty, lesson.id.rawValue)
+            XCTAssertTrue(lesson.cards.count >= 3 && lesson.cards.count <= 5, lesson.id.rawValue)
+            for card in lesson.cards {
+                XCTAssertNil(card.demo, lesson.id.rawValue)
+            }
+        }
+        for technique in Technique.allCases {
+            if let entry = LessonCatalog.entry(for: technique) {
+                let group: LessonGroup? = LessonCatalog.lesson(entry.lesson)?.group
+                XCTAssertNotEqual(group, LessonGroup.math, technique.rawValue)
+            }
+        }
+        if let last = LessonCatalog.groups.last {
+            XCTAssertEqual(last, LessonGroup.math)
+        }
     }
 
     func testEveryDemoResolves() {

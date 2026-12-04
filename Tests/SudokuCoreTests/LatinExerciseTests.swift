@@ -120,4 +120,55 @@ final class LatinExerciseTests: XCTestCase {
         XCTAssertEqual(LatinExercise.rules4.boxColumns, 2)
         XCTAssertEqual(LatinExercise.rules4.units.count, 12)
     }
+
+    /// 拉丁方与 36 军官 card 2 (teach E5): rows and columns only, one solution (the cyclic Latin square of
+    /// `LessonMath.latinSquare`, which is not a 2 x 2-box sudoku), and only row / column conflicts.
+    func testLatin4IsUniqueWithoutBoxes() {
+        let e: LatinExercise = LatinExercise.latin4
+        XCTAssertEqual(e.size, 4)
+        XCTAssertEqual(e.boxRows, 0)
+        XCTAssertEqual(e.boxColumns, 0)
+        XCTAssertEqual(e.units.count, 8)
+        XCTAssertEqual(e.givens.filter { (d: UInt8) -> Bool in d != 0 }.count, 6)
+        XCTAssertNil(e.firstConflict)
+        XCTAssertEqual(LatinExercise.solutionCount(e, limit: 2), 1)
+        let solution: [UInt8] = LessonMath.latinSquare
+        var filled: LatinExercise = e
+        for i in 0..<16 where !e.isGiven(i) {
+            XCTAssertTrue(filled.set(solution[i], at: i), "cell \(i)")
+        }
+        for i in 0..<16 where e.isGiven(i) {
+            XCTAssertEqual(e.givens[i], solution[i], "given \(i)")
+        }
+        XCTAssertTrue(filled.isSolved)
+        XCTAssertEqual(filled.values, solution)
+        // The same grid is not a sudoku: with 2 x 2 boxes it repeats a digit in a box.
+        let boxed: LatinExercise = LatinExercise(size: 4, boxRows: 2, boxColumns: 2, givens: solution)
+        XCTAssertFalse(boxed.isSolved)
+        // The UI test (test21_MathLessons): cell 0 (r1c1) is empty, 2 repeats the given r1c2 in row 1, 1 is right.
+        XCTAssertFalse(e.isGiven(0))
+        XCTAssertEqual(e.givens[1], 2)
+        XCTAssertEqual(solution[0], 1)
+        var row: LatinExercise = e
+        row.set(2, at: 0)
+        XCTAssertEqual(row.firstConflict, LatinConflict(house: House.row(0), digit: 2))
+        XCTAssertEqual(row.conflicts, [0, 1])
+        row.set(1, at: 0)
+        XCTAssertNil(row.firstConflict)
+        var column: LatinExercise = e
+        column.set(3, at: 0)
+        XCTAssertEqual(column.firstConflict, LatinConflict(house: House.column(0), digit: 3))
+        // A repeat inside a 2 x 2 block only (r2c1 = 2 next to r1c2 = 2) is no conflict without boxes.
+        var block: LatinExercise = e
+        block.set(2, at: 4)
+        XCTAssertNil(block.firstConflict)
+        XCTAssertEqual(block.conflicts, [])
+    }
+
+    func testExercisesByName() {
+        XCTAssertEqual(LatinExercise.named("rules4"), LatinExercise.rules4)
+        XCTAssertEqual(LatinExercise.named("latin4"), LatinExercise.latin4)
+        XCTAssertNil(LatinExercise.named("sym4"))
+        XCTAssertNil(LatinExercise.named(""))
+    }
 }
