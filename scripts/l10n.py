@@ -461,22 +461,38 @@ def check_localization(key, lang, loc, kinds, problems, release):
             for p, k in sp.items():
                 if isinstance(p, str) or expected.get(p) != k:
                     problems.error("%s.%s: argument %s %s does not match the Swift call" % (w, cat, p, k))
-    resolved = {}
+    # Every rendered text (the value with one plural branch chosen per substitution) must use every argument of the
+    # Swift call. A substitution's own count (argNum) counts as used even when a branch omits %arg (documented:
+    # "the last cell makes"); any other argument a branch leaves out is an error for that branch (APP-7 review fixes:
+    # a union over the branches hid a placeholder missing from `one` but present in `other`, and vice versa).
+    base = {}
     for p, k in specs.items():
         if isinstance(p, str):
             sub = subs.get(p[1:], {})
             if isinstance(sub.get("argNum"), int):
-                resolved[sub["argNum"]] = "lld"
+                base[sub["argNum"]] = "lld"
             continue
-        resolved[p] = k
-    for name, sub in subs.items():
-        for cat, v in sub.get("variations", {}).get("plural", {}).items():
-            sp = parse_specs(strip_arg(v.get("stringUnit", {}).get("value", "")), where, Problems()) or {}
-            for p, k in sp.items():
-                if not isinstance(p, str):
-                    resolved.setdefault(p, k)
-    if resolved != expected:
-        problems.error("%s: placeholders %s, Swift call passes %s" % (where, fmt_specs(resolved), fmt_specs(expected)))
+        base[p] = k
+    branches = []
+    for name in sorted(names):
+        cats = subs.get(name, {}).get("variations", {}).get("plural", {})
+        options = []
+        for cat in sorted(cats):
+            text = cats[cat].get("stringUnit", {}).get("value", "")
+            sp = parse_specs(strip_arg(text), where, Problems()) or {}
+            options.append(("sub.%s.%s" % (name, cat), {p: k for p, k in sp.items() if not isinstance(p, str)}))
+        if options:
+            branches.append(options)
+    combos = [([], {})]
+    for options in branches:
+        combos = [(labels + [label], {**found, **sp}) for labels, found in combos for label, sp in options]
+    for labels, found in combos:
+        resolved = dict(base)
+        for p, k in found.items():
+            resolved.setdefault(p, k)
+        if resolved != expected:
+            w = where + (" " + " ".join(labels) if labels else "")
+            problems.error("%s: placeholders %s, Swift call passes %s" % (w, fmt_specs(resolved), fmt_specs(expected)))
 
 
 def compare_specs(where, value, expected, problems, may_omit=False):
