@@ -1454,7 +1454,8 @@ extension S {
         }
         let c: CageFacts = clash.cage
         let o: CageFacts = clash.other
-        let k: Int = c.emptyCells.count
+        // 「这 k 格」: the cells that lose a candidate (review fix: not the cage's size).
+        let k: Int = ev.changed.count
         let m: Int = step.eliminations.count
         let list: String = explainDigitList(removed)
         if let shared = clash.sharedDigit {

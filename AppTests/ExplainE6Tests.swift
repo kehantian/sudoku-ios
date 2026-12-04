@@ -144,7 +144,7 @@ final class ExplainE6Tests: XCTestCase {
             let clash: SolveStep = t.steps[47]
             let ce: StepEvidence = StepEvidence.make(step: clash, board: t.board(before: 47), cages: p.cages)
             XCTAssertEqual(S.explainSentence(clash, evidence: ce, cages: p.cages),
-                           "同一宫的另一个笼子 4 格总和 20，只能是 3+4+5+8、1+5+6+8，都有 5。所以这个笼子 3 格总和 9 不能是 1+3+5，这 3 格划掉 5。")
+                           "同一宫的另一个笼子 4 格总和 20，只能是 3+4+5+8、1+5+6+8，都有 5。所以这个笼子 3 格总和 9 不能是 1+3+5，这 2 格划掉 5。")
             let lock: SolveStep = t.steps[48]
             let le: StepEvidence = StepEvidence.make(step: lock, board: t.board(before: 48), cages: p.cages)
             XCTAssertEqual(S.explainSentence(lock, evidence: le, cages: p.cages),
