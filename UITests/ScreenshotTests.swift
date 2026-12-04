@@ -418,7 +418,7 @@ final class ScreenshotTests: XCTestCase {
         let app = launchApp(appearance: "light", extraArguments: UITestSupport.learnArguments)
         for (lesson, count) in UITestSupport.lessonCardCounts {
             waitFor(app, "learn_lesson_" + lesson)
-            waitForLabel(app, "learn_lesson_" + lesson, containing: String(count) + " 张")
+            waitForLabel(app, "learn_lesson_" + lesson, containing: UITestSupport.cardCountText(count))
         }
         tap(app, "learn_lesson_singles")
         waitFor(app, "lesson_card")
@@ -660,6 +660,124 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(app, "completion_time", containing: UITestSupport.recordWord)
         let stars: String = waitFor(app, "completion_stars").label
         XCTAssertEqual(stars, UITestSupport.threeStarsLabel, "completion_stars")
+    }
+
+    // MARK: - APP-7: other languages
+
+    /// English (APP-7, PLAN-app7 §8.3; iPhone 17e only: runs when `UITEST_LANGS` lists `en`), two light launches.
+    /// A (`-AppleLanguages (en)`): `killer-progress` + `-uitest-explain cageCombination`: ▶ to step 2, whose sentence
+    ///   spells the cage out in English (KT Q4) → `en-23-explain-killer`; ✕ → the board `en-08-killer-board`; Back →
+    ///   home with English tab titles `en-01-home`; 「教学」 → `en-24-learn` (rows say "4 cards"); 最后一个数 card 1
+    ///   ("Card 1 of") → `en-25-lesson`; Back, 「更多」 → `en-13-more`.
+    /// B (`-AppleLanguages (fr-FR)`, a language the app does not ship: KT Q5, the app must show English):
+    ///   `classic-almost` + `-uitest-history 1`, finished → victory screen titled "Solved" → `en-09-completion`; 返回 →
+    ///   「记录」 (tab "History") → `en-19-history`; 「游戏」 → custom sheet → `en-04-custom-classic`.
+    @MainActor
+    func test30_LanguageEnglish() throws {
+        try XCTSkipUnless(UITestSupport.extraLanguages.contains("en"), "English launches run on the iPhone 17e only")
+        typealias En = UITestSupport.English
+        var args: [String] = UITestSupport.fixtureArguments("killer-progress")
+        args.append(contentsOf: UITestSupport.explainArguments("cageCombination"))
+        let app = launchApp(appearance: "light", language: "en", extraArguments: args)
+        waitFor(app, "explain_counter", timeout: 60)
+        waitForLabel(app, "explain_counter", containing: En.explainFirstStep)
+        tap(app, "explain_next")
+        waitForLabel(app, "explain_counter", containing: En.explainSecondStep)
+        waitForLabel(app, "explain_text", containing: En.explainKillerSentence)
+        waitFor(app, "explain_board")
+        snap("en-23-explain-killer", appearance: "light")
+        tap(app, "explain_close")
+        waitForDisappearance(app, "explain_panel")
+        waitFor(app, "cell_4_4")
+        waitFor(app, "pad_9")
+        snap("en-08-killer-board", appearance: "light")
+        tapBack(app)
+        waitFor(app, "home_title")
+        waitFor(app, "difficulty_easy")
+        checkTabTitle(app, En.tabHistoryTitle)
+        snap("en-01-home", appearance: "light")
+        tapTab(app, identifier: "tab_learn", title: En.tabLearnTitle)
+        waitFor(app, "learn_lesson_rules")
+        waitForLabel(app, "learn_lesson_singles", containing: En.cardCountText(4))
+        snap("en-24-learn", appearance: "light")
+        tap(app, "learn_lesson_singles")
+        waitFor(app, "lesson_card")
+        waitForLabel(app, "lesson_counter", containing: En.lessonFirstCard)
+        snap("en-25-lesson", appearance: "light")
+        tapBack(app)
+        waitFor(app, "learn_lesson_singles")
+        tapTab(app, identifier: "tab_more", title: En.tabMoreTitle)
+        waitFor(app, "settings_errors")
+        waitFor(app, "settings_timer")
+        snap("en-13-more", appearance: "light")
+        app.terminate()
+
+        var almost: [String] = UITestSupport.fixtureArguments("classic-almost")
+        almost.append(contentsOf: UITestSupport.historyArguments)
+        let other = launchApp(appearance: "light", language: UITestSupport.unsupportedLanguage, extraArguments: almost)
+        tap(other, "cell_9_1")
+        tap(other, "pad_9")
+        waitFor(other, "completion_next")
+        waitForLabel(other, "completion_title", containing: En.completedTitle)
+        waitForLabel(other, "completion_stars", containing: En.starsSuffix)
+        snap("en-09-completion", appearance: "light")
+        tap(other, "completion_back")
+        waitFor(other, "home_title")
+        tapTab(other, identifier: "tab_history", title: En.tabHistoryTitle)
+        waitFor(other, "history_row_0")
+        waitFor(other, "stats_strip")
+        checkTabTitle(other, En.tabHistoryTitle)
+        snap("en-19-history", appearance: "light")
+        tapTab(other, identifier: "tab_play", title: En.tabPlayTitle)
+        tap(other, "difficulty_custom")
+        waitFor(other, "custom_start")
+        waitFor(other, "custom_clues")
+        snap("en-04-custom-classic", appearance: "light")
+        other.terminate()
+    }
+
+    /// Traditional Chinese (APP-7, PLAN-app7 §8.3; iPhone 17 only: runs when `UITEST_LANGS` lists `zh-Hant`), one light
+    /// launch with `-AppleLanguages (zh-Hant)`: `classic-progress`, 提示 opens the mistake card, which names r5c2 the
+    /// Taiwan way (KT Q3: 「第 5 列第 2 行填錯了」); ▶ to step 1 → `zh-Hant-22-explain`; ✕, Back → home
+    /// `zh-Hant-01-home`; 「教學」 → 最后一个数 card 1 (「第 1 張，」) → `zh-Hant-25-lesson`.
+    @MainActor
+    func test31_LanguageTraditional() throws {
+        try XCTSkipUnless(UITestSupport.extraLanguages.contains("zh-Hant"),
+                          "Traditional Chinese launches run on the iPhone 17 only")
+        typealias Hant = UITestSupport.Traditional
+        let app = launchApp(appearance: "light", language: "zh-Hant",
+                            extraArguments: UITestSupport.fixtureArguments("classic-progress"))
+        tap(app, "action_hint")
+        waitFor(app, "explain_panel")
+        waitFor(app, "explain_counter", timeout: 30)
+        waitForLabel(app, "explain_text", containing: Hant.explainMistakeCell)
+        waitForLabel(app, "explain_text", containing: Hant.explainMistakeWord)
+        tap(app, "explain_next")
+        waitForLabel(app, "explain_counter", containing: Hant.explainFirstStep)
+        waitFor(app, "explain_board")
+        snap("zh-Hant-22-explain", appearance: "light")
+        tap(app, "explain_close")
+        waitForDisappearance(app, "explain_panel")
+        waitFor(app, "pad_1")
+        tapBack(app)
+        waitFor(app, "home_title")
+        waitFor(app, "difficulty_easy")
+        snap("zh-Hant-01-home", appearance: "light")
+        tapTab(app, identifier: "tab_learn", title: Hant.tabLearnTitle)
+        tap(app, "learn_lesson_singles")
+        waitFor(app, "lesson_card")
+        waitForLabel(app, "lesson_counter", containing: Hant.lessonFirstCard)
+        snap("zh-Hant-25-lesson", appearance: "light")
+        app.terminate()
+    }
+
+    /// The tab bar shows a tab titled `title` (a tab-bar button, else any button with that label).
+    @MainActor
+    private func checkTabTitle(_ app: XCUIApplication, _ title: String) {
+        let barButton: XCUIElement = app.tabBars.buttons[title]
+        let anyButton: XCUIElement = app.buttons[title]
+        let found: Bool = barButton.waitForExistence(timeout: 5) || anyButton.exists
+        XCTAssertTrue(found, "no tab titled '" + title + "'")
     }
 
     // MARK: - APP-11: tab bar on pop

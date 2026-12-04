@@ -71,22 +71,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # langs (APP-7, PLAN-app7 §8.3): the extra language launches of this device (test30_LanguageEnglish: en,
+          # test31_LanguageTraditional: zh-Hant); every other UI test pins zh-Hans in launchApp.
           - device: "iPhone 17"
             fallbacks: "iPhone 17 Pro|iPhone Air"
             slug: "iPhone-17"
+            langs: "zh-Hant"
           - device: "iPhone 17e"
             fallbacks: "iPhone 16e|iPhone 17"
             slug: "iPhone-17e"
+            langs: "en"
           - device: "iPhone 17 Pro Max"
             fallbacks: "iPhone 17 Pro"
             slug: "iPhone-17-Pro-Max"
+            langs: ""
           - device: "iPad Pro 13-inch (M5)"
             fallbacks: "iPad (A16)|iPad Air 13-inch (M4)"
             slug: "iPad-Pro-13-inch-M5"
+            langs: ""
     env:
       DEVICE: ${{ matrix.device }}
       FALLBACKS: ${{ matrix.fallbacks }}
       SLUG: ${{ matrix.slug }}
+      LANGS: ${{ matrix.langs }}
       # Icon checks and unit tests run only in the iPhone 17 cell.
       PRIMARY: ${{ matrix.slug == 'iPhone-17' }}
     steps:

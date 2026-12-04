@@ -79,6 +79,7 @@ swift test -c release
 |---|---|
 | `Sources/SudokuCore` | Pure Swift: seeded PRNG, solvers, graders, classic and killer generators, level catalog, game state, save codec |
 | `Tests/SudokuCoreTests` | XCTest unit tests (run by SwiftPM and by the Xcode scheme) |
+| `AppTests` | Hosted app unit tests (`SudokuAppTests`): String Catalog tables, language resolution, zh-Hans / zh-Hant / English goldens and plurals |
 | `App` | SwiftUI app; all Liquid Glass calls live in `App/Support/GlassStyles.swift` |
 | `App/AppIcon.icon` | The app icon: a layered Icon Composer document (`icon.json` + layer SVGs), compiled by Xcode 26 |
 | `design/icon` | Icon source of truth: layer SVGs and the colour table; see [design/icon/README.md](design/icon/README.md) |
@@ -96,8 +97,12 @@ GitHub Actions runs these jobs:
    iPad Pro 13-inch (M5). Each one generates the project, builds for testing, and runs the UI screenshot tests on
    its device in light and dark mode (`scripts/run-ui-tests.sh`; step limit 30 min, deadline 27 min). Only the
    iPhone 17 job also checks that the layered app icon is in the built app (`scripts/verify-icon.sh`), renders it
-   with Apple's `ictool` (artifact `icon-renders`), and runs the unit tests. One failing device does not stop
-   the others.
+   with Apple's `ictool` (artifact `icon-renders`), checks the localizations (`scripts/verify-localizations.sh`), and
+   runs the unit tests (`SudokuCoreTests` and the hosted `SudokuAppTests`). Every UI launch pins the app's language
+   (zh-Hans by default, `-AppleLanguages`), so the simulator's own language does not matter; the extra language
+   launches run on one device each (matrix `langs`): English on the iPhone 17e (`test30_LanguageEnglish`, its second
+   launch under French, a language the app does not ship, which must show English), Traditional Chinese on the
+   iPhone 17 (`test31_LanguageTraditional`). One failing device does not stop the others.
 3. **Collect** (`ubuntu-latest`): runs after the four app jobs, even if one failed, and merges their screenshots.
 4. **Result** (`ubuntu-latest`): the run is green only if Core, all four app jobs and Collect succeeded.
 
@@ -118,7 +123,7 @@ Screenshots are uploaded as a single `screenshots` artifact with one folder per 
 listed and fail the job when the app matrix succeeded; XCTest's automatic debug images such as `Synthesized_Event_*` and `UI_Snapshot_*` from a failed first try are listed as ignored, never as unexpected); a new or removed `snap` needs its manifest line. For a retried
 test the exporter names the attachment of the last (passing) attempt and moves earlier attempts to `retries/`; a name
 attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the check fails. Each file is named
-`<light|dark>-<name>.png`:
+`<light|dark>-<name>.png` (manifest classes: `all`, `iphone`, `ipad`, or one device slug such as `iPhone-17e`):
 
 | Name | Screen |
 |---|---|
@@ -136,7 +141,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `18-history-empty` | 「记录」 tab with no games yet (stats strip and empty state) |
 | `19-history` | 「记录」 tab with games; iPad also `19-history-landscape` (light only) |
 | `19-history-end` | iPhone only (light): the 「记录」 list scrolled to its end, above the tab bar |
-| `20-home-screen`, `21-home-icon` | Home screen of the simulator with the app icon, and a crop around the icon (light only) |
+| `20-home-screen`, `21-home-icon` | Home screen of the simulator with the app icon, and a crop around the icon (light only). SpringBoard names the icon in the simulator's language: 「Sudoku」 on CI's English simulators since APP-7 (数独 / 數獨 in Chinese) |
 | `22-explain` | Explain mode (提示): light = step 1 of the `classic-progress` fixture, dark = a hidden single from the givens; iPad also `22-explain-landscape` (light only) |
 | `23-explain-killer` | Explain mode on the killer fixture: a cage-combination step with its combination chips |
 | `24-learn` | 「教学」 tab: the lesson list |
@@ -148,6 +153,9 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `29-lesson-exercise` | 数独是什么 card 5: the 4 × 4 board with a repeated 2 in row 1 and its status line (light only; `test19_LessonFigures`, taken with `-uitest-motion 1`) |
 | `30-lesson-figure` | X翼 card 2: the frozen final frame of the drawn figure (rectangle, diagonals, struck candidates) (dark only) |
 | `31-completion-killer-record` | Victory screen of `killer-almost` (killer 简单 level 2, 402 s beats the seeded 689 s): three stars, gold time + trophy (`test20_VictoryRecordAndMotion`; light is taken after the real sequence with `-uitest-motion 1` has settled, dark is the still frame) |
+| `en-23-explain-killer`, `en-08-killer-board`, `en-01-home`, `en-24-learn`, `en-25-lesson`, `en-13-more` | English (APP-7; iPhone 17e only, light): explain on the killer fixture (step 2, cell names spelled out), the board, home, the lesson list, 最后一个数 card 1, 「更多」 (`test30_LanguageEnglish`, `-AppleLanguages (en)`) |
+| `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (fr-FR)` (an unsupported language falls back to English): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
+| `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain step 1 (mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |
 
 Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of
 any failing device is uploaded too (`xcresult-<device>`, and `xcresult-unit` for the unit tests).

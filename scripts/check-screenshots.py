@@ -4,7 +4,8 @@
 Usage: scripts/check-screenshots.py <manifest> <shots dir> <device slug>...
 
 For every device slug, <shots dir>/<slug>/ must hold exactly the expected top-level PNGs of its class (a slug
-starting with "iPad" is class ipad, any other slug is class iphone; manifest lines are "<name> <all|iphone|ipad>").
+starting with "iPad" is class ipad, any other slug is class iphone; manifest lines are "<name> <all|iphone|ipad>", or
+"<name> <device slug>" for a shot of that one device only, e.g. "light-en-01-home iPhone-17e", APP-7).
 Subfolders (raw/, direct/, retries/) are ignored. XCTest's automatic debug attachments (for example
 Synthesized_Event_2026-12-03_at_06.55.20_PM.png or UI_Snapshot_..., written when a test fails once and passes on
 retry) are not screenshots: they are counted and listed as ignored, never as unexpected, and they can never satisfy
@@ -16,6 +17,8 @@ import re
 import sys
 
 CLASSES = ("all", "iphone", "ipad")
+# A device slug as the CI matrix writes it (iPhone-17e, iPad-Pro-13-inch-M5): a fourth, per-device class.
+SLUG = re.compile(r"^(iPhone|iPad)[A-Za-z0-9-]*$")
 
 # XCTest auto attachments: a known XCTest prefix, or XCTest's export timestamp suffix
 # "_<yyyy>-<mm>-<dd>_at_<hh>.<mm>.<ss>_<AM|PM>" (optionally followed by "_<n>"). snap() names never look like this.
@@ -37,8 +40,9 @@ def read_manifest(path):
             if not line or line.startswith("#"):
                 continue
             parts = line.split()
-            if len(parts) != 2 or parts[1] not in CLASSES:
-                raise ValueError("%s:%d: expected '<name> <all|iphone|ipad>', got %r" % (path, number, line))
+            if len(parts) != 2 or not (parts[1] in CLASSES or SLUG.match(parts[1])):
+                raise ValueError("%s:%d: expected '<name> <all|iphone|ipad|<device slug>>', got %r"
+                                 % (path, number, line))
             name, cls = parts
             if name.endswith(".png"):
                 raise ValueError("%s:%d: name without .png expected: %r" % (path, number, name))
@@ -56,7 +60,7 @@ def device_class(slug):
 
 def expected_for(expected, slug):
     cls = device_class(slug)
-    return {name for name, c in expected.items() if c == "all" or c == cls}
+    return {name for name, c in expected.items() if c == "all" or c == cls or c == slug}
 
 
 def actual_pngs(folder):

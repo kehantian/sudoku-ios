@@ -19,6 +19,78 @@ enum UITestSupport {
     /// Fixture games are persisted, so finishing one writes a real history record.
     static let recordArguments: [String] = ["-uitest-record", "1"]
 
+    // MARK: Language (APP-7, PLAN-app7 D11, §8.2)
+
+    /// Language every launch pins unless a test asks for another one (`launchApp(appearance:language:…)`): the
+    /// texts below are the zh-Hans ones, independent of the simulator's own language (English on CI).
+    static let defaultLanguage: String = "zh-Hans"
+    /// A language the app does not ship (KT Q5): the app must show English. `test30_LanguageEnglish` runs its second
+    /// launch under it.
+    static let unsupportedLanguage: String = "fr-FR"
+
+    /// `-AppleLanguages (<language>) -AppleLocale <locale>` for one launch.
+    static func languageArguments(_ language: String) -> [String] {
+        let locale: String
+        switch language {
+        case "zh-Hans":
+            locale = "zh_CN"
+        case "zh-Hant":
+            locale = "zh_TW"
+        case "en":
+            locale = "en_US"
+        default:
+            locale = language.replacingOccurrences(of: "-", with: "_")
+        }
+        return ["-AppleLanguages", "(" + language + ")", "-AppleLocale", locale]
+    }
+
+    /// Languages whose extra launches run on this device: `UITEST_LANGS` in the runner environment (CI matrix
+    /// `langs`, exported by scripts/run-ui-tests.sh as `TEST_RUNNER_UITEST_LANGS`), separated by spaces or commas.
+    static var extraLanguages: [String] {
+        let raw: String = ProcessInfo.processInfo.environment["UITEST_LANGS"] ?? ""
+        let separators: CharacterSet = CharacterSet(charactersIn: " ,")
+        return raw.components(separatedBy: separators).filter { (part: String) -> Bool in !part.isEmpty }
+    }
+
+    /// 「4 张」: the visible card count of a lesson row (`S.lessonCardCount`, zh-Hans).
+    static func cardCountText(_ count: Int) -> String {
+        return String(count) + " 张"
+    }
+
+    /// English counterparts of the zh-Hans texts below (`test30_LanguageEnglish`; catalog en values).
+    enum English {
+        static let tabPlayTitle: String = "Play"
+        static let tabHistoryTitle: String = "History"
+        static let tabLearnTitle: String = "Learn"
+        static let tabMoreTitle: String = "More"
+        /// `explain.counter.spoken` "Step %1$lld of %2$lld".
+        static let explainFirstStep: String = "Step 1 of "
+        static let explainSecondStep: String = "Step 2 of "
+        /// Step 2 of `killer-progress` (KT's cage, 3 cells left): "4-cell cage, sum 26, 7 placed: the rest make 19. …".
+        static let explainKillerSentence: String = "the rest make 19"
+        /// `lesson.counter.spoken` "Card %1$lld of %2$lld".
+        static let lessonFirstCard: String = "Card 1 of "
+        /// `completion.title`.
+        static let completedTitle: String = "Solved"
+        /// `completion.stars` "%lld of 3 stars".
+        static let starsSuffix: String = " of 3 stars"
+
+        /// "4 cards" (`lesson.cardCount`, plural other).
+        static func cardCountText(_ count: Int) -> String {
+            return String(count) + (count == 1 ? " card" : " cards")
+        }
+    }
+
+    /// Traditional Chinese (Taiwan, KT Q3: 列 = row, 行 = column) counterparts (`test31_LanguageTraditional`).
+    enum Traditional {
+        static let tabLearnTitle: String = "教學"
+        /// The `classic-progress` mistake card names r5c2: 「第 5 列第 2 行填錯了，…」.
+        static let explainMistakeCell: String = "第 5 列第 2 行"
+        static let explainMistakeWord: String = "填錯了"
+        static let explainFirstStep: String = "第 1 步，"
+        static let lessonFirstCard: String = "第 1 張，"
+    }
+
     /// Tab titles, equal to `S.tabPlay`, `S.tabHistory`, `S.more` in the app (UI tests cannot import `S`).
     static let tabPlayTitle: String = "游戏"
     static let tabHistoryTitle: String = "记录"
@@ -343,14 +415,17 @@ struct NavProbeRecord: Equatable {
 }
 
 extension XCTestCase {
-    /// Launches a fresh app instance in hermetic UI-test mode with the given appearance.
+    /// Launches a fresh app instance in hermetic UI-test mode with the given appearance, pinned to `language`
+    /// (APP-7, PLAN-app7 D11: zh-Hans unless a test asks for another one, whatever the simulator's language).
     @MainActor
-    func launchApp(appearance: String, extraArguments: [String] = []) -> XCUIApplication {
+    func launchApp(appearance: String, language: String = UITestSupport.defaultLanguage,
+                   extraArguments: [String] = []) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCUIDevice.shared.orientation = .portrait
         }
         let app = XCUIApplication()
         var args: [String] = ["-uitest", "1", "-uitest-appearance", appearance]
+        args.append(contentsOf: UITestSupport.languageArguments(language))
         args.append(contentsOf: extraArguments)
         app.launchArguments = args
         app.launch()

@@ -1,10 +1,13 @@
 # Expected screenshots per device class (fix-review M5), checked by scripts/check-screenshots.py in the CI
-# collect job. One line per file base name (without .png): <name> <all|iphone|ipad>. Device class: a device slug
+# collect job. One line per file base name (without .png): <name> <all|iphone|ipad|<device slug>>. Device class: a device slug
 # starting with "iPad" is ipad, every other slug is iphone. Derived from the last green run (47086228934: 55 files
 # per iPhone, 65 on iPad) plus light-28-home-after-pop (test18_TabBarPop, APP-11) plus light-29-lesson-exercise and
 # dark-30-lesson-figure (test19_LessonFigures, teach E4c): 58 per iPhone, 68 on iPad; plus light- and
-# dark-31-completion-killer-record (test20_VictoryRecordAndMotion, APP-8): 60 per iPhone, 70 on iPad. A new snap() in
-# the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
+# dark-31-completion-killer-record (test20_VictoryRecordAndMotion, APP-8): 60 per iPhone, 70 on iPad. APP-7 adds a
+# fourth class, a device slug (the matrix slug of one app job): the English shots of test30_LanguageEnglish on
+# iPhone-17e (9) and the Traditional Chinese shots of test31_LanguageTraditional on iPhone-17 (3): iPhone 17 63,
+# iPhone 17e 69, Pro Max 60, iPad 70. A new snap() in the UI tests needs a line here, a removed one needs its line
+# removed, or the collect job fails.
 
 dark-01-home all
 light-01-home all
@@ -77,3 +80,15 @@ light-29-lesson-exercise all
 dark-30-lesson-figure all
 dark-31-completion-killer-record all
 light-31-completion-killer-record all
+light-en-01-home iPhone-17e
+light-en-04-custom-classic iPhone-17e
+light-en-08-killer-board iPhone-17e
+light-en-09-completion iPhone-17e
+light-en-13-more iPhone-17e
+light-en-19-history iPhone-17e
+light-en-23-explain-killer iPhone-17e
+light-en-24-learn iPhone-17e
+light-en-25-lesson iPhone-17e
+light-zh-Hant-01-home iPhone-17
+light-zh-Hant-22-explain iPhone-17
+light-zh-Hant-25-lesson iPhone-17

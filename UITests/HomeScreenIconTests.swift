@@ -7,8 +7,13 @@ import UIKit
 /// (dark, clear, tinted) cannot be switched from XCUITest. Those looks are judged from the ictool renders.
 final class HomeScreenIconTests: XCTestCase {
 
-    /// CFBundleDisplayName of the app (project.yml: INFOPLIST_KEY_CFBundleDisplayName).
-    private let displayName = "数独"
+    /// CFBundleDisplayName of the app per language (App/Localization/InfoPlist.xcstrings, KT Q1). SpringBoard shows
+    /// the one of the simulator's language (English on CI: "Sudoku"), not the app's pinned launch language.
+    private let displayNames: [String] = ["数独", "數獨", "Sudoku"]
+    /// For messages.
+    private var displayName: String {
+        return displayNames.joined(separator: " / ")
+    }
     /// How many home-screen pages to swipe through at most before giving up.
     private let maxPageSwipes = 3
 
@@ -63,12 +68,14 @@ final class HomeScreenIconTests: XCTestCase {
         return visibleIcon(in: springboard, allowDock: true)
     }
 
-    /// The hittable, on-screen icon whose label is the app's display name; the highest one on screen if several.
+    /// The hittable, on-screen icon whose label is one of the app's display names; the highest one on screen if several.
     /// With `allowDock == false`, icons in the bottom band of the screen (the dock) are skipped.
     @MainActor
     private func visibleIcon(in springboard: XCUIApplication, allowDock: Bool) -> XCUIElement? {
-        let predicate = NSPredicate(format: "label == %@ OR identifier == %@ OR label CONTAINS %@",
-                                    displayName, displayName, displayName)
+        let alternatives: [NSPredicate] = displayNames.map { (name: String) -> NSPredicate in
+            return NSPredicate(format: "label == %@ OR identifier == %@ OR label CONTAINS %@", name, name, name)
+        }
+        let predicate: NSPredicate = NSCompoundPredicate(orPredicateWithSubpredicates: alternatives)
         var candidates: [XCUIElement] = springboard.icons.matching(predicate).allElementsBoundByIndex
         if candidates.isEmpty {
             candidates = springboard.descendants(matching: .any).matching(predicate).allElementsBoundByIndex
