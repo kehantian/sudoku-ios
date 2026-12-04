@@ -175,6 +175,7 @@ jobs:
           name: icon-renders
           path: icon-renders
           if-no-files-found: warn
+      # SudokuCoreTests and the hosted SudokuAppTests (APP-7: String Catalog, language resolution, S goldens).
       - name: Unit tests (iPhone 17)
         id: unit
         if: ${{ !cancelled() && matrix.slug == 'iPhone-17' && steps.build.outcome == 'success' }}
@@ -184,8 +185,8 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project Sudoku.xcodeproj -scheme Sudoku \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
-            -only-testing:SudokuCoreTests -parallel-testing-enabled NO \
-            -resultBundlePath build/unit.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee logs/unit-test.log | grep -E "Test Case .*failed|error:|\[perf\]|\*\* " || true
+            -only-testing:SudokuCoreTests -only-testing:SudokuAppTests -parallel-testing-enabled NO \
+            -resultBundlePath build/unit.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee logs/unit-test.log | grep -E "Test Case .*failed|error:|\[perf\]|\[l10n\]|\*\* " || true
           grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/unit-test.log
       - name: UI tests (${{ matrix.device }})
         id: ui
