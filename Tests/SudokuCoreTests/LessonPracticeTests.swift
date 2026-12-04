@@ -163,4 +163,68 @@ final class LessonPracticeTests: XCTestCase {
         XCTAssertNil(LessonPractice.make(goal: .pointingLine, step: noPlacement, board: empty))
         XCTAssertNil(LessonPractice.make(goal: .nakedPairRow, step: noPlacement, board: empty))
     }
+    // MARK: - Killer practice (teach E5b, COPY-E5-E6-FINAL §6.1, §6.2)
+
+    /// 为什么总是 45: the killer fixture's first innie (step 31 of 158): box 2 minus the cages wholly inside it leaves
+    /// r2c6 alone (UITestSupport.practiceSum45Target); it is the only such cell on that board, so it is the only answer.
+    func testKillerTargets() {
+        if let p = practice(.sum45) {
+            XCTAssertEqual(p.goal, .innieCell)
+            XCTAssertEqual(p.targets, [cell(2, 6)])
+            XCTAssertEqual(p.targets, [14])
+            XCTAssertEqual(p.answers, [p.targets])
+            XCTAssertEqual(p.digit, 0)
+            XCTAssertEqual(p.board.values.filter { (v: UInt8) -> Bool in v != 0 }.count, 4)
+        }
+        // 笼子：凑数: step 1, cage r1c1–r2c1 (2 cells, 11) loses 1 in both cells.
+        if let p = practice(.cages) {
+            XCTAssertEqual(p.goal, .cageEliminations)
+            XCTAssertEqual(p.targets, [cell(1, 1), cell(2, 1)])
+            XCTAssertEqual(p.targets, [0, 9])
+            XCTAssertEqual(p.digit, 0)
+        }
+    }
+
+    /// 笼子：凑数 accepts every cage whose combinations all miss some digit (22 on that board, KT's E4c rule); the cages
+    /// partition the board, so answers never share a cell. A cage whose combinations use every digit (cage 12,
+    /// r3c4–r3c6, 3 cells / 15) is a wrong answer.
+    func testKillerAnswersAndTaps() {
+        guard let start = practice(.cages) else { return }
+        XCTAssertEqual(start.answers.count, 22)
+        XCTAssertEqual(start.answers.first, start.targets)
+        var seen: Set<Int> = []
+        for a in start.answers {
+            XCTAssertTrue(seen.isDisjoint(with: a), "answers share a cell")
+            seen.formUnion(a)
+        }
+        XCTAssertTrue(start.answers.contains([cell(3, 1)]), "the 1-cell cage of 3")
+        XCTAssertTrue(start.answers.contains([cell(1, 2), cell(2, 2)]), "cage 12 / 2 cells")
+        for c in [cell(3, 4), cell(3, 5), cell(3, 6)] {
+            XCTAssertFalse(seen.contains(c), "a cell of the 3-cell cage of 15")
+        }
+        var p: LessonPractice = start
+        XCTAssertEqual(p.tap(cell(3, 5)), .miss)
+        XCTAssertEqual(p.tap(cell(1, 1)), .hit)
+        XCTAssertEqual(p.remaining, 1)
+        XCTAssertEqual(p.tap(cell(1, 2)), .miss, "another cage once a cage is chosen")
+        XCTAssertEqual(p.tap(cell(2, 1)), .hit)
+        XCTAssertTrue(p.isDone)
+        // Another cage is right too.
+        var q: LessonPractice = start
+        XCTAssertEqual(q.tap(cell(2, 2)), .hit)
+        XCTAssertEqual(q.tap(cell(1, 2)), .hit)
+        XCTAssertTrue(q.isDone)
+        // 为什么总是 45: a neighbour is wrong, r2c6 finishes at once.
+        guard var r = practice(.sum45) else { return }
+        XCTAssertEqual(r.tap(cell(2, 5)), .miss)
+        XCTAssertEqual(r.tap(cell(2, 6)), .hit)
+        XCTAssertTrue(r.isDone)
+        // Without cages the killer goals give no card.
+        let empty = BoardSnapshot(values: [UInt8](repeating: 0, count: 81),
+                                  candidates: [UInt16](repeating: Board.allDigits, count: 81))
+        let place = SolveStep(technique: .ruleOf45, variant: .innie, placements: [CellDigit(cell: 14, digit: 8)],
+                              eliminations: [], cells: [14], digits: Board.bit(8), houses: [])
+        XCTAssertNil(LessonPractice.make(goal: .innieCell, step: place, board: empty))
+        XCTAssertNil(LessonPractice.make(goal: .cageEliminations, step: place, board: empty))
+    }
 }
