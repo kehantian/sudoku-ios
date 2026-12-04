@@ -14,8 +14,9 @@
 #   deadline is reached, so the export and the shutdown below still run inside the CI step's own timeout.
 #
 # Shards (5th argument, CI fixes): 1 = the tests in SHARD1 below; 2 = every other UI test (the whole SudokuUITests
-# target minus SHARD1, so a new test or test class always runs somewhere); empty or 0 = all UI tests. Each device
-# runs both shards in separate CI jobs; the collect job merges their screenshots into one folder per device.
+# target minus SHARD1, so a new test or test class always runs somewhere); omitted, empty or 0 = all UI tests;
+# any other value fails (exit 2). Each device runs both shards in separate CI jobs; the collect job merges their
+# screenshots into one folder per device.
 set -uo pipefail
 DEVICE="$1"
 FALLBACKS="${2:-}"
@@ -50,9 +51,14 @@ case "$SHARD" in
     SELECTION=(-only-testing:SudokuUITests)
     for t in "${SHARD1[@]}"; do SELECTION+=("-skip-testing:$t"); done
     ;;
-  *)
+  ''|0)
     SHARD=0
     SELECTION=(-only-testing:SudokuUITests)
+    ;;
+  *)
+    # Review fixes: an unknown shard must not silently run the whole suite (that breaks the CI deadline).
+    echo "run-ui-tests: invalid shard '$SHARD' (expected 1, 2, or 0 / empty / omitted for all UI tests)" >&2
+    exit 2
     ;;
 esac
 
