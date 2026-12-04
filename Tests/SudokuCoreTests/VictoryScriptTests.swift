@@ -150,6 +150,45 @@ final class VictoryScriptTests: XCTestCase {
         }
     }
 
+    /// The layer ends at its last piece's expiry, by 3.0 s (3.3 s with a record) in every case, also when a new best
+    /// streak moves the settled beat later; a skip keeps only pieces in flight (APP-8 review fixes).
+    func testConfettiRemovalBound() {
+        let skips: [Int] = [0, 50, 150, 500, 1000, 1999, 2049, 2050, 2100, 2500, 2999, 3299, 3500]
+        for f in allFacts() {
+            let bound: Int = Confetti.boundMs(f)
+            XCTAssertEqual(bound, f.celebratesRecord ? 3300 : 3000)
+            let all: [ConfettiPiece] = Confetti.pieces(f, skippedAtMs: nil)
+            XCTAssertEqual(all, Confetti.plan(f, seed: Confetti.seed(f)))
+            XCTAssertLessThanOrEqual(Confetti.endMs(all), bound)
+            for skip in skips {
+                let kept: [ConfettiPiece] = Confetti.pieces(f, skippedAtMs: skip)
+                let end: Int = Confetti.endMs(kept)
+                XCTAssertLessThanOrEqual(end, bound)
+                XCTAssertTrue(end == 0 || end > skip)
+                for p in kept {
+                    XCTAssertLessThanOrEqual(p.delay, Double(skip) / 1000.0)
+                    XCTAssertGreaterThan(p.delay + p.lifetime, Double(skip) / 1000.0)
+                }
+                if skip < 2050 {
+                    let shower: Bool = kept.contains { (p: ConfettiPiece) -> Bool in
+                        p.burst == ConfettiBurst.recordShower
+                    }
+                    XCTAssertFalse(shower)
+                }
+            }
+        }
+        // Record + new best streak: the buttons settle at 3.45 s, the layer still ends by 3.3 s.
+        let both: VictoryFacts = facts(newBest: true, hadBest: true, streak: 5, newBestStreak: true)
+        XCTAssertEqual(VictoryScript.make(both, motion: true).settleMs, 3450)
+        XCTAssertLessThanOrEqual(Confetti.endMs(Confetti.pieces(both, skippedAtMs: nil)), 3300)
+        // Streak only: settled at 3.15 s, the layer ends by 3.0 s.
+        let streak: VictoryFacts = facts(streak: 5, newBestStreak: true)
+        XCTAssertEqual(VictoryScript.make(streak, motion: true).settleMs, 3150)
+        XCTAssertLessThanOrEqual(Confetti.endMs(Confetti.pieces(streak, skippedAtMs: nil)), 3000)
+        // A skip before the first piece starts leaves nothing to draw.
+        XCTAssertTrue(Confetti.pieces(both, skippedAtMs: 0).isEmpty)
+    }
+
     func testConfettiFrameCost() {
         let f: VictoryFacts = facts(newBest: true, hadBest: true, streak: 5, newBestStreak: true)
         let pieces: [ConfettiPiece] = Confetti.plan(f, seed: Confetti.seed(f))
