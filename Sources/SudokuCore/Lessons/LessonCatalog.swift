@@ -19,6 +19,9 @@ public enum LessonID: String, Hashable, Sendable, CaseIterable {
     case integerProgram
     case symmetry
     case growth
+    // 杀手数独 (teach E5b): technique lessons, so explain chips link here through `entry(for:)`.
+    case sum45
+    case cages
 }
 
 /// Sections of the 「教学」 list, in display order (基础 / 技巧 / 杀手数独 / 数学).
@@ -50,7 +53,8 @@ public enum LessonCardKind: Hashable, Sendable {
     /// The demo puzzle, steppable.
     case demo(LessonDemo)
     /// A tappable small board (teach E4c): "rules4" = `LatinExercise.rules4`, "latin4" = `LatinExercise.latin4`;
-    /// "sym4" = `SymmetryExercise.sym4` (teach E5c, keys instead of digits).
+    /// "sym4" = `SymmetryExercise.sym4` (teach E5c, keys instead of digits); "combo", "combo.2.3", "combo.2.10" =
+    /// `CageExplorer.named` (teach E5b, the combination explorer).
     case exercise(String)
     /// A practice board (teach E4c): the demo step's board, read-only; the player taps the cells `goal` asks for
     /// (`LessonPractice`).
@@ -114,11 +118,11 @@ public struct LessonEntry: Hashable, Sendable {
 
 /// Structure of the lessons (copy lives in the app, PLAN-e4 D2). E4 data: 基础 `rules`, 技巧 `singles`, `locked`,
 /// `pairs`, `xwing`; E5: 数学 `latin`, `count`, `seventeen`, `coloring`, `killerMath`, `gauss` (COPY-E5-E6-FINAL §3.1);
-/// E5c: 数学 `exactCover`, `integerProgram`, `symmetry`, `growth` (§3.3); 杀手数独 is still empty.
+/// E5c: 数学 `exactCover`, `integerProgram`, `symmetry`, `growth` (§3.3); E5b: 杀手数独 `sum45`, `cages` (§3.2).
 public enum LessonCatalog {
     /// Every lesson, in list order (within a group, the order of this list).
-    public static let lessons: [Lesson] = [rules(), singles(), locked(), pairs(), xwing(), latin(), count(),
-                                           seventeen(), coloring(), killerMath(), gauss(), exactCover(),
+    public static let lessons: [Lesson] = [rules(), singles(), locked(), pairs(), xwing(), sum45(), cages(), latin(),
+                                           count(), seventeen(), coloring(), killerMath(), gauss(), exactCover(),
                                            integerProgram(), symmetry(), growth()]
 
     public static func lesson(_ id: LessonID) -> Lesson? {
@@ -235,6 +239,27 @@ public enum LessonCatalog {
                                    demo(.xWing, .plain), practice(.xWing, .plain, .xWingRows)]
         return Lesson(id: LessonID.xwing, group: LessonGroup.techniques, techniques: [Technique.xWing],
                       cards: cards)
+    }
+
+    // MARK: - 杀手数独 (teach E5b, COPY-E5-E6-FINAL §3.2)
+
+    /// 为什么总是 45: the paired bars, a row / column / box each 45, a drawn innie, the killer fixture's first innie
+    /// (step 31), then practice on that step.
+    private static func sum45() -> Lesson {
+        let cards: [LessonCard] = [figure("gauss.bars"), board("sum45.houses"), board("sum45.innie"),
+                                   demo(.ruleOf45, .innie), practice(.ruleOf45, .innie, .innieCell)]
+        return Lesson(id: LessonID.sum45, group: LessonGroup.killer,
+                      techniques: [Technique.ruleOf45, Technique.ruleOf45Multi], cards: cards)
+    }
+
+    /// 笼子：凑数: the explorer preset 2 cells / 3, free, preset 2 cells / 10, the killer fixture's first cage
+    /// combination (step 1, chips), then practice on that step.
+    private static func cages() -> Lesson {
+        let cards: [LessonCard] = [exercise("combo.2.3"), exercise("combo"), exercise("combo.2.10"),
+                                   demo(.cageCombination, .plain),
+                                   practice(.cageCombination, .plain, .cageEliminations)]
+        return Lesson(id: LessonID.cages, group: LessonGroup.killer,
+                      techniques: [Technique.cageCombination, Technique.cageEnumeration], cards: cards)
     }
 
     // MARK: - 数学 (teach E5, COPY-E5-E6-FINAL §3.1; no techniques)

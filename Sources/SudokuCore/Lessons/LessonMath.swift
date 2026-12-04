@@ -442,3 +442,32 @@ extension LessonMath {
         }
     }
 }
+
+// MARK: - 为什么总是 45 (teach E5b, COPY-E5-E6-FINAL §3.2, facts.py [fig.sum45])
+
+extension LessonMath {
+    /// The drawn killer row of card 3 (row 5, 0-based 4): cages 5+9 (r5c1–r5c2, 14), 1+8 (r5c3–r5c4, 9) and
+    /// 2+3+4+6 (r5c6–r5c9, 15) lie wholly inside the row; r5c5 is in none of them and must be 45 − 38 = 7.
+    public static let sum45Row: Int = 4
+    /// A valid row behind the figure: 5 9 1 8 7 2 3 4 6 (each digit once; the figure shows only the cage sums).
+    public static let sum45RowDigits: [UInt8] = [5, 9, 1, 8, 7, 2, 3, 4, 6]
+    /// The cages wholly inside the row, left to right.
+    public static let sum45Cages: [Cage] = [Cage(cells: [36, 37], sum: 14), Cage(cells: [38, 39], sum: 9),
+                                            Cage(cells: [41, 42, 43, 44], sum: 15)]
+    /// The row's cell outside every cage: r5c5.
+    public static let sum45LooseCell: Int = 40
+
+    /// The cages of the row together: 14 + 9 + 15 = 38.
+    public static var sum45CageTotal: Int {
+        var total: Int = 0
+        for cage in LessonMath.sum45Cages {
+            total += cage.sum
+        }
+        return total
+    }
+
+    /// The loose cell's digit: 45 − 38 = 7.
+    public static var sum45LooseDigit: Int {
+        return LessonMath.houseSum - LessonMath.sum45CageTotal
+    }
+}
