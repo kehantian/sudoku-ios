@@ -775,6 +775,8 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(app, "cage_total", containing: UITestSupport.cageTenTotal)
         snap("33-lesson-cages", appearance: "dark")
         tapBack(app)
+        // 为什么总是 45 sits above 笼子：凑数 and `revealListRow` only scrolls down: back to the top first (review fix).
+        scrollListToTop(app)
         let sum45Row: String = "learn_lesson_" + UITestSupport.sum45Lesson
         revealListRow(app, sum45Row)
         tap(app, sum45Row)
