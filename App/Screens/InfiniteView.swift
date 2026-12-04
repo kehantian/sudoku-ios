@@ -37,6 +37,10 @@ struct InfiniteView: View {
         .sheet(isPresented: $showsCustom) {
             customSheet
         }
+        .onChange(of: app.quickActionToken) { _, _ in
+            // A home-screen quick action (APP-14) closes the 自定义 sheet, as on home (the 教学 action keeps this stack).
+            showsCustom = false
+        }
     }
 
     private var customSheet: some View {

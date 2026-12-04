@@ -85,7 +85,13 @@ struct GameView: View {
     }
 
     private func load() async {
-        if model != nil { return }
+        if let existing = model {
+            // The screen appears again with its game loaded (e.g. back on the 游戏 tab after the 教学 quick action;
+            // `onDisappear` paused it). Like `handleScenePhase`: the clock runs again only while the scene is
+            // active, and `GameModel.resume` keeps it stopped for a finished game or an open lesson sheet.
+            startClockIfActive(existing)
+            return
+        }
         switch launch {
         case .generate(let request):
             let ticket: GameLoadGate.Ticket = app.beginGameLoad()
@@ -127,6 +133,8 @@ struct GameContent: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    /// Regular width (iPad): the confirmation dialogs are popovers, see `dialogCancelButton`.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// The "还有错误" notice is visible (driven by `model.noticeToken`).
     @State private var showsNotice: Bool = false
     /// The board's global frame, measured only for the UI-test victory probe (`VictoryHost.probe`); `.zero` otherwise.
@@ -413,9 +421,7 @@ struct GameContent: View {
             model.restart()
         }
         .accessibilityIdentifier("game_restart_confirm")
-        Button(S.cancel, role: ButtonRole.cancel) {
-        }
-        .accessibilityIdentifier("game_restart_cancel")
+        dialogCancelButton(identifier: "game_restart_cancel")
     }
 
     /// 「跳过这一题？」 (infinite games): 跳过 ends the streak and records the puzzle as skipped; 取消 keeps playing.
@@ -427,9 +433,18 @@ struct GameContent: View {
             }
         }
         .accessibilityIdentifier("game_skip_confirm")
-        Button(S.cancel, role: ButtonRole.cancel) {
+        dialogCancelButton(identifier: "game_skip_cancel")
+    }
+
+    /// 「取消」 of both dialogs: it only dismisses (every dialog button does), so the game is unchanged. Compact width
+    /// (iPhone, iPad Slide Over): the cancel-role button, as before. Regular width (iPad): the dialog is a popover at
+    /// ⋯, which hides cancel-role buttons, so 「取消」 is a plain button there and stays visible (review fixes, KT).
+    /// Exactly one 「取消」 either way: the popover hides the system's default dismiss action too.
+    private func dialogCancelButton(identifier: String) -> some View {
+        let role: ButtonRole? = horizontalSizeClass == UserInterfaceSizeClass.regular ? nil : ButtonRole.cancel
+        return Button(S.cancel, role: role) {
         }
-        .accessibilityIdentifier("game_skip_cancel")
+        .accessibilityIdentifier(identifier)
     }
 
     private var menu: some View {
