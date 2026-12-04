@@ -22,6 +22,10 @@ public enum LessonID: String, Hashable, Sendable, CaseIterable {
     // 杀手数独 (teach E5b): technique lessons, so explain chips link here through `entry(for:)`.
     case sum45
     case cages
+    // 杀手数独 (teach E6): one lesson per explain-only killer technique.
+    case pair45
+    case cageLock
+    case cageClash
 }
 
 /// Sections of the 「教学」 list, in display order (基础 / 技巧 / 杀手数独 / 数学).
@@ -118,12 +122,14 @@ public struct LessonEntry: Hashable, Sendable {
 
 /// Structure of the lessons (copy lives in the app, PLAN-e4 D2). E4 data: 基础 `rules`, 技巧 `singles`, `locked`,
 /// `pairs`, `xwing`; E5: 数学 `latin`, `count`, `seventeen`, `coloring`, `killerMath`, `gauss` (COPY-E5-E6-FINAL §3.1);
-/// E5c: 数学 `exactCover`, `integerProgram`, `symmetry`, `growth` (§3.3); E5b: 杀手数独 `sum45`, `cages` (§3.2).
+/// E5c: 数学 `exactCover`, `integerProgram`, `symmetry`, `growth` (§3.3); E5b: 杀手数独 `sum45`, `cages` (§3.2);
+/// E6: 杀手数独 `pair45`, `cageLock`, `cageClash` (§3.4).
 public enum LessonCatalog {
     /// Every lesson, in list order (within a group, the order of this list).
-    public static let lessons: [Lesson] = [rules(), singles(), locked(), pairs(), xwing(), sum45(), cages(), latin(),
-                                           count(), seventeen(), coloring(), killerMath(), gauss(), exactCover(),
-                                           integerProgram(), symmetry(), growth()]
+    public static let lessons: [Lesson] = [rules(), singles(), locked(), pairs(), xwing(), sum45(), cages(), pair45(),
+                                           cageLock(), cageClash(), latin(), count(), seventeen(), coloring(),
+                                           killerMath(), gauss(), exactCover(), integerProgram(), symmetry(),
+                                           growth()]
 
     public static func lesson(_ id: LessonID) -> Lesson? {
         let all: [Lesson] = LessonCatalog.lessons
@@ -260,6 +266,35 @@ public enum LessonCatalog {
                                    practice(.cageCombination, .plain, .cageEliminations)]
         return Lesson(id: LessonID.cages, group: LessonGroup.killer,
                       techniques: [Technique.cageCombination, Technique.cageEnumeration], cards: cards)
+    }
+
+    // MARK: - 杀手数独, explain-only techniques (teach E6, COPY-E5-E6-FINAL §3.4)
+
+    /// 两格的 45: a drawn row whose cages leave two cells (sum 14), the same row with the 2-cell combinations, the
+    /// difference figure, the first real 45 法则（两格） sum step, then practice on that step.
+    private static func pair45() -> Lesson {
+        let cards: [LessonCard] = [board("pair45.sum"), board("pair45.sum"), board("pair45.diff"),
+                                   demo(.ruleOf45Pair, .innie), practice(.ruleOf45Pair, .innie, .pairCells)]
+        return Lesson(id: LessonID.pair45, group: LessonGroup.killer, techniques: [Technique.ruleOf45Pair],
+                      cards: cards)
+    }
+
+    /// 每组都有的数: a cage whose combinations share a digit, the 3-cell cage of 8 in one box, the first real 笼子必有数
+    /// step, then practice on that step.
+    private static func cageLock() -> Lesson {
+        let cards: [LessonCard] = [board("cageLock.menu"), board("cageLock.box"), demo(.cageLock, .plain),
+                                   practice(.cageLock, .plain, .cageLockCells)]
+        return Lesson(id: LessonID.cageLock, group: LessonGroup.killer, techniques: [Technique.cageLock],
+                      cards: cards)
+    }
+
+    /// 两个笼子抢数: two cages in one row (three states of the same drawing), the first real 笼间组合 step, then
+    /// practice on that step.
+    private static func cageClash() -> Lesson {
+        let cards: [LessonCard] = [board("cageClash.row"), board("cageClash.row"), board("cageClash.row"),
+                                   demo(.cageClash, .plain), practice(.cageClash, .plain, .cageClashCells)]
+        return Lesson(id: LessonID.cageClash, group: LessonGroup.killer, techniques: [Technique.cageClash],
+                      cards: cards)
     }
 
     // MARK: - 数学 (teach E5, COPY-E5-E6-FINAL §3.1; no techniques)

@@ -17,6 +17,15 @@ public enum LessonPracticeGoal: String, Hashable, Sendable, CaseIterable {
     /// 笼子：凑数 (teach E5b): the empty cells of one cage that hold a digit none of the cage's combinations has (「每一组
     /// 里都没有某个数」). Needs the puzzle's cages.
     case cageEliminations
+    /// 两格的 45 (teach E6): the two cells of a row, column or box that no cage lying wholly inside it covers (「只有两格不在
+    /// 整块的笼子里」), both empty. Needs a one-house 45 法则（两格） sum step and the puzzle's cages.
+    case pairCells
+    /// 每组都有的数 (teach E6): the cells outside a cage that lose its digit d (in every combination of the cage, the cage
+    /// cells holding it in one row, column or box). Needs a 笼子必有数 step and the puzzle's cages.
+    case cageLockCells
+    /// 两个笼子抢数 (teach E6): the cells of the cage that loses combinations to the other cage of the same unit
+    /// (`outlined` = the two cages). Needs a 笼间组合 step in a shared form and the puzzle's cages.
+    case cageClashCells
 }
 
 /// Result of one tap on a practice board.
@@ -43,12 +52,14 @@ public struct LessonPractice: Hashable, Sendable {
     public let digit: UInt8
     /// The board before the step (values and engine candidates).
     public let board: BoardSnapshot
+    /// Cages the board outlines in the accent colour (teach E6: the two cages of 两个笼子抢数); [] otherwise.
+    public let outlined: [Int]
     public private(set) var found: Set<Int> = []
     /// The last tap, when it was wrong; cleared by the next tap and by `reset()`.
     public private(set) var lastMiss: Int? = nil
 
     public init(goal: LessonPracticeGoal, targets: Set<Int>, alternatives: [Set<Int>] = [], digit: UInt8 = 0,
-                board: BoardSnapshot) {
+                board: BoardSnapshot, outlined: [Int] = []) {
         self.goal = goal
         self.targets = targets
         var list: [Set<Int>] = [targets]
@@ -58,6 +69,7 @@ public struct LessonPractice: Hashable, Sendable {
         self.answers = list
         self.digit = digit
         self.board = board
+        self.outlined = outlined
     }
 
     /// Answers that still contain every found cell.
@@ -169,6 +181,33 @@ public struct LessonPractice: Hashable, Sendable {
             guard !cells.isEmpty else { return nil }
             let others: [Set<Int>] = LessonPractice.cageAnswers(board, cages: cages)
             return LessonPractice(goal: goal, targets: cells, alternatives: others, digit: 0, board: board)
+        case .pairCells:
+            guard !cages.isEmpty, step.technique == Technique.ruleOf45Pair, step.variant == StepVariant.innie,
+                  step.houses.count == 1, step.cells.count == 2 else { return nil }
+            let cells: Set<Int> = Set(step.cells)
+            guard cells.allSatisfy({ (c: Int) -> Bool in c >= 0 && c < 81 && board.values[c] == 0 }) else { return nil }
+            let others: [Set<Int>] = LessonPractice.pairAnswers(board, cages: cages)
+            return LessonPractice(goal: goal, targets: cells, alternatives: others, digit: 0, board: board)
+        case .cageLockCells:
+            guard !cages.isEmpty, step.technique == Technique.cageLock,
+                  let d = LessonPractice.singleDigit(step.digits) else { return nil }
+            let cells: Set<Int> = LessonPractice.eliminationCells(step)
+            guard !cells.isEmpty else { return nil }
+            let others: [Set<Int>] = LessonPractice.cageLockAnswers(board, cages: cages, digit: d)
+            return LessonPractice(goal: goal, targets: cells, alternatives: others, digit: d, board: board)
+        case .cageClashCells:
+            guard !cages.isEmpty, step.technique == Technique.cageClash, step.cages.count == 2,
+                  LessonPractice.clashRequired(board, cages: cages, cage: step.cages[1]) != 0 else { return nil }
+            let cells: Set<Int> = LessonPractice.eliminationCells(step)
+            guard !cells.isEmpty else { return nil }
+            var others: [Set<Int>] = []
+            let back: Set<Int> = LessonPractice.clashCells(board, cages: cages, changed: step.cages[1],
+                                                           other: step.cages[0])
+            if !back.isEmpty {
+                others.append(back)
+            }
+            return LessonPractice(goal: goal, targets: cells, alternatives: others, digit: 0, board: board,
+                                  outlined: step.cages)
         }
     }
 
@@ -357,6 +396,120 @@ public struct LessonPractice: Hashable, Sendable {
             if !lose.isEmpty {
                 result.append(Set(lose))
             }
+        }
+        return result
+    }
+
+    // MARK: - Teach E6 answers
+
+    /// The cage's empty cells (ascending) and its combinations on the board: `empty.count` digits making the rest of
+    /// the sum, no placed digit of the cage, every digit inside the union of the empty cells' candidates (ascending
+    /// masks, as `CageFacts.allowed`).
+    static func cageCombos(_ board: BoardSnapshot, cage: Cage) -> (empty: [Int], combos: [UInt16]) {
+        var empty: [Int] = []
+        var placed: UInt16 = 0
+        var placedSum: Int = 0
+        var union: UInt16 = 0
+        for c in cage.cells.sorted() where c >= 0 && c < 81 {
+            let v: UInt8 = board.values[c]
+            if v == 0 {
+                empty.append(c)
+                union |= board.candidates[c]
+            } else {
+                placed |= Board.bit(v)
+                placedSum += Int(v)
+            }
+        }
+        guard !empty.isEmpty else { return (empty: [], combos: []) }
+        let combos: [UInt16] = CageCombinations.masks(count: empty.count, sum: cage.sum - placedSum).filter {
+            (m: UInt16) -> Bool in m & placed == 0 && m & ~union & Board.allDigits == 0
+        }
+        return (empty: empty, combos: combos)
+    }
+
+    /// For every row, column and box: when the cells not covered by the cages lying wholly inside it are exactly two
+    /// cells and both are empty, those two cells.
+    static func pairAnswers(_ board: BoardSnapshot, cages: [Cage]) -> [Set<Int>] {
+        let owner: [Int] = LessonPractice.cageOwners(cages)
+        guard owner.count == 81 else { return [] }
+        var result: [Set<Int>] = []
+        for unit in Board.units {
+            let inUnit: Set<Int> = Set(unit)
+            var inside: Set<Int> = []
+            for c in unit where owner[c] >= 0 {
+                let k: Int = owner[c]
+                if cages[k].cells.allSatisfy({ (x: Int) -> Bool in inUnit.contains(x) }) {
+                    inside.insert(k)
+                }
+            }
+            let loose: [Int] = unit.filter { (c: Int) -> Bool in !inside.contains(owner[c]) }
+            if loose.count == 2 && board.values[loose[0]] == 0 && board.values[loose[1]] == 0 {
+                let answer: Set<Int> = Set(loose)
+                if !result.contains(answer) {
+                    result.append(answer)
+                }
+            }
+        }
+        return result
+    }
+
+    /// For every cage whose combinations all hold `digit` and whose empty cells holding it lie in one row, column or
+    /// box: that unit's other empty cells (outside the cage) holding `digit`, when there are any.
+    static func cageLockAnswers(_ board: BoardSnapshot, cages: [Cage], digit: UInt8) -> [Set<Int>] {
+        let owner: [Int] = LessonPractice.cageOwners(cages)
+        guard owner.count == 81 else { return [] }
+        let bit: UInt16 = Board.bit(digit)
+        var result: [Set<Int>] = []
+        for (k, cage) in cages.enumerated() {
+            let facts: (empty: [Int], combos: [UInt16]) = LessonPractice.cageCombos(board, cage: cage)
+            guard !facts.combos.isEmpty,
+                  facts.combos.allSatisfy({ (m: UInt16) -> Bool in m & bit != 0 }) else { continue }
+            let holders: [Int] = LessonPractice.holding(board, facts.empty, digit: digit)
+            guard let first = holders.first else { continue }
+            let units: [[Int]] = [Board.units[Board.rowOf[first]], Board.units[9 + Board.colOf[first]],
+                                  Board.units[18 + Board.boxOf[first]]]
+            for unit in units where holders.allSatisfy({ (c: Int) -> Bool in unit.contains(c) }) {
+                let rest: [Int] = LessonPractice.holding(board, unit, digit: digit).filter { (c: Int) -> Bool in
+                    owner[c] != k
+                }
+                let answer: Set<Int> = Set(rest)
+                if !answer.isEmpty && !result.contains(answer) {
+                    result.append(answer)
+                }
+            }
+        }
+        return result
+    }
+
+    /// The digits in every combination of cage `cage` on the board (0 when it has none).
+    static func clashRequired(_ board: BoardSnapshot, cages: [Cage], cage: Int) -> UInt16 {
+        guard cage >= 0 && cage < cages.count else { return 0 }
+        let combos: [UInt16] = LessonPractice.cageCombos(board, cage: cages[cage]).combos
+        guard !combos.isEmpty else { return 0 }
+        var required: UInt16 = Board.allDigits
+        for m in combos {
+            required &= m
+        }
+        return required
+    }
+
+    /// The cells of cage `changed` that lose a candidate because `other` (same unit) leaves some of its combinations
+    /// no combination: candidates outside the kept combinations ([] when none is dropped).
+    static func clashCells(_ board: BoardSnapshot, cages: [Cage], changed: Int, other: Int) -> Set<Int> {
+        guard changed >= 0 && changed < cages.count && other >= 0 && other < cages.count else { return [] }
+        let mine: (empty: [Int], combos: [UInt16]) = LessonPractice.cageCombos(board, cage: cages[changed])
+        let theirs: [UInt16] = LessonPractice.cageCombos(board, cage: cages[other]).combos
+        guard !mine.combos.isEmpty, !theirs.isEmpty else { return [] }
+        var union: UInt16 = 0
+        var kept: Int = 0
+        for x in mine.combos where theirs.contains(where: { (y: UInt16) -> Bool in x & y == 0 }) {
+            union |= x
+            kept += 1
+        }
+        guard kept > 0 && kept < mine.combos.count else { return [] }
+        var result: Set<Int> = []
+        for c in mine.empty where board.candidates[c] & ~union & Board.allDigits != 0 {
+            result.insert(c)
         }
         return result
     }

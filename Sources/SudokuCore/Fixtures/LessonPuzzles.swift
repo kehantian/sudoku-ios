@@ -7,6 +7,8 @@ public enum LessonPuzzles {
     /// The demo puzzle whose explanation (`Explainer.trace`) contains a step of `technique`:
     /// classic g1...g6 for the six classic techniques (already graded 1...6 by `ClassicGraderTests`), and
     /// `SamplePuzzles.killerFixture` for cage combination, the one-unit rule of 45 and cage enumeration.
+    /// `SamplePuzzles.killerE6` for the three explain-only killer techniques of teach E6 (their steps appear only in a
+    /// trace with `killerExtras`, as the app computes it);
     /// nil for `ruleOf45Multi` (the killer fixture has none; the shape is explained in steps, not taught as a lesson)
     /// and for the explain-only `trial` and `reveal`.
     public static func puzzle(for technique: Technique) -> Puzzle? {
@@ -25,6 +27,8 @@ public enum LessonPuzzles {
             return SamplePuzzles.classic(puzzle: SamplePuzzles.g6Puzzle, solution: SamplePuzzles.g6Solution)
         case .cageCombination, .ruleOf45, .cageEnumeration:
             return SamplePuzzles.killerFixture
+        case .ruleOf45Pair, .cageLock, .cageClash:
+            return SamplePuzzles.killerE6
         case .ruleOf45Multi:
             return nil
         case .trial, .reveal:

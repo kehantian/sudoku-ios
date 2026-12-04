@@ -88,6 +88,17 @@ public enum SamplePuzzles {
         return killer(map: killerMap, solution: killerSolution)
     }
 
+    /// Teach E6 lesson fixture: shipped level killer 专家 84 (`killer/expert/84`, no givens, 26 cages), baked as a
+    /// literal (PLAN-teach §4.5). Tier 1 is stuck after 31 steps (grade 6); with `killerExtras` its explanation has no
+    /// trial: 45 法则（两格） at step 32 (box 3), 笼间组合 at step 48 (shared form) and 笼子必有数 at step 49 (port: orch
+    /// scratch/e6/practice_e6.py; Core: `KillerExtrasTests`).
+    public static let killerE6Map = "AABBCCDEEAFBGGCDHEFFIJJJDHEKFFJJLLHMKKNNNOPHMQRSSTPPMMQRRUUUUUMVWWWWXXXYVWZZZZXYY"
+    public static let killerE6Solution = "619273485378541296425986371961425738257398614843167952132754869584639127796812543"
+
+    public static var killerE6: Puzzle {
+        return killer(map: killerE6Map, solution: killerE6Solution)
+    }
+
     /// Grade-2 classic puzzle used by UI fixtures.
     public static var classicFixture: Puzzle {
         return classic(puzzle: g2Puzzle, solution: s1)

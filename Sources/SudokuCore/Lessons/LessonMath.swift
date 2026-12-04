@@ -471,3 +471,93 @@ extension LessonMath {
         return LessonMath.houseSum - LessonMath.sum45CageTotal
     }
 }
+
+// MARK: - 两格的 45, 每组都有的数, 两个笼子抢数 (teach E6, COPY-E5-E6-FINAL §3.4, facts.py [fig.pair45] [fig.diff]
+// [c2s14] [c3s8] [c3s22] [clash10])
+
+extension LessonMath {
+    /// The drawn row of 两格的 45 (row 5, 0-based 4) and of 两个笼子抢数.
+    public static let pairRow: Int = 4
+    /// 两格的 45 cards 1–2: cages 6+8 (r5c1–r5c2, 14), 2+7 (r5c3–r5c4, 9) and 1+3+4 (r5c6–r5c8, 8) lie wholly inside
+    /// the row; r5c5 and r5c9 are in none of them and make 45 − 31 = 14 (a valid row: 6 8 2 7 5 1 3 4 9).
+    public static let pairSumRowDigits: [UInt8] = [6, 8, 2, 7, 5, 1, 3, 4, 9]
+    public static let pairSumCages: [Cage] = [Cage(cells: [36, 37], sum: 14), Cage(cells: [38, 39], sum: 9),
+                                              Cage(cells: [41, 42, 43], sum: 8)]
+    public static let pairSumCells: [Int] = [40, 44]
+
+    /// The cages of the row together: 14 + 9 + 8 = 31.
+    public static var pairSumCageTotal: Int {
+        var total: Int = 0
+        for cage in LessonMath.pairSumCages {
+            total += cage.sum
+        }
+        return total
+    }
+
+    /// What the two loose cells make: 45 − 31 = 14.
+    public static var pairSumValue: Int {
+        return LessonMath.houseSum - LessonMath.pairSumCageTotal
+    }
+
+    /// 两格的 45 card 3: cages 5+9 (r5c1–r5c2, 14), 3+6 (r5c3–r5c4, 9) and 2+4+7+8 in r5c6–r5c9 plus 3 in r6c8
+    /// (24) cover 8 cells of row 5 and stick out one cell; 14 + 9 + 24 = 47 = 45 + 2, so r6c8 (3) is 2 more than the
+    /// uncovered r5c5 (1). The row's 3 (r5c3) is outside r6c8's box and column. Row: 5 9 3 6 1 2 4 7 8.
+    public static let pairDiffRowDigits: [UInt8] = [5, 9, 3, 6, 1, 2, 4, 7, 8]
+    public static let pairDiffCages: [Cage] = [Cage(cells: [36, 37], sum: 14), Cage(cells: [38, 39], sum: 9),
+                                               Cage(cells: [41, 42, 43, 44, 52], sum: 24)]
+    public static let pairDiffInnie: Int = 40
+    public static let pairDiffOutie: Int = 52
+    public static let pairDiffInnieDigit: UInt8 = 1
+    public static let pairDiffOutieDigit: UInt8 = 3
+
+    /// 每组都有的数 cards 1–2: a 3-cell cage of 8 in box 5 (r4c4, r4c5, r5c4); its combinations 1+2+5 and 1+3+4 both
+    /// hold 1, so the box's six other cells cannot be 1.
+    public static let lockCage: Cage = Cage(cells: [30, 31, 39], sum: 8)
+    public static let lockBox: Int = 4
+    public static let lockDigit: UInt8 = 1
+
+    /// The cage's combinations (1+2+5, 1+3+4; ascending masks).
+    public static var lockCombos: [UInt16] {
+        return CageCombinations.masks(count: LessonMath.lockCage.cells.count, sum: LessonMath.lockCage.sum)
+    }
+
+    /// The cells of box 5 outside the cage (they lose the 1), ascending.
+    public static var lockOthers: [Int] {
+        let cage: [Int] = LessonMath.lockCage.cells
+        return House.box(LessonMath.lockBox).cells.filter { (c: Int) -> Bool in !cage.contains(c) }
+    }
+
+    /// 两个笼子抢数: in row 5, the left cage r5c2–r5c3 makes 10 and the right cage r5c6–r5c8 makes 22. 22 in 3 cells is
+    /// only 5+8+9 or 6+7+9, both with 9, so the left cage cannot be 1+9 and keeps 2+8, 3+7, 4+6.
+    public static let clashLeft: Cage = Cage(cells: [37, 38], sum: 10)
+    public static let clashRight: Cage = Cage(cells: [41, 42, 43], sum: 22)
+
+    /// Combinations of the right cage (5+8+9, 6+7+9).
+    public static var clashRightCombos: [UInt16] {
+        return CageCombinations.masks(count: LessonMath.clashRight.cells.count, sum: LessonMath.clashRight.sum)
+    }
+
+    /// The digit every combination of the right cage holds (9).
+    public static var clashShared: UInt8 {
+        var mask: UInt16 = Board.allDigits
+        for m in LessonMath.clashRightCombos {
+            mask &= m
+        }
+        return mask == 0 ? 0 : UInt8(mask.trailingZeroBitCount + 1)
+    }
+
+    /// Combinations of the left cage that keep the shared digit out (2+8, 3+7, 4+6) and the one dropped (1+9).
+    public static var clashLeftKept: [UInt16] {
+        let bit: UInt16 = Board.bit(LessonMath.clashShared)
+        return CageCombinations.masks(count: LessonMath.clashLeft.cells.count, sum: LessonMath.clashLeft.sum).filter {
+            (m: UInt16) -> Bool in m & bit == 0
+        }
+    }
+
+    public static var clashLeftDropped: [UInt16] {
+        let bit: UInt16 = Board.bit(LessonMath.clashShared)
+        return CageCombinations.masks(count: LessonMath.clashLeft.cells.count, sum: LessonMath.clashLeft.sum).filter {
+            (m: UInt16) -> Bool in m & bit != 0
+        }
+    }
+}

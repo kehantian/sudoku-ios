@@ -52,14 +52,20 @@ public enum Explainer {
     /// `memoize` (teach E4b-fix) turns on the explain-only killer memo (`ExplainMemo`: cage enumeration and subsets);
     /// the trace is identical either way, only the time differs. Classic ignores it. `false` exists for the tests that
     /// prove the identity and time both paths.
+    /// `killerExtras` (teach E6): when tier 1 is stuck, try the three explain-only killer techniques (`ruleOf45Pair`,
+    /// `cageClash`, `cageLock`, in that order, `KillerExtras.swift`) before tier 2; one found step is recorded, its
+    /// eliminations applied, and the loop goes back to tier 1. The app passes `true`; the default `false` keeps every trace pinned
+    /// before E6 unchanged. The frozen tier-1 grade is the same either way. Classic ignores it.
     public static func trace(puzzle: Puzzle, from values: [UInt8]? = nil,
-                             isCancelled: (() -> Bool)? = nil, memoize: Bool = true) -> SolveTrace? {
+                             isCancelled: (() -> Bool)? = nil, memoize: Bool = true,
+                             killerExtras: Bool = false) -> SolveTrace? {
         if cancelled(isCancelled) { return nil }
         switch puzzle.mode {
         case .classic:
             return classicTrace(puzzle: puzzle, from: values, isCancelled: isCancelled)
         case .killer:
-            return killerTrace(puzzle: puzzle, from: values, isCancelled: isCancelled, memoize: memoize)
+            return killerTrace(puzzle: puzzle, from: values, isCancelled: isCancelled, memoize: memoize,
+                               killerExtras: killerExtras)
         }
     }
 
@@ -110,7 +116,8 @@ public enum Explainer {
     /// `memo` (fix-review M2 diagnostics): use this memo instead of a fresh one (only with `memoize`). `recording`
     /// false (diagnostics only) runs the same loop with the recorder off; the returned trace then has no steps.
     static func killerTrace(puzzle: Puzzle, from values: [UInt8]?, isCancelled: (() -> Bool)?,
-                            memoize: Bool = true, memo: ExplainMemo? = nil, recording: Bool = true) -> SolveTrace? {
+                            memoize: Bool = true, memo: ExplainMemo? = nil, recording: Bool = true,
+                            killerExtras: Bool = false) -> SolveTrace? {
         let engine = ExplainEngine(mode: .killer, memoize: memoize, memo: memo)
         guard let board = Explainer.startValues(puzzle: puzzle, from: values),
               CageLayout.isPartition(puzzle.cages) else {
@@ -119,7 +126,7 @@ public enum Explainer {
         }
         let grid = CandidateGrid(cages: puzzle.cages, givens: board)
         return run(engine, grid: grid, solution: puzzle.solution, cages: puzzle.cages, isCancelled: isCancelled,
-                   recording: recording)
+                   recording: recording, killerExtras: killerExtras)
     }
 
     /// Givens plus the player's correct digits; nil if the givens (or `values`, when given) are not 81 cells.
@@ -164,7 +171,8 @@ public enum Explainer {
     }
 
     private static func run(_ engine: ExplainEngine, grid start: CandidateGrid, solution: [UInt8], cages: [Cage],
-                            isCancelled: (() -> Bool)?, recording: Bool = true) -> SolveTrace? {
+                            isCancelled: (() -> Bool)?, recording: Bool = true,
+                            killerExtras: Bool = false) -> SolveTrace? {
         var grid: CandidateGrid = start
         let startBoard: BoardSnapshot = grid.snapshot
         grid.trace = recording ? [] : nil
@@ -189,6 +197,11 @@ public enum Explainer {
             if frozen == nil {
                 frozen = FrozenGrade(level: engine.beyond, solved: false, counts: counts,
                                      stepCount: grid.trace?.count ?? 0)
+            }
+            if killerExtras && engine.mode == GameMode.killer, let extra = grid.killerExtraStep() {
+                grid.trace?.append(extra)
+                grid.applyEliminations(extra)
+                continue rounds
             }
             let tier2: TrialResult = applyTrial(&grid, engine: engine, isCancelled: isCancelled)
             switch tier2 {

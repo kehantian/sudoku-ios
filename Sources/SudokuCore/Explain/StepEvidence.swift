@@ -87,6 +87,109 @@ public struct RegionFacts: Hashable, Sendable {
     }
 }
 
+/// Facts of a 45 法则（两格） step (teach E6, COPY-E5-E6-FINAL §5.1): one house or two adjacent rows / columns.
+/// Sum forms (`innie`): the cages wholly inside and the filled loose cells leave `pair` to make `value`; difference forms
+/// (`outie`): `usedCages` cover `covered` region cells and stick out one cell (`outie`), so `outie` − `innie` = `value`.
+public struct Pair45Facts: Hashable, Sendable {
+    public let houses: [House]
+    /// 45 x the number of houses.
+    public let total: Int
+    /// Cells of the region (9 x houses).
+    public let size: Int
+    /// Cages wholly inside the region (ascending) and the sum of their totals.
+    public let insideCages: [Int]
+    public let insideSum: Int
+    /// Placed digits of region cells outside `insideCages`, summed.
+    public let filledLoose: Int
+    /// Sum forms: the two empty loose cells (ascending); [] for the difference forms.
+    public let pair: [Int]
+    /// Sum forms: the two cells share a row, column or box (false = the split form).
+    public let sharesHouse: Bool
+    /// Sum forms with `sharesHouse`: the 2-digit combinations of `value` that fit the two cells (ascending masks).
+    public let allowed: [UInt16]
+    /// Difference forms: the cages used (ascending), their total, the region cells they cover (size − 1), the
+    /// uncovered region cell and the one cell outside; -1 and [] for the sum forms.
+    public let usedCages: [Int]
+    public let usedSum: Int
+    public let covered: Int
+    public let innie: Int
+    public let outie: Int
+    /// Sum forms: total − insideSum − filledLoose (what the pair makes); difference forms: usedSum − total.
+    public let value: Int
+
+    public init(houses: [House], total: Int, size: Int, insideCages: [Int], insideSum: Int, filledLoose: Int,
+                pair: [Int], sharesHouse: Bool, allowed: [UInt16], usedCages: [Int], usedSum: Int, covered: Int,
+                innie: Int, outie: Int, value: Int) {
+        self.houses = houses
+        self.total = total
+        self.size = size
+        self.insideCages = insideCages
+        self.insideSum = insideSum
+        self.filledLoose = filledLoose
+        self.pair = pair
+        self.sharesHouse = sharesHouse
+        self.allowed = allowed
+        self.usedCages = usedCages
+        self.usedSum = usedSum
+        self.covered = covered
+        self.innie = innie
+        self.outie = outie
+        self.value = value
+    }
+}
+
+/// Facts of a 笼子必有数 step (teach E6, §5.2): `digit` is in every combination of `cage`; the cage cells that can hold
+/// it (`holders`) lie in `unit`, so the unit's other cells lose it.
+public struct CageLockFacts: Hashable, Sendable {
+    public let cage: CageFacts
+    public let digit: UInt8
+    public let holders: [Int]
+    public let unit: House
+
+    public init(cage: CageFacts, digit: UInt8, holders: [Int], unit: House) {
+        self.cage = cage
+        self.digit = digit
+        self.holders = holders
+        self.unit = unit
+    }
+}
+
+/// Facts of a 笼间组合 step (teach E6, §5.3): `cage` (the changed one) and `other` lie wholly in `unit`; `dropped` are
+/// the combinations of `cage` that leave `other` no combination, `kept` the rest (chips). `required` = the digits in
+/// every combination of `other` (0 when none).
+public struct CageClashFacts: Hashable, Sendable {
+    public let cage: CageFacts
+    public let other: CageFacts
+    public let unit: House
+    public let required: UInt16
+    public let dropped: [UInt16]
+    public let kept: [UInt16]
+
+    public init(cage: CageFacts, other: CageFacts, unit: House, required: UInt16, dropped: [UInt16],
+                kept: [UInt16]) {
+        self.cage = cage
+        self.other = other
+        self.unit = unit
+        self.required = required
+        self.dropped = dropped
+        self.kept = kept
+    }
+
+    /// The shared form's digit d (COPY-E5-E6-FINAL §5.3): the lowest digit of `required` whose combinations of `cage`
+    /// are exactly `dropped`; nil when there is none (the general or counted form).
+    public var sharedDigit: UInt8? {
+        for d in 1...9 {
+            let bit: UInt16 = Board.bit(UInt8(d))
+            if required & bit == 0 { continue }
+            let with: [UInt16] = cage.allowed.filter { (m: UInt16) -> Bool in m & bit != 0 }
+            if !with.isEmpty && with == dropped {
+                return UInt8(d)
+            }
+        }
+        return nil
+    }
+}
+
 /// Facts an explain sentence states besides the step itself (PLAN-e4 §4.2): where the step's numbers come from and
 /// which cells change. Derived only from the step, the board before it and the cages; no engine change.
 ///
@@ -99,6 +202,7 @@ public struct RegionFacts: Hashable, Sendable {
 ///   `blockers` = those houses, deduplicated in order of first use; `blockedEarlier` = cells with no such house
 ///   (their candidate went in an earlier step).
 /// - Cage combination / cage enumeration: `cage`. Rule of 45: `region`.
+/// - Teach E6: 45 法则（两格） `pair45`, 笼子必有数 `cageLock`, 笼间组合 `cageClash` (nil for every other step).
 /// - Every step: `changed` = cells that receive a digit or lose a candidate, ascending.
 public struct StepEvidence: Hashable, Sendable {
     public let seen: [HouseDigits]
@@ -109,9 +213,13 @@ public struct StepEvidence: Hashable, Sendable {
     public let changed: [Int]
     public let cage: CageFacts?
     public let region: RegionFacts?
+    public let pair45: Pair45Facts?
+    public let cageLock: CageLockFacts?
+    public let cageClash: CageClashFacts?
 
     public init(seen: [HouseDigits], cageSeen: [UInt8], earlierRemoved: [UInt8], blockers: [HouseDigits],
-                blockedEarlier: [Int], changed: [Int], cage: CageFacts?, region: RegionFacts?) {
+                blockedEarlier: [Int], changed: [Int], cage: CageFacts?, region: RegionFacts?,
+                pair45: Pair45Facts? = nil, cageLock: CageLockFacts? = nil, cageClash: CageClashFacts? = nil) {
         self.seen = seen
         self.cageSeen = cageSeen
         self.earlierRemoved = earlierRemoved
@@ -120,6 +228,9 @@ public struct StepEvidence: Hashable, Sendable {
         self.changed = changed
         self.cage = cage
         self.region = region
+        self.pair45 = pair45
+        self.cageLock = cageLock
+        self.cageClash = cageClash
     }
 
     /// Evidence of `step` on `board` (the board before the step) of `puzzle` (its cages).
@@ -152,10 +263,107 @@ public struct StepEvidence: Hashable, Sendable {
             let facts: RegionFacts? = regionFacts(step.houses, values: values, cages: cages)
             return StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
                                 changed: changed, cage: nil, region: facts)
+        case .ruleOf45Pair:
+            let facts: Pair45Facts? = pair45Facts(step, values: values, cands: cands, cages: cages)
+            return StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                changed: changed, cage: nil, region: nil, pair45: facts)
+        case .cageLock:
+            let facts: CageLockFacts? = cageLockFacts(step, values: values, cands: cands, cages: cages)
+            return StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                changed: changed, cage: nil, region: nil, cageLock: facts)
+        case .cageClash:
+            let facts: CageClashFacts? = cageClashFacts(step, values: values, cands: cands, cages: cages)
+            return StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                changed: changed, cage: nil, region: nil, cageClash: facts)
         case .lockedCandidates, .pair, .triple, .xWing, .trial, .reveal:
             return StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
                                 changed: changed, cage: nil, region: nil)
         }
+    }
+
+    // MARK: - Teach E6 facts
+
+    /// True if the two cells share a row, column or box.
+    private static func sameHouse(_ a: Int, _ b: Int) -> Bool {
+        return Board.rowOf[a] == Board.rowOf[b] || Board.colOf[a] == Board.colOf[b] || Board.boxOf[a] == Board.boxOf[b]
+    }
+
+    private static func pair45Facts(_ step: SolveStep, values: [UInt8], cands: [UInt16],
+                                    cages: [Cage]) -> Pair45Facts? {
+        guard let r = regionFacts(step.houses, values: values, cages: cages), step.cells.count == 2 else { return nil }
+        let size: Int = 9 * step.houses.count
+        let a: Int = step.cells[0]
+        let b: Int = step.cells[1]
+        guard a >= 0, a < 81, b >= 0, b < 81 else { return nil }
+        switch step.variant {
+        case .outie:
+            var inRegion: Set<Int> = []
+            for h in step.houses {
+                inRegion.formUnion(h.cells)
+            }
+            let innie: Int = inRegion.contains(a) ? a : b
+            let outie: Int = innie == a ? b : a
+            var usedSum: Int = 0
+            for k in step.cages where k >= 0 && k < cages.count {
+                usedSum += cages[k].sum
+            }
+            return Pair45Facts(houses: step.houses, total: r.total, size: size, insideCages: r.insideCages,
+                               insideSum: r.insideSum, filledLoose: r.filledInside, pair: [], sharesHouse: false,
+                               allowed: [], usedCages: step.cages, usedSum: usedSum, covered: size - 1, innie: innie,
+                               outie: outie, value: usedSum - r.total)
+        case .plain, .naked, .hidden, .pointing, .claiming, .innie:
+            let value: Int = r.total - r.insideSum - r.filledInside
+            let shares: Bool = StepEvidence.sameHouse(a, b)
+            var allowed: [UInt16] = []
+            if shares {
+                for m in CageCombinations.masks(count: 2, sum: value) {
+                    let low: UInt16 = m & (~m &+ 1)
+                    let high: UInt16 = m & ~low
+                    let straight: Bool = cands[a] & low != 0 && cands[b] & high != 0
+                    let crossed: Bool = cands[a] & high != 0 && cands[b] & low != 0
+                    if straight || crossed {
+                        allowed.append(m)
+                    }
+                }
+            }
+            return Pair45Facts(houses: step.houses, total: r.total, size: size, insideCages: r.insideCages,
+                               insideSum: r.insideSum, filledLoose: r.filledInside, pair: [a, b], sharesHouse: shares,
+                               allowed: allowed, usedCages: [], usedSum: 0, covered: 0, innie: -1, outie: -1,
+                               value: value)
+        }
+    }
+
+    private static func cageLockFacts(_ step: SolveStep, values: [UInt8], cands: [UInt16],
+                                      cages: [Cage]) -> CageLockFacts? {
+        guard let k = step.cages.first, let unit = step.houses.first, step.digits.nonzeroBitCount == 1,
+              let cage = cageFacts(k, values: values, cands: cands, cages: cages) else {
+            return nil
+        }
+        let digit: UInt8 = UInt8(step.digits.trailingZeroBitCount + 1)
+        return CageLockFacts(cage: cage, digit: digit, holders: step.cells, unit: unit)
+    }
+
+    private static func cageClashFacts(_ step: SolveStep, values: [UInt8], cands: [UInt16],
+                                       cages: [Cage]) -> CageClashFacts? {
+        guard step.cages.count == 2, let unit = step.houses.first,
+              let cage = cageFacts(step.cages[0], values: values, cands: cands, cages: cages),
+              let other = cageFacts(step.cages[1], values: values, cands: cands, cages: cages) else {
+            return nil
+        }
+        var required: UInt16 = other.allowed.isEmpty ? 0 : Board.allDigits
+        for m in other.allowed {
+            required &= m
+        }
+        var kept: [UInt16] = []
+        var dropped: [UInt16] = []
+        for x in cage.allowed {
+            if other.allowed.contains(where: { (y: UInt16) -> Bool in x & y == 0 }) {
+                kept.append(x)
+            } else {
+                dropped.append(x)
+            }
+        }
+        return CageClashFacts(cage: cage, other: other, unit: unit, required: required, dropped: dropped, kept: kept)
     }
 
     // MARK: - Helpers
