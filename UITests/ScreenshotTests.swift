@@ -670,7 +670,9 @@ final class ScreenshotTests: XCTestCase {
     ///   home with English tab titles `en-01-home`; 「教学」 → `en-24-learn` (rows say "4 cards"); 最后一个数 card 1
     ///   ("Card 1 of") → `en-25-lesson`; Back, 「更多」 → `en-13-more`.
     /// B (`-AppleLanguages (fr-FR)`, a language the app does not ship: KT Q5, the app must show English):
-    ///   `classic-almost` + `-uitest-history 1`, finished → victory screen titled "Solved" → `en-09-completion`; 返回 →
+    ///   `classic-almost` + `-uitest-history 1` + `-uitest-lang-probe on`; first the hidden probe must report
+    ///   "received=fr-FR shown=en" (the French preference reached `L10n`), then finished → victory screen titled
+    ///   "Solved" → `en-09-completion`; 返回 →
     ///   「记录」 (tab "History") → `en-19-history`; 「游戏」 → custom sheet → `en-04-custom-classic`.
     @MainActor
     func test30_LanguageEnglish() throws {
@@ -714,7 +716,11 @@ final class ScreenshotTests: XCTestCase {
 
         var almost: [String] = UITestSupport.fixtureArguments("classic-almost")
         almost.append(contentsOf: UITestSupport.historyArguments)
+        almost.append(contentsOf: UITestSupport.languageProbeArguments)
         let other = launchApp(appearance: "light", language: UITestSupport.unsupportedLanguage, extraArguments: almost)
+        // KT Q5 only counts if the French preference reached the app: the CI simulator is English already, so English
+        // text alone would also appear if `-AppleLanguages (fr-FR)` were ignored (APP-7 review fixes).
+        checkLanguageProbe(other, received: UITestSupport.unsupportedLanguage, shown: "en")
         tap(other, "cell_9_1")
         tap(other, "pad_9")
         waitFor(other, "completion_next")
@@ -769,6 +775,20 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(app, "lesson_counter", containing: Hant.lessonFirstCard)
         snap("zh-Hant-25-lesson", appearance: "light")
         app.terminate()
+    }
+
+    /// The hidden language probe (`-uitest-lang-probe on`) reports that `L10n` received `received` as its first preferred
+    /// language (French: `UITestSupport.isUnsupportedLanguage`) and shows `shown`. A missing or malformed label fails.
+    @MainActor
+    private func checkLanguageProbe(_ app: XCUIApplication, received: String, shown: String) {
+        let label: String = waitFor(app, UITestSupport.languageProbeIdentifier, timeout: 30).label
+        guard let fields = UITestSupport.languageProbeFields(label) else {
+            XCTFail("uitest_lang_probe label is not 'received=<id> shown=<lang>': '" + label + "'")
+            return
+        }
+        XCTAssertTrue(UITestSupport.isUnsupportedLanguage(fields.received),
+                      "the app received '" + fields.received + "', not " + received + " (launch language ignored)")
+        XCTAssertEqual(fields.shown, shown, "language shown for " + fields.received)
     }
 
     /// The tab bar shows a tab titled `title` (a tab-bar button, else any button with that label).

@@ -7,7 +7,7 @@ import SudokuCore
 /// since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|learn|more`, `-uitest-history 1`, `-uitest-record 1`,
 /// since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`, since teach E4b (PLAN-e4 §8.3)
 /// `-uitest-clock run`, since APP-11 (PLAN-app11 §2.6) `-uitest-animations on` and `-uitest-nav-probe on`, and since
-/// teach E4c (PLAN-e4 §9.1) `-uitest-motion 1`.
+/// teach E4c (PLAN-e4 §9.1) `-uitest-motion 1`, and since the APP-7 review fixes `-uitest-lang-probe on`.
 struct UITestConfig {
     /// Any `-uitest*` argument present: hermetic storage, animations off (unless `-uitest-animations on`).
     var isUITest: Bool = false
@@ -48,6 +48,10 @@ struct UITestConfig {
     /// with the board-frame sensor (`VictoryHost.probe`, APP-8 review fixes). Used by `test19_LessonFigures` launch 1
     /// and `test20_VictoryRecordAndMotion` launch 1.
     var motion: Bool = false
+    /// `-uitest-lang-probe on`: the 「游戏」 stack carries the hidden language probe `uitest_lang_probe`
+    /// (`UITestLanguageProbe`: the first preferred language `L10n` received and the language shown). Only the fr-FR
+    /// launch of `test30_LanguageEnglish` uses it (APP-7 review fixes). Never built otherwise.
+    var languageProbe: Bool = false
 
     /// The technique of `-uitest-explain`, nil for "open" or an unknown name.
     var explainFocus: Technique? {
@@ -107,6 +111,9 @@ struct UITestConfig {
         }
         if let value = UITestConfig.value(after: "-uitest-motion", in: args) {
             motion = value == "on" || UITestConfig.isOn(value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-lang-probe", in: args) {
+            languageProbe = value == "on" || UITestConfig.isOn(value)
         }
     }
 

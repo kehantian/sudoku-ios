@@ -72,6 +72,7 @@ struct RootView: View {
                 }
         }
         .navPopProbeLabel(enabled: app.config.navProbe, identifier: "uitest_nav_probe_play")
+        .languageProbe(enabled: app.config.languageProbe)
         .toolbarVisibility(app.path.isEmpty ? Visibility.visible : Visibility.hidden, for: .tabBar)
     }
 
