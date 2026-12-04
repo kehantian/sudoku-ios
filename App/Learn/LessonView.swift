@@ -49,7 +49,7 @@ struct LessonView: View {
             if metrics.isWide {
                 HStack(alignment: .center, spacing: LessonMetrics.columnGap) {
                     figureView(card, figure, side: metrics.figureSide)
-                    column(card, figure)
+                    column(card, figure, width: metrics.columnWidth)
                         .frame(width: metrics.columnWidth, height: metrics.figureSide)
                 }
                 .accessibilityElement(children: .contain)
@@ -59,7 +59,7 @@ struct LessonView: View {
                 VStack(alignment: .leading, spacing: LessonMetrics.rowSpacing) {
                     figureView(card, figure, side: metrics.figureSide)
                         .frame(maxWidth: .infinity)
-                    column(card, figure)
+                    column(card, figure, width: metrics.columnWidth)
                 }
                 .frame(width: metrics.columnWidth)
                 .accessibilityElement(children: .contain)
@@ -104,11 +104,13 @@ struct LessonView: View {
         }
     }
 
-    /// A drawn figure of the 数学 group (teach E5) through the same player (time path / frozen path).
+    /// A drawn figure of the 数学 group (teach E5) through the same player (time path / frozen path). The card is one
+    /// VoiceOver element (FINAL §4.2, E5–E6 review fix): the figure speaks the card text and its summary; the text
+    /// itself is hidden from VoiceOver (`column`).
     private func drawnView(_ card: DeckCard, _ drawing: DrawnFigure, side: CGFloat) -> some View {
         let still: Bool = frozen
         let probe: Bool = app.config.isUITest && app.config.motion && !still
-        return FigurePlayer(drawing: drawing, side: side, frozen: still, probe: probe)
+        return FigurePlayer(drawing: drawing, side: side, frozen: still, probe: probe, cardText: card.text)
             .id("drawn-" + String(card.index))
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
@@ -146,15 +148,18 @@ struct LessonView: View {
         }
     }
 
-    private func column(_ card: DeckCard, _ figure: LessonFigure) -> some View {
-        VStack(alignment: .leading, spacing: LessonMetrics.rowSpacing) {
+    private func column(_ card: DeckCard, _ figure: LessonFigure, width: CGFloat) -> some View {
+        let spokenByFigure: Bool = model.drawing(for: card) != nil
+        return VStack(alignment: .leading, spacing: LessonMetrics.rowSpacing) {
             caption(figure)
-            demoRow(figure)
+            demoRow(figure, width: width)
+            boardChips(figure)
             practiceRow(card)
             Text(verbatim: card.text)
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: Alignment.leading)
+                .accessibilityHidden(spokenByFigure)
             Spacer(minLength: 0)
             stepper
         }
@@ -212,8 +217,21 @@ struct LessonView: View {
         }
     }
 
+    /// Chips of a hand-built board card (两格的 45, 每组都有的数, 两个笼子抢数; E5–E6 review fix), under the figure.
     @ViewBuilder
-    private func demoRow(_ figure: LessonFigure) -> some View {
+    private func boardChips(_ figure: LessonFigure) -> some View {
+        if figure.demoStep == nil && !figure.chips.isEmpty {
+            CageComboChips(combos: figure.chips, struck: figure.struckChips)
+        }
+    }
+
+    /// Room for chips in the demo row: the column less ‹ (44), the counter (56), › (44) and four 4-pt gaps.
+    static func demoChipRoom(_ width: CGFloat) -> CGFloat {
+        return max(0, width - 160)
+    }
+
+    @ViewBuilder
+    private func demoRow(_ figure: LessonFigure, width: CGFloat) -> some View {
         if model.isDemoCard {
             HStack(spacing: 4) {
                 demoButton(icon: "chevron.left", label: S.explainPrev, identifier: "lesson_demo_prev",
@@ -224,6 +242,12 @@ struct LessonView: View {
                 demoButton(icon: "chevron.right", label: S.explainNext, identifier: "lesson_demo_next",
                            enabled: model.canStepDemoForward) {
                     model.stepDemoForward()
+                }
+                if !figure.chips.isEmpty {
+                    // The step's chips (「只能是下面 4 组」), fitted as in the explain panel, then 「+n」.
+                    let room: CGFloat = LessonView.demoChipRoom(width)
+                    let shown: Int = ExplainPanel.fittingChips(figure.chips, available: room)
+                    CageComboChips(combos: figure.chips, limit: shown, perRow: max(shown, 1))
                 }
                 Spacer(minLength: 0)
             }

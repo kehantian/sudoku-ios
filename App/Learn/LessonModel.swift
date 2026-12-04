@@ -22,6 +22,10 @@ struct LessonFigure {
     let demoCount: Int?
     /// The puzzle's cages on a killer trace card (teach E5b: drawn as the explain board draws them); [] otherwise.
     var cages: [Cage] = []
+    /// Combination chips (E5–E6 review fix): on a trace card the step's own (`S.explainChipCombos`, as the explain
+    /// panel shows them), on a hand-built board FINAL's (`BoardFigures.chips`); `struckChips` drawn crossed out.
+    var chips: [UInt16] = []
+    var struckChips: [UInt16] = []
 
     static var empty: LessonFigure {
         return LessonFigure(stages: [], marks: FigureMarks.none, caption: nil, spokenCaption: nil, demoStep: nil,
@@ -260,9 +264,11 @@ final class LessonModel {
                 return LessonFigure.empty
             }
             let k: Int = occurrence(of: card)
+            let chips: (combos: [UInt16], struck: [UInt16]) = BoardFigures.chips(name, occurrence: k)
             return LessonFigure(stages: BoardFigures.handBuilt(name, occurrence: k),
                                 marks: FigureMarks.handBuilt(name, occurrence: k),
-                                caption: nil, spokenCaption: nil, demoStep: nil, demoCount: nil)
+                                caption: nil, spokenCaption: nil, demoStep: nil, demoCount: nil,
+                                chips: chips.combos, struckChips: chips.struck)
         case .exercise, .practice, .figure:
             return LessonFigure.empty
         case .pattern(let demo, let first, let last):
@@ -289,7 +295,7 @@ final class LessonModel {
                                                      last: BoardFigures.traceStageCount - 1, animated: false)
             return LessonFigure(stages: figure.stages, marks: FigureMarks.none, caption: figure.caption,
                                 spokenCaption: figure.spokenCaption, demoStep: position + 1, demoCount: count,
-                                cages: figure.cages)
+                                cages: figure.cages, chips: figure.chips)
         }
     }
 
@@ -312,7 +318,7 @@ final class LessonModel {
                                      showsResult: last >= BoardFigures.traceStageCount - 1)
         }
         return LessonFigure(stages: stages, marks: marks, caption: caption, spokenCaption: spoken, demoStep: nil,
-                            demoCount: nil, cages: trace.puzzle.cages)
+                            demoCount: nil, cages: trace.puzzle.cages, chips: S.explainChipCombos(step))
     }
 
     // MARK: - Mini board (数独是什么 card 5, teach E4c)

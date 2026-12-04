@@ -23,6 +23,9 @@ struct FigurePlayer: View {
     let drawing: DrawnFigure?
     /// The puzzle's cages on killer trace cards (teach E5b); [] otherwise.
     let cages: [Cage]
+    /// A drawn figure's card text, spoken before the figure's summary (the card is one VoiceOver element, FINAL §4.2);
+    /// nil for board figures.
+    let cardText: String?
 
     /// Frozen path: the key frame shown. Time path: the last key frame reached.
     @State private var keyIndex: Int
@@ -45,13 +48,14 @@ struct FigurePlayer: View {
         self.probe = probe
         self.drawing = nil
         self.cages = cages
+        self.cardText = nil
         let last: Int = max(0, BoardAnimationView.keyFrames(stages.count).count - 1)
         let moves: Bool = !frozen && (stages.count > 1 || !marks.isEmpty)
         _keyIndex = State(initialValue: moves ? 0 : last)
     }
 
-    /// A drawn figure (teach E5): the same two paths, over the figure's own key frames.
-    init(drawing: DrawnFigure, side: CGFloat, frozen: Bool, probe: Bool) {
+    /// A drawn figure (teach E5): the same two paths, over the figure's own key frames. `cardText`: spoken first.
+    init(drawing: DrawnFigure, side: CGFloat, frozen: Bool, probe: Bool, cardText: String? = nil) {
         self.stages = []
         self.marks = FigureMarks.none
         self.side = side
@@ -59,6 +63,7 @@ struct FigurePlayer: View {
         self.probe = probe
         self.drawing = drawing
         self.cages = []
+        self.cardText = cardText
         let last: Int = max(0, drawing.keyFrames.count - 1)
         _keyIndex = State(initialValue: frozen ? last : 0)
     }
@@ -145,6 +150,9 @@ struct FigurePlayer: View {
 
     private var label: String {
         if let figure = drawing {
+            if let text = cardText, !text.isEmpty {
+                return text + " " + figure.label
+            }
             return figure.label
         }
         guard !stages.isEmpty else { return S.lessonFigure }

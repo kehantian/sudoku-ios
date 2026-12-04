@@ -167,7 +167,7 @@ enum BoardFigures {
         case "sum45.innie":
             return [BoardFigures.sum45Innie(placed: false), BoardFigures.sum45Innie(placed: true)]
         case "pair45.sum":
-            return [BoardFigures.pairSum(candidates: occurrence > 0)]
+            return [BoardFigures.pairSum()]
         case "pair45.diff":
             return [BoardFigures.pairDiff(placed: false), BoardFigures.pairDiff(placed: true)]
         case "cageLock.menu":
@@ -185,6 +185,32 @@ enum BoardFigures {
                     BoardFigures.solved(puzzle, banded: row + column + box), BoardFigures.solved(puzzle, banded: all)]
         default:
             return BoardFigures.handBuilt(name)
+        }
+    }
+
+    /// The combination chips of a hand-built board card (COPY-E5-E6-FINAL §3.4, E5–E6 review fix), in digit order
+    /// (`CageExplorer.combinations`); `struck` = the chips drawn crossed out. ([], []) for every other card.
+    static func chips(_ name: String, occurrence: Int) -> (combos: [UInt16], struck: [UInt16]) {
+        switch name {
+        case "pair45.sum":
+            if occurrence == 0 { return ([], []) }
+            return (CageExplorer(cells: 2, sum: LessonMath.pairSumValue).combinations, [])
+        case "cageLock.menu", "cageLock.box":
+            let cage: Cage = LessonMath.lockCage
+            return (CageExplorer(cells: cage.cells.count, sum: cage.sum).combinations, [])
+        case "cageClash.row":
+            if occurrence == 1 {
+                let right: Cage = LessonMath.clashRight
+                return (CageExplorer(cells: right.cells.count, sum: right.sum).combinations, [])
+            }
+            if occurrence >= 2 {
+                let left: Cage = LessonMath.clashLeft
+                return (CageExplorer(cells: left.cells.count, sum: left.sum).combinations,
+                        LessonMath.clashLeftDropped)
+            }
+            return ([], [])
+        default:
+            return ([], [])
         }
     }
 
@@ -281,20 +307,12 @@ enum BoardFigures {
         return m
     }
 
-    /// 两格的 45 cards 1–2: row 5 banded, the two loose cells lit; card 2 shows their candidates 5, 6, 8, 9 (the
-    /// digits of 5+9 and 6+8) in the accent colour.
-    private static func pairSum(candidates: Bool) -> ExplainScene {
+    /// 两格的 45 cards 1–2: row 5 banded, the two loose cells lit; card 2's combinations 5+9 and 6+8 are chips under
+    /// the figure (`chips(_:occurrence:)`, E5–E6 review fix), not candidates in the cells.
+    private static func pairSum() -> ExplainScene {
         var scene: ExplainScene = BoardFigures.emptyBanded(House.row(LessonMath.pairRow).cells)
-        var union: UInt16 = 0
-        for m in CageCombinations.masks(count: 2, sum: LessonMath.pairSumValue) {
-            union |= m
-        }
         for c in LessonMath.pairSumCells where c >= 0 && c < 81 {
             scene.cells[c].fill = ExplainFill.pattern
-            if candidates {
-                scene.cells[c].candidates = union
-                scene.cells[c].kept = union
-            }
         }
         scene.spoken = LessonMath.pairSumCells
         return scene
@@ -316,20 +334,14 @@ enum BoardFigures {
         return scene
     }
 
-    /// 每组都有的数: the cage of 8 in box 5 with its candidates 1–5, the 1 in the accent colour; card 2 bands the box
-    /// and strikes the 1 in its six other cells.
+    /// 每组都有的数: the cage of 8 in box 5 lit (its combinations 1+2+5, 1+3+4 are chips under the figure, E5–E6
+    /// review fix); card 2 bands the box and strikes the 1 in its six other cells.
     private static func lockBox(struck: Bool) -> ExplainScene {
         let box: [Int] = House.box(LessonMath.lockBox).cells
         var scene: ExplainScene = BoardFigures.emptyBanded(struck ? box : [])
-        var union: UInt16 = 0
-        for m in LessonMath.lockCombos {
-            union |= m
-        }
         let bit: UInt16 = Board.bit(LessonMath.lockDigit)
         for c in LessonMath.lockCage.cells where c >= 0 && c < 81 {
             scene.cells[c].fill = ExplainFill.pattern
-            scene.cells[c].candidates = union
-            scene.cells[c].kept = bit
         }
         if struck {
             for c in LessonMath.lockOthers where c >= 0 && c < 81 {
@@ -341,36 +353,26 @@ enum BoardFigures {
         return scene
     }
 
-    /// 两个笼子抢数: row 5 banded with the left cage (10) and the right cage (22); card 2 shows the right cage's
-    /// candidates 5–9 with 9 in the accent colour; card 3 the left cage's candidates of 10 with 1 and 9 struck.
+    /// 两个笼子抢数: row 5 banded with the left cage (10) and the right cage (22); the combinations are chips under the
+    /// figure (E5–E6 review fix): card 2 the right cage lit (chips 589, 679); card 3 the left cage lit with the
+    /// digits it loses, 1 and 9, struck (chips 19 struck, 28, 37, 46).
     private static func clashRow(_ occurrence: Int) -> ExplainScene {
         var scene: ExplainScene = BoardFigures.emptyBanded(House.row(LessonMath.pairRow).cells)
         let right: [Int] = LessonMath.clashRight.cells
         let left: [Int] = LessonMath.clashLeft.cells
-        let shared: UInt16 = Board.bit(LessonMath.clashShared)
         if occurrence == 1 {
-            var union: UInt16 = 0
-            for m in LessonMath.clashRightCombos {
-                union |= m
-            }
             for c in right where c >= 0 && c < 81 {
                 scene.cells[c].fill = ExplainFill.pattern
-                scene.cells[c].candidates = union
-                scene.cells[c].kept = shared
             }
             scene.spoken = right
         } else if occurrence >= 2 {
-            var kept: UInt16 = 0
-            for m in LessonMath.clashLeftKept {
-                kept |= m
-            }
             var dropped: UInt16 = 0
             for m in LessonMath.clashLeftDropped {
                 dropped |= m
             }
             for c in left where c >= 0 && c < 81 {
                 scene.cells[c].fill = ExplainFill.pattern
-                scene.cells[c].candidates = kept | dropped
+                scene.cells[c].candidates = dropped
                 scene.cells[c].struck = dropped
             }
             scene.spoken = left

@@ -111,23 +111,42 @@ struct CageExplorerView: View {
 }
 
 /// The combinations as chips (「19」, 「28」 …), four per row, styled like the explain panel's combination chips.
+/// Lesson cards (E5–E6 review fix): `struck` chips are drawn crossed out in red (两个笼子抢数 card 3: 「19」) and left out
+/// of the spoken list; `limit` shows only the first chips and then 「+n」 (the demo row, as the explain panel does);
+/// `perRow` chips per row. The explorer passes none of them and draws as before.
 struct CageComboChips: View {
     let combos: [UInt16]
+    var struck: [UInt16] = []
+    var limit: Int? = nil
+    var perRow: Int = CageExplorerView.chipsPerRow
 
     var body: some View {
-        let rows: [[UInt16]] = CageComboChips.rows(combos, perRow: CageExplorerView.chipsPerRow)
+        let count: Int = min(max(limit ?? combos.count, 0), combos.count)
+        let shown: [UInt16] = Array(combos.prefix(count))
+        let hidden: Int = combos.count - count
+        let rows: [[UInt16]] = CageComboChips.rows(shown, perRow: perRow)
+        let crossed: [UInt16] = struck
         VStack(alignment: .leading, spacing: 8) {
             ForEach(0..<rows.count, id: \.self) { (r: Int) in
                 HStack(spacing: 6) {
                     ForEach(rows[r], id: \.self) { (mask: UInt16) in
-                        CageComboChip(mask: mask)
+                        CageComboChip(mask: mask, struck: crossed.contains(mask))
+                    }
+                    if hidden > 0 && r == rows.count - 1 {
+                        CageComboMore(count: hidden)
                     }
                 }
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(S.explainComboList(combos))
+        .accessibilityLabel(S.explainComboList(spokenCombos))
         .accessibilityIdentifier("cage_combos")
+    }
+
+    /// The combinations VoiceOver reads: every chip that is not struck.
+    private var spokenCombos: [UInt16] {
+        let crossed: [UInt16] = struck
+        return combos.filter { (m: UInt16) -> Bool in !crossed.contains(m) }
     }
 
     /// `combos` in rows of `perRow`.
@@ -145,12 +164,56 @@ struct CageComboChips: View {
 }
 
 /// One chip: the digits side by side (`S.explainComboChip`), accent text on a 15 % accent capsule (the explain
-/// panel's chip style); spoken 「1+9」; `cage_combo_<digits>`.
+/// panel's chip style); spoken 「1+9」; `cage_combo_<digits>`. `struck`: red text crossed by a red line on a red 15 %
+/// capsule (a combination the card rules out), like the explain board's struck candidates.
 struct CageComboChip: View {
     let mask: UInt16
+    var struck: Bool = false
 
     var body: some View {
-        Text(verbatim: S.explainComboChip(mask))
+        if struck {
+            Text(verbatim: S.explainComboChip(mask))
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(Color.red)
+                .lineLimit(1)
+                .fixedSize()
+                .overlay {
+                    Rectangle()
+                        .fill(Color.red)
+                        .frame(height: 1.5)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background {
+                    Capsule().fill(Color.red.opacity(0.15))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(S.explainCombo(mask))
+                .accessibilityIdentifier("cage_combo_" + CageExplorer.key(mask))
+        } else {
+            Text(verbatim: S.explainComboChip(mask))
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(Color.accentColor)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background {
+                    Capsule().fill(Color.accentColor.opacity(0.15))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(S.explainCombo(mask))
+                .accessibilityIdentifier("cage_combo_" + CageExplorer.key(mask))
+        }
+    }
+}
+
+/// 「+n」 after the chips that fit (the explain panel's overflow chip), in the same capsule.
+struct CageComboMore: View {
+    let count: Int
+
+    var body: some View {
+        Text(verbatim: "+" + String(count))
             .font(.subheadline.weight(.semibold).monospacedDigit())
             .foregroundStyle(Color.accentColor)
             .lineLimit(1)
@@ -160,8 +223,6 @@ struct CageComboChip: View {
             .background {
                 Capsule().fill(Color.accentColor.opacity(0.15))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(S.explainCombo(mask))
-            .accessibilityIdentifier("cage_combo_" + CageExplorer.key(mask))
+            .accessibilityHidden(true)
     }
 }
