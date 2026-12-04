@@ -676,7 +676,9 @@ final class ScreenshotTests: XCTestCase {
     /// frame ("2/2 #1": the UI-test probe counts finished plays); ▶ → card 2, the 4 x 4 board WITHOUT boxes: r1c1 = 2
     /// → 「同一行有两个 2。」; 1 → the conflict is gone and r1c1 holds 1; 「重来」 → r1c1 empty and the start text; snap
     /// `32-lesson-math` (the exercise card, start state: no box lines); ▶ ×3 → card 5 (the officers' clash) draws and
-    /// ▶ is disabled. E5c extends this launch.
+    /// ▶ is disabled. E5c, same launch: Back to the list, scroll to 换个样子 and open it; card 1 is the 4 x 4 board with
+    /// keys: start text → 「换行」 → 「变了样，还是一个数独。」 and r1c1 = 3 → 「镜像」 → r1c2 = 1 → 「重来」 → start text and
+    /// r1c1 = 1. No new screenshot.
     @MainActor
     func test21_MathLessons() throws {
         var args: [String] = UITestSupport.learnArguments
@@ -712,6 +714,24 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFifthCard)
         waitFor(app, "lesson_figure")
         XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
+        // Teach E5c: 换个样子, the board the keys move.
+        tapBack(app)
+        let symmetryRow: String = "learn_lesson_" + UITestSupport.symmetryLesson
+        revealListRow(app, symmetryRow)
+        tap(app, symmetryRow)
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        waitFor(app, "sym_board")
+        waitForLabel(app, "sym_status", containing: UITestSupport.symmetryStartText)
+        waitForLabel(app, "sym_cell_0", containing: UITestSupport.symmetryStartCell0)
+        tap(app, "sym_key_swap_rows")
+        waitForLabel(app, "sym_status", containing: UITestSupport.symmetryChangedText)
+        waitForLabel(app, "sym_cell_0", containing: UITestSupport.symmetrySwappedCell0)
+        tap(app, "sym_key_mirror")
+        waitForLabel(app, "sym_cell_1", containing: UITestSupport.symmetryMirroredCell1)
+        XCTAssertEqual(element(app, "sym_status").label, UITestSupport.symmetryChangedText, "sym_status after 镜像")
+        tap(app, "sym_reset")
+        waitForLabel(app, "sym_status", containing: UITestSupport.symmetryStartText)
+        XCTAssertEqual(element(app, "sym_cell_0").label, UITestSupport.symmetryStartCell0, "sym_reset")
         app.terminate()
     }
 

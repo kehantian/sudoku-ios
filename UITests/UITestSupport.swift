@@ -146,13 +146,15 @@ enum UITestSupport {
     static let clockRunArguments: [String] = ["-uitest-clock", "run"]
     /// Cards per lesson as the list rows say them (「区块，4 张卡片」). E4c: rules card 5 (mini board) and one practice
     /// card at the end of each technique lesson.
-    /// Teach E5: the six 数学 lessons (COPY-E5-E6-FINAL §3.1).
+    /// Teach E5: the six 数学 lessons (COPY-E5-E6-FINAL §3.1); E5c: four more (§3.3).
     static let lessonCardCounts: [String: Int] = ["rules": 5, "singles": 4, "locked": 4, "pairs": 5, "xwing": 4,
                                                   "latin": 5, "count": 4, "seventeen": 3, "coloring": 4,
-                                                  "killerMath": 5, "gauss": 4]
+                                                  "killerMath": 5, "gauss": 4, "exactCover": 5,
+                                                  "integerProgram": 4, "symmetry": 4, "growth": 4]
     /// The lesson rows top to bottom (`LessonCatalog.lessons` order), so a test can scroll down through the list.
     static let lessonOrder: [String] = ["rules", "singles", "locked", "pairs", "xwing",
-                                        "latin", "count", "seventeen", "coloring", "killerMath", "gauss"]
+                                        "latin", "count", "seventeen", "coloring", "killerMath", "gauss",
+                                        "exactCover", "integerProgram", "symmetry", "growth"]
     /// 拉丁方与 36 军官 (teach E5): card 1 is a drawn figure (two key frames, "2/2"), card 2 the 4 x 4 board without
     /// boxes (`LatinExercise.latin4`, pinned by `LatinExerciseTests.testLatin4IsUniqueWithoutBoxes`): cell 0 = r1c1
     /// is empty; 2 repeats the given r1c2 in row 1 (「同一行有两个 2。」); 1 is its digit in the solution.
@@ -163,6 +165,15 @@ enum UITestSupport {
     static let latinRightDigit: Int = 1
     /// `S.miniConflict(house: .row(0), digit: 2)`.
     static let latinConflictText: String = "同一行有两个 2。"
+    /// 换个样子 (teach E5c): card 1 is the 4 x 4 board `SymmetryExercise.sym4` (1 2 3 4 / 3 4 1 2 / 2 1 4 3 /
+    /// 4 3 2 1). 「换行」 swaps rows 1 and 2 → r1c1 = 3; then 「镜像」 (transpose) → r1c2 = 1; 「重来」 → r1c1 = 1
+    /// (pinned by `SymmetryExerciseTests.testMovesAndReset`).
+    static let symmetryLesson: String = "symmetry"
+    static let symmetryStartText: String = "点一个键，看看棋盘怎么变。"
+    static let symmetryChangedText: String = "变了样，还是一个数独。"
+    static let symmetryStartCell0: String = "第 1 行第 1 列，1"
+    static let symmetrySwappedCell0: String = "第 1 行第 1 列，3"
+    static let symmetryMirroredCell1: String = "第 1 行第 2 列，1"
     /// Spoken card counters (`S.lessonCounterSpoken`: 「第 2 张，共 4 张」).
     static let lessonFirstCard: String = "第 1 张，"
     static let lessonSecondCard: String = "第 2 张，"
