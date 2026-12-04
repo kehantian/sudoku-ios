@@ -13,6 +13,7 @@ import SudokuCore
 /// - the eliminations are exactly the full set the pattern implies (so a missed or extra elimination fails), and
 ///   are not empty;
 /// - killer: cage sums, surviving combinations, the 45 arithmetic and the exact enumeration support;
+/// - teach E6 (`StepCheckerE6.swift`): 45 法则（两格）, 笼子必有数, 笼间组合 re-derived from the board and the cages;
 /// - `trial`: the assumption was a candidate and is the only elimination, with exactly one dead cell or dead house;
 ///   `reveal`: the cell is the empty cell with the fewest candidates (lowest index first);
 /// - with a solution: every placement is the solution digit and no elimination removes it (this is what makes a
@@ -295,6 +296,12 @@ enum StepChecker {
             return checkRuleOf45(step, state: state, layout: layout)
         case .cageEnumeration:
             return checkCageEnumeration(step, state: state, layout: layout)
+        case .ruleOf45Pair:
+            return checkPairOf45(step, state: state, layout: layout)
+        case .cageLock:
+            return checkCageLock(step, state: state, layout: layout)
+        case .cageClash:
+            return checkCageClash(step, state: state, layout: layout)
         case .trial:
             return checkTrial(step, state: state)
         case .reveal:

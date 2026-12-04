@@ -11,7 +11,8 @@ final class LessonCatalogTests: XCTestCase {
             XCTFail("\(demo.technique.rawValue): no demo puzzle", file: file, line: line)
             return nil
         }
-        let t: SolveTrace? = Explainer.trace(puzzle: p)
+        // Teach E6: as the app computes it (the explain-only killer techniques on); no other demo trace changes.
+        let t: SolveTrace? = Explainer.trace(puzzle: p, killerExtras: true)
         if t == nil { XCTFail("\(demo.technique.rawValue): trace is nil", file: file, line: line) }
         return t
     }
@@ -50,7 +51,7 @@ final class LessonCatalogTests: XCTestCase {
 
     func testEveryLessonAppearsOnce() {
         let ids: [LessonID] = LessonCatalog.lessons.map { (l: Lesson) -> LessonID in l.id }
-        XCTAssertEqual(ids, [.rules, .singles, .locked, .pairs, .xwing, .sum45, .cages,
+        XCTAssertEqual(ids, [.rules, .singles, .locked, .pairs, .xwing, .sum45, .cages, .pair45, .cageLock, .cageClash,
                              .latin, .count, .seventeen, .coloring, .killerMath, .gauss,
                              .exactCover, .integerProgram, .symmetry, .growth])
         XCTAssertEqual(Set(ids).count, ids.count)
@@ -62,7 +63,8 @@ final class LessonCatalogTests: XCTestCase {
         XCTAssertEqual(LessonCatalog.lessons(in: .basics).map { (l: Lesson) -> LessonID in l.id }, [.rules])
         XCTAssertEqual(LessonCatalog.lessons(in: .techniques).map { (l: Lesson) -> LessonID in l.id },
                        [.singles, .locked, .pairs, .xwing])
-        XCTAssertEqual(LessonCatalog.lessons(in: .killer).map { (l: Lesson) -> LessonID in l.id }, [.sum45, .cages])
+        XCTAssertEqual(LessonCatalog.lessons(in: .killer).map { (l: Lesson) -> LessonID in l.id },
+                       [.sum45, .cages, .pair45, .cageLock, .cageClash])
         XCTAssertEqual(LessonCatalog.lessons(in: .math).map { (l: Lesson) -> LessonID in l.id },
                        [.latin, .count, .seventeen, .coloring, .killerMath, .gauss,
                         .exactCover, .integerProgram, .symmetry, .growth])
@@ -71,6 +73,7 @@ final class LessonCatalogTests: XCTestCase {
 
     func testCardShapes() {
         let counts: [LessonID: Int] = [.rules: 5, .singles: 4, .locked: 4, .pairs: 5, .xwing: 4, .sum45: 5, .cages: 5,
+                                       .pair45: 5, .cageLock: 4, .cageClash: 5,
                                        .latin: 5, .count: 4, .seventeen: 3, .coloring: 4, .killerMath: 5, .gauss: 4,
                                        .exactCover: 5, .integerProgram: 4, .symmetry: 4, .growth: 4]
         var boardNames: [String] = []
@@ -83,7 +86,7 @@ final class LessonCatalogTests: XCTestCase {
                 case .board(let name):
                     XCTAssertFalse(name.isEmpty, label)
                     boardNames.append(name)
-                    XCTAssertTrue(lesson.group == .basics || lesson.group == .math || lesson.id == .sum45, label)
+                    XCTAssertTrue(lesson.group == .basics || lesson.group == .math || lesson.group == .killer, label)
                 case .pattern(let demo, let firstStage, let lastStage):
                     XCTAssertTrue(0 <= firstStage && firstStage <= lastStage && lastStage <= 2, label)
                     XCTAssertTrue(lesson.techniques.contains(demo.technique), label)
@@ -142,6 +145,8 @@ final class LessonCatalogTests: XCTestCase {
         }
         XCTAssertEqual(boardNames, ["rules.grid", "rules.lines", "rules.box", "rules.clash",
                                     "sum45.houses", "sum45.innie",
+                                    "pair45.sum", "pair45.sum", "pair45.diff", "cageLock.menu", "cageLock.box",
+                                    "cageClash.row", "cageClash.row", "cageClash.row",
                                     "count.swap4", "seventeen.two", "seventeen.two", "seventeen.two",
                                     "coloring.dots", "coloring.peers", "coloring.colors", "coloring.row",
                                     "killer.row45", "gauss.houses"])
@@ -192,12 +197,17 @@ final class LessonCatalogTests: XCTestCase {
                 let s: SolveStep = t.steps[i]
                 XCTAssertEqual(s.technique, demo.technique)
                 XCTAssertEqual(s.variant, demo.variant)
-                XCTAssertTrue(i < t.gradedStepCount, "\(demo.technique.rawValue): demo step after the graded prefix")
+                if s.technique.isGraded {
+                    XCTAssertTrue(i < t.gradedStepCount, "\(demo.technique.rawValue): demo step after the graded prefix")
+                } else {
+                    // Teach E6: explain-only steps come after the frozen grade.
+                    XCTAssertTrue(i >= t.gradedStepCount, "\(demo.technique.rawValue): explain-only step before the freeze")
+                }
                 let place: String = s.placements.map { (p: CellDigit) -> String in "r\(p.cell / 9 + 1)c\(p.cell % 9 + 1)=\(p.digit)" }.joined(separator: " ")
                 print("[lesson] \(lesson.id.rawValue) \(demo.technique.rawValue)/\(demo.variant.rawValue): step \(i + 1)/\(t.steps.count), cells \(s.cells), houses \(s.houses), placements [\(place)], eliminations \(s.eliminations.count)")
             }
         }
-        XCTAssertEqual(seen.count, 8)
+        XCTAssertEqual(seen.count, 11)
     }
 
     func testEntryForTechnique() {
@@ -214,6 +224,10 @@ final class LessonCatalogTests: XCTestCase {
             .ruleOf45Multi: LessonEntry(lesson: .sum45, card: 0),
             .cageCombination: LessonEntry(lesson: .cages, card: 3),
             .cageEnumeration: LessonEntry(lesson: .cages, card: 0),
+            // Teach E6: the three explain-only killer techniques open on their demo card.
+            .ruleOf45Pair: LessonEntry(lesson: .pair45, card: 3),
+            .cageLock: LessonEntry(lesson: .cageLock, card: 2),
+            .cageClash: LessonEntry(lesson: .cageClash, card: 3),
         ]
         for technique in Technique.allCases {
             XCTAssertEqual(LessonCatalog.entry(for: technique), expected[technique], technique.rawValue)

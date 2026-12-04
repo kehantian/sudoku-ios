@@ -12,22 +12,30 @@ final class LessonFixtureTests: XCTestCase {
             guard let p = LessonPuzzles.puzzle(for: technique) else { continue }
             covered.append(technique)
             XCTAssertTrue(p.validate(), "\(technique): fixture is not a valid puzzle")
-            guard let t = Explainer.trace(puzzle: p) else {
+            // Teach E6: as the app computes it (`killerExtras`); the E4/E5b fixtures never reach the extra techniques.
+            guard let t = Explainer.trace(puzzle: p, killerExtras: true) else {
                 XCTFail("\(technique): trace is nil")
                 continue
             }
             XCTAssertEqual(t.outcome, .solved, "\(technique)")
-            XCTAssertTrue(t.gradedSolved, "\(technique): a lesson puzzle is solved by the named techniques")
             guard let k = t.firstIndex(of: technique) else {
                 XCTFail("\(technique): the fixture's trace has no such step")
                 continue
             }
-            XCTAssertLessThan(k, t.gradedStepCount, "\(technique)")
+            if technique.isGraded {
+                XCTAssertTrue(t.gradedSolved, "\(technique): a lesson puzzle is solved by the named techniques")
+                XCTAssertLessThan(k, t.gradedStepCount, "\(technique)")
+            } else {
+                // Teach E6: the explain-only fixture is stuck for tier 1 and explained without a trial.
+                XCTAssertGreaterThanOrEqual(k, t.gradedStepCount, "\(technique)")
+                XCTAssertNil(t.firstIndex(of: .trial), "\(technique)")
+                XCTAssertNil(t.firstIndex(of: .reveal), "\(technique)")
+            }
             XCTAssertEqual(StepChecker.problems(t, solution: p.solution), [], "\(technique)")
             print("[lesson] \(technique.rawValue): \(p.mode.rawValue) fixture, first step \(k) of \(t.steps.count)")
         }
         XCTAssertEqual(covered, [.nakedSingle, .hiddenSingle, .lockedCandidates, .pair, .triple, .xWing,
-                                 .cageCombination, .ruleOf45, .cageEnumeration])
+                                 .cageCombination, .ruleOf45, .cageEnumeration, .ruleOf45Pair, .cageLock, .cageClash])
         XCTAssertNil(LessonPuzzles.puzzle(for: .ruleOf45Multi))
         XCTAssertNil(LessonPuzzles.puzzle(for: .trial))
         XCTAssertNil(LessonPuzzles.puzzle(for: .reveal))

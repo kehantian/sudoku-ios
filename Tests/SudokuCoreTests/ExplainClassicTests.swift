@@ -508,7 +508,8 @@ final class ExplainClassicTests: XCTestCase {
     func testTechniqueCatalogue() {
         let raw: [String] = Technique.allCases.map { (t: Technique) -> String in t.rawValue }
         XCTAssertEqual(raw, ["nakedSingle", "hiddenSingle", "lockedCandidates", "pair", "triple", "xWing",
-                             "cageCombination", "ruleOf45", "cageEnumeration", "ruleOf45Multi", "trial", "reveal"])
+                             "cageCombination", "ruleOf45", "cageEnumeration", "ruleOf45Multi", "ruleOf45Pair", "cageLock",
+                             "cageClash", "trial", "reveal"])
         let classic: [Int] = Technique.allCases.compactMap { (t: Technique) -> Int? in t.classicLevel }
         XCTAssertEqual(classic, [1, 2, 3, 4, 5, 6])
         XCTAssertEqual(Technique.nakedSingle.classicLevel, ClassicTechnique.nakedSingle)
@@ -528,16 +529,18 @@ final class ExplainClassicTests: XCTestCase {
         XCTAssertEqual(Technique.cageEnumeration.killerLevel, KillerTechnique.cageEnumeration)
         XCTAssertEqual(Technique.ruleOf45Multi.killerLevel, KillerTechnique.ruleOf45Multi)
         let killerOnly: [Technique] = Technique.allCases.filter { (t: Technique) -> Bool in t.isKillerOnly }
-        XCTAssertEqual(killerOnly, [.cageCombination, .ruleOf45, .cageEnumeration, .ruleOf45Multi])
+        XCTAssertEqual(killerOnly, [.cageCombination, .ruleOf45, .cageEnumeration, .ruleOf45Multi, .ruleOf45Pair,
+                                    .cageLock, .cageClash])
         for t in killerOnly {
             XCTAssertNil(t.classicLevel)
         }
         let ungraded: [Technique] = Technique.allCases.filter { (t: Technique) -> Bool in !t.isGraded }
-        XCTAssertEqual(ungraded, [.trial, .reveal])
+        // Teach E6: the three explain-only killer techniques are ungraded and killer-only.
+        XCTAssertEqual(ungraded, [.ruleOf45Pair, .cageLock, .cageClash, .trial, .reveal])
         for t in ungraded {
             XCTAssertNil(t.classicLevel)
             XCTAssertNil(t.killerLevel)
-            XCTAssertFalse(t.isKillerOnly)
+            XCTAssertEqual(t.isKillerOnly, t != .trial && t != .reveal)
         }
         // Codable as its raw value.
         do {

@@ -126,6 +126,33 @@ final class StepEvidenceTests: XCTestCase {
                 }
             }
             if sum.target - sum.known != Int(p.digit) { result.append("45 digit") }
+        case .ruleOf45Pair:
+            // Teach E6: the region and the pair (or the innie / outie) of the step.
+            guard let p = ev.pair45, let sum = step.sum else { return result + ["no pair facts"] }
+            if p.houses != step.houses || p.total != 45 * step.houses.count || sum.target != p.total {
+                result.append("pair region")
+            }
+            if step.variant == .outie {
+                if p.usedCages != step.cages || sum.known != p.usedSum || p.value != p.usedSum - p.total
+                    || [p.innie, p.outie].sorted() != step.cells {
+                    result.append("pair difference")
+                }
+            } else if p.pair != step.cells || sum.known != p.insideSum + p.filledLoose
+                        || p.value != p.total - sum.known || (p.sharesHouse && p.allowed != sum.combos) {
+                result.append("pair sum")
+            }
+        case .cageLock:
+            guard let lock = ev.cageLock else { return result + ["no cage lock facts"] }
+            if lock.holders != step.cells || Board.bit(lock.digit) != step.digits || [lock.unit] != step.houses
+                || lock.cage.allowed != step.sum?.combos {
+                result.append("cage lock facts")
+            }
+        case .cageClash:
+            guard let clash = ev.cageClash else { return result + ["no cage clash facts"] }
+            if clash.kept != step.sum?.combos || clash.dropped.isEmpty || [clash.unit] != step.houses
+                || [clash.cage.cage, clash.other.cage] != step.cages {
+                result.append("cage clash facts")
+            }
         case .lockedCandidates, .pair, .triple, .xWing, .trial, .reveal:
             if ev.cage != nil || ev.region != nil || !ev.seen.isEmpty || !ev.blockers.isEmpty {
                 result.append("unexpected facts")

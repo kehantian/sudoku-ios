@@ -21,7 +21,7 @@ final class LessonPracticeTests: XCTestCase {
             XCTFail("\(id.rawValue): the last card is not a practice card", file: file, line: line)
             return nil
         }
-        guard let puzzle = LessonCatalog.demoPuzzle(demo), let trace = Explainer.trace(puzzle: puzzle) else {
+        guard let puzzle = LessonCatalog.demoPuzzle(demo), let trace = Explainer.trace(puzzle: puzzle, killerExtras: true) else {
             XCTFail("\(id.rawValue): no trace", file: file, line: line)
             return nil
         }
@@ -226,5 +226,49 @@ final class LessonPracticeTests: XCTestCase {
                               eliminations: [], cells: [14], digits: Board.bit(8), houses: [])
         XCTAssertNil(LessonPractice.make(goal: .innieCell, step: place, board: empty))
         XCTAssertNil(LessonPractice.make(goal: .cageEliminations, step: place, board: empty))
+    }
+
+    /// Teach E6 (COPY-E5-E6-FINAL §6.3–6.5) on `SamplePuzzles.killerE6` (killer/expert/84; port: orch
+    /// scratch/e6/practice_e6.py): every answer is unique on its board.
+    func testKillerExtrasTargets() {
+        // 两格的 45: step 32, box 3 leaves r2c8, r3c8 (UITestSupport.practicePair45Targets).
+        if let p = practice(.pair45) {
+            XCTAssertEqual(p.goal, .pairCells)
+            XCTAssertEqual(p.targets, [cell(2, 8), cell(3, 8)])
+            XCTAssertEqual(p.targets, [16, 25])
+            XCTAssertEqual(p.answers, [[16, 25]])
+            XCTAssertEqual(p.digit, 0)
+            XCTAssertEqual(p.outlined, [])
+            var q: LessonPractice = p
+            XCTAssertEqual(q.tap(15), .miss)
+            XCTAssertEqual(q.tap(16), .hit)
+            XCTAssertEqual(q.remaining, 1)
+            XCTAssertEqual(q.tap(25), .hit)
+            XCTAssertTrue(q.isDone)
+        }
+        // 每组都有的数: step 49, the cage r1c1, r1c2, r2c1 (10: 1+3+6, 1+2+7) holds 1 → r2c2, r3c1, r3c2 lose it.
+        if let p = practice(.cageLock) {
+            XCTAssertEqual(p.goal, .cageLockCells)
+            XCTAssertEqual(p.targets, [10, 18, 19])
+            XCTAssertEqual(p.answers, [[10, 18, 19]])
+            XCTAssertEqual(p.digit, 1)
+        }
+        // 两个笼子抢数: step 48, box 3: the cage of 20 (3+4+5+8, 1+5+6+8) always has 5, so the cage of 9 cannot be
+        // 1+3+5 → r1c7, r2c7 lose 5; nothing goes the other way.
+        if let p = practice(.cageClash) {
+            XCTAssertEqual(p.goal, .cageClashCells)
+            XCTAssertEqual(p.targets, [6, 15])
+            XCTAssertEqual(p.answers, [[6, 15]])
+            XCTAssertEqual(p.outlined, [3, 4])
+        }
+        // A wrong step kind gives no card.
+        let board = BoardSnapshot(values: [UInt8](repeating: 0, count: 81),
+                                  candidates: [UInt16](repeating: 0x1FF, count: 81))
+        let place = SolveStep(technique: .nakedSingle, variant: .plain, placements: [CellDigit(cell: 0, digit: 1)],
+                              eliminations: [], cells: [0], digits: 1, houses: [House.row(0)])
+        let cages: [Cage] = SamplePuzzles.killerE6.cages
+        XCTAssertNil(LessonPractice.make(goal: .pairCells, step: place, board: board, cages: cages))
+        XCTAssertNil(LessonPractice.make(goal: .cageLockCells, step: place, board: board, cages: cages))
+        XCTAssertNil(LessonPractice.make(goal: .cageClashCells, step: place, board: board, cages: cages))
     }
 }
