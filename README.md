@@ -95,18 +95,23 @@ Generation is deterministic. Budgets are counted in solver work units, never in 
 GitHub Actions runs these jobs:
 
 1. **Core** (`macos-26`): `swift build` and `swift test -c release` for the core package (artifact `logs-core`).
-2. **App**, four jobs in parallel (`macos-26`), one per simulator: iPhone 17, iPhone 17e, iPhone 17 Pro Max and
-   iPad Pro 13-inch (M5). Each one generates the project, builds for testing, and runs the UI screenshot tests on
-   its device in light and dark mode (`scripts/run-ui-tests.sh`; step limit 30 min, deadline 27 min). Only the
-   iPhone 17 job also checks that the layered app icon is in the built app (`scripts/verify-icon.sh`), renders it
+2. **App**, eight jobs in parallel (`macos-26`): two shards for each simulator (iPhone 17, iPhone 17e, iPhone 17
+   Pro Max and iPad Pro 13-inch (M5)). Each one generates the project, builds for testing, and runs its shard of the
+   UI screenshot tests on its device in light and dark mode (`scripts/run-ui-tests.sh`, 5th argument; step limit
+   30 min, deadline 27 min). Shard 1 is `HomeScreenIconTests` and `test01`–`test15`; shard 2 is every other UI test
+   (the whole `SudokuUITests` target minus shard 1, so a new test always runs). One shard took at most about 19 min
+   (iPad) in the estimate from CI run 47307200644, against about 34 min for a whole device. Only the
+   iPhone 17 shard 1 job also checks that the layered app icon is in the built app (`scripts/verify-icon.sh`), renders it
    with Apple's `ictool` (artifact `icon-renders`), checks the localizations (`scripts/verify-localizations.sh`), and
    runs the unit tests (`SudokuCoreTests` and the hosted `SudokuAppTests`). Every UI launch pins the app's language
    (zh-Hans by default, `-AppleLanguages`), so the simulator's own language does not matter; the extra language
    launches run on one device each (matrix `langs`): English on the iPhone 17e (`test30_LanguageEnglish`, its second
    launch under French, a language the app does not ship, which must show English), Traditional Chinese on the
-   iPhone 17 (`test31_LanguageTraditional`). One failing device does not stop the others.
-3. **Collect** (`ubuntu-latest`): runs after the four app jobs, even if one failed, and merges their screenshots.
-4. **Result** (`ubuntu-latest`): the run is green only if Core, all four app jobs and Collect succeeded.
+   iPhone 17 (`test31_LanguageTraditional`); both tests are in shard 2. One failing device or shard does not stop
+   the others.
+3. **Collect** (`ubuntu-latest`): runs after the eight app jobs, even if one failed, and merges their screenshots
+   (both shards of a device into one folder).
+4. **Result** (`ubuntu-latest`): the run is green only if Core, all eight app jobs and Collect succeeded.
 
 Commit messages: if the message of the pushed head commit contains `[core-only]` (case-insensitive), only Core
 runs; the app jobs and Collect are skipped and Result checks Core alone. Pull requests and manual runs always
@@ -114,13 +119,13 @@ run everything. The last push of a change should run everything. The check is a 
 commit that merely mentions the token in square brackets (for example while describing it) is treated as Core-only
 too.
 
-Concurrency: each job has its own group per branch (Core; each app device; Collect; Result), with
+Concurrency: each job has its own group per branch (Core; each app device and shard; Collect; Result), with
 cancel-in-progress. A new push therefore cancels the previous run's Core job. Only a full push cancels the
-previous run's app jobs, device by device. A `[core-only]` push leaves them running, so their screenshots and
+previous run's app jobs, one device and shard at a time. A `[core-only]` push leaves them running, so their screenshots and
 logs still arrive.
 
 Screenshots are uploaded as a single `screenshots` artifact with one folder per device (the app jobs upload
-`shots-<device>` intermediates for it). The collect job checks every folder against
+`shots-<device>-s<shard>` intermediates for it). The collect job checks every folder against
 `scripts/expected-screenshots.txt` (`scripts/check-screenshots.py`: per device class, missing and unexpected files are
 listed and fail the job when the app matrix succeeded; XCTest's automatic debug images such as `Synthesized_Event_*` and `UI_Snapshot_*` from a failed first try are listed as ignored, never as unexpected); a new or removed `snap` needs its manifest line. For a retried
 test the exporter names the attachment of the last (passing) attempt and moves earlier attempts to `retries/`; a name
@@ -162,8 +167,9 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (fr-FR)` (an unsupported language falls back to English; the hidden probe `uitest_lang_probe` must first report `received=fr-FR shown=en`): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
 | `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain step 1 (mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |
 
-Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of
-any failing device is uploaded too (`xcresult-<device>`, and `xcresult-unit` for the unit tests).
+Logs are per device and shard in `logs-app-<device>-s<shard>` (the unit-test log is in `logs-app-iPhone-17-s1`). The
+result bundle of any failing device and shard is uploaded too (`xcresult-<device>-s<shard>`, and `xcresult-unit` for
+the unit tests).
 
 UI tests run with animations off, and lesson figures show their final frame. `test19_LessonFigures` passes `-uitest-motion 1` in its first launch so one figure really plays (time path) and replays on a tap. Only `test18_TabBarPop` passes `-uitest-animations on` (animations stay on) and
 `-uitest-nav-probe on`: hidden probes on the 「游戏」 and 「教学」 stack roots record, in the app, when the path became
