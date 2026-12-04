@@ -154,7 +154,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `30-lesson-figure` | X翼 card 2: the frozen final frame of the drawn figure (rectangle, diagonals, struck candidates) (dark only) |
 | `31-completion-killer-record` | Victory screen of `killer-almost` (killer 简单 level 2, 402 s beats the seeded 689 s): three stars, gold time + trophy (`test20_VictoryRecordAndMotion`; light is taken after the real sequence with `-uitest-motion 1` has settled, dark is the still frame) |
 | `en-23-explain-killer`, `en-08-killer-board`, `en-01-home`, `en-24-learn`, `en-25-lesson`, `en-13-more` | English (APP-7; iPhone 17e only, light): explain on the killer fixture (step 2, cell names spelled out), the board, home, the lesson list, 最后一个数 card 1, 「更多」 (`test30_LanguageEnglish`, `-AppleLanguages (en)`) |
-| `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (fr-FR)` (an unsupported language falls back to English): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
+| `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (fr-FR)` (an unsupported language falls back to English; the hidden probe `uitest_lang_probe` must first report `received=fr-FR shown=en`): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
 | `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain step 1 (mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |
 
 Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of

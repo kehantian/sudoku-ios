@@ -4,8 +4,9 @@ import SudokuCore
 
 /// Every explain sentence form in every language (APP-7, PLAN-app7 §4.5 step 2, §8.1): the traces of the shipped
 /// sample puzzles (classic g1 and g3 on `SamplePuzzles.s1` (APP-7 review fixes; g2 is `classicFixture`), g4-g6, wiki,
-/// inkala with trial / reveal steps, the killer fixture) are rendered visible and spoken in zh-Hans, zh-Hant and en. Each text must be non-empty with no leftover placeholder or key, and the
-/// English one must have no CJK (a missing or uncompiled English table would fall back to the zh-Hans source).
+/// inkala with trial / reveal steps, the killer fixture) are rendered visible and spoken in zh-Hans, zh-Hant and en.
+/// Each text must be non-empty with no leftover placeholder or key, and the English one must have no CJK (a missing
+/// or uncompiled English table would fall back to the zh-Hans source).
 /// zh-Hans byte identity itself is proven by the orchestrator's port and by `L10nTests.testZhHansGoldens`.
 final class ExplainL10nTests: XCTestCase {
 
