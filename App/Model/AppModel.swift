@@ -37,13 +37,16 @@ struct SaveSummary: Equatable {
     }
 }
 
-/// Result of finishing a game, computed once at completion (the completion sheet reads only this).
+/// Result of finishing a game, computed once at completion (the victory screen reads only this).
 struct CompletionSummary: Equatable {
     let seconds: Int
     let hints: Int
     let mistakes: Int
     /// First completion of a level, or a faster time than the stored best (level or infinite bucket).
     let isNewBestTime: Bool
+    /// A stored best time existed before this run (APP-8, KT Q3): read before the progress write. With
+    /// `isNewBestTime` it tells a first clear from a beaten best; false for random and stale infinite completions.
+    let hadBestTime: Bool
     /// Streak after this puzzle (infinite games only; nil for level and legacy random games).
     let streak: Int?
     let isNewBestStreak: Bool
@@ -543,7 +546,7 @@ final class AppModel {
         }
     }
 
-    /// Records a finished game, retires its save slot and returns what the completion sheet shows. Level: progress
+    /// Records a finished game, retires its save slot and returns what the victory screen shows. Level: progress
     /// (best time); infinite: stats, streak (`assisted` breaks it) and cursor; legacy random: no progress. Every game,
     /// legacy random included, also gets a `completed` history record with the summary's new-best flag and streak.
     ///
@@ -557,7 +560,7 @@ final class AppModel {
             let bucket: InfiniteStats = infinite.stats(mode: request.mode, difficulty: request.difficulty)
             retireSave(for: request, durable: infinite.lastWriteSucceeded)
             return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: false,
-                                     streak: bucket.currentStreak, isNewBestStreak: false)
+                                     hadBestTime: false, streak: bucket.currentStreak, isNewBestStreak: false)
         }
         // The values the progress write will produce, computed on copies (the history record goes first).
         let expected: CompletionSummary = previewSummary(request, seconds: seconds, hints: hints, mistakes: mistakes,
@@ -612,21 +615,26 @@ final class AppModel {
         switch request.source {
         case .level(let n):
             var newBest = false
+            var hadBest = false
             if let preset = request.difficulty.preset {
+                // Read before the write (PLAN-app8 R14).
+                hadBest = progress.progress.hasBestTime(mode: request.mode, preset: preset, level: n)
                 newBest = progress.markCompleted(mode: request.mode, preset: preset, level: n,
                                                  seconds: seconds, hints: hints)
             }
             return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: newBest,
-                                     streak: nil, isNewBestStreak: false)
+                                     hadBestTime: hadBest, streak: nil, isNewBestStreak: false)
         case .random:
             return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: false,
-                                     streak: nil, isNewBestStreak: false)
+                                     hadBestTime: false, streak: nil, isNewBestStreak: false)
         case .infinite(let n):
+            // Read before the write (PLAN-app8 R14).
+            let hadBest: Bool = infinite.progress.hasBestTime(mode: request.mode, difficulty: request.difficulty)
             let result: (streak: Int, newBestStreak: Bool, newBestTime: Bool) =
                 infinite.recordCompleted(mode: request.mode, difficulty: request.difficulty, index: n,
                                          seconds: seconds, assisted: assisted)
             return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes,
-                                     isNewBestTime: result.newBestTime, streak: result.streak,
+                                     isNewBestTime: result.newBestTime, hadBestTime: hadBest, streak: result.streak,
                                      isNewBestStreak: result.newBestStreak)
         }
     }
@@ -638,23 +646,26 @@ final class AppModel {
         switch request.source {
         case .level(let n):
             var newBest = false
+            var hadBest = false
             if let preset = request.difficulty.preset {
                 var copy: LevelProgress = progress.progress
+                hadBest = copy.hasBestTime(mode: request.mode, preset: preset, level: n)
                 newBest = copy.markCompleted(mode: request.mode, preset: preset, level: n,
                                              seconds: seconds, hints: hints)
             }
             return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: newBest,
-                                     streak: nil, isNewBestStreak: false)
+                                     hadBestTime: hadBest, streak: nil, isNewBestStreak: false)
         case .random:
             return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes, isNewBestTime: false,
-                                     streak: nil, isNewBestStreak: false)
+                                     hadBestTime: false, streak: nil, isNewBestStreak: false)
         case .infinite(let n):
             var copy: InfiniteProgress = infinite.progress
+            let hadBest: Bool = copy.hasBestTime(mode: request.mode, difficulty: request.difficulty)
             let result: (streak: Int, newBestStreak: Bool, newBestTime: Bool) =
                 copy.recordCompleted(mode: request.mode, difficulty: request.difficulty, index: n,
                                      seconds: seconds, assisted: assisted)
             return CompletionSummary(seconds: seconds, hints: hints, mistakes: mistakes,
-                                     isNewBestTime: result.newBestTime, streak: result.streak,
+                                     isNewBestTime: result.newBestTime, hadBestTime: hadBest, streak: result.streak,
                                      isNewBestStreak: result.newBestStreak)
         }
     }

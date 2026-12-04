@@ -55,13 +55,13 @@ final class GameModel {
     private(set) var finalSeconds: Int = 0
     /// Sticky per-puzzle "a hint was used" flag: set by `hint()`, kept by `restart()`, persisted (streak rule D4).
     private(set) var assisted: Bool
-    /// Computed once in `complete()`; the completion sheet reads only this.
+    /// Computed once in `complete()`; the victory screen reads only this.
     private(set) var summary: CompletionSummary? = nil
     /// +1 whenever a placed digit fills the board while it is still wrong and 错误提示 is off (toast "还有错误").
     private(set) var noticeToken: Int = 0
     /// +1 per successful number-pad entry or erase (selection haptic).
     private(set) var inputTick: Int = 0
-    /// +1 when the game is completed (success haptic).
+    /// +1 when the game is completed (the victory choreography key, APP-8).
     private(set) var completionTick: Int = 0
     /// A closed game (skipped or finished) never saves and never restarts its clock (PLAN-v2 §7.5).
     private(set) var isClosed: Bool = false
@@ -359,7 +359,7 @@ final class GameModel {
             }
         } else {
             summary = CompletionSummary(seconds: finalSeconds, hints: hints, mistakes: mistakes, isNewBestTime: false,
-                                        streak: nil, isNewBestStreak: false)
+                                        hadBestTime: false, streak: nil, isNewBestStreak: false)
         }
         isClosed = true
         completionTick &+= 1

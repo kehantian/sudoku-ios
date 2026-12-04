@@ -2,13 +2,14 @@ import Foundation
 import SudokuCore
 
 /// Deterministic game states for UI tests (`-uitest-fixture <name>`, PLAN 4.2).
-/// Labelled as classic 简单 level 3 / killer 简单 level 2 (`infinite-almost`: classic 简单 infinite index 13);
+/// Labelled as classic 简单 level 3 / killer 简单 level 2 (`infinite-almost`: classic 简单 infinite index 13;
+/// `killer-almost`: killer 简单 level 2);
 /// frozen clock (running with `-uitest-clock run`, teach E4b); never saved, unless `-uitest-record 1` builds them with
 /// `persists: true` (PLAN-tabbar §6.1).
 @MainActor
 enum UITestFixtures {
     static let names: [String] = ["classic-progress", "classic-notes", "killer-progress", "classic-almost",
-                                  "infinite-almost"]
+                                  "infinite-almost", "killer-almost"]
 
     static func model(named name: String, app: AppModel) -> GameModel? {
         switch name {
@@ -22,6 +23,8 @@ enum UITestFixtures {
             return classicAlmost(app: app)
         case "infinite-almost":
             return infiniteAlmost(app: app)
+        case "killer-almost":
+            return killerAlmost(app: app)
         default:
             return nil
         }
@@ -119,7 +122,7 @@ enum UITestFixtures {
     }
 
     /// `classicAlmostState` as classic 简单 infinite index 13 (`assisted: false` like every fixture, so the
-    /// completion sheet shows the seeded streak + 1); 754 s. Not persisted (the summary is a preview) unless
+    /// victory screen shows the seeded streak + 1); 754 s. Not persisted (the summary is a preview) unless
     /// `-uitest-record 1`.
     static func infiniteAlmost(app: AppModel) -> GameModel {
         let request = GenerationRequest(mode: GameMode.classic, difficulty: Difficulty.preset(Preset.easy),
@@ -127,5 +130,16 @@ enum UITestFixtures {
         return GameModel(state: classicAlmostState(), request: request, baseSeed: 0, startedAt: nil,
                          elapsedSeconds: 754, noteMode: false, selected: nil, frozenClock: !app.config.runClock,
                          persists: app.config.recordFixtures, assisted: false, app: app)
+    }
+
+    /// Killer fixture with every cell correct except r9c9 (its solution digit is 9: the last digit of
+    /// `SamplePuzzles.killerSolution`); no hint, no mistake; killer 简单 level 2; 402 s (APP-8). With
+    /// `-uitest-progress 1` the seeded best of that level is 689 s, so finishing it beats an earlier best: a record with
+    /// three stars (`test20_VictoryRecordAndMotion`).
+    static func killerAlmost(app: AppModel) -> GameModel {
+        let puzzle = SamplePuzzles.killerFixture
+        var state = GameState(puzzle: puzzle)
+        state.fillCorrect(emptyCells(puzzle, rows: 1...9, except: [cell(9, 9)]))
+        return make(state, mode: GameMode.killer, level: 2, elapsed: 402, noteMode: false, selected: nil, app: app)
     }
 }

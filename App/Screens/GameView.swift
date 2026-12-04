@@ -53,7 +53,8 @@ struct GameView: View {
 
     private var title: String {
         if let model = model {
-            return model.title
+            // The victory overlay keeps the bar's height but shows nothing in it (PLAN-app8 D2).
+            return model.showsCompletion ? "" : model.title
         }
         switch launch {
         case .generate(let request):
@@ -119,7 +120,8 @@ struct GameView: View {
     }
 }
 
-/// Board, action bar and number pad laid out for the available size; toolbar timer + menu; completion sheet.
+/// Board, action bar and number pad laid out for the available size; toolbar timer + menu; the victory overlay
+/// (APP-8) over everything once the game is completed.
 struct GameContent: View {
     @Bindable var model: GameModel
 
@@ -134,19 +136,23 @@ struct GameContent: View {
             layout(metrics)
                 .frame(width: geo.size.width, height: geo.size.height)
         }
+        .overlay {
+            victoryOverlay
+        }
         .background {
             hapticsProbe
             lessonSheetHost
             clockProbe
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                timerAndMenu
+            // Removed while the victory overlay shows (PLAN-app8 D2); the bar keeps its height, so the board stays.
+            if !model.showsCompletion {
+                ToolbarItem(placement: .topBarTrailing) {
+                    timerAndMenu
+                }
             }
         }
-        .sheet(isPresented: $model.showsCompletion) {
-            completionSheet
-        }
+        .navigationBarBackButtonHidden(model.showsCompletion)
         .task(id: model.noticeToken) {
             await showNotice(token: model.noticeToken)
         }
@@ -233,8 +239,7 @@ struct GameContent: View {
     @ViewBuilder
     private var hapticsProbe: some View {
         if app.settings.haptics {
-            GameHaptics(inputTick: model.inputTick, noticeToken: model.noticeToken,
-                        completionTick: model.completionTick)
+            GameHaptics(inputTick: model.inputTick, noticeToken: model.noticeToken)
         }
     }
 
@@ -413,11 +418,13 @@ struct GameContent: View {
         app.skipInfinite(request, record: record, snapshot: snapshot)
     }
 
-    private var completionSheet: some View {
-        CompletionSheet(model: model)
-            .environment(app)
-            .presentationDetents([.medium, .large])
-            .interactiveDismissDisabled()
+    /// The victory screen (APP-8, PLAN-app8 D1): a full-screen in-place overlay while `showsCompletion`; removed (not
+    /// hidden) when the player leaves, which also ends its sequence task and haptics.
+    @ViewBuilder
+    private var victoryOverlay: some View {
+        if model.showsCompletion {
+            VictoryHost(model: model)
+        }
     }
 }
 
@@ -437,17 +444,16 @@ struct NoticeToast: View {
 }
 
 /// Invisible carrier of the game's haptics (present only while the 触感反馈 setting is on):
-/// selection per entry, warning with the "还有错误" notice, success on completion.
+/// selection per entry, warning with the "还有错误" notice. The completion haptics (one success) belong to the
+/// victory screen (`VictoryHaptics`, APP-8 D10).
 struct GameHaptics: View {
     let inputTick: Int
     let noticeToken: Int
-    let completionTick: Int
 
     var body: some View {
         Color.clear
             .sensoryFeedback(SensoryFeedback.selection, trigger: inputTick)
             .sensoryFeedback(SensoryFeedback.warning, trigger: noticeToken)
-            .sensoryFeedback(SensoryFeedback.success, trigger: completionTick)
             .accessibilityHidden(true)
     }
 }
