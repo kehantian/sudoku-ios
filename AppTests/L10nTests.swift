@@ -34,14 +34,45 @@ final class L10nTests: XCTestCase {
         }
         // Without an English table (part-A state) an unsupported language stays on the zh-Hans source.
         XCTAssertEqual(L10n.resolve(preferred: ["fr-FR"], available: ["zh-Hans"]), "zh-Hans")
+        XCTAssertEqual(L10n.resolve(preferred: ["zh-Hant-TW"], available: ["zh-Hans"]), "zh-Hans")
         XCTAssertNil(L10n.supportedLanguage(for: "fr-FR"))
         XCTAssertNil(L10n.supportedLanguage(for: "ja-JP"))
         XCTAssertEqual(L10n.supportedLanguage(for: "zh-Hant-HK"), "zh-Hant")
+        XCTAssertEqual(L10n.supportedLanguage(for: "en-GB"), "en")
+        XCTAssertEqual(L10n.supportedLanguage(for: "zh-SG"), "zh-Hans")
+    }
+
+    /// APP-7 review fixes: the languages come from the compiled tables, not a list in code. A language whose table
+    /// exists (e.g. after `scripts/l10n.py add-language ja`) is shown, never forced to English; one without a table
+    /// still falls back to English (KT Q5).
+    func testDiscoveredLanguageIsUsed() {
+        let withJapanese: [String] = ["zh-Hans", "zh-Hant", "en", "ja"]
+        let cases: [([String], [String], String)] = [
+            (["ja-JP"], withJapanese, "ja"), (["ja"], withJapanese, "ja"), (["ja-JP", "en-US"], withJapanese, "ja"),
+            (["fr-FR"], withJapanese, "en"), (["fr-CA"], ["zh-Hans", "en", "fr"], "fr"),
+            (["pt-BR"], ["zh-Hans", "en", "pt-BR", "pt-PT"], "pt-BR"), (["pt-PT"], ["zh-Hans", "en", "pt"], "pt"),
+            (["zh-HK"], ["zh-Hans", "zh-Hant", "en", "zh-HK"], "zh-HK"), (["zh-HK"], ["zh-Hans", "en"], "en"),
+            (["zh-TW"], withJapanese, "zh-Hant"), (["zh-SG"], withJapanese, "zh-Hans"),
+        ]
+        for (preferred, available, expected) in cases {
+            XCTAssertEqual(L10n.resolve(preferred: preferred, available: available), expected,
+                           "resolve \(preferred) among \(available)")
+        }
+        // Every language the built app has a table for resolves to itself (and to the shown language when forced).
+        let built: [String] = L10n.availableLanguages(in: Bundle.main)
+        for language in built {
+            XCTAssertEqual(L10n.resolve(preferred: [language], available: built), language, language + " forced away")
+            L10n.use(language: language)
+            XCTAssertEqual(L10n.language, language, "use(language:) " + language)
+            XCTAssertEqual(L10n.receivedLanguage, language)
+        }
     }
 
     /// The built app has a compiled table for every shipped language and English as its development region.
     func testCompiledTables() {
-        XCTAssertEqual(L10n.availableLanguages(in: Bundle.main), ["zh-Hans", "zh-Hant", "en"])
+        // Discovered from the bundle: the source language first, the others sorted.
+        XCTAssertEqual(L10n.availableLanguages(in: Bundle.main), ["zh-Hans", "en", "zh-Hant"])
+        XCTAssertEqual(L10n.supported, ["zh-Hans", "en", "zh-Hant"])
         XCTAssertEqual(Bundle.main.developmentLocalization, "en")
         for language in L10n.supported {
             XCTAssertNotNil(Bundle.main.path(forResource: language, ofType: "lproj"), language + ".lproj missing")
@@ -96,6 +127,22 @@ final class L10nTests: XCTestCase {
         XCTAssertEqual(S.techniques, ["唯余", "排除", "区块", "数对", "数组", "X翼", "不限"])
         XCTAssertEqual(S.lessonCounter(2, of: 4), "2/4")
         XCTAssertEqual(S.explainCounter(3, of: 41), "3/41")
+    }
+
+    /// D5 (APP-7 review fixes): counts of 1,000 and more stay ungrouped in zh-Hans, exactly as `String(Int)` printed
+    /// them before the catalog (no 「已完成 1,000」 from a locale-aware format).
+    func testZhHansLargeCountsUngrouped() {
+        L10n.use(language: "zh-Hans")
+        XCTAssertEqual(S.solvedCount(1_000), "已完成 1000")
+        XCTAssertEqual(S.solvedCount(1_234_567), "已完成 1234567")
+        XCTAssertEqual(S.streakCount(1_000), "连胜 1000")
+        XCTAssertEqual(S.bestStreakCount(12_345), "最佳连胜 12345")
+        XCTAssertEqual(S.progressLabel(done: 1_000, total: 10_000), "已完成 1000/10000")
+        XCTAssertEqual(S.hintsLabel(1_000), "提示 1000")
+        XCTAssertEqual(S.mistakesLabel(1_000), "错误 1000")
+        XCTAssertEqual(S.nextLevelButton(1_000), "下一关 · 1000")
+        XCTAssertEqual(S.infiniteTileLabel(streak: 1_000, completed: 2_500), "无限，连胜 1000，已完成 2500")
+        XCTAssertEqual(S.explainCounterSpoken(0, of: 1_000), "共 1000 步")
     }
 
     /// KT Q3: Taiwan 列 = row, 行 = column in every cell name and house word.

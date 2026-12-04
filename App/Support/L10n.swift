@@ -29,12 +29,18 @@ enum L10nListStyle {
 /// The language actually shown and its lookups (APP-7, PLAN-app7 D3, D8; KT Q5: unsupported languages → English).
 ///
 /// Resolution: the user's preferred languages in order (iOS's per-app language included, and `-AppleLanguages`
-/// in UI tests); the first that maps to a shipped language wins (zh-Hant / zh-TW / zh-HK / zh-MO → zh-Hant,
-/// other zh → zh-Hans, en-* → en). If none maps, English when the app has an English table, else the zh-Hans
-/// source. A key missing in the chosen language falls back to the zh-Hans source literal, never to the key.
+/// in UI tests); the first that maps to a language with a compiled table in the app wins (zh-Hant / zh-TW /
+/// zh-HK / zh-MO → zh-Hant, other zh → zh-Hans, any other identifier by its longest matching prefix: en-GB → en,
+/// ja-JP → ja once a ja table ships). The languages are discovered from the built bundle (APP-7 review fixes), so a
+/// language added to the catalog (`scripts/l10n.py add-language`) is used without a code change. If none maps,
+/// English when the app has an English table, else the zh-Hans source. A key missing in the chosen language falls
+/// back to the zh-Hans source literal, never to the key.
 enum L10n {
-    /// Languages the app can show, the catalog's source language and the fallback for every other language.
-    static let supported: [String] = ["zh-Hans", "zh-Hant", "en"]
+    /// Languages with a compiled table in the app (source language first, then the others sorted).
+    static var supported: [String] {
+        return availableLanguages(in: Bundle.main)
+    }
+    /// The catalog's source language and the fallback for every language without a table.
     static let sourceLanguage: String = "zh-Hans"
     static let fallbackLanguage: String = "en"
 
@@ -46,6 +52,13 @@ enum L10n {
     /// Locale of that language (no region), for dates and formats.
     static var locale: Locale {
         return state.resolved().locale
+    }
+
+    /// The first preferred-language identifier the resolution received (e.g. "fr-FR" under `-AppleLanguages
+    /// (fr-FR)`; the forced code under `use(language:)`; "" for an empty list). Read by the UI-test language probe
+    /// (`UITestLanguageProbe`), so a UI test can prove the launch language reached the app.
+    static var receivedLanguage: String {
+        return state.resolved().received
     }
 
     /// True for languages written in CJK characters (the layout keeps its Chinese measures).
@@ -74,7 +87,10 @@ enum L10n {
                 return NSString(string: s)
             }
         }
-        return String(format: format, locale: current.locale, arguments: values)
+        // zh-Hans formats without a locale, so numbers stay exactly what `String(Int)` printed before the catalog
+        // (no grouping such as 「已完成 1,000」, D5); zh-Hans has no plural variants that would need the locale.
+        let formatLocale: Locale? = current.language == sourceLanguage ? nil : current.locale
+        return String(format: format, locale: formatLocale, arguments: values)
     }
 
     /// Items joined the way `style` joins them in the shown language ("" for none, the item for one).
@@ -100,7 +116,7 @@ enum L10n {
     /// Language for the preferred list (BCP 47 identifiers, first is most preferred) among `available`.
     static func resolve(preferred: [String], available: [String]) -> String {
         for identifier in preferred {
-            if let match = supportedLanguage(for: identifier), available.contains(match) {
+            if let match = matchLanguage(for: identifier, available: available) {
                 return match
             }
         }
@@ -110,44 +126,66 @@ enum L10n {
         return sourceLanguage
     }
 
-    /// Shipped language an identifier maps to: "zh-Hant-TW", "zh-HK", "zh_TW" → zh-Hant; "zh-Hans-CN", "zh",
-    /// "zh-SG" → zh-Hans; "en-GB" → en; anything else → nil.
-    static func supportedLanguage(for identifier: String) -> String? {
+    /// The language of `available` an identifier maps to, or nil. Chinese goes by script: "zh-Hant-TW", "zh-HK",
+    /// "zh-MO", "zh_TW" → zh-Hant; "zh-Hans-CN", "zh", "zh-SG" → zh-Hans (an exact match such as a future "zh-HK"
+    /// table wins first). Every other identifier takes its longest prefix that is an available language:
+    /// "en-GB" → en, "pt-BR" → pt-BR (else pt), "ja-JP" → ja when a ja table exists, else nil.
+    static func matchLanguage(for identifier: String, available: [String]) -> String? {
         let normalized: String = identifier.replacingOccurrences(of: "_", with: "-").lowercased()
         let parts: [String] = normalized.split(separator: "-").map { (part: Substring) -> String in String(part) }
         guard let first = parts.first else { return nil }
-        switch first {
-        case "en":
-            return "en"
-        case "zh":
+        if first == "zh" {
+            if let exact = availableMatch(normalized, in: available) {
+                return exact
+            }
+            var script: String = "zh-Hans"
             if parts.contains("hant") {
-                return "zh-Hant"
+                script = "zh-Hant"
+            } else if !parts.contains("hans") {
+                if parts.contains("tw") || parts.contains("hk") || parts.contains("mo") {
+                    script = "zh-Hant"
+                }
             }
-            if parts.contains("hans") {
-                return "zh-Hans"
-            }
-            if parts.contains("tw") || parts.contains("hk") || parts.contains("mo") {
-                return "zh-Hant"
-            }
-            return "zh-Hans"
-        default:
-            return nil
+            return available.contains(script) ? script : nil
         }
+        var count: Int = parts.count
+        while count >= 1 {
+            let prefix: String = parts[0..<count].joined(separator: "-")
+            if let match = availableMatch(prefix, in: available) {
+                return match
+            }
+            count -= 1
+        }
+        return nil
     }
 
-    /// Supported languages that have a compiled table in `bundle`; the source language always counts (its text is
-    /// the Swift source literal).
+    /// Language of the built app an identifier maps to (`matchLanguage(for:available:)` over the compiled tables).
+    static func supportedLanguage(for identifier: String) -> String? {
+        return matchLanguage(for: identifier, available: availableLanguages(in: Bundle.main))
+    }
+
+    /// Languages that have a compiled `Localizable` table in `bundle` (its `.lproj` folders, `Base` excluded), the
+    /// source language always first (its text is the Swift source literal), the others sorted.
     static func availableLanguages(in bundle: Bundle) -> [String] {
-        return supported.filter { (code: String) -> Bool in
-            if code == sourceLanguage {
-                return true
+        var found: [String] = []
+        for code in bundle.localizations {
+            if code == sourceLanguage || code == "Base" || found.contains(code) {
+                continue
             }
             let strings: String? = bundle.path(forResource: "Localizable", ofType: "strings", inDirectory: nil,
                                                forLocalization: code)
             let plurals: String? = bundle.path(forResource: "Localizable", ofType: "stringsdict", inDirectory: nil,
                                                forLocalization: code)
-            return strings != nil || plurals != nil
+            if strings != nil || plurals != nil {
+                found.append(code)
+            }
         }
+        return [sourceLanguage] + found.sorted()
+    }
+
+    /// The entry of `available` equal to `code` ignoring case, or nil.
+    private static func availableMatch(_ code: String, in available: [String]) -> String? {
+        return available.first(where: { (candidate: String) -> Bool in candidate.lowercased() == code })
     }
 
     fileprivate static func resolve(forced: String?) -> L10nResolved {
@@ -157,7 +195,8 @@ enum L10n {
         if let path = Bundle.main.path(forResource: language, ofType: "lproj"), let sub = Bundle(path: path) {
             bundle = sub
         }
-        return L10nResolved(language: language, bundle: bundle, locale: Locale(identifier: language))
+        return L10nResolved(language: language, bundle: bundle, locale: Locale(identifier: language),
+                            received: preferred.first ?? "")
     }
 
     private static let state: L10nState = L10nState()
@@ -224,11 +263,12 @@ enum L10n {
     }
 }
 
-/// Resolved language, its table bundle and locale.
+/// Resolved language, its table bundle and locale, and the first preferred identifier the resolution received.
 struct L10nResolved {
     let language: String
     let bundle: Bundle
     let locale: Locale
+    let received: String
 }
 
 /// Cached resolution and the test override, behind a lock (S is read from the main actor; tests may switch).
