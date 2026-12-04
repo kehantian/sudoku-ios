@@ -21,7 +21,8 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **「更多」**：四项设置——错误提示（关闭后不标红，错误只在完成时统计）、计时、触感反馈、外观（自动 / 浅色 / 深色），以及版本号。
 - **辅助**：笔记、撤销、擦除、提示；选中格所在行、列、宫以及相同数字的高亮。
 - **其他**：数字键盘显示每个数字的剩余个数；计时器在应用进入后台时暂停；游戏自动保存；完成后显示用时、提示数、错误数（无限模式显示连胜）。
-- **体验**：Liquid Glass 界面，浅色与深色模式，动态字体，中文无障碍标签。
+- **体验**：Liquid Glass 界面，浅色与深色模式，动态字体，无障碍标签（三种语言）。
+- **语言**：简体中文（源语言）、繁體中文（台湾用语：「列」为横、「行」为直）和 English，跟随 iPhone 的语言（也可在 设置 › App › 数独 › 语言 单独设置）；其他语言显示英文。**繁體中文与 English 为初稿，待 KT 审阅**（目录中状态为 `needs_review`）。
 
 ## Features
 
@@ -53,7 +54,8 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
   - the timer pauses in the background;
   - games auto-save;
   - the completion screen shows the time, hints and mistakes, and the streak in infinite mode.
-- **Accessibility and appearance:** Liquid Glass UI, light and dark mode, Dynamic Type, and Chinese accessibility labels.
+- **Accessibility and appearance:** Liquid Glass UI, light and dark mode, Dynamic Type, and accessibility labels in every language.
+- **Languages:** Simplified Chinese (the source), Traditional Chinese (Taiwan usage: 列 = row, 行 = column) and English, following the iPhone's language (or the app's own language in Settings › Apps › Sudoku); any other language shows English. **The Traditional Chinese and English texts are drafts pending KT review** (state `needs_review` in `App/Localization/Localizable.xcstrings`).
 
 ## 构建 / Build
 

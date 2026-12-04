@@ -6,7 +6,8 @@ import SudokuCore
 /// Title row (technique name, the 「教学 ›」 chip since teach E4b, 「从头讲」, counter), one sentence (spinner while
 /// the trace is computed), killer combination chips, then the keys ✕ ◀ ▶ ⏭ ✓. Only the existing `glassCard` /
 /// `glassKey` wrappers; chips are tinted fills. Since teach E4a the compact arrangement has a fixed height of its
-/// own (`compactHeight`, at most the slot): 3 sentence lines at scale ≥ 0.85 and a chip row reserved in every game.
+/// own (`compactHeight`, at most the slot): 3 sentence lines at scale ≥ 0.85 (4 in English, APP-7) and a chip row
+/// reserved in every game.
 struct ExplainPanel: View {
     let model: GameModel
     let explain: ExplainModel
@@ -36,12 +37,20 @@ struct ExplainPanel: View {
         return explain.fromGivens ? 4 : 5
     }
 
-    /// Fixed height of the compact arrangement (teach E4a, option F): insets, title row, 3 sentence lines, the chip
+    /// Sentence lines of the compact arrangement (APP-7, PLAN-app7 §9.2): 3 in CJK languages (zh-Hans layout
+    /// unchanged), 4 otherwise. English sentences are worded to fit 3 lines at scale 0.85 on the iPhone 17e (KT Q4);
+    /// the fourth line lets them stay at full size.
+    private var compactLines: Int {
+        return L10n.isCJK ? 3 : 4
+    }
+
+    /// Fixed height of the compact arrangement (teach E4a, option F): insets, title row, the sentence lines, the chip
     /// row (always reserved, so the keys sit at the same height on every step and in every game), the keys, and the
     /// four row gaps (the Spacer is a child too). From large Dynamic Type sizes on, `min` gives the whole slot.
     private var compactHeight: CGFloat {
         let gaps: CGFloat = 4 * ExplainPanel.rowSpacing
-        return 2 * ExplainPanel.inset + 28 + 3 * lineHeight + chipRowHeight + keyHeight + gaps
+        let sentenceHeight: CGFloat = CGFloat(compactLines) * lineHeight
+        return 2 * ExplainPanel.inset + 28 + sentenceHeight + chipRowHeight + keyHeight + gaps
     }
 
     /// The panel's height: the whole slot in the wide arrangement (iPad portrait, where a shorter panel would move
@@ -85,7 +94,7 @@ struct ExplainPanel: View {
         } else {
             VStack(alignment: .leading, spacing: ExplainPanel.rowSpacing) {
                 header
-                sentence(lines: 3)
+                sentence(lines: compactLines)
                 Color.clear
                     .frame(height: chipRowHeight)
                     .overlay(alignment: .leading) {

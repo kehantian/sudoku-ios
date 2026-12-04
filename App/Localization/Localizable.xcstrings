@@ -5,10 +5,22 @@
       "comment" : "App/Support/Strings.swift · cellLabel · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Row %1$lld, column %2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第%1$lld行第%2$lld列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第%1$lld列第%2$lld行"
           }
         }
       }
@@ -17,9 +29,21 @@
       "comment" : "App/Support/Strings.swift · cellEmpty",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "empty"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "空"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "空"
           }
         }
@@ -29,10 +53,22 @@
       "comment" : "App/Support/Strings.swift · cellError",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "wrong"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "错误"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "錯誤"
           }
         }
       }
@@ -41,10 +77,22 @@
       "comment" : "App/Support/Strings.swift · cellLabel · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "notes %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "笔记 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "筆記 %@"
           }
         }
       }
@@ -53,9 +101,21 @@
       "comment" : "App/Support/Strings.swift · back",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Back"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "返回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "返回"
           }
         }
@@ -65,10 +125,22 @@
       "comment" : "App/Support/Strings.swift · nextLevel",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Next Level"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一关"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "下一關"
           }
         }
       }
@@ -77,10 +149,22 @@
       "comment" : "App/Support/Strings.swift · nextPuzzle",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Next Puzzle"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "下一題"
           }
         }
       }
@@ -89,10 +173,22 @@
       "comment" : "App/Support/Strings.swift · playAgain",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Play Again"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "再来一局"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "再來一局"
           }
         }
       }
@@ -101,10 +197,22 @@
       "comment" : "App/Support/Strings.swift · resume",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Continue"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "继续"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "繼續"
           }
         }
       }
@@ -113,10 +221,22 @@
       "comment" : "App/Support/Strings.swift · skip",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Skip"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "跳过"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "略過"
           }
         }
       }
@@ -125,10 +245,22 @@
       "comment" : "App/Support/Strings.swift · start",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "開始"
           }
         }
       }
@@ -137,10 +269,22 @@
       "comment" : "App/Support/Strings.swift · appTitle",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sudoku"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "數獨"
           }
         }
       }
@@ -149,10 +293,22 @@
       "comment" : "App/Support/Strings.swift · starsSpoken · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld of 3 stars"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "3 颗星中的 %lld 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "3 顆星中的 %lld 顆"
           }
         }
       }
@@ -161,9 +317,21 @@
       "comment" : "App/Support/Strings.swift · completedTitle",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Solved"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "恭喜完成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "恭喜完成"
           }
         }
@@ -173,10 +341,22 @@
       "comment" : "App/Support/Strings.swift · customClues",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Clues"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "提示数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "提示數"
           }
         }
       }
@@ -185,10 +365,22 @@
       "comment" : "App/Support/Strings.swift · customGivens",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Givens"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "已知数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已知數"
           }
         }
       }
@@ -197,10 +389,22 @@
       "comment" : "App/Support/Strings.swift · customMaxCage",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Max Cage"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "最大笼"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最大籠"
           }
         }
       }
@@ -209,9 +413,21 @@
       "comment" : "App/Support/Strings.swift · customTechnique",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Max Technique"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "最高技巧"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "最高技巧"
           }
         }
@@ -221,10 +437,22 @@
       "comment" : "App/Support/Strings.swift · custom",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Custom"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "自定义"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自訂"
           }
         }
       }
@@ -233,10 +461,22 @@
       "comment" : "App/Support/Strings.swift · random",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Random"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "随机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隨機"
           }
         }
       }
@@ -245,9 +485,21 @@
       "comment" : "App/Support/Strings.swift · explainAnnouncement · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@. %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@。%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@。%2$@"
           }
         }
@@ -257,9 +509,21 @@
       "comment" : "App/Support/Strings.swift · explainApply",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fill In"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "填入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "填入"
           }
         }
@@ -269,10 +533,22 @@
       "comment" : "App/Support/Strings.swift · explainBoard",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Explanation board"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "讲解棋盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "講解棋盤"
           }
         }
       }
@@ -281,9 +557,21 @@
       "comment" : "App/Support/Strings.swift · explainBoardLabel · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld cells in all"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "等 %lld 格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "等 %lld 格"
           }
         }
@@ -293,10 +581,22 @@
       "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String, 2=String, 3=Int, 4=String, 5=Int, 6=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@Only the %3$lld combinations below work%2$@. None has %4$@: the %5$lld cells lose %6$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@只能是下面 %3$lld 组，都没有 %4$@，所以这 %5$lld 格划掉 %6$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@%2$@只能是下面 %3$lld 組，都沒有 %4$@，所以這 %5$lld 格劃掉 %6$@。"
           }
         }
       }
@@ -305,10 +605,22 @@
       "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String, 2=Int, 3=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@These %2$lld cells lose %3$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@这 %2$lld 格划掉 %3$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@這 %2$lld 格劃掉 %3$@。"
           }
         }
       }
@@ -317,10 +629,22 @@
       "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String, 2=String, 3=String, 4=String, 5=Int, 6=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@Only %3$@ work%2$@. None has %4$@: the %5$lld cells lose %6$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@只能是 %3$@，都没有 %4$@，所以这 %5$lld 格划掉 %6$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@%2$@只能是 %3$@，都沒有 %4$@，所以這 %5$lld 格劃掉 %6$@。"
           }
         }
       }
@@ -329,10 +653,22 @@
       "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld. "
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个笼子 %1$lld 格总和 %2$lld，"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，"
           }
         }
       }
@@ -341,10 +677,44 @@
       "comment" : "App/Support/Strings.swift · explainCageLeadFilled · args 1=Int, 2=Int, 3=String, 4=Int, 5=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld, %3$@ placed: %#@left@ %5$lld. "
+          },
+          "substitutions" : {
+            "left" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "the last cell makes"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "the rest make"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 %4$lld 格要凑 %5$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，已填 %3$@，剩下 %4$lld 格要湊 %5$lld。"
           }
         }
       }
@@ -353,10 +723,22 @@
       "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "By this cage's total, remove %@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "按这个笼子的总和，划掉 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "按這個籠子的總和，劃掉 %@。"
           }
         }
       }
@@ -365,10 +747,22 @@
       "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This 1-cell cage totals %1$lld, so it is %1$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个笼子只有 1 格，总和 %1$lld，它就是 %1$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子只有 1 格，總和 %1$lld，它就是 %1$lld。"
           }
         }
       }
@@ -377,10 +771,22 @@
       "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=Int, 2=Int, 3=String, 4=Int, 5=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld, %3$@ placed: the last cell is %2$lld − %4$lld = %5$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 1 格就是 %2$lld − %4$lld = %5$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，已填 %3$@，剩下 1 格就是 %2$lld − %4$lld = %5$lld。"
           }
         }
       }
@@ -389,10 +795,22 @@
       "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String, 2=String, 3=String, 4=Int, 5=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@Only %3$@ works%2$@: the %4$lld cells keep %5$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@只能是 %3$@，所以这 %4$lld 格只留 %5$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@%2$@只能是 %3$@，所以這 %4$lld 格只留 %5$@。"
           }
         }
       }
@@ -401,10 +819,22 @@
       "comment" : "App/Support/Strings.swift · explainCageWhy · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : " without %1$@, or %2$@ (no room)"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "不用 %1$@、也不用这几格放不下的 %2$@ "
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不用 %1$@、也不用這幾格放不下的 %2$@ "
           }
         }
       }
@@ -413,9 +843,21 @@
       "comment" : "App/Support/Strings.swift · explainCageWhy · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : " without %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "不用 %@ "
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "不用 %@ "
           }
         }
@@ -425,10 +867,22 @@
       "comment" : "App/Support/Strings.swift · explainCageWhy · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : " without %@ (no room)"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "不用这几格放不下的 %@ "
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不用這幾格放不下的 %@ "
           }
         }
       }
@@ -437,10 +891,22 @@
       "comment" : "App/Support/Strings.swift · explainCageWhy · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : " without %@ (no room)"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "不用这几格放不下的 %@，"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不用這幾格放不下的 %@，"
           }
         }
       }
@@ -449,10 +915,22 @@
       "comment" : "App/Support/Strings.swift · explainCellName .visible · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "row %1$lld, column %2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld 行第 %2$lld 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 列第 %2$lld 行"
           }
         }
       }
@@ -461,10 +939,22 @@
       "comment" : "App/Support/Strings.swift · explainCellName .spoken · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "row %1$lld, column %2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld 行第 %2$lld 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 列第 %2$lld 行"
           }
         }
       }
@@ -473,10 +963,22 @@
       "comment" : "App/Support/Strings.swift · explainCells · args 1=String, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "rows %1$@, column %2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$@ 行第 %2$lld 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$@ 列第 %2$lld 行"
           }
         }
       }
@@ -485,9 +987,21 @@
       "comment" : "App/Support/Strings.swift · explainCellCount .others · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld other cells"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "另外 %lld 格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "另外 %lld 格"
           }
         }
@@ -497,10 +1011,22 @@
       "comment" : "App/Support/Strings.swift · explainCells · args 1=Int, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "row %1$lld, columns %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld 行第 %2$@ 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 列第 %2$@ 行"
           }
         }
       }
@@ -509,10 +1035,22 @@
       "comment" : "App/Support/Strings.swift · explainCellCount .these · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these %lld cells"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这 %lld 格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這 %lld 格"
           }
         }
       }
@@ -521,9 +1059,21 @@
       "comment" : "App/Support/Strings.swift · explainCells · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ and %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@和%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@和%2$@"
           }
         }
@@ -533,10 +1083,22 @@
       "comment" : "App/Support/Strings.swift · explainClose",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Close"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "關閉"
           }
         }
       }
@@ -545,10 +1107,22 @@
       "comment" : "App/Support/Strings.swift · explainSpokenSentence · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ Combinations: %2$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@组合：%2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@組合：%2$@。"
           }
         }
       }
@@ -557,9 +1131,21 @@
       "comment" : "App/Support/Strings.swift · explainCounterSpoken · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "第 %1$lld 步，共 %2$lld 步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "第 %1$lld 步，共 %2$lld 步"
           }
         }
@@ -569,9 +1155,33 @@
       "comment" : "App/Support/Strings.swift · explainCounterSpoken · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld step"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld steps"
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "共 %lld 步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "共 %lld 步"
           }
         }
@@ -581,10 +1191,22 @@
       "comment" : "App/Support/Strings.swift · explainCageEnumeration · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld. "
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个笼子 %1$lld 格总和 %2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld。"
           }
         }
       }
@@ -593,10 +1215,44 @@
       "comment" : "App/Support/Strings.swift · explainCageEnumeration · args 1=String, 2=Int, 3=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@Checking every combination, nothing in red can help make %3$lld: %#@cands@ to remove."
+          },
+          "substitutions" : {
+            "cands" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg candidate"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg candidates"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@把各格候选一一配过，标红的 %2$lld 个候选都配不出 %3$lld，划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@把各格候選一一配過，標紅的 %2$lld 個候選都配不出 %3$lld，劃掉。"
           }
         }
       }
@@ -605,10 +1261,22 @@
       "comment" : "App/Support/Strings.swift · explainCageEnumeration",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Checking every combination, the red candidates can't work, so remove them."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "按各格的候选一一配过，标红的候选都配不出来，划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "按各格的候選一一配過，標紅的候選都配不出來，劃掉。"
           }
         }
       }
@@ -617,10 +1285,22 @@
       "comment" : "App/Support/Strings.swift · explainCageEnumeration · args 1=String, 2=String, 3=Int, 4=Int, 5=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@With %3$lld in %2$@, the other %4$lld cells can't make %5$lld, so remove %3$lld there."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@放 %3$lld 时，另外 %4$lld 格要凑 %5$lld，用它们的候选凑不出来，所以这格划掉 %3$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@%2$@放 %3$lld 時，另外 %4$lld 格要湊 %5$lld，用它們的候選湊不出來，所以這格劃掉 %3$lld。"
           }
         }
       }
@@ -629,10 +1309,22 @@
       "comment" : "App/Support/Strings.swift · explainCageEnumeration · args 1=String, 2=String, 3=Int, 4=Int, 5=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@With %3$lld in %2$@, the %4$lld cell left can't be %5$lld, so remove %3$lld there."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@放 %3$lld 时，另外 %4$lld 格要凑 %5$lld，用它的候选凑不出来，所以这格划掉 %3$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@%2$@放 %3$lld 時，另外 %4$lld 格要湊 %5$lld，用它的候選湊不出來，所以這格劃掉 %3$lld。"
           }
         }
       }
@@ -641,10 +1333,22 @@
       "comment" : "App/Support/Strings.swift · explainRedFallback · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The red %lld can be removed."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "标红的 %lld 可以划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "標紅的 %lld 可以劃掉。"
           }
         }
       }
@@ -653,10 +1357,22 @@
       "comment" : "App/Support/Strings.swift · explainFromCurrent",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "From Here"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "从当前讲"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "從目前講"
           }
         }
       }
@@ -665,10 +1381,22 @@
       "comment" : "App/Support/Strings.swift · explainFromStart",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "From Start"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "从头讲"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "從頭講"
           }
         }
       }
@@ -677,10 +1405,22 @@
       "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=String, 2=Int, 3=String, 4=String, 5=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$lld can only go in %5$@: it's already in %3$@, blocking the rest of %4$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@还缺 %2$lld：%3$@已经有 %2$lld，挡住了%4$@别的空格，%2$lld 只能填%5$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@還缺 %2$lld：%3$@已經有 %2$lld，擋住了%4$@別的空格，%2$lld 只能填%5$@。"
           }
         }
       }
@@ -689,10 +1429,22 @@
       "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=String, 2=Int, 3=String, 4=String, 5=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$lld can only go in %5$@: it's in %3$@, and earlier steps cleared %4$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@还缺 %2$lld：%3$@已经有 %2$lld，前面几步也划掉了%4$@的 %2$lld，%2$lld 只能填%5$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@還缺 %2$lld：%3$@已經有 %2$lld，前面幾步也劃掉了%4$@的 %2$lld，%2$lld 只能填%5$@。"
           }
         }
       }
@@ -701,10 +1453,22 @@
       "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=String, 2=Int, 3=String, 4=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$lld can only go in %4$@: earlier steps removed it from %3$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@还缺 %2$lld：前面几步划掉了%3$@的 %2$lld，%2$lld 只能填%4$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@還缺 %2$lld：前面幾步劃掉了%3$@的 %2$lld，%2$lld 只能填%4$@。"
           }
         }
       }
@@ -713,10 +1477,22 @@
       "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=String, 2=String, 3=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, only %2$@ is empty, so the missing %3$lld goes there."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@只剩%2$@一个空格，缺的 %3$lld 就填这里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@只剩%2$@一個空格，缺的 %3$lld 就填這裡。"
           }
         }
       }
@@ -725,10 +1501,22 @@
       "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This cell can only be %lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一格只能填 %lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一格只能填 %lld。"
           }
         }
       }
@@ -737,10 +1525,22 @@
       "comment" : "App/Support/Strings.swift · explainHouseName · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "box %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %lld 宫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %lld 宮"
           }
         }
       }
@@ -749,10 +1549,22 @@
       "comment" : "App/Support/Strings.swift · explainHouseName · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "column %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %lld 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %lld 行"
           }
         }
       }
@@ -761,10 +1573,22 @@
       "comment" : "App/Support/Strings.swift · explainHouseName · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "row %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %lld 行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %lld 列"
           }
         }
       }
@@ -773,10 +1597,22 @@
       "comment" : "App/Support/Strings.swift · explainThisHouse .box",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "this box"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一宫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一宮"
           }
         }
       }
@@ -785,10 +1621,22 @@
       "comment" : "App/Support/Strings.swift · explainThisHouse .column",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "this column"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一行"
           }
         }
       }
@@ -797,10 +1645,22 @@
       "comment" : "App/Support/Strings.swift · explainThisHouse .row",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "this row"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一列"
           }
         }
       }
@@ -809,10 +1669,22 @@
       "comment" : "App/Support/Strings.swift · explainLessonChip",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Learn ›"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "教学 ›"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "教學 ›"
           }
         }
       }
@@ -821,10 +1693,22 @@
       "comment" : "App/Support/Strings.swift · explainLessonLabel · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open lesson: %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开教学：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "打開教學：%@"
           }
         }
       }
@@ -833,10 +1717,22 @@
       "comment" : "App/Support/Strings.swift · explainLines (.column(let x), .column(let y)) · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "columns %1$lld and %2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld、%2$lld 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld、%2$lld 行"
           }
         }
       }
@@ -845,10 +1741,22 @@
       "comment" : "App/Support/Strings.swift · explainLines (.row(let x), .row(let y)) · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "rows %1$lld and %2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld、%2$lld 行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld、%2$lld 列"
           }
         }
       }
@@ -857,9 +1765,21 @@
       "comment" : "App/Support/Strings.swift · explainLoading",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Analyzing…"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "正在分析…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "正在分析…"
           }
         }
@@ -869,10 +1789,22 @@
       "comment" : "App/Support/Strings.swift · explainLocked · args 1=String, 2=Int, 3=String, 4=Int, 5=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$lld fits only in %4$lld cells, all inside %3$@, so the other %5$lld cells of %3$@ lose %2$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@的 %2$lld 只能放在%3$@的 %4$lld 格里，所以%3$@的 %2$lld 一定在%1$@，%3$@别处另外 %5$lld 格划掉 %2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@的 %2$lld 只能放在%3$@的 %4$lld 格裡，所以%3$@的 %2$lld 一定在%1$@，%3$@別處另外 %5$lld 格劃掉 %2$lld。"
           }
         }
       }
@@ -881,10 +1813,22 @@
       "comment" : "App/Support/Strings.swift · explainLocked · args 1=String, 2=Int, 3=String, 4=Int, 5=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$lld fits only in %4$lld cells, all inside %3$@, so the rest of %3$@ (%5$@) loses %2$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@的 %2$lld 只能放在%3$@的 %4$lld 格里，所以%3$@的 %2$lld 一定在%1$@，%3$@别处（%5$@）划掉 %2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@的 %2$lld 只能放在%3$@的 %4$lld 格裡，所以%3$@的 %2$lld 一定在%1$@，%3$@別處（%5$@）劃掉 %2$lld。"
           }
         }
       }
@@ -893,10 +1837,22 @@
       "comment" : "App/Support/Strings.swift · explainMistake · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld entries are wrong; the explanation treats them as empty."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "有 %lld 格填错了，讲解时当作空格。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "有 %lld 格填錯了，講解時當作空格。"
           }
         }
       }
@@ -905,10 +1861,22 @@
       "comment" : "App/Support/Strings.swift · explainMistake · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The entry in %@ is wrong; the explanation treats it as empty."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@填错了，讲解时当作空格。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@填錯了，講解時當作空格。"
           }
         }
       }
@@ -917,10 +1885,22 @@
       "comment" : "App/Support/Strings.swift · explainMistakeTitle",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mistakes"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "填错了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "填錯了"
           }
         }
       }
@@ -929,10 +1909,22 @@
       "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=String, 4=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "For %1$@: its row, column and box have %2$@, earlier steps removed %3$@; only %4$lld is left, so it is %4$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：行、列、宫里已有 %2$@，前面几步又划掉了 %3$@，只剩 %4$lld，填 %4$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@：列、行、宮裡已有 %2$@，前面幾步又劃掉了 %3$@，只剩 %4$lld，填 %4$lld。"
           }
         }
       }
@@ -941,10 +1933,22 @@
       "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=String, 4=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "For %1$@: its row, column, box and cage have %2$@, earlier steps removed %3$@; only %4$lld is left, so it is %4$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：行、列、宫和笼子里已有 %2$@，前面几步又划掉了 %3$@，只剩 %4$lld，填 %4$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@：列、行、宮和籠子裡已有 %2$@，前面幾步又劃掉了 %3$@，只剩 %4$lld，填 %4$lld。"
           }
         }
       }
@@ -953,10 +1957,22 @@
       "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "For %1$@: earlier steps removed %2$@; only %3$lld is left, so it is %3$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：前面几步划掉了 %2$@，只剩 %3$lld，填 %3$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@：前面幾步劃掉了 %2$@，只剩 %3$lld，填 %3$lld。"
           }
         }
       }
@@ -965,10 +1981,22 @@
       "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This cell's only candidate is %1$lld, so it is %1$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一格的候选只剩 %1$lld，填 %1$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一格的候選只剩 %1$lld，填 %1$lld。"
           }
         }
       }
@@ -977,10 +2005,22 @@
       "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=String, 4=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "For %1$@: %2$@ already has %3$@; only %4$lld is missing, so it is %4$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：%2$@已经有 %3$@，只缺 %4$lld，填 %4$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@：%2$@已經有 %3$@，只缺 %4$lld，填 %4$lld。"
           }
         }
       }
@@ -989,10 +2029,22 @@
       "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "For %1$@: the only candidate left is %2$lld, so it is %2$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：候选只剩 %2$lld，填 %2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@：候選只剩 %2$lld，填 %2$lld。"
           }
         }
       }
@@ -1001,9 +2053,21 @@
       "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "For %1$@: %2$@; only %3$lld is missing, so it is %3$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@：%2$@，只缺 %3$lld，填 %3$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@：%2$@，只缺 %3$lld，填 %3$lld。"
           }
         }
@@ -1013,9 +2077,21 @@
       "comment" : "App/Support/Strings.swift · explainNext",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Next Step"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "下一步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "下一步"
           }
         }
@@ -1025,10 +2101,22 @@
       "comment" : "App/Support/Strings.swift · explainNextDigit",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Next Number"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "下一個數"
           }
         }
       }
@@ -1037,10 +2125,44 @@
       "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String, 2=String, 3=String, 4=Int, 5=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, only %2$@ remain, so remove %5$@ from %#@cells@ of %3$@."
+          },
+          "substitutions" : {
+            "cells" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cell"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cells"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@都只剩 %2$@，这两个数一定归这两格，所以%3$@另外 %4$lld 格划掉 %5$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@都只剩 %2$@，這兩個數一定歸這兩格，所以%3$@另外 %4$lld 格劃掉 %5$@。"
           }
         }
       }
@@ -1049,10 +2171,44 @@
       "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String, 2=String, 3=String, 4=Int, 5=String, 6=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, only %2$@ remain, so remove %6$@ from %#@cells@ of %3$@ (%5$@)."
+          },
+          "substitutions" : {
+            "cells" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cell"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cells"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@都只剩 %2$@，这两个数一定归这两格，所以%3$@另外 %4$lld 格（%5$@）划掉 %6$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@都只剩 %2$@，這兩個數一定歸這兩格，所以%3$@另外 %4$lld 格（%5$@）劃掉 %6$@。"
           }
         }
       }
@@ -1061,9 +2217,21 @@
       "comment" : "App/Support/Strings.swift · explainPrev",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Previous Step"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "上一步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "上一步"
           }
         }
@@ -1073,10 +2241,22 @@
       "comment" : "App/Support/Strings.swift · explainRuleOf45 .plain, .naked, .hidden, .pointing, .claiming, .innie · args 1=String, 2=Int, 3=Int, 4=String, 5=String, 6=String, 7=Int, 8=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The %2$lld cells of %1$@ sum to %3$lld; %5$@ are in %4$@, so %6$@ is %3$lld − %7$lld = %8$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$lld 格总和 %3$lld，整块在%4$@里的%5$@，剩下的%6$@就是 %3$lld − %7$lld = %8$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$lld 格總和 %3$lld，整塊在%4$@裡的%5$@，剩下的%6$@就是 %3$lld − %7$lld = %8$lld。"
           }
         }
       }
@@ -1085,10 +2265,22 @@
       "comment" : "App/Support/Strings.swift · explainRuleOf45 .plain, .naked, .hidden, .pointing, .claiming, .innie · args 1=String, 2=Int, 3=Int, 4=String, 5=String, 6=Int, 7=String, 8=Int, 9=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The %2$lld cells of %1$@ sum to %3$lld; %5$@ are in %4$@, so %7$@ is %3$lld − %8$lld − %6$lld (filled) = %9$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$lld 格总和 %3$lld，整块在%4$@里的%5$@，已填 %6$lld，剩下的%7$@就是 %3$lld − %8$lld − %6$lld = %9$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$lld 格總和 %3$lld，整塊在%4$@裡的%5$@，已填 %6$lld，剩下的%7$@就是 %3$lld − %8$lld − %6$lld = %9$lld。"
           }
         }
       }
@@ -1097,10 +2289,22 @@
       "comment" : "App/Support/Strings.swift · explainRuleOf45 .plain, .naked, .hidden, .pointing, .claiming, .innie · args 1=String, 2=Int, 3=Int, 4=Int, 5=String, 6=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The %2$lld cells of %1$@ sum to %3$lld; the filled ones add up to %4$lld, so %5$@ is %3$lld − %4$lld = %6$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$lld 格总和 %3$lld，已填的格共 %4$lld，剩下的%5$@就是 %3$lld − %4$lld = %6$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$lld 格總和 %3$lld，已填的格共 %4$lld，剩下的%5$@就是 %3$lld − %4$lld = %6$lld。"
           }
         }
       }
@@ -1109,10 +2313,22 @@
       "comment" : "App/Support/Strings.swift · explainRuleOf45 · args 1=String, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The total of %1$@ is a multiple of 45, so this cell is %2$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@的总和是 45 的倍数，这一格是 %2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@的總和是 45 的倍數，這一格是 %2$lld。"
           }
         }
       }
@@ -1121,10 +2337,22 @@
       "comment" : "App/Support/Strings.swift · explainRuleOf45 .outie · args 1=String, 2=String, 3=Int, 4=Int, 5=String, 6=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Touching %1$@ are %2$@, %4$lld more than %3$lld; the extra is the cell sticking out, %5$@: %6$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "碰到%1$@的%2$@，比%1$@的 %3$lld 多 %4$lld，多出来的就是伸出去的%5$@：%6$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "碰到%1$@的%2$@，比%1$@的 %3$lld 多 %4$lld，多出來的就是伸出去的%5$@：%6$lld。"
           }
         }
       }
@@ -1133,10 +2361,22 @@
       "comment" : "App/Support/Strings.swift · explainRuleOf45 .outie · args 1=String, 2=String, 3=Int, 4=Int, 5=Int, 6=String, 7=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Touching %1$@ are %2$@, %4$lld more than %3$lld; less the %5$lld placed outside, the extra is %6$@: %7$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "碰到%1$@的%2$@，比%1$@的 %3$lld 多 %4$lld，减去伸出去已填的 %5$lld，剩下的就是伸出去的%6$@：%7$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "碰到%1$@的%2$@，比%1$@的 %3$lld 多 %4$lld，減去伸出去已填的 %5$lld，剩下的就是伸出去的%6$@：%7$lld。"
           }
         }
       }
@@ -1145,10 +2385,22 @@
       "comment" : "App/Support/Strings.swift · explainRegion .box · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "columns %1$lld–%2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld–%2$lld 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld–%2$lld 行"
           }
         }
       }
@@ -1157,10 +2409,22 @@
       "comment" : "App/Support/Strings.swift · explainRegion .box",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these regions"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这几个区域"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這幾個區域"
           }
         }
       }
@@ -1169,10 +2433,22 @@
       "comment" : "App/Support/Strings.swift · explainRegion",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "this area"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一片"
           }
         }
       }
@@ -1181,10 +2457,22 @@
       "comment" : "App/Support/Strings.swift · explainRegion .box · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "rows %1$lld–%2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld–%2$lld 行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld–%2$lld 列"
           }
         }
       }
@@ -1193,10 +2481,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "this box"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一宫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一宮"
           }
         }
       }
@@ -1205,10 +2505,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these two boxes"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这两宫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這兩宮"
           }
         }
       }
@@ -1217,10 +2529,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these three boxes"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这三宫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這三宮"
           }
         }
       }
@@ -1229,10 +2553,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these four boxes"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这四宫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這四宮"
           }
         }
       }
@@ -1241,10 +2577,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these boxes"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这几宫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這幾宮"
           }
         }
       }
@@ -1253,10 +2601,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "this column"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一行"
           }
         }
       }
@@ -1265,10 +2625,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these two columns"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这两列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這兩行"
           }
         }
       }
@@ -1277,10 +2649,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these three columns"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这三列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這三行"
           }
         }
       }
@@ -1289,10 +2673,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these four columns"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这四列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這四行"
           }
         }
       }
@@ -1301,10 +2697,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these columns"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这几列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這幾行"
           }
         }
       }
@@ -1313,10 +2721,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThis",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "here"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这里"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這裡"
           }
         }
       }
@@ -1325,10 +2745,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisRows",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "this row"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一列"
           }
         }
       }
@@ -1337,10 +2769,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisRows",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these two rows"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这两行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這兩列"
           }
         }
       }
@@ -1349,10 +2793,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisRows",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these three rows"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这三行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這三列"
           }
         }
       }
@@ -1361,10 +2817,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisRows",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these four rows"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这四行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這四列"
           }
         }
       }
@@ -1373,10 +2841,22 @@
       "comment" : "App/Support/Strings.swift · explainRegionThisRows",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these rows"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这几行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這幾列"
           }
         }
       }
@@ -1385,10 +2865,22 @@
       "comment" : "App/Support/Strings.swift · explainReveal · args 1=String, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No technique explains this step, so here is the answer for %1$@: %2$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一步没有现成的技巧可讲，直接给出%1$@的答案：%2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一步沒有現成的技巧可講，直接給出%1$@的答案：%2$lld。"
           }
         }
       }
@@ -1397,10 +2889,22 @@
       "comment" : "App/Support/Strings.swift · explainReveal · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No technique explains this step, so here is the answer: %lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一步没有现成的技巧可讲，直接给出答案：%lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一步沒有現成的技巧可講，直接給出答案：%lld。"
           }
         }
       }
@@ -1409,10 +2913,22 @@
       "comment" : "App/Support/Strings.swift · explainSeenPart (.box, true) · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "its box has %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一宫有 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一宮有 %@"
           }
         }
       }
@@ -1421,10 +2937,22 @@
       "comment" : "App/Support/Strings.swift · explainSeenPart (.box, false) · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "its box %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一宫还有 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一宮還有 %@"
           }
         }
       }
@@ -1433,10 +2961,22 @@
       "comment" : "App/Support/Strings.swift · explainSeenParts · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "its cage has %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一笼子有 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一籠子有 %@"
           }
         }
       }
@@ -1445,10 +2985,22 @@
       "comment" : "App/Support/Strings.swift · explainSeenParts · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "its cage %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一笼子还有 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一籠子還有 %@"
           }
         }
       }
@@ -1457,10 +3009,22 @@
       "comment" : "App/Support/Strings.swift · explainSeenPart (.column, true) · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "its column has %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一列有 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一行有 %@"
           }
         }
       }
@@ -1469,10 +3033,22 @@
       "comment" : "App/Support/Strings.swift · explainSeenPart (.column, false) · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "its column %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一列还有 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一行還有 %@"
           }
         }
       }
@@ -1481,10 +3057,22 @@
       "comment" : "App/Support/Strings.swift · explainSeenPart (.row, true) · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "its row has %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一行有 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一列有 %@"
           }
         }
       }
@@ -1493,10 +3081,22 @@
       "comment" : "App/Support/Strings.swift · explainSeenPart (.row, false) · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "its row %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一行还有 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一列還有 %@"
           }
         }
       }
@@ -1505,10 +3105,22 @@
       "comment" : "App/Support/Strings.swift · explainHiddenSubset · args 1=String, 2=String, 3=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$@ fit only in these %3$lld cells, so they keep only %2$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@里，%2$@ 只能放在这 %3$lld 格，这 %3$lld 格就只能是 %2$@，划掉它们的其他候选。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@裡，%2$@ 只能放在這 %3$lld 格，這 %3$lld 格就只能是 %2$@，劃掉它們的其他候選。"
           }
         }
       }
@@ -1517,10 +3129,22 @@
       "comment" : "App/Support/Strings.swift · explainHiddenSubset · args 1=String, 2=String, 3=Int, 4=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$@ fit only in these %3$lld cells, so they keep only %2$@ and lose %4$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@里，%2$@ 只能放在这 %3$lld 格，这 %3$lld 格就只能是 %2$@，划掉它们的其他候选 %4$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@裡，%2$@ 只能放在這 %3$lld 格，這 %3$lld 格就只能是 %2$@，劃掉它們的其他候選 %4$@。"
           }
         }
       }
@@ -1529,10 +3153,22 @@
       "comment" : "App/Support/Strings.swift · explainHiddenSubset · args 1=String, 2=String, 3=String, 4=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$@ fit only in %3$@, so those %4$lld cells keep only %2$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@里，%2$@ 只能放在%3$@这 %4$lld 格，这 %4$lld 格就只能是 %2$@，划掉它们的其他候选。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@裡，%2$@ 只能放在%3$@這 %4$lld 格，這 %4$lld 格就只能是 %2$@，劃掉它們的其他候選。"
           }
         }
       }
@@ -1541,10 +3177,22 @@
       "comment" : "App/Support/Strings.swift · explainHiddenSubset · args 1=String, 2=String, 3=String, 4=Int, 5=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$@ fit only in %3$@, so those %4$lld cells keep only %2$@ and lose %5$@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@里，%2$@ 只能放在%3$@这 %4$lld 格，这 %4$lld 格就只能是 %2$@，划掉它们的其他候选 %5$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@裡，%2$@ 只能放在%3$@這 %4$lld 格，這 %4$lld 格就只能是 %2$@，劃掉它們的其他候選 %5$@。"
           }
         }
       }
@@ -1553,10 +3201,22 @@
       "comment" : "App/Support/Strings.swift · explainSubset · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "These cells can only be %@."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这几格只能是 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這幾格只能是 %@。"
           }
         }
       }
@@ -1565,10 +3225,22 @@
       "comment" : "App/Support/Strings.swift · explainCageSums · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld cages (total %2$lld)"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : " %1$lld 个笼子共 %2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : " %1$lld 個籠子共 %2$lld"
           }
         }
       }
@@ -1577,10 +3249,22 @@
       "comment" : "App/Support/Strings.swift · explainCageSums · args 1=String, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "cages %1$@ (total %2$lld)"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "笼子 %1$@ 共 %2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "籠子 %1$@ 共 %2$lld"
           }
         }
       }
@@ -1589,10 +3273,22 @@
       "comment" : "App/Support/Strings.swift · explainTitle",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Explain"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "讲解"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "講解"
           }
         }
       }
@@ -1601,10 +3297,44 @@
       "comment" : "App/Support/Strings.swift · explainTrial · args 1=String, 2=Int, 3=Int, 4=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "If %1$@ were %2$lld, after %#@steps@, %4$@, so that cell can't be %2$lld."
+          },
+          "substitutions" : {
+            "steps" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg step"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg steps"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "假设%1$@是 %2$lld，顺着推 %3$lld 步，%4$@，所以这格划掉 %2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "假設%1$@是 %2$lld，順著推 %3$lld 步，%4$@，所以這格劃掉 %2$lld。"
           }
         }
       }
@@ -1613,10 +3343,22 @@
       "comment" : "App/Support/Strings.swift · explainTrialFailure · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ would have no number left"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@就无数可填"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@就無數可填"
           }
         }
       }
@@ -1625,10 +3367,22 @@
       "comment" : "App/Support/Strings.swift · explainTrialFailure · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ would at once have no number left"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@马上无数可填"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@馬上無數可填"
           }
         }
       }
@@ -1637,10 +3391,22 @@
       "comment" : "App/Support/Strings.swift · explainTrialFailure · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ would have no room for some number"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@就有一个数放不下"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@就有一個數放不下"
           }
         }
       }
@@ -1649,10 +3415,22 @@
       "comment" : "App/Support/Strings.swift · explainTrialFailure · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ would at once have no room for some number"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@马上有一个数放不下"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@馬上有一個數放不下"
           }
         }
       }
@@ -1661,10 +3439,22 @@
       "comment" : "App/Support/Strings.swift · explainTrialFailure",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "a contradiction would follow"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "就出现矛盾"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "就出現矛盾"
           }
         }
       }
@@ -1673,10 +3463,22 @@
       "comment" : "App/Support/Strings.swift · explainTrialFailure",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "a contradiction would follow at once"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "马上出现矛盾"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "馬上出現矛盾"
           }
         }
       }
@@ -1685,10 +3487,22 @@
       "comment" : "App/Support/Strings.swift · explainTrial",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trying this number leads to a contradiction, so remove it."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "试过这个数会出现矛盾，所以划掉它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試過這個數會出現矛盾，所以劃掉它。"
           }
         }
       }
@@ -1697,10 +3511,22 @@
       "comment" : "App/Support/Strings.swift · explainTrial · args 1=String, 2=Int, 3=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "If %1$@ were %2$lld, %3$@, so that cell can't be %2$lld."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "假设%1$@是 %2$lld，%3$@，所以这格划掉 %2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "假設%1$@是 %2$lld，%3$@，所以這格劃掉 %2$lld。"
           }
         }
       }
@@ -1709,10 +3535,44 @@
       "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String, 2=String, 3=String, 4=Int, 5=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, only %2$@ remain, so remove %5$@ from %#@cells@ of %3$@."
+          },
+          "substitutions" : {
+            "cells" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cell"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cells"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@只剩 %2$@ 三个数，它们一定归这三格，所以%3$@另外 %4$lld 格划掉 %5$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@只剩 %2$@ 三個數，它們一定歸這三格，所以%3$@另外 %4$lld 格劃掉 %5$@。"
           }
         }
       }
@@ -1721,10 +3581,44 @@
       "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String, 2=String, 3=String, 4=Int, 5=String, 6=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, only %2$@ remain, so remove %6$@ from %#@cells@ of %3$@ (%5$@)."
+          },
+          "substitutions" : {
+            "cells" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cell"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cells"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@只剩 %2$@ 三个数，它们一定归这三格，所以%3$@另外 %4$lld 格（%5$@）划掉 %6$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@只剩 %2$@ 三個數，它們一定歸這三格，所以%3$@另外 %4$lld 格（%5$@）劃掉 %6$@。"
           }
         }
       }
@@ -1733,10 +3627,22 @@
       "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "these three cells of %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@这三格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@這三格"
           }
         }
       }
@@ -1745,10 +3651,22 @@
       "comment" : "App/Support/Strings.swift · explainUnavailable",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This game can't be explained right now."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一局现在没法讲解。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一局現在沒辦法講解。"
           }
         }
       }
@@ -1757,10 +3675,22 @@
       "comment" : "App/Support/Strings.swift · explainCellsInUnit .row · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "column %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %lld 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %lld 行"
           }
         }
       }
@@ -1769,10 +3699,22 @@
       "comment" : "App/Support/Strings.swift · explainCellsInUnit .row · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "columns %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %@ 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %@ 行"
           }
         }
       }
@@ -1781,10 +3723,22 @@
       "comment" : "App/Support/Strings.swift · explainCellsInUnit .column · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "row %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %lld 行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %lld 列"
           }
         }
       }
@@ -1793,10 +3747,22 @@
       "comment" : "App/Support/Strings.swift · explainCellsInUnit .column · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "rows %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %@ 行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %@ 列"
           }
         }
       }
@@ -1805,10 +3771,44 @@
       "comment" : "App/Support/Strings.swift · explainXWing · args 1=String, 2=Int, 3=String, 4=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$lld fits only in %3$@. Each column takes one of them, so remove %2$lld from %#@cells@ in these two rows."
+          },
+          "substitutions" : {
+            "cells" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cell"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cells"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@的 %2$lld 都只能在%3$@。两列各占一行，%3$@的 %2$lld 就都在这两列，所以这两行别处 %4$lld 格划掉 %2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@的 %2$lld 都只能在%3$@。兩行各佔一列，%3$@的 %2$lld 就都在這兩行，所以這兩列別處 %4$lld 格劃掉 %2$lld。"
           }
         }
       }
@@ -1817,10 +3817,44 @@
       "comment" : "App/Support/Strings.swift · explainXWing · args 1=String, 2=Int, 3=String, 4=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %2$lld fits only in %3$@. Each row takes one of them, so remove %2$lld from %#@cells@ in these two columns."
+          },
+          "substitutions" : {
+            "cells" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cell"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg other cells"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@的 %2$lld 都只能在%3$@。两行各占一列，%3$@的 %2$lld 就都在这两行，所以这两列别处 %4$lld 格划掉 %2$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@的 %2$lld 都只能在%3$@。兩列各佔一行，%3$@的 %2$lld 就都在這兩列，所以這兩行別處 %4$lld 格劃掉 %2$lld。"
           }
         }
       }
@@ -1829,9 +3863,21 @@
       "comment" : "App/Support/Strings.swift · dot · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ · %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@ · %2$@"
           }
         }
@@ -1841,10 +3887,22 @@
       "comment" : "App/Support/Strings.swift · generating",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Generating"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "生成中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "產生中"
           }
         }
       }
@@ -1853,10 +3911,22 @@
       "comment" : "App/Support/Strings.swift · erase",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Erase"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "擦除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "清除"
           }
         }
       }
@@ -1865,9 +3935,21 @@
       "comment" : "App/Support/Strings.swift · hint",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hint"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "提示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "提示"
           }
         }
@@ -1877,10 +3959,22 @@
       "comment" : "App/Support/Strings.swift · notes",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Notes"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "笔记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "筆記"
           }
         }
       }
@@ -1889,10 +3983,22 @@
       "comment" : "App/Support/Strings.swift · undo",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Undo"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "撤销"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "還原"
           }
         }
       }
@@ -1901,10 +4007,22 @@
       "comment" : "App/Support/Strings.swift · restart",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Restart"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重新開始"
           }
         }
       }
@@ -1913,10 +4031,22 @@
       "comment" : "App/Support/Strings.swift · stillWrong",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Some entries are wrong"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "还有错误"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "還有錯誤"
           }
         }
       }
@@ -1925,9 +4055,21 @@
       "comment" : "App/Support/Strings.swift · historyDayTitle",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "MMM d"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "M月d日"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "M月d日"
           }
         }
@@ -1937,9 +4079,21 @@
       "comment" : "App/Support/Strings.swift · historyDayTitle",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "MMM d, y"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "y年M月d日"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "y年M月d日"
           }
         }
@@ -1949,10 +4103,22 @@
       "comment" : "App/Support/Strings.swift · historyEmpty",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No games yet"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂无记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "尚無紀錄"
           }
         }
       }
@@ -1961,9 +4127,21 @@
       "comment" : "App/Support/Strings.swift · outcomeAbandoned",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Unfinished"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "未完成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "未完成"
           }
         }
@@ -1973,10 +4151,22 @@
       "comment" : "App/Support/Strings.swift · outcomeSkipped",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Skipped"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "已跳过"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已略過"
           }
         }
       }
@@ -1985,9 +4175,21 @@
       "comment" : "App/Support/Strings.swift · today",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Today"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "今天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "今天"
           }
         }
@@ -1997,9 +4199,21 @@
       "comment" : "App/Support/Strings.swift · yesterday",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Yesterday"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "昨天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "昨天"
           }
         }
@@ -2009,10 +4223,34 @@
       "comment" : "App/Support/Strings.swift · lessonCardCount · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld cards"
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld 張"
           }
         }
       }
@@ -2021,10 +4259,22 @@
       "comment" : "App/Support/Strings.swift · lessonCounterSpoken · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Card %1$lld of %2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld 张，共 %2$lld 张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 張，共 %2$lld 張"
           }
         }
       }
@@ -2033,10 +4283,22 @@
       "comment" : "App/Support/Strings.swift · lessonFigure",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Figure"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "图示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "圖示"
           }
         }
       }
@@ -2045,10 +4307,22 @@
       "comment" : "App/Learn/LessonCopy.swift · groupTitle .basics",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Basics"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "基础"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "基礎"
           }
         }
       }
@@ -2057,10 +4331,22 @@
       "comment" : "App/Learn/LessonCopy.swift · groupTitle .killer",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Killer Sudoku"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "杀手数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "殺手數獨"
           }
         }
       }
@@ -2069,10 +4355,22 @@
       "comment" : "App/Learn/LessonCopy.swift · groupTitle .math",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Math"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "数学"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "數學"
           }
         }
       }
@@ -2081,9 +4379,21 @@
       "comment" : "App/Learn/LessonCopy.swift · groupTitle .techniques",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Techniques"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "技巧"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "技巧"
           }
         }
@@ -2093,10 +4403,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .locked",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In this box, a number can only go in these two cells. And both cells are in the same column."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "在这个宫里，一个数只能放进这两格。这两格又正好在同一列。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在這個宮裡，一個數只能放進這兩格。這兩格又正好在同一行。"
           }
         }
       }
@@ -2105,10 +4427,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .locked",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Whichever cell it lands in, it takes this column. So it can't be anywhere else in this column."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "不管它落在哪一格，都占着这一列。所以这一列别处，就不会是它了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不管它落在哪一格，都佔著這一行。所以這一行別處，就不會是它了。"
           }
         }
       }
@@ -2117,10 +4451,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .locked",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Here are Locked Candidates in a real puzzle. Use the small arrows to see the steps around them."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这是真题里的「区块」。用小箭头，看看它前后几步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是真題裡的「區塊」。用小箭頭，看看它前後幾步。"
           }
         }
       }
@@ -2129,10 +4475,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .locked",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: in this box, the number fits only two cells of one column. Tap the cells in that column that lose it."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "试一试：这个数在宫里只能放进同一列的两格。点出这一列里可以划掉它的格子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：這個數在宮裡只能放進同一行的兩格。點出這一行裡可以劃掉它的格子。"
           }
         }
       }
@@ -2141,10 +4499,22 @@
       "comment" : "App/Learn/LessonCopy.swift · title .locked",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Locked Candidates"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "区块"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "區塊"
           }
         }
       }
@@ -2153,10 +4523,22 @@
       "comment" : "App/Support/Strings.swift · lessonNext",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Next Card"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "下一張"
           }
         }
       }
@@ -2165,10 +4547,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "These two cells have the same two numbers left. Those two numbers must go in these two cells."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这两格都只剩同样的两个数。这两个数，一定就分给这两格了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這兩格都只剩同樣的兩個數。這兩個數，一定就分給這兩格了。"
           }
         }
       }
@@ -2177,10 +4571,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Like two people taking two seats: no one else can use them. Remove these two numbers from the rest of the row."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "就像两个人占了两个座位，别人没法再用。同一行别处，删去这两个数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "就像兩個人佔了兩個座位，別人沒辦法再用。同一列別處，刪去這兩個數。"
           }
         }
       }
@@ -2189,10 +4595,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Three numbers that fit only these three cells work the same way: they fill all three, so remove the other candidates."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "三个数只能放进这三格，也一样。这三格一定被它们占满，别的候选都删去。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "三個數只能放進這三格，也一樣。這三格一定被它們佔滿，別的候選都刪去。"
           }
         }
       }
@@ -2201,10 +4619,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This is a Pair in a real puzzle. Use the small arrows to look back and forth."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这是真题里的「数对」。用小箭头前后看看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是真題裡的「數對」。用小箭頭前後看看。"
           }
         }
       }
@@ -2213,10 +4643,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: find the two cells with the same two numbers left, then tap the cells in that row that lose them."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "试一试：找出只剩同样两个数的那两格，再点出同一行里该删去这两个数的格子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：找出只剩同樣兩個數的那兩格，再點出同一列裡該刪去這兩個數的格子。"
           }
         }
       }
@@ -2225,10 +4667,22 @@
       "comment" : "App/Learn/LessonCopy.swift · title .pairs",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pairs and Triples"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "数对与数组"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "數對與數組"
           }
         }
       }
@@ -2237,10 +4691,22 @@
       "comment" : "App/Support/Strings.swift · lessonPrev",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Previous Card"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "上一张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "上一張"
           }
         }
       }
@@ -2249,10 +4715,44 @@
       "comment" : "App/Support/Strings.swift · lessonRowLabel · args 1=String, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %#@cards@"
+          },
+          "substitutions" : {
+            "cards" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg card"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg cards"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@，%2$lld 张卡片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，%2$lld 張卡片"
           }
         }
       }
@@ -2261,10 +4761,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .rules",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "There are 81 cells, and some are already filled. Fill in the empty ones to finish."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "一共 81 个格子，有些已经填好了。把空格填满，就完成了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一共 81 個格子，有些已經填好了。把空格填滿，就完成了。"
           }
         }
       }
@@ -2273,10 +4785,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .rules",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Every row and every column must have each number from 1 to 9 once."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "每一行、每一列，1 到 9 都要各出现一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每一列、每一行，1 到 9 都要各出現一次。"
           }
         }
       }
@@ -2285,10 +4809,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .rules",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Thick lines mark out nine boxes. Each box must also have 1 to 9 once each."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "粗线围出了九个宫。每个宫里，1 到 9 也要各出现一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "粗線圍出了九個宮。每個宮裡，1 到 9 也要各出現一次。"
           }
         }
       }
@@ -2297,10 +4833,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .rules",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Like seats at a table: in a row, a column or a box, no number may appear twice."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "就像排座位：同一行、同一列、同一宫里，谁也不能重复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "就像排座位：同一列、同一行、同一宮裡，誰也不能重複。"
           }
         }
       }
@@ -2309,10 +4857,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .rules",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: fill the small board so each row, column and box has 1 to 4 once."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "试一试：把小棋盘填满，每行、每列、每宫 1 到 4 各一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：把小棋盤填滿，每列、每行、每宮 1 到 4 各一次。"
           }
         }
       }
@@ -2321,10 +4881,22 @@
       "comment" : "App/Learn/LessonCopy.swift · title .rules",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "What Is Sudoku"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "数独是什么"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "數獨是什麼"
           }
         }
       }
@@ -2333,10 +4905,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .singles",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This cell's row, column and box already hold 8 different numbers. The one left must go here: a Naked Single."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一格的行、列、宫里，已经有 8 个不同的数。剩下的那一个只能填在这里，叫「唯余」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一格的列、行、宮裡，已經有 8 個不同的數。剩下的那一個只能填在這裡，叫「唯餘」。"
           }
         }
       }
@@ -2345,10 +4929,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .singles",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Or watch one number. If only one cell in this row can take it, it goes there: a Hidden Single."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "换个看法，盯住一个数。这一行里只有一格能放它，就只能填这格，叫「排除」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "換個角度，盯住一個數。這一列裡只有一格能放它，就只能填這格，叫「排除」。"
           }
         }
       }
@@ -2357,10 +4953,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .singles",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This is a real puzzle. Tap the small arrows under the board to go step by step."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这是一道真题。点棋盘下的小箭头，一步一步看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是一道真題。點棋盤下的小箭頭，一步一步看。"
           }
         }
       }
@@ -2369,10 +4977,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .singles",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: which cell's row, column and box already hold 8 different numbers? Tap that cell."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "试一试：哪一格的行、列、宫里已经有 8 个不同的数？点出那一格。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：哪一格的列、行、宮裡已經有 8 個不同的數？點出那一格。"
           }
         }
       }
@@ -2381,10 +5001,22 @@
       "comment" : "App/Learn/LessonCopy.swift · title .singles",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The Last Number"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "最后一个数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最後一個數"
           }
         }
       }
@@ -2393,10 +5025,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .xwing",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "One number fits only the same two columns in each of two rows. The four cells form a rectangle."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一个数，在两行里都只能放进同样的两列。这四个格子，正好围成一个长方形。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一個數，在兩列裡都只能放進同樣的兩行。這四個格子，正好圍成一個長方形。"
           }
         }
       }
@@ -2405,10 +5049,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .xwing",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "It takes either this diagonal or that one. Either way, it can't be anywhere else in these two columns."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "它不是占这条对角线，就是占那条。不管哪种，这两列别处都不会是它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "它不是佔這條對角線，就是佔那條。不管哪種，這兩行別處都不會是它。"
           }
         }
       }
@@ -2417,10 +5073,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .xwing",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This is an X-Wing in a real puzzle. Use the small arrows to look back and forth."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这是真题里的「X翼」。用小箭头前后看看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是真題裡的「X翼」。用小箭頭前後看看。"
           }
         }
       }
@@ -2429,10 +5097,22 @@
       "comment" : "App/Learn/LessonCopy.swift · texts .xwing",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: one number fits only the same two columns in two rows. Tap the cells in those columns that lose it."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "试一试：同一个数在两行里都只能放进同样的两列。点出这两列里可以划掉它的格子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：同一個數在兩列裡都只能放進同樣的兩行。點出這兩行裡可以劃掉它的格子。"
           }
         }
       }
@@ -2441,9 +5121,21 @@
       "comment" : "App/Learn/LessonCopy.swift · title .xwing",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "X-Wing"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "X翼"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "X翼"
           }
         }
@@ -2453,9 +5145,21 @@
       "comment" : "App/Support/Strings.swift · levelCellLabel · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "solved in %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "已完成 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "已完成 %@"
           }
         }
@@ -2465,10 +5169,22 @@
       "comment" : "App/Support/Strings.swift · played",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "played"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "已玩过"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已玩過"
           }
         }
       }
@@ -2477,10 +5193,22 @@
       "comment" : "App/Support/Strings.swift · levelTitle · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Level %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "关卡 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "關卡 %lld"
           }
         }
       }
@@ -2489,9 +5217,21 @@
       "comment" : "App/Support/L10n.swift · listLast .alt · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ or %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2501,9 +5241,21 @@
       "comment" : "App/Support/L10n.swift · listSep .alt · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2513,9 +5265,21 @@
       "comment" : "App/Support/L10n.swift · listTwo .alt · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ or %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2525,9 +5289,21 @@
       "comment" : "App/Support/L10n.swift · listLast .and · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ and %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2537,9 +5313,21 @@
       "comment" : "App/Support/L10n.swift · listSep .and · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2549,9 +5337,21 @@
       "comment" : "App/Support/L10n.swift · listTwo .and · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ and %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@ 和 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@ 和 %2$@"
           }
         }
@@ -2561,9 +5361,21 @@
       "comment" : "App/Support/L10n.swift · listLast .clauses · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@; %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@，%2$@"
           }
         }
@@ -2573,9 +5385,21 @@
       "comment" : "App/Support/L10n.swift · listSep .clauses · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@; %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@，%2$@"
           }
         }
@@ -2585,9 +5409,21 @@
       "comment" : "App/Support/L10n.swift · listTwo .clauses · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@; %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@，%2$@"
           }
         }
@@ -2597,9 +5433,21 @@
       "comment" : "App/Support/L10n.swift · listLast .houses · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ and %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@和%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@和%2$@"
           }
         }
@@ -2609,9 +5457,21 @@
       "comment" : "App/Support/L10n.swift · listSep .houses · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2621,9 +5481,21 @@
       "comment" : "App/Support/L10n.swift · listTwo .houses · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ and %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@和%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@和%2$@"
           }
         }
@@ -2633,9 +5505,21 @@
       "comment" : "App/Support/L10n.swift · listLast .label · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@，%2$@"
           }
         }
@@ -2645,9 +5529,21 @@
       "comment" : "App/Support/L10n.swift · listSep .label · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@，%2$@"
           }
         }
@@ -2657,9 +5553,21 @@
       "comment" : "App/Support/L10n.swift · listTwo .label · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@，%2$@"
           }
         }
@@ -2669,9 +5577,21 @@
       "comment" : "App/Support/L10n.swift · listLast .or · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ or %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2681,9 +5601,21 @@
       "comment" : "App/Support/L10n.swift · listSep .or · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2693,9 +5625,21 @@
       "comment" : "App/Support/L10n.swift · listTwo .or · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ or %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@ 和 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@ 和 %2$@"
           }
         }
@@ -2705,9 +5649,21 @@
       "comment" : "App/Support/L10n.swift · listLast .plain · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ and %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2717,9 +5673,21 @@
       "comment" : "App/Support/L10n.swift · listSep .plain · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2729,9 +5697,21 @@
       "comment" : "App/Support/L10n.swift · listTwo .plain · args 1=String, 2=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ and %2$@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@、%2$@"
           }
         }
@@ -2741,10 +5721,22 @@
       "comment" : "App/Support/Strings.swift · miniCellLabel · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Row %1$lld, column %2$lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld 行第 %2$lld 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 列第 %2$lld 行"
           }
         }
       }
@@ -2753,10 +5745,22 @@
       "comment" : "App/Support/Strings.swift · miniCellLabel",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "repeated"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "重复"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重複"
           }
         }
       }
@@ -2765,10 +5769,22 @@
       "comment" : "App/Support/Strings.swift · miniConflict .box · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two %lld in the same box."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一宫有两个 %lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一宮有兩個 %lld。"
           }
         }
       }
@@ -2777,10 +5793,22 @@
       "comment" : "App/Support/Strings.swift · miniConflict .column · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two %lld in the same column."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一列有两个 %lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一行有兩個 %lld。"
           }
         }
       }
@@ -2789,10 +5817,22 @@
       "comment" : "App/Support/Strings.swift · miniConflict .row · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two %lld in the same row."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一行有两个 %lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一列有兩個 %lld。"
           }
         }
       }
@@ -2801,9 +5841,21 @@
       "comment" : "App/Support/Strings.swift · miniKeyLabel · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enter %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "填 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "填 %lld"
           }
         }
@@ -2813,10 +5865,22 @@
       "comment" : "App/Support/Strings.swift · miniReset",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Reset"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "重来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重來"
           }
         }
       }
@@ -2825,9 +5889,21 @@
       "comment" : "App/Support/Strings.swift · miniSolved",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "All filled."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "填好了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "填好了。"
           }
         }
@@ -2837,10 +5913,22 @@
       "comment" : "App/Support/Strings.swift · miniStart",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tap an empty cell, then a number."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "点一个空格，再点数字。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "點一個空格，再點數字。"
           }
         }
       }
@@ -2849,10 +5937,22 @@
       "comment" : "App/Support/Strings.swift · modeClassic",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Classic"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "经典"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "經典"
           }
         }
       }
@@ -2861,10 +5961,22 @@
       "comment" : "App/Support/Strings.swift · infinite",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Endless"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "无限"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "無限"
           }
         }
       }
@@ -2873,10 +5985,22 @@
       "comment" : "App/Support/Strings.swift · infiniteMode",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Endless Mode"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "无限模式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "無限模式"
           }
         }
       }
@@ -2885,10 +6009,22 @@
       "comment" : "App/Support/Strings.swift · modeKiller",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Killer"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "杀手数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "殺手數獨"
           }
         }
       }
@@ -2897,9 +6033,21 @@
       "comment" : "App/Support/Strings.swift · versionCaption · args 1=String, 2=String, 3=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@ (%3$@)"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@ %2$@ (%3$@)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%1$@ %2$@ (%3$@)"
           }
         }
@@ -2909,9 +6057,21 @@
       "comment" : "App/Support/Strings.swift · practiceDone",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "All found."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "找到了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "找到了。"
           }
         }
@@ -2921,9 +6081,21 @@
       "comment" : "App/Support/Strings.swift · practiceCellLabel",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "found"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "已找到"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "已找到"
           }
         }
@@ -2933,10 +6105,34 @@
       "comment" : "App/Support/Strings.swift · practicePartial · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "Right, %lld more cell."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "Right, %lld more cells."
+                }
+              }
+            }
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "对了，还有 %lld 格。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "對了，還有 %lld 格。"
           }
         }
       }
@@ -2945,10 +6141,22 @@
       "comment" : "App/Support/Strings.swift · practiceStart",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tap the cells you are looking for."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "点出要找的格子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "點出要找的格子。"
           }
         }
       }
@@ -2957,10 +6165,22 @@
       "comment" : "App/Support/Strings.swift · practiceWrong",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Not this cell."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "不是这一格。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不是這一格。"
           }
         }
       }
@@ -2969,10 +6189,22 @@
       "comment" : "App/Support/Strings.swift · easy",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Easy"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "简单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "簡單"
           }
         }
       }
@@ -2981,10 +6213,22 @@
       "comment" : "App/Support/Strings.swift · expert",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Expert"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "专家"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "專家"
           }
         }
       }
@@ -2993,10 +6237,22 @@
       "comment" : "App/Support/Strings.swift · hard",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hard"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "困难"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "困難"
           }
         }
       }
@@ -3005,9 +6261,21 @@
       "comment" : "App/Support/Strings.swift · medium",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Medium"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "中等"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "中等"
           }
         }
@@ -3017,10 +6285,22 @@
       "comment" : "App/Support/Strings.swift · appearance",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Appearance"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "外观"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "外觀"
           }
         }
       }
@@ -3029,10 +6309,22 @@
       "comment" : "App/Support/Strings.swift · appearanceAuto",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auto"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "自动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動"
           }
         }
       }
@@ -3041,9 +6333,21 @@
       "comment" : "App/Support/Strings.swift · appearanceDark",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dark"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "深色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "深色"
           }
         }
@@ -3053,10 +6357,22 @@
       "comment" : "App/Support/Strings.swift · appearanceLight",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Light"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "浅色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "淺色"
           }
         }
       }
@@ -3065,10 +6381,22 @@
       "comment" : "App/Support/Strings.swift · errorHighlight",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Show Mistakes"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "错误提示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "錯誤提示"
           }
         }
       }
@@ -3077,10 +6405,22 @@
       "comment" : "App/Support/Strings.swift · haptics",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Haptics"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "触感反馈"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "觸覺回饋"
           }
         }
       }
@@ -3089,10 +6429,22 @@
       "comment" : "App/Support/Strings.swift · showTimer",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Timer"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "计时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "計時"
           }
         }
       }
@@ -3101,10 +6453,22 @@
       "comment" : "App/Support/Strings.swift · bestStreak",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Best Streak"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "最佳连胜"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最佳連勝"
           }
         }
       }
@@ -3113,10 +6477,22 @@
       "comment" : "App/Support/Strings.swift · bestStreakCount · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Best streak %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "最佳连胜 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最佳連勝 %lld"
           }
         }
       }
@@ -3125,9 +6501,21 @@
       "comment" : "App/Support/Strings.swift · completed",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Solved"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "已完成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "已完成"
           }
         }
@@ -3137,9 +6525,21 @@
       "comment" : "App/Support/Strings.swift · fastest",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fastest"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "最快"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "最快"
           }
         }
@@ -3149,9 +6549,21 @@
       "comment" : "App/Support/Strings.swift · levelsHeaderLabel · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fastest %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "最快 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "最快 %@"
           }
         }
@@ -3161,9 +6573,21 @@
       "comment" : "App/Support/Strings.swift · hintsUsed",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hints"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "提示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "提示"
           }
         }
@@ -3173,9 +6597,21 @@
       "comment" : "App/Support/Strings.swift · hintsLabel · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hints %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "提示 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "提示 %lld"
           }
         }
@@ -3185,10 +6621,22 @@
       "comment" : "App/Support/Strings.swift · mistakes",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mistakes"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "错误"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "錯誤"
           }
         }
       }
@@ -3197,10 +6645,22 @@
       "comment" : "App/Support/Strings.swift · mistakesLabel · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mistakes %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "错误 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "錯誤 %lld"
           }
         }
       }
@@ -3209,10 +6669,22 @@
       "comment" : "App/Support/Strings.swift · newRecord",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "New Record"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "新纪录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "新紀錄"
           }
         }
       }
@@ -3221,9 +6693,21 @@
       "comment" : "App/Support/Strings.swift · percent · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld%%"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%lld%%"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "%lld%%"
           }
         }
@@ -3233,9 +6717,21 @@
       "comment" : "App/Support/Strings.swift · progressLabel · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld/%2$lld solved"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "已完成 %1$lld/%2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "已完成 %1$lld/%2$lld"
           }
         }
@@ -3245,9 +6741,21 @@
       "comment" : "App/Support/Strings.swift · solvedCount · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld solved"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "已完成 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "已完成 %lld"
           }
         }
@@ -3257,10 +6765,22 @@
       "comment" : "App/Support/Strings.swift · streak",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Streak"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "连胜"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "連勝"
           }
         }
       }
@@ -3269,10 +6789,22 @@
       "comment" : "App/Support/Strings.swift · streakCount · args 1=Int",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Streak %lld"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "连胜 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "連勝 %lld"
           }
         }
       }
@@ -3281,10 +6813,22 @@
       "comment" : "App/Support/Strings.swift · time",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Time"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "用时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "用時"
           }
         }
       }
@@ -3293,10 +6837,22 @@
       "comment" : "App/Support/Strings.swift · timeLabel · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Time %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "用时 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "用時 %@"
           }
         }
       }
@@ -3305,10 +6861,22 @@
       "comment" : "App/Support/Strings.swift · totalTime",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Total Time"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "总用时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "總用時"
           }
         }
       }
@@ -3317,10 +6885,22 @@
       "comment" : "App/Support/Strings.swift · levelsHeaderLabel · args 1=String",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Total time %@"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "总用时 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "總用時 %@"
           }
         }
       }
@@ -3329,10 +6909,22 @@
       "comment" : "App/Support/Strings.swift · tabHistory",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "History"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "紀錄"
           }
         }
       }
@@ -3341,10 +6933,22 @@
       "comment" : "App/Support/Strings.swift · tabLearn",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Learn"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "教学"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "教學"
           }
         }
       }
@@ -3353,9 +6957,21 @@
       "comment" : "App/Support/Strings.swift · more",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "More"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "更多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "更多"
           }
         }
@@ -3365,10 +6981,22 @@
       "comment" : "App/Support/Strings.swift · tabPlay",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Play"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "遊戲"
           }
         }
       }
@@ -3377,10 +7005,22 @@
       "comment" : "App/Support/Strings.swift · techniqueName .cageCombination",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cage Combinations"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "笼子组合"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "籠子組合"
           }
         }
       }
@@ -3389,10 +7029,22 @@
       "comment" : "App/Support/Strings.swift · techniqueName .cageEnumeration",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cage Enumeration"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "笼内枚举"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "籠內枚舉"
           }
         }
       }
@@ -3401,10 +7053,22 @@
       "comment" : "App/Support/Strings.swift · techniques",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Naked Single"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "唯余"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "唯餘"
           }
         }
       }
@@ -3413,9 +7077,21 @@
       "comment" : "App/Support/Strings.swift · techniques",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hidden Single"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "排除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "排除"
           }
         }
@@ -3425,10 +7101,22 @@
       "comment" : "App/Support/Strings.swift · techniques",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Locked Candidates"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "区块"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "區塊"
           }
         }
       }
@@ -3437,10 +7125,22 @@
       "comment" : "App/Support/Strings.swift · techniques",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pair"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "数对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "數對"
           }
         }
       }
@@ -3449,10 +7149,22 @@
       "comment" : "App/Support/Strings.swift · techniques",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Triple"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "数组"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "數組"
           }
         }
       }
@@ -3461,9 +7173,21 @@
       "comment" : "App/Support/Strings.swift · techniques",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "X-Wing"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "X翼"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "X翼"
           }
         }
@@ -3473,9 +7197,21 @@
       "comment" : "App/Support/Strings.swift · techniques",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Any"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "不限"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "不限"
           }
         }
@@ -3485,10 +7221,22 @@
       "comment" : "App/Support/Strings.swift · techniqueName .reveal",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Answer Shown"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "直接给出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "直接給出"
           }
         }
       }
@@ -3497,10 +7245,22 @@
       "comment" : "App/Support/Strings.swift · techniqueName .ruleOf45",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rule of 45"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "45 法则"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "45 法則"
           }
         }
       }
@@ -3509,10 +7269,22 @@
       "comment" : "App/Support/Strings.swift · techniqueName .ruleOf45Multi",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rule of 45 (Columns)"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "45 法则（多列）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "45 法則（多行）"
           }
         }
       }
@@ -3521,10 +7293,22 @@
       "comment" : "App/Support/Strings.swift · techniqueName .ruleOf45Multi",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rule of 45 (Rows)"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "45 法则（多行）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "45 法則（多列）"
           }
         }
       }
@@ -3533,10 +7317,22 @@
       "comment" : "App/Support/Strings.swift · techniqueName .trial",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trial and Error"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "试数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試數"
           }
         }
       }

@@ -2,3 +2,5 @@
 # zh-Hans is the source language (the Swift `L10n.string` source literals). Add a language with
 # `scripts/l10n.py add-language <code>`; CI then fails until every key of that language is translated.
 zh-Hans
+zh-Hant
+en
