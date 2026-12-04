@@ -42,6 +42,9 @@ struct ExplainScene: Equatable {
     var outlined: [Int]
     /// Cells named by the board's accessibility label (targets first, then pattern cells).
     var spoken: [Int]
+    /// 笼间组合 only (COPY-E5-E6-FINAL §5.3, Q-E6-5): the other cage («另一个笼子»), outlined dashed in the accent colour;
+    /// the changed cage («这个笼子») stays in `outlined`. [] on every other scene, which then draws exactly as before.
+    var secondaryOutlined: [Int] = []
 
     /// Plain board: digits of `values`, givens marked, optional wrong digits in red; nothing dimmed.
     static func plain(values: [UInt8], givens: [Bool], wrong: [Int], wrongValues: [UInt8]) -> ExplainScene {
@@ -153,7 +156,19 @@ struct ExplainScene: Equatable {
         for c in pattern where !spoken.contains(c) {
             spoken.append(c)
         }
-        return ExplainScene(cells: cells, outlined: outlined, spoken: spoken)
+        var scene: ExplainScene = ExplainScene(cells: cells, outlined: outlined, spoken: spoken)
+        if step.technique == Technique.cageClash {
+            scene.splitClashOutlines()
+        }
+        return scene
+    }
+
+    /// 笼间组合 (`step.cages` = [changed, other]): the first cage keeps the solid outline, the others move to
+    /// `secondaryOutlined` (dashed). Explain board, demo figures and the 两个笼子抢数 practice board alike.
+    mutating func splitClashOutlines() {
+        guard outlined.count >= 2 else { return }
+        secondaryOutlined = Array(outlined.dropFirst())
+        outlined = [outlined[0]]
     }
 
     /// The cells of the blocker houses that hold the blocking digit, ascending.

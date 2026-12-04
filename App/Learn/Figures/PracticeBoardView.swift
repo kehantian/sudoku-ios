@@ -89,6 +89,10 @@ struct PracticeBoardView: View {
             }
         }
         scene.outlined = practice.outlined
+        if practice.goal == LessonPracticeGoal.cageClashCells {
+            // The explain board's two styles (FINAL §5.3): the changed cage solid, the other cage dashed.
+            scene.splitClashOutlines()
+        }
         for c in practice.found where c >= 0 && c < scene.cells.count {
             scene.cells[c].fill = ExplainFill.target
         }

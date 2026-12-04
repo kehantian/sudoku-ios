@@ -64,8 +64,11 @@ struct ExplainBoardView: View {
             for k in scene.outlined where k >= 0 && k < cages.count {
                 drawOutline(in: &context, cells: cages[k].cells, side: side)
             }
-            drawOutlinedSums(in: &context, cages: cages, outlined: scene.outlined, side: side, fills: fills,
-                             dark: dark, patch: patch)
+            for k in scene.secondaryOutlined where k >= 0 && k < cages.count {
+                drawOutline(in: &context, cells: cages[k].cells, side: side, dashed: true)
+            }
+            drawOutlinedSums(in: &context, cages: cages, outlined: scene.outlined + scene.secondaryOutlined,
+                             side: side, fills: fills, dark: dark, patch: patch)
         }
         for i in 0..<81 {
             let hasSum: Bool = i < sumFlags.count && sumFlags[i]
@@ -112,7 +115,10 @@ struct ExplainBoardView: View {
     }
 
     /// Solid accent outline of one cage, on the dashed outline's inset (same segment rules as `drawCages`).
-    private nonisolated static func drawOutline(in context: inout GraphicsContext, cells: [Int], side: CGFloat) {
+    /// `dashed`: 笼间组合's other cage (FINAL §5.3), the same path in the accent colour dashed 4 / 3 (the lesson
+    /// figures' cage dash).
+    private nonisolated static func drawOutline(in context: inout GraphicsContext, cells: [Int], side: CGFloat,
+                                                dashed: Bool = false) {
         let members: Set<Int> = Set(cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 })
         let e: CGFloat = CageLabelMetrics.dashInset(side)
         var path = Path()
@@ -159,6 +165,11 @@ struct ExplainBoardView: View {
                 line(&path, x1 - e, y1 - e, x1, y1 - e)
                 line(&path, x1 - e, y1 - e, x1 - e, y1)
             }
+        }
+        if dashed {
+            context.stroke(path, with: GraphicsContext.Shading.color(Color.accentColor),
+                           style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
+            return
         }
         context.stroke(path, with: GraphicsContext.Shading.color(Color.accentColor), lineWidth: 2)
     }

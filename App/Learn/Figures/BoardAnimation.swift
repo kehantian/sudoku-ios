@@ -40,6 +40,8 @@ struct FigureMarks: Equatable {
     var stageTags: [Int] = []
     /// 为什么总是 45 (teach E5b): several dashed cage outlines with their sums, drawn like `cageOutline` (0.35–0.7).
     var cages: [Cage] = []
+    /// 两个笼子抢数 (FINAL §5.3 styles): `cages[0]` is «这个笼子», outlined solid; the others stay dashed.
+    var firstCageSolid: Bool = false
 
     static let none: FigureMarks = FigureMarks()
 
@@ -198,6 +200,7 @@ struct FigureMarks: Equatable {
             marks.strikes = LessonMath.lockOthers
         case "cageClash.row":
             marks.cages = [LessonMath.clashLeft, LessonMath.clashRight]
+            marks.firstCageSolid = true
             if occurrence == 0 {
                 marks.sweeps = [House.row(LessonMath.pairRow).cells]
             } else if occurrence == 1 {
@@ -256,9 +259,9 @@ struct FigureMarks: Equatable {
             drawCage(in: &context, cells: marks.cageOutline, sum: marks.cageSum,
                      alpha: FigureMarks.window(p, from: 0.35, to: 0.7), side: side)
         }
-        for cage in marks.cages {
+        for (k, cage) in marks.cages.enumerated() {
             drawCage(in: &context, cells: cage.cells, sum: cage.sum, alpha: FigureMarks.window(p, from: 0.35, to: 0.7),
-                     side: side)
+                     side: side, solid: marks.firstCageSolid && k == 0)
         }
         let arcAlpha: Double = FigureMarks.window(p, from: 0.35, to: 0.7)
         if arcAlpha > 0 {
@@ -373,15 +376,16 @@ struct FigureMarks: Equatable {
         context.stroke(path, with: GraphicsContext.Shading.color(color), lineWidth: 1.2)
     }
 
-    /// A dashed outline around `cells` (one row) with the sum in its top-left corner.
+    /// A dashed outline around `cells` (one row) with the sum in its top-left corner; `solid`: a 2-pt solid line
+    /// instead (两个笼子抢数's changed cage).
     private nonisolated static func drawCage(in context: inout GraphicsContext, cells: [Int], sum: Int, alpha: Double,
-                                             side: CGFloat) {
+                                             side: CGFloat, solid: Bool = false) {
         guard alpha > 0, let first = cells.min(), let last = cells.max() else { return }
         let inset: CGFloat = 3
         let rect = CGRect(x: CGFloat(first % 9) * side + inset, y: CGFloat(first / 9) * side + inset,
                           width: CGFloat(last % 9 - first % 9 + 1) * side - 2 * inset,
                           height: CGFloat(last / 9 - first / 9 + 1) * side - 2 * inset)
-        let dash = StrokeStyle(lineWidth: 1.5, dash: [4, 3])
+        let dash: StrokeStyle = solid ? StrokeStyle(lineWidth: 2) : StrokeStyle(lineWidth: 1.5, dash: [4, 3])
         context.stroke(Path(roundedRect: rect, cornerRadius: 4),
                        with: GraphicsContext.Shading.color(Color.accentColor.opacity(alpha)), style: dash)
         let label: Text = Text(verbatim: String(sum))
