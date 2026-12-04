@@ -3859,6 +3859,318 @@
         }
       }
     },
+    "figure.caption.small" : {
+      "comment" : "App/Support/Strings.swift · figureCaptionSmall",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Small board, for illustration"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小棋盘示意"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "小棋盤示意"
+          }
+        }
+      }
+    },
+    "figure.count.ess.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "5,472,730,538 grids"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5,472,730,538 种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "5,472,730,538 種"
+          }
+        }
+      }
+    },
+    "figure.count.roll.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "6,670,903,752,021,072,936,960 grids"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6,670,903,752,021,072,936,960 种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "6,670,903,752,021,072,936,960 種"
+          }
+        }
+      }
+    },
+    "figure.count.scale.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "About 800 billion each; about 15,000 times the age of the universe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每人约 8000 亿种；宇宙年龄的约 1.5 万倍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每人約 8000 億種；宇宙年齡的約 1.5 萬倍"
+          }
+        }
+      }
+    },
+    "figure.gauss.bars.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 to 9 add up to 45"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 到 9 相加等于 45"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 到 9 相加等於 45"
+          }
+        }
+      }
+    },
+    "figure.gauss.squares.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The squares of 1 to 9 add up to 285"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 到 9 的平方相加等于 285"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 到 9 的平方相加等於 285"
+          }
+        }
+      }
+    },
+    "figure.gauss.staircase.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two staircases make a rectangle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两个阶梯拼成一个长方形"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "兩個階梯拼成一個長方形"
+          }
+        }
+      }
+    },
+    "figure.killer.chips.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "2-cell sums from 3 to 17, 3-cell sums from 6 to 24"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 格的和从 3 到 17，3 格的和从 6 到 24"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "2 格的和從 3 到 17，3 格的和從 6 到 24"
+          }
+        }
+      }
+    },
+    "figure.killer.mirror.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 becomes 9, 2 becomes 8"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 变 9，2 变 8"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 變 9，2 變 8"
+          }
+        }
+      }
+    },
+    "figure.killer.odd.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1, 3, 5, 7 and 9 are odd"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1、3、5、7、9 是奇数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1、3、5、7、9 是奇數"
+          }
+        }
+      }
+    },
+    "figure.latin.officers.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A square of officers, 6 rows by 6 columns"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 行 6 列的军官方阵"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "6 列 6 行的軍官方陣"
+          }
+        }
+      }
+    },
+    "figure.latin.pair3.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two small squares laid together, every pairing once"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两张小方阵叠在一起，每种搭配各出现一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "兩張小方陣疊在一起，每種搭配各出現一次"
+          }
+        }
+      }
+    },
+    "figure.latin.square.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "4 rows and 4 columns, 1 to 4 once in each row and column"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 行 4 列，每行、每列 1 到 4 各一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "4 列 4 行，每列、每行 1 到 4 各一次"
+          }
+        }
+      }
+    },
     "fmt.dot" : {
       "comment" : "App/Support/Strings.swift · dot · args 1=String, 2=String",
       "extractionState" : "manual",
@@ -4255,6 +4567,246 @@
         }
       }
     },
+    "lesson.coloring.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .coloring",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Draw each cell as a dot. Join two dots with a line when their cells may not hold the same digit."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把每一格画成一个点。不能填同一个数的两格，就连一条线。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "把每一格畫成一個點。不能填同一個數的兩格，就連一條線。"
+          }
+        }
+      }
+    },
+    "lesson.coloring.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .coloring",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Each dot is joined to 20 others: 8 in its row, 8 in its column, 4 more in its box. 810 lines in all."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个点连着 20 个点：同行 8 个，同列 8 个，同宫另外 4 个。全图共 810 条线。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每個點連著 20 個點：同列 8 個，同行 8 個，同宮另外 4 個。全圖共 810 條線。"
+          }
+        }
+      }
+    },
+    "lesson.coloring.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .coloring",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Filling in is like coloring a map: 9 digits are 9 colors, and joined dots may not match. The givens are dots colored in advance."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填数就像给地图涂色：9 个数当 9 种颜色，连着的两点不能同色。给的数是先涂好的点。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "填數就像給地圖塗色：9 個數當 9 種顏色，連著的兩點不能同色。給的數是先塗好的點。"
+          }
+        }
+      }
+    },
+    "lesson.coloring.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .coloring",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The 9 dots of a row are all joined to each other, so all 9 colors are needed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一行的 9 个点两两相连，所以 9 种颜色一种也不能少。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一列的 9 個點兩兩相連，所以 9 種顏色一種也不能少。"
+          }
+        }
+      }
+    },
+    "lesson.coloring.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .coloring",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Coloring Dots"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给点涂颜色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "給點塗顏色"
+          }
+        }
+      }
+    },
+    "lesson.count.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .count",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "There are this many ways to fill all 81 cells: about 6.7 sextillion."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把 81 格填满，一共有这么多种填法，约 67 万亿亿种。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "把 81 格填滿，一共有這麼多種填法，約 67 萬億億種。"
+          }
+        }
+      }
+    },
+    "lesson.count.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .count",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Each person on Earth would get about 800 billion. At one per second, that takes about 15,000 times the age of the universe."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地球上每人约分 8000 亿种。一秒看一种，要看宇宙年龄的约 1.5 万倍。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "地球上每人約分 8000 億種。一秒看一種，要看宇宙年齡的約 1.5 萬倍。"
+          }
+        }
+      }
+    },
+    "lesson.count.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .count",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Many are one grid in disguise: rename the digits, move rows or columns, or flip it. About 1.2 trillion such changes exist."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "很多只是换了样子：数字换个名字，行或列换个位置，或者翻过来。这样的变法约 1.2 万亿种。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "很多只是換了樣子：數字換個名字，列或行換個位置，或者翻過來。這樣的變法約 1.2 兆種。"
+          }
+        }
+      }
+    },
+    "lesson.count.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .count",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Counting disguises as one, about 5.5 billion are truly different: fewer than the people on Earth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把换了样子的算作同一种，真正不同的约 55 亿种，比地球上的人还少。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "把換了樣子的算作同一種，真正不同的約 55 億種，比地球上的人還少。"
+          }
+        }
+      }
+    },
+    "lesson.count.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .count",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "How Many Sudokus?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一共有多少种数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一共有多少種數獨"
+          }
+        }
+      }
+    },
     "lesson.counter.spoken" : {
       "comment" : "App/Support/Strings.swift · lessonCounterSpoken · args 1=Int, 2=Int",
       "extractionState" : "manual",
@@ -4299,6 +4851,126 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "圖示"
+          }
+        }
+      }
+    },
+    "lesson.gauss.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .gauss",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 and 9 make 10, and so do 2 and 8, 3 and 7, 4 and 6. Four 10s plus the 5 in the middle make 45."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 和 9 凑 10，2 和 8、3 和 7、4 和 6 也是。4 个 10 再加中间的 5，就是 45。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 和 9 湊 10，2 和 8、3 和 7、4 和 6 也是。4 個 10 再加中間的 5，就是 45。"
+          }
+        }
+      }
+    },
+    "lesson.gauss.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .gauss",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 to 100: write it forwards in one row and backwards below. Each of the 100 columns makes 101. Half of that is 5,050."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 加到 100：正着排一行，倒着排一行，每列都是 101，共 100 列。取一半，就是 5,050。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 加到 100：正著排一列，倒著排一列，每行都是 101，共 100 行。取一半，就是 5,050。"
+          }
+        }
+      }
+    },
+    "lesson.gauss.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .gauss",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Every row, column and box makes 45, so the 9 rows make 405. That is where the rule of 45 comes from."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每行、每列、每宫都是 45，整盘 9 行共 405。45 法则就是从这里来的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每列、每行、每宮都是 45，整盤 9 列共 405。45 法則就是從這裡來的。"
+          }
+        }
+      }
+    },
+    "lesson.gauss.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .gauss",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Squares work too: in every row, 1²+2²+…+9² is 285."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平方也一样：每一行的 1²+2²+…+9²，都是 285。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "平方也一樣：每一列的 1²+2²+…+9²，都是 285。"
+          }
+        }
+      }
+    },
+    "lesson.gauss.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .gauss",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Adding 1 to 9"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 加到 9"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 加到 9"
           }
         }
       }
@@ -4395,6 +5067,294 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "技巧"
+          }
+        }
+      }
+    },
+    "lesson.killerMath.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .killerMath",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A 2-cell cage makes at least 1+2=3 and at most 8+9=17. A 3-cell cage makes 6 to 24."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 格的笼子，最小 1+2=3，最大 8+9=17。3 格的，总和在 6 到 24 之间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "2 格的籠子，最小 1+2=3，最大 8+9=17。3 格的，總和在 6 到 24 之間。"
+          }
+        }
+      }
+    },
+    "lesson.killerMath.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .killerMath",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sums at either end have only one combination. 2 cells: 3, 4, 16, 17. 3 cells: 6, 7, 23, 24."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靠两头的和，只有一种凑法。2 格：3、4、16、17。3 格：6、7、23、24。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "靠兩頭的和，只有一種湊法。2 格：3、4、16、17。3 格：6、7、23、24。"
+          }
+        }
+      }
+    },
+    "lesson.killerMath.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .killerMath",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Replace each digit by 10 minus it: 1 becomes 9, 2 becomes 8. 2 cells make 4 only as 1+3, so 16 only as 9+7."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个数都换成 10 减它：1 变 9，2 变 8。2 格凑 4 只有 1+3，凑 16 也就只有 9+7。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每個數都換成 10 減它：1 變 9，2 變 8。2 格湊 4 只有 1+3，湊 16 也就只有 9+7。"
+          }
+        }
+      }
+    },
+    "lesson.killerMath.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .killerMath",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A row's 9 digits make 45. If a cage in the row makes 6, the rest of the row makes 39."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一行 9 个数共 45。一个笼子在这行凑了 6，这行剩下的格就共 39。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一列 9 個數共 45。一個籠子在這列湊了 6，這列剩下的格就共 39。"
+          }
+        }
+      }
+    },
+    "lesson.killerMath.card.5" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .killerMath",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 to 9 has 5 odd digits. An odd number of odd digits adds up to an odd number, so each row's 45 is odd."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 到 9 里有 5 个奇数。奇数个奇数相加还是奇数，所以每行的 45 是奇数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1 到 9 裡有 5 個奇數。奇數個奇數相加還是奇數，所以每列的 45 是奇數。"
+          }
+        }
+      }
+    },
+    "lesson.killerMath.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .killerMath",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Numbers in Killer Sudoku"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "杀手数独里的数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "殺手數獨裡的數"
+          }
+        }
+      }
+    },
+    "lesson.latin.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .latin",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A square that only cares about rows and columns, with no boxes, is a Latin square. A sudoku is a Latin square with boxes added."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只管行和列、不分宫的方阵，叫拉丁方。数独，就是加上了宫的拉丁方。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "只管列和行、不分宮的方陣，叫拉丁方。數獨，就是加上了宮的拉丁方。"
+          }
+        }
+      }
+    },
+    "lesson.latin.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .latin",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: this small square has no boxes. Each row and each column holds 1 to 4 once."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：这个小方阵没有宫。每行、每列，1 到 4 各一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：這個小方陣沒有宮。每列、每行，1 到 4 各一次。"
+          }
+        }
+      }
+    },
+    "lesson.latin.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .latin",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "36 officers: 6 ranks from 6 regiments. Line them up in 6 rows and 6 columns so no row or column repeats a rank or a regiment."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "36 个军官，6 种军衔，来自 6 个团。排成 6 行 6 列，每行、每列里，军衔和团都不重复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "36 個軍官，6 種軍階，來自 6 個團。排成 6 列 6 行，每列、每行裡，軍階和團都不重複。"
+          }
+        }
+      }
+    },
+    "lesson.latin.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .latin",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "That needs two Latin squares laid together, every pairing exactly once. A small square can do it; see the picture."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这就要把两张拉丁方叠起来，每种搭配正好出现一次。小方阵能做到，看图。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這就要把兩張拉丁方疊起來，每種搭配正好出現一次。小方陣能做到，看圖。"
+          }
+        }
+      }
+    },
+    "lesson.latin.card.5" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .latin",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "With 6 rows and 6 columns no arrangement works, proved around 1900. In 1959 it was settled: only 2 and 6 fail."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换成 6 行 6 列，怎么排都不行，约 1900 年才证实。1959 年又查清：只有 2 和 6 不行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "換成 6 列 6 行，怎麼排都不行，約 1900 年才證實。1959 年又查清：只有 2 和 6 不行。"
+          }
+        }
+      }
+    },
+    "lesson.latin.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .latin",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Latin Squares, 36 Officers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拉丁方与 36 军官"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "拉丁方與 36 軍官"
           }
         }
       }
@@ -4897,6 +5857,126 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "數獨是什麼"
+          }
+        }
+      }
+    },
+    "lesson.seventeen.answer" : {
+      "comment" : "App/Support/Strings.swift · seventeenAnswer · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Answer %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 个答案"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %lld 個答案"
+          }
+        }
+      }
+    },
+    "lesson.seventeen.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .seventeen",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Too few signposts can lead to two places. Too few clues give a puzzle two answers: these cells can swap."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路标太少，会走到两个地方。提示太少，题就有两个答案，这几格可以互换。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "路標太少，會走到兩個地方。提示太少，題就有兩個答案，這幾格可以互換。"
+          }
+        }
+      }
+    },
+    "lesson.seventeen.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .seventeen",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "17 clues can be enough for one answer; 16 never are. This was only known in 2012, after a complete computer search."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "17 个提示，就能只有一个答案。16 个，永远不够。这是 2012 年用电脑全部查完才知道的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "17 個提示，就能只有一個答案。16 個，永遠不夠。這是 2012 年用電腦全部查完才知道的。"
+          }
+        }
+      }
+    },
+    "lesson.seventeen.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .seventeen",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Puzzles with only 17 clues are hard to find; about 49,000 are known."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只给 17 个数的题很难找，找到的约有 4.9 万道。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "只給 17 個數的題很難找，找到的約有 4.9 萬道。"
+          }
+        }
+      }
+    },
+    "lesson.seventeen.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .seventeen",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "At Least 17 Clues"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "至少 17 个数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "至少 17 個數"
           }
         }
       }
