@@ -88,8 +88,13 @@ final class AppModel {
     @ObservationIgnored private var loadGate: GameLoadGate = GameLoadGate()
     private let files: FileStore
 
-    init(config: UITestConfig) {
+    convenience init(config: UITestConfig) {
         let store: FileStore = config.isUITest ? FileStore.temporary() : FileStore.standard()
+        self.init(config: config, files: store)
+    }
+
+    /// Opens `store` (AppTests reopen a store to check what a relaunch reads back from disk; review fixes).
+    init(config: UITestConfig, files store: FileStore) {
         // One-time v0.1 -> v0.2 step (backup-v1/, store.json) before any store reads its file. If a backup copy failed
         // (fix-review M3) no marker was written: the next launch retries, and until then this session never writes,
         // deletes or renames the legacy files (their only copies).

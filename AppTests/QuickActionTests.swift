@@ -155,7 +155,8 @@ final class QuickActionTests: XCTestCase {
     /// classic level would replace that save, so the classic level grid opens and the save is untouched.
     @MainActor
     func testClassicWithKillerLevelInMainOpensLevelGrid() {
-        let app: AppModel = QuickActionTests.makeModel()
+        let store: FileStore = FileStore.temporary()
+        let app: AppModel = QuickActionTests.makeModel(files: store)
         let killer: SaveGame = QuickActionTests.levelSave(mode: GameMode.killer, level: 3)
         app.storeSave(killer, refreshRecent: true)
         app.perform(QuickAction.classic)
@@ -169,6 +170,12 @@ final class QuickActionTests: XCTestCase {
         XCTAssertEqual(app.path, [Route.levels(GameMode.classic, preset)])
         XCTAssertEqual(app.mainRequest, killer.request)
         XCTAssertEqual(app.loadSave(SaveSlot.main)?.request, killer.request)
+        // A relaunch reads the same store from disk (SaveCodec, not the in-memory cache): the killer save survived.
+        let reopened: AppModel = QuickActionTests.makeModel(files: FileStore(directory: store.directory))
+        XCTAssertEqual(reopened.mainRequest, killer.request)
+        let onDisk: SaveGame? = reopened.loadSave(SaveSlot.main)
+        XCTAssertEqual(onDisk?.request, killer.request)
+        XCTAssertEqual(onDisk?.state.puzzle, killer.state.puzzle)
     }
 
     @MainActor
@@ -250,11 +257,24 @@ final class QuickActionTests: XCTestCase {
         return AppModel(config: config)
     }
 
+    /// A model on `files`. A second one on the same directory reads it as a relaunch would: the slot files are
+    /// decoded (SaveCodec), not taken from the first model's in-memory cache.
+    @MainActor
+    private static func makeModel(files: FileStore) -> AppModel {
+        var config = UITestConfig()
+        config.isUITest = true
+        return AppModel(config: config, files: files)
+    }
+
+    /// A level save whose puzzle matches its mode (SaveCodec rejects a killer request with a classic puzzle): the
+    /// classic progress fixture, or the killer fixture's puzzle (no entries yet).
     @MainActor
     private static func levelSave(mode: GameMode, level: Int) -> SaveGame {
         let request: GenerationRequest = GenerationRequest(mode: mode, difficulty: Difficulty.preset(Preset.easy),
                                                            source: SeedSource.level(level))
-        return SaveGame(request: request, baseSeed: 0, state: UITestFixtures.classicProgressState(),
+        let state: GameState = mode == GameMode.killer ? GameState(puzzle: SamplePuzzles.killerFixture)
+                                                       : UITestFixtures.classicProgressState()
+        return SaveGame(request: request, baseSeed: 0, state: state,
                         elapsedSeconds: 312, noteMode: false, selectedCell: nil, assisted: false)
     }
 
