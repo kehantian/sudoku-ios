@@ -3,8 +3,8 @@ import SudokuCore
 @testable import Sudoku
 
 /// Every explain sentence form in every language (APP-7, PLAN-app7 §4.5 step 2, §8.1): the traces of the shipped
-/// sample puzzles (classic g4-g6, wiki, inkala with trial / reveal steps, the killer fixture) are rendered visible
-/// and spoken in zh-Hans, zh-Hant and en. Each text must be non-empty with no leftover placeholder or key, and the
+/// sample puzzles (classic g1 and g3 on `SamplePuzzles.s1` (APP-7 review fixes; g2 is `classicFixture`), g4-g6, wiki,
+/// inkala with trial / reveal steps, the killer fixture) are rendered visible and spoken in zh-Hans, zh-Hant and en. Each text must be non-empty with no leftover placeholder or key, and the
 /// English one must have no CJK (a missing or uncompiled English table would fall back to the zh-Hans source).
 /// zh-Hans byte identity itself is proven by the orchestrator's port and by `L10nTests.testZhHansGoldens`.
 final class ExplainL10nTests: XCTestCase {
@@ -17,6 +17,8 @@ final class ExplainL10nTests: XCTestCase {
     /// (name, puzzle) of the corpus.
     private static func corpus() -> [(String, Puzzle)] {
         return [
+            ("g1", SamplePuzzles.classic(puzzle: SamplePuzzles.g1Puzzle, solution: SamplePuzzles.s1)),
+            ("g3", SamplePuzzles.classic(puzzle: SamplePuzzles.g3Puzzle, solution: SamplePuzzles.s1)),
             ("g4", SamplePuzzles.classic(puzzle: SamplePuzzles.g4Puzzle, solution: SamplePuzzles.g4Solution)),
             ("g5", SamplePuzzles.classic(puzzle: SamplePuzzles.g5Puzzle, solution: SamplePuzzles.g5Solution)),
             ("g6", SamplePuzzles.classic(puzzle: SamplePuzzles.g6Puzzle, solution: SamplePuzzles.g6Solution)),
