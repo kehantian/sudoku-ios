@@ -84,9 +84,23 @@ struct LessonView: View {
             practiceView(card, side: side)
                 .compositingGroup()
                 .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
-        case .board, .pattern, .demo:
-            playerView(card, figure, side: side)
+        case .board, .pattern, .demo, .figure:
+            if let drawing = model.drawing(for: card) {
+                drawnView(card, drawing, side: side)
+            } else {
+                playerView(card, figure, side: side)
+            }
         }
+    }
+
+    /// A drawn figure of the 数学 group (teach E5) through the same player (time path / frozen path).
+    private func drawnView(_ card: DeckCard, _ drawing: DrawnFigure, side: CGFloat) -> some View {
+        let still: Bool = frozen
+        let probe: Bool = app.config.isUITest && app.config.motion && !still
+        return FigurePlayer(drawing: drawing, side: side, frozen: still, probe: probe)
+            .id("drawn-" + String(card.index))
+            .compositingGroup()
+            .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
     }
 
     /// The explain sheet (`close` set) keeps E4b's figure: the final scene, no overlay marks, not animated

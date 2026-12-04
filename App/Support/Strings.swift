@@ -1373,3 +1373,47 @@ extension S {
         return L10n.list(parts, .label)
     }
 }
+
+// MARK: - 数学 lesson figures (teach E5, COPY-E5-E6-FINAL §4.2)
+
+extension S {
+    /// Visible caption on the 4 x 4 drawings that stand for the 9 x 9 board.
+    static var figureCaptionSmall: String { L10n.string("figure.caption.small", "小棋盘示意") }
+
+    /// Visible tag on the flicking two-solution board of 至少 17 个数: 「第 1 个答案」.
+    static func seventeenAnswer(_ n: Int) -> String {
+        return L10n.string("lesson.seventeen.answer", "第 %lld 个答案", .int(n))
+    }
+
+    /// Spoken summary of a drawn figure (`LessonCardKind.figure`); nil for a name without one.
+    static func figureSummary(_ name: String) -> String? {
+        switch name {
+        case "latin.square":
+            return L10n.string("figure.latin.square.a11y", "4 行 4 列，每行、每列 1 到 4 各一次")
+        case "latin.officers":
+            return L10n.string("figure.latin.officers.a11y", "6 行 6 列的军官方阵")
+        case "latin.pair3":
+            return L10n.string("figure.latin.pair3.a11y", "两张小方阵叠在一起，每种搭配各出现一次")
+        case "count.roll":
+            return L10n.string("figure.count.roll.a11y", "6,670,903,752,021,072,936,960 种")
+        case "count.scale":
+            return L10n.string("figure.count.scale.a11y", "每人约 8000 亿种；宇宙年龄的约 1.5 万倍")
+        case "count.ess":
+            return L10n.string("figure.count.ess.a11y", "5,472,730,538 种")
+        case "killer.chips":
+            return L10n.string("figure.killer.chips.a11y", "2 格的和从 3 到 17，3 格的和从 6 到 24")
+        case "killer.mirror":
+            return L10n.string("figure.killer.mirror.a11y", "1 变 9，2 变 8")
+        case "killer.odd":
+            return L10n.string("figure.killer.odd.a11y", "1、3、5、7、9 是奇数")
+        case "gauss.bars":
+            return L10n.string("figure.gauss.bars.a11y", "1 到 9 相加等于 45")
+        case "gauss.staircase":
+            return L10n.string("figure.gauss.staircase.a11y", "两个阶梯拼成一个长方形")
+        case "gauss.squares":
+            return L10n.string("figure.gauss.squares.a11y", "1 到 9 的平方相加等于 285")
+        default:
+            return nil
+        }
+    }
+}

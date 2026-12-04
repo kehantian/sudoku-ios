@@ -64,6 +64,58 @@ final class LessonModel {
         cards = deck
         let wanted: Int? = deck.firstIndex { (c: DeckCard) -> Bool in c.index >= link.card }
         cardIndex = wanted ?? 0
+        exercise = LessonModel.firstExercise(deck)
+    }
+
+    /// The lesson's tappable board (数独是什么: rules4; 拉丁方与 36 军官: latin4, teach E5); rules4 if none.
+    static func firstExercise(_ deck: [DeckCard]) -> LatinExercise {
+        for card in deck {
+            if case .exercise(let name) = card.card.kind, let found = LatinExercise.named(name) {
+                return found
+            }
+        }
+        return LatinExercise.rules4
+    }
+
+    /// Name of a hand-built board or drawn figure card; nil for the other kinds.
+    static func figureName(_ kind: LessonCardKind) -> String? {
+        switch kind {
+        case .board(let name):
+            return name
+        case .figure(let name):
+            return name
+        default:
+            return nil
+        }
+    }
+
+    /// How many earlier cards of the lesson use the same figure name (0 = the first; teach E5).
+    func occurrence(of card: DeckCard) -> Int {
+        guard let name = LessonModel.figureName(card.card.kind), let lesson = LessonCatalog.lesson(lessonID) else {
+            return 0
+        }
+        var count: Int = 0
+        for (k, other) in lesson.cards.enumerated() where k < card.index {
+            if LessonModel.figureName(other.kind) == name {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    /// The drawn figure of `card` (a `figure` card, or a board drawn outside the 9 x 9 board); nil otherwise.
+    func drawing(for card: DeckCard) -> DrawnFigure? {
+        switch card.card.kind {
+        case .figure(let name):
+            return DrawnFigure(name: name, occurrence: occurrence(of: card))
+        case .board(let name):
+            if DrawnFigure.isDrawnBoard(name) {
+                return DrawnFigure(name: name, occurrence: occurrence(of: card))
+            }
+            return nil
+        default:
+            return nil
+        }
     }
 
     // MARK: - Loading
@@ -196,9 +248,14 @@ final class LessonModel {
     func figure(for card: DeckCard) -> LessonFigure {
         switch card.card.kind {
         case .board(let name):
-            return LessonFigure(stages: BoardFigures.handBuilt(name), marks: FigureMarks.handBuilt(name),
+            if DrawnFigure.isDrawnBoard(name) {
+                return LessonFigure.empty
+            }
+            let k: Int = occurrence(of: card)
+            return LessonFigure(stages: BoardFigures.handBuilt(name, occurrence: k),
+                                marks: FigureMarks.handBuilt(name, occurrence: k),
                                 caption: nil, spokenCaption: nil, demoStep: nil, demoCount: nil)
-        case .exercise, .practice:
+        case .exercise, .practice, .figure:
             return LessonFigure.empty
         case .pattern(let demo, let first, let last):
             guard let trace = traces[demo.technique] else { return LessonFigure.empty }

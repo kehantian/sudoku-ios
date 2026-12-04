@@ -19,6 +19,8 @@ struct FigurePlayer: View {
     let frozen: Bool
     /// UI-test probe (`-uitest-motion 1`): the accessibility value carries `plays`. Never set for users.
     let probe: Bool
+    /// A drawn figure of the 数学 group (teach E5) instead of board stages; nil for every board figure.
+    let drawing: DrawnFigure?
 
     /// Frozen path: the key frame shown. Time path: the last key frame reached.
     @State private var keyIndex: Int
@@ -39,17 +41,36 @@ struct FigurePlayer: View {
         self.side = side
         self.frozen = frozen
         self.probe = probe
+        self.drawing = nil
         let last: Int = max(0, BoardAnimationView.keyFrames(stages.count).count - 1)
         let moves: Bool = !frozen && (stages.count > 1 || !marks.isEmpty)
         _keyIndex = State(initialValue: moves ? 0 : last)
     }
 
+    /// A drawn figure (teach E5): the same two paths, over the figure's own key frames.
+    init(drawing: DrawnFigure, side: CGFloat, frozen: Bool, probe: Bool) {
+        self.stages = []
+        self.marks = FigureMarks.none
+        self.side = side
+        self.frozen = frozen
+        self.probe = probe
+        self.drawing = drawing
+        let last: Int = max(0, drawing.keyFrames.count - 1)
+        _keyIndex = State(initialValue: frozen ? last : 0)
+    }
+
     /// The time path has something to play.
     private var animates: Bool {
+        if drawing != nil {
+            return !frozen
+        }
         return !frozen && !stages.isEmpty && (stages.count > 1 || !marks.isEmpty)
     }
 
     private var frames: [Double] {
+        if let figure = drawing {
+            return figure.keyFrames
+        }
         return BoardAnimationView.keyFrames(stages.count)
     }
 
@@ -75,7 +96,15 @@ struct FigurePlayer: View {
 
     @ViewBuilder
     private var board: some View {
-        if stages.isEmpty {
+        if let figure = drawing {
+            if playing {
+                TimelineView(.periodic(from: start, by: 1.0 / 30)) { context in
+                    DrawnFigureView(figure: figure, progress: progress(at: context.date), side: side)
+                }
+            } else {
+                DrawnFigureView(figure: figure, progress: stillProgress, side: side)
+            }
+        } else if stages.isEmpty {
             BoardPlaceholder(boardSide: side)
         } else if playing {
             TimelineView(.periodic(from: start, by: 1.0 / 30)) { context in
@@ -110,6 +139,9 @@ struct FigurePlayer: View {
     }
 
     private var label: String {
+        if let figure = drawing {
+            return figure.label
+        }
         guard !stages.isEmpty else { return S.lessonFigure }
         let spoken: [Int] = stages[stages.count - 1].spoken
         if spoken.isEmpty {

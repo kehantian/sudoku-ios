@@ -30,6 +30,18 @@ enum LessonCopy {
             return L10n.string("lesson.pairs.title", "数对与数组")
         case .xwing:
             return L10n.string("lesson.xwing.title", "X翼")
+        case .latin:
+            return L10n.string("lesson.latin.title", "拉丁方与 36 军官")
+        case .count:
+            return L10n.string("lesson.count.title", "一共有多少种数独")
+        case .seventeen:
+            return L10n.string("lesson.seventeen.title", "至少 17 个数")
+        case .coloring:
+            return L10n.string("lesson.coloring.title", "给点涂颜色")
+        case .killerMath:
+            return L10n.string("lesson.killerMath.title", "杀手数独里的数")
+        case .gauss:
+            return L10n.string("lesson.gauss.title", "1 加到 9")
         }
     }
 
@@ -73,6 +85,50 @@ enum LessonCopy {
                 L10n.string("lesson.xwing.card.2", "它不是占这条对角线，就是占那条。不管哪种，这两列别处都不会是它。"),
                 L10n.string("lesson.xwing.card.3", "这是真题里的「X翼」。用小箭头前后看看。"),
                 L10n.string("lesson.xwing.card.4", "试一试：同一个数在两行里都只能放进同样的两列。点出这两列里可以划掉它的格子。"),
+            ]
+        // 数学 (teach E5): COPY-E5-E6-FINAL §3.1, verbatim.
+        case .latin:
+            return [
+                L10n.string("lesson.latin.card.1", "只管行和列、不分宫的方阵，叫拉丁方。数独，就是加上了宫的拉丁方。"),
+                L10n.string("lesson.latin.card.2", "试一试：这个小方阵没有宫。每行、每列，1 到 4 各一次。"),
+                L10n.string("lesson.latin.card.3", "36 个军官，6 种军衔，来自 6 个团。排成 6 行 6 列，每行、每列里，军衔和团都不重复。"),
+                L10n.string("lesson.latin.card.4", "这就要把两张拉丁方叠起来，每种搭配正好出现一次。小方阵能做到，看图。"),
+                L10n.string("lesson.latin.card.5", "换成 6 行 6 列，怎么排都不行，约 1900 年才证实。1959 年又查清：只有 2 和 6 不行。"),
+            ]
+        case .count:
+            return [
+                L10n.string("lesson.count.card.1", "把 81 格填满，一共有这么多种填法，约 67 万亿亿种。"),
+                L10n.string("lesson.count.card.2", "地球上每人约分 8000 亿种。一秒看一种，要看宇宙年龄的约 1.5 万倍。"),
+                L10n.string("lesson.count.card.3", "很多只是换了样子：数字换个名字，行或列换个位置，或者翻过来。这样的变法约 1.2 万亿种。"),
+                L10n.string("lesson.count.card.4", "把换了样子的算作同一种，真正不同的约 55 亿种，比地球上的人还少。"),
+            ]
+        case .seventeen:
+            return [
+                L10n.string("lesson.seventeen.card.1", "路标太少，会走到两个地方。提示太少，题就有两个答案，这几格可以互换。"),
+                L10n.string("lesson.seventeen.card.2", "17 个提示，就能只有一个答案。16 个，永远不够。这是 2012 年用电脑全部查完才知道的。"),
+                L10n.string("lesson.seventeen.card.3", "只给 17 个数的题很难找，找到的约有 4.9 万道。"),
+            ]
+        case .coloring:
+            return [
+                L10n.string("lesson.coloring.card.1", "把每一格画成一个点。不能填同一个数的两格，就连一条线。"),
+                L10n.string("lesson.coloring.card.2", "每个点连着 20 个点：同行 8 个，同列 8 个，同宫另外 4 个。全图共 810 条线。"),
+                L10n.string("lesson.coloring.card.3", "填数就像给地图涂色：9 个数当 9 种颜色，连着的两点不能同色。给的数是先涂好的点。"),
+                L10n.string("lesson.coloring.card.4", "一行的 9 个点两两相连，所以 9 种颜色一种也不能少。"),
+            ]
+        case .killerMath:
+            return [
+                L10n.string("lesson.killerMath.card.1", "2 格的笼子，最小 1+2=3，最大 8+9=17。3 格的，总和在 6 到 24 之间。"),
+                L10n.string("lesson.killerMath.card.2", "靠两头的和，只有一种凑法。2 格：3、4、16、17。3 格：6、7、23、24。"),
+                L10n.string("lesson.killerMath.card.3", "每个数都换成 10 减它：1 变 9，2 变 8。2 格凑 4 只有 1+3，凑 16 也就只有 9+7。"),
+                L10n.string("lesson.killerMath.card.4", "一行 9 个数共 45。一个笼子在这行凑了 6，这行剩下的格就共 39。"),
+                L10n.string("lesson.killerMath.card.5", "1 到 9 里有 5 个奇数。奇数个奇数相加还是奇数，所以每行的 45 是奇数。"),
+            ]
+        case .gauss:
+            return [
+                L10n.string("lesson.gauss.card.1", "1 和 9 凑 10，2 和 8、3 和 7、4 和 6 也是。4 个 10 再加中间的 5，就是 45。"),
+                L10n.string("lesson.gauss.card.2", "1 加到 100：正着排一行，倒着排一行，每列都是 101，共 100 列。取一半，就是 5,050。"),
+                L10n.string("lesson.gauss.card.3", "每行、每列、每宫都是 45，整盘 9 行共 405。45 法则就是从这里来的。"),
+                L10n.string("lesson.gauss.card.4", "平方也一样：每一行的 1²+2²+…+9²，都是 285。"),
             ]
         }
     }

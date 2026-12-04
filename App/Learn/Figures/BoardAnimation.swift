@@ -29,6 +29,15 @@ struct FigureMarks: Equatable {
     var link: [Int] = []
     var strikes: [Int] = []
     var places: [[Int]] = []
+    /// 数学 boards (teach E5): a dot in every cell (给点涂颜色), coloured by `dotColors` (digit 1–9 per cell,
+    /// 0 = plain) fading in during 0.35–1.0; `arcs` joining cells of one row as curves (0.35–0.7); a dashed cage
+    /// outline with its sum (0.35–0.7); `stageTags` = the answer number shown above each stage (至少 17 个数).
+    var dots: Bool = false
+    var dotColors: [UInt8] = []
+    var arcs: [FigureSegment] = []
+    var cageOutline: [Int] = []
+    var cageSum: Int = 0
+    var stageTags: [Int] = []
 
     static let none: FigureMarks = FigureMarks()
 
@@ -39,7 +48,8 @@ struct FigureMarks: Equatable {
     /// Marks drawn by the overlay at every progress (everything except the placed digits, which the overlay draws
     /// only while they scale in).
     var hasOverlay: Bool {
-        return !(sweeps.isEmpty && pulses.isEmpty && rays.isEmpty && link.isEmpty && strikes.isEmpty)
+        return !(sweeps.isEmpty && pulses.isEmpty && rays.isEmpty && link.isEmpty && strikes.isEmpty) || dots
+            || !arcs.isEmpty || !cageOutline.isEmpty
     }
 
     /// The figure reveals its result over time (struck candidates or placed digits).
@@ -116,6 +126,54 @@ struct FigureMarks: Equatable {
         return marks
     }
 
+    /// Marks of a hand-built board on its `occurrence`-th card of the lesson (teach E5: the 数学 boards), else
+    /// `handBuilt(_:)`.
+    static func handBuilt(_ name: String, occurrence: Int) -> FigureMarks {
+        var marks: FigureMarks = FigureMarks()
+        let center: Int = LessonMath.coloringCenter
+        switch name {
+        case "seventeen.two":
+            marks.pulses = LessonPuzzles.twoSolutionCells
+            if occurrence == 0 {
+                marks.stageTags = [1, 2, 1, 2, 1]
+            }
+        case "coloring.dots":
+            marks.dots = true
+            marks.pulses = [center]
+            marks.rays = LessonMath.coloringSamplePeers.map { (c: Int) -> FigureSegment in
+                FigureSegment(from: center, to: c)
+            }
+        case "coloring.peers":
+            marks.dots = true
+            marks.pulses = [center]
+            marks.rays = LessonMath.peers(of: center).map { (c: Int) -> FigureSegment in
+                FigureSegment(from: center, to: c)
+            }
+        case "coloring.colors":
+            marks.dots = true
+            if let puzzle = LessonPuzzles.puzzle(for: Technique.nakedSingle), puzzle.givens.count == 81 {
+                marks.dotColors = puzzle.givens
+            }
+        case "coloring.row":
+            marks.dots = true
+            let cells: [Int] = House.row(LessonMath.coloringRow).cells
+            for (i, a) in cells.enumerated() {
+                for b in cells[(i + 1)...] {
+                    marks.arcs.append(FigureSegment(from: a, to: b))
+                }
+            }
+        case "killer.row45":
+            marks.sweeps = [House.row(LessonMath.row45Row).cells]
+            marks.cageOutline = LessonMath.row45Cage
+            marks.cageSum = LessonMath.row45CageSum
+        case "gauss.houses":
+            marks.sweeps = [House.row(4).cells, House.column(4).cells, House.box(4).cells]
+        default:
+            return FigureMarks.handBuilt(name)
+        }
+        return marks
+    }
+
     /// 数独是什么 card 1: the cells the solution fills, one group per row (the digits pop in row by row).
     private static func rulesGridRows() -> [[Int]] {
         guard let puzzle = LessonPuzzles.puzzle(for: Technique.nakedSingle), puzzle.givens.count == 81 else {
@@ -154,6 +212,19 @@ struct FigureMarks: Equatable {
                                  revealFrom: Double, side: CGFloat) {
         let p: Double = min(max(progress, 0), 1)
         drawSweeps(in: &context, sweeps: marks.sweeps, progress: p, side: side)
+        if marks.dots {
+            drawDots(in: &context, colors: marks.dotColors, progress: p, side: side)
+        }
+        if !marks.cageOutline.isEmpty {
+            drawCage(in: &context, cells: marks.cageOutline, sum: marks.cageSum,
+                     alpha: FigureMarks.window(p, from: 0.35, to: 0.7), side: side)
+        }
+        let arcAlpha: Double = FigureMarks.window(p, from: 0.35, to: 0.7)
+        if arcAlpha > 0 {
+            for arc in marks.arcs {
+                drawArc(in: &context, arc.from, arc.to, side: side, color: Color.accentColor.opacity(0.7 * arcAlpha))
+            }
+        }
         let ring: Double = FigureMarks.window(p, from: 0.2, to: 0.5)
         if ring > 0 {
             for c in marks.pulses {
@@ -216,6 +287,67 @@ struct FigureMarks: Equatable {
         if p <= from { return 0 }
         if p >= to || to <= from { return 1 }
         return (p - from) / (to - from)
+    }
+
+    /// One of 9 colours for digit `d` (给点涂颜色); gray for 0.
+    nonisolated static func digitColor(_ d: UInt8) -> Color {
+        let palette: [Color] = [Color.red, Color.orange, Color.yellow, Color.green, Color.mint, Color.cyan,
+                                Color.blue, Color.purple, Color.pink]
+        let k: Int = Int(d) - 1
+        if k < 0 || k >= palette.count {
+            return Color.gray
+        }
+        return palette[k]
+    }
+
+    /// A small dot in every cell; cells with a colour get a larger coloured dot fading in (0.35–1.0).
+    private nonisolated static func drawDots(in context: inout GraphicsContext, colors: [UInt8], progress: Double,
+                                             side: CGFloat) {
+        let fade: Double = FigureMarks.window(progress, from: 0.35, to: 1.0)
+        for c in 0..<81 {
+            let at: CGPoint = FigureMarks.center(c, side: side)
+            let d: UInt8 = c < colors.count ? colors[c] : 0
+            if d != 0 && fade > 0 {
+                let r: CGFloat = side * 0.26
+                let rect = CGRect(x: at.x - r, y: at.y - r, width: 2 * r, height: 2 * r)
+                context.fill(Path(ellipseIn: rect),
+                             with: GraphicsContext.Shading.color(FigureMarks.digitColor(d).opacity(fade)))
+            }
+            let small: CGFloat = side * 0.1
+            let dot = CGRect(x: at.x - small, y: at.y - small, width: 2 * small, height: 2 * small)
+            context.fill(Path(ellipseIn: dot), with: GraphicsContext.Shading.color(Color.secondary.opacity(0.7)))
+        }
+    }
+
+    /// A curve from `a` to `b` bulging upwards, higher for cells further apart (a row's pairs do not overlap).
+    private nonisolated static func drawArc(in context: inout GraphicsContext, _ a: Int, _ b: Int, side: CGFloat,
+                                            color: Color) {
+        let start: CGPoint = FigureMarks.center(a, side: side)
+        let end: CGPoint = FigureMarks.center(b, side: side)
+        let span: CGFloat = abs(end.x - start.x)
+        let control = CGPoint(x: (start.x + end.x) / 2, y: min(start.y, end.y) - span * 0.45)
+        var path = Path()
+        path.move(to: start)
+        path.addQuadCurve(to: end, control: control)
+        context.stroke(path, with: GraphicsContext.Shading.color(color), lineWidth: 1.2)
+    }
+
+    /// A dashed outline around `cells` (one row) with the sum in its top-left corner.
+    private nonisolated static func drawCage(in context: inout GraphicsContext, cells: [Int], sum: Int, alpha: Double,
+                                             side: CGFloat) {
+        guard alpha > 0, let first = cells.min(), let last = cells.max() else { return }
+        let inset: CGFloat = 3
+        let rect = CGRect(x: CGFloat(first % 9) * side + inset, y: CGFloat(first / 9) * side + inset,
+                          width: CGFloat(last % 9 - first % 9 + 1) * side - 2 * inset,
+                          height: CGFloat(last / 9 - first / 9 + 1) * side - 2 * inset)
+        let dash = StrokeStyle(lineWidth: 1.5, dash: [4, 3])
+        context.stroke(Path(roundedRect: rect, cornerRadius: 4),
+                       with: GraphicsContext.Shading.color(Color.accentColor.opacity(alpha)), style: dash)
+        let label: Text = Text(verbatim: String(sum))
+            .font(.system(size: max(1, side * 0.24), weight: .semibold, design: .rounded))
+            .foregroundStyle(Color.accentColor.opacity(alpha))
+        context.draw(context.resolve(label), at: CGPoint(x: rect.minX + 2, y: rect.minY + 1),
+                     anchor: UnitPoint.topLeading)
     }
 
     private nonisolated static func center(_ cell: Int, side: CGFloat) -> CGPoint {
@@ -409,8 +541,40 @@ struct BoardAnimationView: View {
         return (base: base, next: base + 1, opacity: min(max(f, 0), 1))
     }
 
+    /// Height of the answer tag above a board with `stageTags` (至少 17 个数, teach E5).
+    static let tagHeight: CGFloat = 24
+
     var body: some View {
-        let cell: CGFloat = floor(side / 9 * 2) / 2
+        if marks.stageTags.isEmpty {
+            boardLayer(boardSide: side)
+        } else {
+            VStack(spacing: 6) {
+                Text(verbatim: tagText)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .lineLimit(1)
+                    .frame(height: BoardAnimationView.tagHeight)
+                boardLayer(boardSide: max(120, side - BoardAnimationView.tagHeight - 6))
+            }
+            .frame(width: side, height: side)
+        }
+    }
+
+    /// 「第 1 个答案」 for the stage that dominates at `progress` (the one fading in once it is half visible).
+    private var tagText: String {
+        let shown: (base: Int, next: Int?, opacity: Double) = BoardAnimationView.layers(count: stages.count,
+                                                                                         progress: progress)
+        var index: Int = shown.base
+        if let next = shown.next, shown.opacity >= 0.5 {
+            index = next
+        }
+        let tags: [Int] = marks.stageTags
+        let tag: Int = index >= 0 && index < tags.count ? tags[index] : (tags.last ?? 1)
+        return S.seventeenAnswer(tag)
+    }
+
+    private func boardLayer(boardSide: CGFloat) -> some View {
+        let cell: CGFloat = floor(boardSide / 9 * 2) / 2
         let total: CGFloat = cell * 9
         let shown: (base: Int, next: Int?, opacity: Double) = BoardAnimationView.layers(count: stages.count,
                                                                                          progress: progress)
@@ -419,13 +583,13 @@ struct BoardAnimationView: View {
         let from: Double = BoardAnimationView.revealFrom(stages.count)
         let revealing: Bool = BoardAnimationView.isRevealing(count: stages.count, marks: marks, progress: progress)
         let lastScene: ExplainScene = stages.last ?? ExplainScene(cells: [], outlined: [], spoken: [])
-        ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
             if revealing {
-                revealedView(progress: p, from: from)
+                revealedView(progress: p, from: from, boardSide: boardSide)
             } else {
-                stageView(shown.base)
+                stageView(shown.base, boardSide: boardSide)
                 if let next = shown.next, shown.opacity > 0 {
-                    stageView(next)
+                    stageView(next, boardSide: boardSide)
                         .opacity(shown.opacity)
                 }
             }
@@ -444,19 +608,19 @@ struct BoardAnimationView: View {
 
     /// The last stage with the result revealed up to `progress` (time path only).
     @ViewBuilder
-    private func revealedView(progress: Double, from: Double) -> some View {
+    private func revealedView(progress: Double, from: Double, boardSide: CGFloat) -> some View {
         if let last = stages.last {
             let before: ExplainScene? = stages.count >= 2 ? stages[stages.count - 2] : nil
             let scene: ExplainScene = BoardAnimationView.revealed(last, before: before, marks: marks,
                                                                   progress: progress, from: from)
-            ExplainBoardView(scene: scene, cages: [], cageOf: [], isKiller: false, boardSide: side)
+            ExplainBoardView(scene: scene, cages: [], cageOf: [], isKiller: false, boardSide: boardSide)
         }
     }
 
     @ViewBuilder
-    private func stageView(_ index: Int) -> some View {
+    private func stageView(_ index: Int, boardSide: CGFloat) -> some View {
         if index >= 0 && index < stages.count {
-            ExplainBoardView(scene: stages[index], cages: [], cageOf: [], isKiller: false, boardSide: side)
+            ExplainBoardView(scene: stages[index], cages: [], cageOf: [], isKiller: false, boardSide: boardSide)
         }
     }
 }

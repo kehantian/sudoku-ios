@@ -135,4 +135,111 @@ enum BoardFigures {
         scene.spoken = [left, middle]
         return scene
     }
+
+    // MARK: - Hand-built figures of the 数学 group (teach E5)
+
+    /// Stages of a named board figure on its `occurrence`-th card of the lesson (0 = the first card using the name):
+    /// the 数学 boards, else `handBuilt(_:)`. A repeated name draws its later state (至少 17 个数: card 1 flicks
+    /// between the two answers, cards 2 and 3 are still).
+    static func handBuilt(_ name: String, occurrence: Int) -> [ExplainScene] {
+        guard let puzzle = LessonPuzzles.puzzle(for: Technique.nakedSingle), puzzle.solution.count == 81 else {
+            return []
+        }
+        switch name {
+        case "seventeen.two":
+            return BoardFigures.seventeen(flicks: occurrence == 0)
+        case "coloring.dots", "coloring.colors":
+            return [BoardFigures.empty(banded: [])]
+        case "coloring.peers":
+            let center: Int = LessonMath.coloringCenter
+            var band: [Int] = LessonMath.peers(of: center)
+            band.append(center)
+            return [BoardFigures.empty(banded: band)]
+        case "coloring.row":
+            return [BoardFigures.empty(banded: House.row(LessonMath.coloringRow).cells)]
+        case "killer.row45":
+            return [BoardFigures.row45()]
+        case "gauss.houses":
+            let row: [Int] = House.row(4).cells
+            let column: [Int] = House.column(4).cells
+            let box: [Int] = House.box(4).cells
+            let all: [Int] = Array(0..<81)
+            return [BoardFigures.solved(puzzle, banded: row), BoardFigures.solved(puzzle, banded: row + column),
+                    BoardFigures.solved(puzzle, banded: row + column + box), BoardFigures.solved(puzzle, banded: all)]
+        default:
+            return BoardFigures.handBuilt(name)
+        }
+    }
+
+    /// The two answers of `LessonPuzzles.twoSolutions`: answer 1 is its solution, answer 2 swaps the digits of the
+    /// cells in the same column (r2c2 / r3c2, r2c9 / r3c9). The four cells show their digit as the placed digit.
+    static func twoSolutionValues(second: Bool) -> [UInt8] {
+        let puzzle: Puzzle = LessonPuzzles.twoSolutions
+        var values: [UInt8] = puzzle.solution
+        guard values.count == 81, second else { return values }
+        for c in LessonPuzzles.twoSolutionCells where c + 9 < 81 && LessonPuzzles.twoSolutionCells.contains(c + 9) {
+            let upper: UInt8 = values[c]
+            values[c] = values[c + 9]
+            values[c + 9] = upper
+        }
+        return values
+    }
+
+    /// One answer of the two-solution board: the givens, and the four free cells as placed digits.
+    private static func answer(second: Bool) -> ExplainScene {
+        let puzzle: Puzzle = LessonPuzzles.twoSolutions
+        let givens: [Bool] = BoardFigures.givenFlags(puzzle)
+        let values: [UInt8] = BoardFigures.twoSolutionValues(second: second)
+        var scene: ExplainScene = ExplainScene.plain(values: puzzle.givens, givens: givens, wrong: [],
+                                                     wrongValues: [])
+        for c in LessonPuzzles.twoSolutionCells where c >= 0 && c < 81 && c < values.count {
+            scene.cells[c].value = 0
+            scene.cells[c].placing = values[c]
+            scene.cells[c].fill = ExplainFill.target
+        }
+        scene.spoken = LessonPuzzles.twoSolutionCells
+        return scene
+    }
+
+    /// Card 1: answer 1, 2, 1, 2, 1 (the player cross-fades between them); later cards: answer 1 alone.
+    private static func seventeen(flicks: Bool) -> [ExplainScene] {
+        let first: ExplainScene = BoardFigures.answer(second: false)
+        guard flicks else { return [first] }
+        let second: ExplainScene = BoardFigures.answer(second: true)
+        return [first, second, first, second, first]
+    }
+
+    /// An empty board (the dots of 给点涂颜色 are drawn by the overlay); `banded` cells tinted.
+    private static func empty(banded: [Int]) -> ExplainScene {
+        let none: [UInt8] = [UInt8](repeating: 0, count: 81)
+        let givens: [Bool] = [Bool](repeating: false, count: 81)
+        var scene: ExplainScene = ExplainScene.plain(values: none, givens: givens, wrong: [], wrongValues: [])
+        for c in banded where c >= 0 && c < 81 {
+            scene.cells[c].fill = ExplainFill.house
+        }
+        if banded.contains(LessonMath.coloringCenter) {
+            scene.cells[LessonMath.coloringCenter].fill = ExplainFill.pattern
+        }
+        return scene
+    }
+
+    /// 杀手数独里的数 card 4: the digits of row 5 (the rest of the board empty), the row banded, the cage lit.
+    private static func row45() -> ExplainScene {
+        let row: [Int] = House.row(LessonMath.row45Row).cells
+        let digits: [UInt8] = LessonMath.row45Values
+        var values: [UInt8] = [UInt8](repeating: 0, count: 81)
+        for (k, c) in row.enumerated() where k < digits.count {
+            values[c] = digits[k]
+        }
+        let givens: [Bool] = [Bool](repeating: true, count: 81)
+        var scene: ExplainScene = ExplainScene.plain(values: values, givens: givens, wrong: [], wrongValues: [])
+        for c in row {
+            scene.cells[c].fill = ExplainFill.house
+        }
+        for c in LessonMath.row45Cage where c >= 0 && c < 81 {
+            scene.cells[c].fill = ExplainFill.pattern
+        }
+        scene.spoken = LessonMath.row45Cage
+        return scene
+    }
 }
