@@ -71,6 +71,9 @@ final class AppModel {
     private(set) var recent: SaveSummary? = nil
     /// Request of the game in the main slot (level grid ring). Observable.
     private(set) var mainRequest: GenerationRequest? = nil
+    /// Raised by every home-screen quick action (APP-14, `perform`): screens close their own presentations (自定义
+    /// sheet, lesson sheet, the game menu's confirmation dialogs) when it changes.
+    private(set) var quickActionToken: Int = 0
 
     let config: UITestConfig
     let progress: ProgressStore
@@ -211,6 +214,123 @@ final class AppModel {
             startInfinite(mode: request.mode, difficulty: request.difficulty)
         case .random:
             pushGame(GameLaunch.generate(request))
+        }
+    }
+
+    // MARK: - Home-screen quick actions (APP-14, PLAN-shortcuts §2)
+
+    /// Performs a quick action (cold or warm launch alike). A game that is left is paused and saved by its screen
+    /// (`GameView` scene phase / `onDisappear`); a game still generating is dropped by the load gate. No action ever
+    /// generates into a slot that holds a save (`playMode` rule 3).
+    func perform(_ action: QuickAction) {
+        quickActionToken += 1
+        switch action {
+        case .resume:
+            performResume()
+        case .classic:
+            playMode(GameMode.classic)
+        case .killer:
+            playMode(GameMode.killer)
+        case .learn:
+            selectedTab = AppTab.learn
+            learnPath = []
+        }
+    }
+
+    /// 「继续游戏」: the most recent save, on the 游戏 tab. Its game already open stays as it is; no save (or a stale or
+    /// unreadable one, `resumeRecent` false) shows home.
+    private func performResume() {
+        selectedTab = AppTab.play
+        guard let summary = recent else {
+            path = []
+            return
+        }
+        if openGameSlot() == summary.slot {
+            return
+        }
+        path = []
+        resumeRecent()
+    }
+
+    /// 「经典数独」 / 「杀手数独」 (KT: resume that mode's unfinished game, else start a new one, no confirmation):
+    /// 1. the open game is of `mode` and unfinished: it stays;
+    /// 2. else the newest save of `mode` is resumed;
+    /// 3. else the home hero's next game of `mode` (`heroStartRequest`). A level game whose slot (the shared main
+    ///    slot) still holds an unfinished game of the other mode would replace that save silently, so the mode's level
+    ///    grid opens instead (the player chooses there, as today); infinite starts resume their own slot anyway.
+    func playMode(_ mode: GameMode) {
+        selectMode(mode)
+        selectedTab = AppTab.play
+        if let open = openGameSlot(), knownRequest(slot: open)?.mode == mode {
+            return
+        }
+        if let slot = newestSlot(mode: mode) {
+            path = [Route.game(GameLaunch.resume(slot))]
+            return
+        }
+        let request: GenerationRequest = heroStartRequest()
+        switch request.source {
+        case .level(let n):
+            if slotKeys.contains(SaveSlot.key(for: request)) {
+                if let preset = request.difficulty.preset {
+                    path = [Route.levels(mode, preset)]
+                } else {
+                    path = []
+                }
+                return
+            }
+            path = []
+            if let preset = request.difficulty.preset {
+                startLevel(mode: mode, preset: preset, level: n)
+            } else {
+                pushGame(GameLaunch.generate(request))
+            }
+        case .infinite:
+            path = []
+            startInfinite(mode: request.mode, difficulty: request.difficulty)
+        case .random:
+            path = []
+            if !slotKeys.contains(SaveSlot.key(for: request)) {
+                pushGame(GameLaunch.generate(request))
+            }
+        }
+    }
+
+    /// The slot of the newest readable save of `mode` (modification date, ties by key), or nil. Reads (and may retire
+    /// or quarantine) slot files: actions only, never view bodies.
+    func newestSlot(mode: GameMode) -> String? {
+        var dated: [(key: String, date: Date)] = []
+        for key in slotKeys {
+            let date: Date = files.modificationDate(SaveSlot.fileName(key)) ?? Date.distantPast
+            dated.append((key: key, date: date))
+        }
+        dated.sort { (a: (key: String, date: Date), b: (key: String, date: Date)) -> Bool in
+            if a.date != b.date {
+                return a.date > b.date
+            }
+            return a.key < b.key
+        }
+        for entry in dated {
+            if let save = loadSave(entry.key), save.request.mode == mode {
+                return entry.key
+            }
+        }
+        return nil
+    }
+
+    /// The slot of the game on top of the 「游戏」 stack while that slot holds its unfinished save; nil for any other
+    /// top (home, level grid, picker), a fixture, a game still generating, or a finished game (its slot is retired).
+    func openGameSlot() -> String? {
+        guard let top = path.last, case .game(let launch) = top else { return nil }
+        switch launch {
+        case .generate(let request):
+            let slot: String = SaveSlot.key(for: request)
+            guard slotKeys.contains(slot), knownRequest(slot: slot) == request else { return nil }
+            return slot
+        case .resume(let slot):
+            return slotKeys.contains(slot) ? slot : nil
+        case .fixture:
+            return nil
         }
     }
 

@@ -131,6 +131,9 @@ struct GameContent: View {
     @State private var showsNotice: Bool = false
     /// The board's global frame, measured only for the UI-test victory probe (`VictoryHost.probe`); `.zero` otherwise.
     @State private var boardFrame: CGRect = CGRect.zero
+    /// The confirmation dialogs of the ⋯ menu (APP-14, KT): 「重新开始」 and 「跳过」 ask every time.
+    @State private var confirmsRestart: Bool = false
+    @State private var confirmsSkip: Bool = false
 
     var body: some View {
         GeometryReader { geo in
@@ -168,6 +171,16 @@ struct GameContent: View {
                 await current.load()
             }
         }
+        .onChange(of: app.quickActionToken) { _, _ in
+            // A home-screen quick action (APP-14) closes this screen's presentations before it navigates.
+            closePresentations()
+        }
+    }
+
+    private func closePresentations() {
+        confirmsRestart = false
+        confirmsSkip = false
+        model.closeExplainLesson()
     }
 
     /// Shows the notice for 2.5 s per new token (token 0 = never). A newer token cancels this task; a cancelled
@@ -380,6 +393,43 @@ struct GameContent: View {
         }
         .fixedSize()
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .confirmationDialog(S.restartConfirmTitle, isPresented: $confirmsRestart,
+                            titleVisibility: Visibility.visible) {
+            restartDialogButtons
+        } message: {
+            Text(S.restartConfirmMessage)
+        }
+        .confirmationDialog(S.skipConfirmTitle, isPresented: $confirmsSkip, titleVisibility: Visibility.visible) {
+            skipDialogButtons
+        } message: {
+            Text(S.skipConfirmMessage)
+        }
+    }
+
+    /// 「重新开始这一局？」: 重新开始 (destructive) clears entries, notes, time, mistakes and hints; 取消 keeps the game.
+    @ViewBuilder
+    private var restartDialogButtons: some View {
+        Button(S.restart, role: ButtonRole.destructive) {
+            model.restart()
+        }
+        .accessibilityIdentifier("game_restart_confirm")
+        Button(S.cancel, role: ButtonRole.cancel) {
+        }
+        .accessibilityIdentifier("game_restart_cancel")
+    }
+
+    /// 「跳过这一题？」 (infinite games): 跳过 ends the streak and records the puzzle as skipped; 取消 keeps playing.
+    @ViewBuilder
+    private var skipDialogButtons: some View {
+        Button(S.skip, role: ButtonRole.destructive) {
+            if model.isInfinite && !model.isCompleted {
+                skip()
+            }
+        }
+        .accessibilityIdentifier("game_skip_confirm")
+        Button(S.cancel, role: ButtonRole.cancel) {
+        }
+        .accessibilityIdentifier("game_skip_cancel")
     }
 
     private var menu: some View {
@@ -388,13 +438,14 @@ struct GameContent: View {
                 Label(S.errorHighlight, systemImage: "exclamationmark.triangle")
             }
             Button(role: .destructive) {
-                model.restart()
+                confirmsRestart = true
             } label: {
                 Label(S.restart, systemImage: "arrow.counterclockwise")
             }
+            .accessibilityIdentifier("game_restart")
             if model.isInfinite && !model.isCompleted {
                 Button(role: .destructive) {
-                    skip()
+                    confirmsSkip = true
                 } label: {
                     Label(S.skip, systemImage: "forward.end")
                 }

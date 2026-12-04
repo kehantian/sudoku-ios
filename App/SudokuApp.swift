@@ -5,6 +5,8 @@ import SudokuCore
 @main
 @MainActor
 struct SudokuApp: App {
+    /// Installs the scene delegate that receives the home-screen quick actions (APP-14, `AppDelegate.swift`).
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate: AppDelegate
     @State private var app: AppModel
 
     init() {
@@ -30,7 +32,34 @@ struct SudokuApp: App {
 struct RootView: View {
     @Bindable var app: AppModel
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
+        tabs
+            .onChange(of: QuickActionCatalog.signature(app.recent), initial: true) { _, _ in
+                QuickActionCatalog.publish(recent: app.recent)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // Apple's recommended moment to refresh dynamic quick actions.
+                if phase == ScenePhase.background {
+                    QuickActionCatalog.publish(recent: app.recent)
+                }
+            }
+            .onChange(of: QuickActionInbox.shared.pending, initial: true) { _, action in
+                // `initial` covers the cold launch, where the scene delegate fills the inbox before the first frame.
+                performQuickAction(action)
+            }
+    }
+
+    /// Home-screen quick actions (APP-14, PLAN-shortcuts §2): the items follow `app.recent`; an action handed over by
+    /// the scene delegate is performed once and cleared.
+    private func performQuickAction(_ action: QuickAction?) {
+        guard let action = action else { return }
+        QuickActionInbox.shared.pending = nil
+        app.perform(action)
+    }
+
+    private var tabs: some View {
         TabView(selection: $app.selectedTab) {
             Tab(S.tabPlay, systemImage: "square.grid.3x3", value: AppTab.play) {
                 playStack

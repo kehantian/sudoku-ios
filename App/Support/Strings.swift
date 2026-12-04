@@ -65,6 +65,21 @@ enum S {
     /// 「更多」 easter egg (seven quick taps on the version line); not translated (PLAN-app7 §5.5).
     static let moreEgg: String = "\u{2764}\u{FE0F}兽王"
 
+    /// Home-screen quick actions (APP-14, `QuickActionCatalog`); 「教学」 reuses `tabLearn`, the continue subtitle
+    /// `heroLine`.
+    static var shortcutContinue: String { L10n.string("shortcut.continue", "继续游戏") }
+    static var shortcutClassic: String { L10n.string("shortcut.classic", "经典数独") }
+    static var shortcutKiller: String { L10n.string("shortcut.killer", "杀手数独") }
+    /// Confirmation dialogs of the game menu (APP-14): 「重新开始」 and 「跳过」 ask first; the buttons reuse
+    /// `restart` / `skip`.
+    static var restartConfirmTitle: String { L10n.string("game.restart.confirmTitle", "重新开始这一局？") }
+    static var restartConfirmMessage: String {
+        L10n.string("game.restart.confirmMessage", "已填的数字、笔记和用时都会清空，无法撤销。")
+    }
+    static var skipConfirmTitle: String { L10n.string("game.skip.confirmTitle", "跳过这一题？") }
+    static var skipConfirmMessage: String { L10n.string("game.skip.confirmMessage", "连胜会中断，这一题记为跳过。") }
+    static var cancel: String { L10n.string("common.cancel", "取消") }
+
     /// 「记录」 section headers of the current and the previous local day.
     static var today: String { L10n.string("history.today", "今天") }
     static var yesterday: String { L10n.string("history.yesterday", "昨天") }

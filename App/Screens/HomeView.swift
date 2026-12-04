@@ -155,6 +155,10 @@ struct HomeView: View {
         .sheet(isPresented: $showsCustom) {
             customSheet
         }
+        .onChange(of: app.quickActionToken) { _, _ in
+            // A home-screen quick action (APP-14) closes the 自定义 sheet before it navigates.
+            showsCustom = false
+        }
     }
 
     @ViewBuilder
