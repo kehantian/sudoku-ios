@@ -3955,6 +3955,78 @@
         }
       }
     },
+    "figure.cover.floor.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A floor, every spot covered exactly once"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地板，每块地方正好铺一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "地板，每塊地方正好鋪一次"
+          }
+        }
+      }
+    },
+    "figure.cover.links.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Links unhooked and hooked back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线摘下又挂回去"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "線摘下又掛回去"
+          }
+        }
+      }
+    },
+    "figure.cover.matrix.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "64 choices, 64 rules"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "64 种选法，64 条规则"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "64 種選法，64 條規則"
+          }
+        }
+      }
+    },
     "figure.gauss.bars.a11y" : {
       "comment" : "App/Support/Strings.swift · figureSummary",
       "extractionState" : "manual",
@@ -4023,6 +4095,102 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "兩個階梯拼成一個長方形"
+          }
+        }
+      }
+    },
+    "figure.growth.bars.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cells and choices, more and more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格子和选法，越来越多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "格子和選法，越來越多"
+          }
+        }
+      }
+    },
+    "figure.ip.cage.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The digits switched on in the cage add up to its sum"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笼子里开着的数加起来等于笼子的和"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "籠子裡開著的數加起來等於籠子的和"
+          }
+        }
+      }
+    },
+    "figure.ip.equation.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Exactly 1 of the switches is on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有关的开关里正好开 1 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "有關的開關裡正好開 1 個"
+          }
+        }
+      }
+    },
+    "figure.ip.switches.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rows of switches, on or off"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一排开关，开或关"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一排開關，開或關"
           }
         }
       }
@@ -4167,6 +4335,78 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "4 列 4 行，每列、每行 1 到 4 各一次"
+          }
+        }
+      }
+    },
+    "figure.sym.compose.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two changes in a row are again a change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两次变法连起来，还是一种变法"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "兩次變法連起來，還是一種變法"
+          }
+        }
+      }
+    },
+    "figure.sym.count.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1,296 times 1,296 times 2: 3,359,232"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1,296 乘 1,296 乘 2，共 3,359,232 种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1,296 乘 1,296 乘 2，共 3,359,232 種"
+          }
+        }
+      }
+    },
+    "figure.sym.matrix.a11y" : {
+      "comment" : "App/Support/Strings.swift · figureSummary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A square with one 1 in each row and column"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每行、每列只有一个 1 的方阵"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每列、每行只有一個 1 的方陣"
           }
         }
       }
@@ -4831,6 +5071,150 @@
         }
       }
     },
+    "lesson.exactCover.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .exactCover",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Like laying a floor: every spot is covered exactly once. Every sudoku rule is also “exactly once”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "像拼地板：每块地方都要正好铺一次。数独的每条规则，也都是「正好一次」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "像拼地板：每塊地方都要正好鋪一次。數獨的每條規則，也都是「正好一次」。"
+          }
+        }
+      }
+    },
+    "lesson.exactCover.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .exactCover",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "One digit per cell, and each digit once in every row, column and box: 324 rules in all."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每格一个数，每行、每列、每宫里每个数各一次：一共 324 条规则。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每格一個數，每列、每行、每宮裡每個數各一次：一共 324 條規則。"
+          }
+        }
+      }
+    },
+    "lesson.exactCover.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .exactCover",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“Which digit in which row and column”: 729 choices. Each one meets exactly 4 rules."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「第几行第几列填几」，共 729 种选法。每一种都正好满足 4 条规则。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「第幾列第幾行填幾」，共 729 種選法。每一種都正好滿足 4 條規則。"
+          }
+        }
+      }
+    },
+    "lesson.exactCover.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .exactCover",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Solving means picking 81 choices so that each of the 324 rules is met once."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解题，就是挑出 81 种选法，让 324 条规则各满足一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "解題，就是挑出 81 種選法，讓 324 條規則各滿足一次。"
+          }
+        }
+      }
+    },
+    "lesson.exactCover.card.5" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .exactCover",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Computers have a fast trick: unhook the links a choice touches, and hook them back on a dead end. It is called Dancing Links."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑有个快办法：选了就把相关的线摘下，走不通再挂回去，叫「舞蹈链」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "電腦有個快辦法：選了就把相關的線摘下，走不通再掛回去，叫「舞蹈鏈」。"
+          }
+        }
+      }
+    },
+    "lesson.exactCover.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .exactCover",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Exactly Once"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正好一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "正好一次"
+          }
+        }
+      }
+    },
     "lesson.figure" : {
       "comment" : "App/Support/Strings.swift · lessonFigure",
       "extractionState" : "manual",
@@ -5067,6 +5451,246 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "技巧"
+          }
+        }
+      }
+    },
+    "lesson.growth.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .growth",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sudokus can be bigger: 4×4, 9×9, 16×16, 25×25. They have 16, 81, 256 and 625 cells."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数独还能更大：4×4、9×9、16×16、25×25。格子数是 16、81、256、625。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "數獨還能更大：4×4、9×9、16×16、25×25。格子數是 16、81、256、625。"
+          }
+        }
+      }
+    },
+    "lesson.growth.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .growth",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The choices grow faster: 64, 729, 4,096, 15,625."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选法涨得更快：64、729、4,096、15,625。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "選法漲得更快：64、729、4,096、15,625。"
+          }
+        }
+      }
+    },
+    "lesson.growth.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .growth",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Filled grids: 4×4 has only 288, 9×9 about 6.7 sextillion. For 16×16 nobody has an exact count yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填满的盘面，4×4 只有 288 种，9×9 约 67 万亿亿种。16×16 的，至今没人算出准数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "填滿的盤面，4×4 只有 288 種，9×9 約 67 萬億億種。16×16 的，至今沒人算出準數。"
+          }
+        }
+      }
+    },
+    "lesson.growth.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .growth",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nobody has found a fast method that works for every size. For a computer, 9×9 is still easy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "什么大小都管用的快办法，至今没人找到。9×9 对电脑来说还是很容易。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "什麼大小都管用的快辦法，至今沒人找到。9×9 對電腦來說還是很容易。"
+          }
+        }
+      }
+    },
+    "lesson.growth.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .growth",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bigger Sudokus"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更大的数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更大的數獨"
+          }
+        }
+      }
+    },
+    "lesson.integerProgram.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .integerProgram",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Make each choice a switch, “which digit in which row and column”, on or off: 729 of them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把每种选法当成一个开关：「第几行第几列填几」，开或关，共 729 个。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "把每種選法當成一個開關：「第幾列第幾行填幾」，開或關，共 729 個。"
+          }
+        }
+      }
+    },
+    "lesson.integerProgram.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .integerProgram",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Each rule becomes an equation: exactly 1 of its switches is on. 324 of them; the givens start switched on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每条规则写成一个等式：有关的开关里，正好开 1 个。共 324 条，给的数先开好。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每條規則寫成一個等式：有關的開關裡，正好開 1 個。共 324 條，給的數先開好。"
+          }
+        }
+      }
+    },
+    "lesson.integerProgram.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .integerProgram",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Killer sudoku adds one per cage: the digits switched on in the cage add up to its sum."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "杀手数独每个笼子再加一条：笼子里开着的数加起来，等于笼子的和。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "殺手數獨每個籠子再加一條：籠子裡開著的數加起來，等於籠子的和。"
+          }
+        }
+      }
+    },
+    "lesson.integerProgram.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .integerProgram",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Problems like school timetables or delivery routes can be written as switches and equations too."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排课表、排送货路线这类问题，也能写成这样的开关和等式。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "排課表、排送貨路線這類問題，也能寫成這樣的開關和等式。"
+          }
+        }
+      }
+    },
+    "lesson.integerProgram.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .integerProgram",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Switches and Sums"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开关和等式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "開關和等式"
           }
         }
       }
@@ -6097,6 +6721,126 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "最後一個數"
+          }
+        }
+      }
+    },
+    "lesson.symmetry.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .symmetry",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: tap Rows, Columns or Mirror. The small board changes its look but is still a sudoku."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：点「换行」「换列」或「镜像」。小棋盘变了样，还是一个数独。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：點「換列」「換行」或「鏡像」。小棋盤變了樣，還是一個數獨。"
+          }
+        }
+      }
+    },
+    "lesson.symmetry.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .symmetry",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Swapping two rows multiplies the board by a square with one 1 in each row and column, 0 elsewhere. Mirror swaps rows and columns."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换两行，就是用一个每行、每列只有一个 1、别处是 0 的方阵去乘棋盘。镜像，就是行和列对调。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "換兩列，就是用一個每列、每行只有一個 1、別處是 0 的方陣去乘棋盤。鏡像，就是列和行對調。"
+          }
+        }
+      }
+    },
+    "lesson.symmetry.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .symmetry",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A 9×9 board has 1,296 row orders that keep the rules, and as many for columns. Times 2 for mirroring: 3,359,232."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "9×9 不破坏规则的换行法有 1,296 种，换列也是。再乘翻不翻的 2，共 3,359,232 种。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "9×9 不破壞規則的換列法有 1,296 種，換行也是。再乘翻不翻的 2，共 3,359,232 種。"
+          }
+        }
+      }
+    },
+    "lesson.symmetry.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .symmetry",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two changes in a row are again a change, and each can be undone. Such a set of changes is called a group."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连做两次变法，还是一种变法；每一种都能变回去。这样的一套变法，叫「群」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "連做兩次變法，還是一種變法；每一種都能變回去。這樣的一套變法，叫「群」。"
+          }
+        }
+      }
+    },
+    "lesson.symmetry.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .symmetry",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A New Look"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换个样子"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "換個樣子"
           }
         }
       }
@@ -7981,6 +8725,198 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "總用時 %@"
+          }
+        }
+      }
+    },
+    "sym.changed" : {
+      "comment" : "App/Support/Strings.swift · symmetryChanged",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A new look, still a sudoku."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "变了样，还是一个数独。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "變了樣，還是一個數獨。"
+          }
+        }
+      }
+    },
+    "sym.mirror" : {
+      "comment" : "App/Support/Strings.swift · symmetryKey .mirror",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mirror"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "镜像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "鏡像"
+          }
+        }
+      }
+    },
+    "sym.mirror.a11y" : {
+      "comment" : "App/Support/Strings.swift · symmetryKeyLabel .mirror",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Flip along the diagonal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沿对角线翻过来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "沿對角線翻過來"
+          }
+        }
+      }
+    },
+    "sym.start" : {
+      "comment" : "App/Support/Strings.swift · symmetryStart",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tap a key and watch the board change."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点一个键，看看棋盘怎么变。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "點一個鍵，看看棋盤怎麼變。"
+          }
+        }
+      }
+    },
+    "sym.swapColumns" : {
+      "comment" : "App/Support/Strings.swift · symmetryKey .swapColumns",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Columns"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "換行"
+          }
+        }
+      }
+    },
+    "sym.swapColumns.a11y" : {
+      "comment" : "App/Support/Strings.swift · symmetryKeyLabel .swapColumns",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Swap columns 1 and 2"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交换第 1、2 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "交換第 1、2 行"
+          }
+        }
+      }
+    },
+    "sym.swapRows" : {
+      "comment" : "App/Support/Strings.swift · symmetryKey .swapRows",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rows"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "換列"
+          }
+        }
+      }
+    },
+    "sym.swapRows.a11y" : {
+      "comment" : "App/Support/Strings.swift · symmetryKeyLabel .swapRows",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Swap rows 1 and 2"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交换第 1、2 行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "交換第 1、2 列"
           }
         }
       }
