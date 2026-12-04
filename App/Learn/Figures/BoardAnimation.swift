@@ -38,6 +38,8 @@ struct FigureMarks: Equatable {
     var cageOutline: [Int] = []
     var cageSum: Int = 0
     var stageTags: [Int] = []
+    /// 为什么总是 45 (teach E5b): several dashed cage outlines with their sums, drawn like `cageOutline` (0.35–0.7).
+    var cages: [Cage] = []
 
     static let none: FigureMarks = FigureMarks()
 
@@ -49,7 +51,7 @@ struct FigureMarks: Equatable {
     /// only while they scale in).
     var hasOverlay: Bool {
         return !(sweeps.isEmpty && pulses.isEmpty && rays.isEmpty && link.isEmpty && strikes.isEmpty) || dots
-            || !arcs.isEmpty || !cageOutline.isEmpty
+            || !arcs.isEmpty || !cageOutline.isEmpty || !cages.isEmpty
     }
 
     /// The figure reveals its result over time (struck candidates or placed digits).
@@ -168,6 +170,14 @@ struct FigureMarks: Equatable {
             marks.cageSum = LessonMath.row45CageSum
         case "gauss.houses":
             marks.sweeps = [House.row(4).cells, House.column(4).cells, House.box(4).cells]
+        case "sum45.houses":
+            marks.sweeps = [House.row(4).cells, House.column(4).cells, House.box(4).cells]
+        case "sum45.innie":
+            let loose: Int = LessonMath.sum45LooseCell
+            marks.sweeps = [House.row(LessonMath.sum45Row).cells]
+            marks.cages = LessonMath.sum45Cages
+            marks.pulses = [loose]
+            marks.places = [[loose]]
         default:
             return FigureMarks.handBuilt(name)
         }
@@ -218,6 +228,10 @@ struct FigureMarks: Equatable {
         if !marks.cageOutline.isEmpty {
             drawCage(in: &context, cells: marks.cageOutline, sum: marks.cageSum,
                      alpha: FigureMarks.window(p, from: 0.35, to: 0.7), side: side)
+        }
+        for cage in marks.cages {
+            drawCage(in: &context, cells: cage.cells, sum: cage.sum, alpha: FigureMarks.window(p, from: 0.35, to: 0.7),
+                     side: side)
         }
         let arcAlpha: Double = FigureMarks.window(p, from: 0.35, to: 0.7)
         if arcAlpha > 0 {
@@ -435,6 +449,9 @@ struct BoardAnimationView: View {
     /// 0...1.
     let progress: Double
     let side: CGFloat
+    /// The puzzle's cages (teach E5b: killer demo cards draw the outlines and sums as the explain board does); [] for
+    /// every classic and hand-built figure, which then draw exactly as before.
+    var cages: [Cage] = []
 
     /// Progress of each stage's key frame: 3 stages 0.35 / 0.70 / 1.0 (where, why, result); 2 stages 0.5 / 1.0;
     /// 1 stage 1.0.
@@ -613,14 +630,33 @@ struct BoardAnimationView: View {
             let before: ExplainScene? = stages.count >= 2 ? stages[stages.count - 2] : nil
             let scene: ExplainScene = BoardAnimationView.revealed(last, before: before, marks: marks,
                                                                   progress: progress, from: from)
-            ExplainBoardView(scene: scene, cages: [], cageOf: [], isKiller: false, boardSide: boardSide)
+            ExplainBoardView(scene: scene, cages: cages, cageOf: cageIndex, isKiller: !cages.isEmpty,
+                             boardSide: boardSide)
         }
     }
 
     @ViewBuilder
     private func stageView(_ index: Int, boardSide: CGFloat) -> some View {
         if index >= 0 && index < stages.count {
-            ExplainBoardView(scene: stages[index], cages: [], cageOf: [], isKiller: false, boardSide: boardSide)
+            ExplainBoardView(scene: stages[index], cages: cages, cageOf: cageIndex, isKiller: !cages.isEmpty,
+                             boardSide: boardSide)
         }
+    }
+
+    /// Cage index per cell for `cages` ([] without cages).
+    private var cageIndex: [Int] {
+        return BoardAnimationView.cageOwners(cages)
+    }
+
+    /// Cage index per cell, as `Puzzle.cageIndexByCell` ([] without cages).
+    static func cageOwners(_ cages: [Cage]) -> [Int] {
+        if cages.isEmpty { return [] }
+        var result: [Int] = [Int](repeating: -1, count: 81)
+        for (k, cage) in cages.enumerated() {
+            for c in cage.cells where c >= 0 && c < 81 {
+                result[c] = k
+            }
+        }
+        return result
     }
 }

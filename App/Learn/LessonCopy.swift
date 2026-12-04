@@ -50,6 +50,10 @@ enum LessonCopy {
             return L10n.string("lesson.symmetry.title", "换个样子")
         case .growth:
             return L10n.string("lesson.growth.title", "更大的数独")
+        case .sum45:
+            return L10n.string("lesson.sum45.title", "为什么总是 45")
+        case .cages:
+            return L10n.string("lesson.cages.title", "笼子：凑数")
         }
     }
 
@@ -167,6 +171,23 @@ enum LessonCopy {
                 L10n.string("lesson.growth.card.2", "选法涨得更快：64、729、4,096、15,625。"),
                 L10n.string("lesson.growth.card.3", "填满的盘面，4×4 只有 288 种，9×9 约 67 万亿亿种。16×16 的，至今没人算出准数。"),
                 L10n.string("lesson.growth.card.4", "什么大小都管用的快办法，至今没人找到。9×9 对电脑来说还是很容易。"),
+            ]
+        // 杀手数独 (teach E5b): COPY-E5-E6-FINAL §3.2, verbatim.
+        case .sum45:
+            return [
+                L10n.string("lesson.sum45.card.1", "9 个人分别付 1 到 9 块钱，一共总是 45 块：两两凑成 4 个 10，再加中间的 5。"),
+                L10n.string("lesson.sum45.card.2", "每一行、每一列、每一宫，都是 1 到 9 各一次，所以和都是 45。"),
+                L10n.string("lesson.sum45.card.3", "整块在这一行里的笼子共 38，还差一格。那一格就是 45 − 38 = 7。"),
+                L10n.string("lesson.sum45.card.4", "这是真题里的「45 法则」。用小箭头前后看看。"),
+                L10n.string("lesson.sum45.card.5", "试一试：哪一行、列或宫里，只有一格不在整块的笼子里？点出那一格。"),
+            ]
+        case .cages:
+            return [
+                L10n.string("lesson.cages.card.1", "像找零：两枚不同的硬币凑 3 块，只能是 1 和 2。笼子里的数也不能重复。"),
+                L10n.string("lesson.cages.card.2", "试一试：改格数和总和，看看能凑出哪几组。"),
+                L10n.string("lesson.cages.card.3", "越靠中间，凑法越多。2 格凑 10 有 4 组，凑 3 或 17 只有 1 组。"),
+                L10n.string("lesson.cages.card.4", "这是真题里的「笼子组合」。用小箭头前后看看。"),
+                L10n.string("lesson.cages.card.5", "试一试：哪个笼子的每一组里都没有某个数？点出要划掉它的格子。"),
             ]
         }
     }

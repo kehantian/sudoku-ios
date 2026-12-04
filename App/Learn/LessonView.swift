@@ -76,7 +76,11 @@ struct LessonView: View {
     private func figureView(_ card: DeckCard, _ figure: LessonFigure, side: CGFloat) -> some View {
         switch card.card.kind {
         case .exercise(let name):
-            if SymmetryExercise.named(name) != nil {
+            if let explorer = model.explorer(for: card) {
+                // 笼子：凑数 (teach E5b): the combination explorer.
+                CageExplorerView(explorer: explorer, side: side,
+                                 change: { (c: CageExplorerChange) -> Void in model.changeExplorer(card, c) })
+            } else if SymmetryExercise.named(name) != nil {
                 // 换个样子 (teach E5c): keys move the whole board.
                 SymmetryExerciseView(exercise: model.symmetry, side: side,
                                      apply: { (move: SymmetryMove) -> Void in model.applySymmetry(move) },
@@ -124,7 +128,8 @@ struct LessonView: View {
         let marks: FigureMarks = sheet ? FigureMarks.none : figure.marks
         let still: Bool = frozen || sheet
         let probe: Bool = app.config.isUITest && app.config.motion && !still
-        return FigurePlayer(stages: figure.stages, marks: marks, side: side, frozen: still, probe: probe)
+        return FigurePlayer(stages: figure.stages, marks: marks, side: side, frozen: still, probe: probe,
+                            cages: figure.cages)
             .id(identity)
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
@@ -134,7 +139,8 @@ struct LessonView: View {
     private func practiceView(_ card: DeckCard, side: CGFloat) -> some View {
         if let practice = model.practice(for: card), let puzzle = model.practicePuzzle(for: card) {
             PracticeBoardView(practice: practice, scene: PracticeBoardView.scene(practice, puzzle: puzzle),
-                              side: side, tap: { (cell: Int) -> Void in model.tapPractice(card, cell: cell) })
+                              side: side, tap: { (cell: Int) -> Void in model.tapPractice(card, cell: cell) },
+                              cages: puzzle.cages)
         } else {
             BoardPlaceholder(boardSide: side)
         }

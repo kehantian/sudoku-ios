@@ -11,12 +11,16 @@ struct PracticeBoardView: View {
     /// Side of the whole board.
     let side: CGFloat
     let tap: (Int) -> Void
+    /// The puzzle's cages (teach E5b: killer practice boards draw outlines and sums as the explain board does, read
+    /// only); [] for classic.
+    var cages: [Cage] = []
 
     var body: some View {
         let cell: CGFloat = floor(side / 9 * 2) / 2
         let total: CGFloat = cell * 9
         ZStack(alignment: .topLeading) {
-            ExplainBoardView(scene: scene, cages: [], cageOf: [], isKiller: false, boardSide: side)
+            ExplainBoardView(scene: scene, cages: cages, cageOf: BoardAnimationView.cageOwners(cages),
+                             isKiller: !cages.isEmpty, boardSide: side)
                 .accessibilityHidden(true)
             VStack(spacing: 0) {
                 ForEach(0..<9, id: \.self) { (row: Int) in
@@ -63,6 +67,9 @@ struct PracticeBoardView: View {
                     scene.cells[i].candidates = bit
                     scene.cells[i].kept = bit
                 }
+            case .innieCell, .cageEliminations:
+                // Killer (teach E5b, COPY-E5-E6-FINAL §6): values, cage outlines and sums only, no candidates.
+                break
             }
         }
         for c in practice.found where c >= 0 && c < scene.cells.count {

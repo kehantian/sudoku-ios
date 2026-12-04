@@ -159,6 +159,13 @@ enum BoardFigures {
             return [BoardFigures.empty(banded: House.row(LessonMath.coloringRow).cells)]
         case "killer.row45":
             return [BoardFigures.row45()]
+        case "sum45.houses":
+            // 为什么总是 45 card 2 (teach E5b): a row, a column, a box, banded in turn (each 1 to 9 once).
+            return [BoardFigures.solved(puzzle, banded: House.row(4).cells),
+                    BoardFigures.solved(puzzle, banded: House.column(4).cells),
+                    BoardFigures.solved(puzzle, banded: House.box(4).cells)]
+        case "sum45.innie":
+            return [BoardFigures.sum45Innie(placed: false), BoardFigures.sum45Innie(placed: true)]
         case "gauss.houses":
             let row: [Int] = House.row(4).cells
             let column: [Int] = House.column(4).cells
@@ -220,6 +227,25 @@ enum BoardFigures {
         if banded.contains(LessonMath.coloringCenter) {
             scene.cells[LessonMath.coloringCenter].fill = ExplainFill.pattern
         }
+        return scene
+    }
+
+    /// 为什么总是 45 card 3 (teach E5b): row 5 empty and banded (the overlay draws its cages 14, 9, 15), the loose
+    /// cell r5c5 lit; the second stage places 45 − 38 = 7 there.
+    private static func sum45Innie(placed: Bool) -> ExplainScene {
+        let none: [UInt8] = [UInt8](repeating: 0, count: 81)
+        let givens: [Bool] = [Bool](repeating: false, count: 81)
+        var scene: ExplainScene = ExplainScene.plain(values: none, givens: givens, wrong: [], wrongValues: [])
+        for c in House.row(LessonMath.sum45Row).cells where c >= 0 && c < scene.cells.count {
+            scene.cells[c].fill = ExplainFill.house
+        }
+        let loose: Int = LessonMath.sum45LooseCell
+        guard loose >= 0 && loose < scene.cells.count else { return scene }
+        scene.cells[loose].fill = placed ? ExplainFill.target : ExplainFill.pattern
+        if placed {
+            scene.cells[loose].placing = UInt8(LessonMath.sum45LooseDigit)
+        }
+        scene.spoken = [loose]
         return scene
     }
 

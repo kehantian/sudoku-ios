@@ -1469,3 +1469,42 @@ extension S {
     static var symmetryStart: String { L10n.string("sym.start", "点一个键，看看棋盘怎么变。") }
     static var symmetryChanged: String { L10n.string("sym.changed", "变了样，还是一个数独。") }
 }
+
+// MARK: - 笼子：凑数 explorer (teach E5b, COPY-E5-E6-FINAL §4.3)
+
+extension S {
+    /// Visible label of the cell-count row: 「格数」.
+    static var comboCells: String { L10n.string("combo.cells", "格数") }
+
+    /// Visible cell count: 「3 格」.
+    static func comboCellsValue(_ cells: Int) -> String {
+        return L10n.string("combo.cells.value", "%lld 格", .int(cells))
+    }
+
+    /// Spoken cell count: 「格数，3 格」.
+    static func comboCellsSpoken(_ cells: Int) -> String {
+        return L10n.string("combo.cells.a11y", "格数，%lld 格", .int(cells))
+    }
+
+    static var comboCellsMinus: String { L10n.string("combo.cells.minus.a11y", "少一格") }
+    static var comboCellsPlus: String { L10n.string("combo.cells.plus.a11y", "多一格") }
+
+    /// Visible label of the sum row: 「总和」 (the value is the plain number).
+    static var comboSum: String { L10n.string("combo.sum", "总和") }
+
+    /// Spoken sum: 「总和 10」.
+    static func comboSumSpoken(_ sum: Int) -> String {
+        return L10n.string("combo.sum.a11y", "总和 %lld", .int(sum))
+    }
+
+    static var comboSumMinus: String { L10n.string("combo.sum.minus.a11y", "总和减 1") }
+    static var comboSumPlus: String { L10n.string("combo.sum.plus.a11y", "总和加 1") }
+
+    /// Heading over the chips: 「4 组」; 「凑不出来。」 without any (unreachable: the sum is clamped).
+    static func comboCount(_ count: Int) -> String {
+        if count <= 0 {
+            return L10n.string("combo.none", "凑不出来。")
+        }
+        return L10n.string("combo.count", "%lld 组", .int(count))
+    }
+}

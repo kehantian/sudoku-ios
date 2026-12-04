@@ -21,6 +21,8 @@ struct FigurePlayer: View {
     let probe: Bool
     /// A drawn figure of the 数学 group (teach E5) instead of board stages; nil for every board figure.
     let drawing: DrawnFigure?
+    /// The puzzle's cages on killer trace cards (teach E5b); [] otherwise.
+    let cages: [Cage]
 
     /// Frozen path: the key frame shown. Time path: the last key frame reached.
     @State private var keyIndex: Int
@@ -35,13 +37,14 @@ struct FigurePlayer: View {
     /// Length of one play (PLAN-e4 §9.1).
     static let duration: Double = 2.4
 
-    init(stages: [ExplainScene], marks: FigureMarks, side: CGFloat, frozen: Bool, probe: Bool) {
+    init(stages: [ExplainScene], marks: FigureMarks, side: CGFloat, frozen: Bool, probe: Bool, cages: [Cage] = []) {
         self.stages = stages
         self.marks = marks
         self.side = side
         self.frozen = frozen
         self.probe = probe
         self.drawing = nil
+        self.cages = cages
         let last: Int = max(0, BoardAnimationView.keyFrames(stages.count).count - 1)
         let moves: Bool = !frozen && (stages.count > 1 || !marks.isEmpty)
         _keyIndex = State(initialValue: moves ? 0 : last)
@@ -55,6 +58,7 @@ struct FigurePlayer: View {
         self.frozen = frozen
         self.probe = probe
         self.drawing = drawing
+        self.cages = []
         let last: Int = max(0, drawing.keyFrames.count - 1)
         _keyIndex = State(initialValue: frozen ? last : 0)
     }
@@ -108,10 +112,11 @@ struct FigurePlayer: View {
             BoardPlaceholder(boardSide: side)
         } else if playing {
             TimelineView(.periodic(from: start, by: 1.0 / 30)) { context in
-                BoardAnimationView(stages: stages, marks: marks, progress: progress(at: context.date), side: side)
+                BoardAnimationView(stages: stages, marks: marks, progress: progress(at: context.date), side: side,
+                                   cages: cages)
             }
         } else {
-            BoardAnimationView(stages: stages, marks: marks, progress: stillProgress, side: side)
+            BoardAnimationView(stages: stages, marks: marks, progress: stillProgress, side: side, cages: cages)
         }
     }
 

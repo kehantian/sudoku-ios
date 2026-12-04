@@ -20,6 +20,8 @@ struct LessonFigure {
     /// 1-based step and step count of a demo card; nil elsewhere.
     let demoStep: Int?
     let demoCount: Int?
+    /// The puzzle's cages on a killer trace card (teach E5b: drawn as the explain board draws them); [] otherwise.
+    var cages: [Cage] = []
 
     static var empty: LessonFigure {
         return LessonFigure(stages: [], marks: FigureMarks.none, caption: nil, spokenCaption: nil, demoStep: nil,
@@ -57,6 +59,9 @@ final class LessonModel {
     private(set) var symmetry: SymmetryExercise = SymmetryExercise.sym4
     /// Practice cards (teach E4c), keyed by the card's index in the Core lesson (`DeckCard.index`).
     private(set) var practices: [Int: LessonPractice] = [:]
+    /// 笼子：凑数 cards 1–3 (teach E5b): the explorer of each card once changed, keyed like `practices`. Kept while the
+    /// lesson is open, never saved; an unchanged card shows its preset (`CageExplorer.named`).
+    private(set) var explorers: [Int: CageExplorer] = [:]
 
     /// `link.card` is the card index in the Core lesson; the deck opens on that card (or the next one shown).
     init(link: LessonLink) {
@@ -145,7 +150,8 @@ final class LessonModel {
                   let index = LessonCatalog.demoIndex(demo, in: trace.data.trace), index >= 0,
                   index < trace.data.trace.steps.count, index < trace.data.boards.count else { continue }
             let step: SolveStep = trace.data.trace.steps[index]
-            if let practice = LessonPractice.make(goal: goal, step: step, board: trace.data.boards[index]) {
+            if let practice = LessonPractice.make(goal: goal, step: step, board: trace.data.boards[index],
+                                                  cages: trace.puzzle.cages) {
                 built[deckCard.index] = practice
             }
         }
@@ -282,7 +288,8 @@ final class LessonModel {
                                                      first: BoardFigures.traceStageCount - 1,
                                                      last: BoardFigures.traceStageCount - 1, animated: false)
             return LessonFigure(stages: figure.stages, marks: FigureMarks.none, caption: figure.caption,
-                                spokenCaption: figure.spokenCaption, demoStep: position + 1, demoCount: count)
+                                spokenCaption: figure.spokenCaption, demoStep: position + 1, demoCount: count,
+                                cages: figure.cages)
         }
     }
 
@@ -305,7 +312,7 @@ final class LessonModel {
                                      showsResult: last >= BoardFigures.traceStageCount - 1)
         }
         return LessonFigure(stages: stages, marks: marks, caption: caption, spokenCaption: spoken, demoStep: nil,
-                            demoCount: nil)
+                            demoCount: nil, cages: trace.puzzle.cages)
     }
 
     // MARK: - Mini board (数独是什么 card 5, teach E4c)
@@ -339,6 +346,33 @@ final class LessonModel {
 
     func resetSymmetry() {
         symmetry.reset()
+    }
+
+    // MARK: - 笼子：凑数 explorer (teach E5b)
+
+    /// The explorer of `card` (its preset until changed); nil for a card that is not an explorer.
+    func explorer(for card: DeckCard) -> CageExplorer? {
+        if let changed = explorers[card.index] {
+            return changed
+        }
+        guard case .exercise(let name) = card.card.kind else { return nil }
+        return CageExplorer.named(name)
+    }
+
+    func changeExplorer(_ card: DeckCard, _ change: CageExplorerChange) {
+        guard let current = self.explorer(for: card) else { return }
+        var next: CageExplorer = current
+        switch change {
+        case .removeCell:
+            next.removeCell()
+        case .addCell:
+            next.addCell()
+        case .lowerSum:
+            next.lowerSum()
+        case .raiseSum:
+            next.raiseSum()
+        }
+        explorers[card.index] = next
     }
 
     // MARK: - Practice cards (teach E4c)
