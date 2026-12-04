@@ -44,8 +44,9 @@ struct UITestConfig {
     var navProbe: Bool = false
     /// `-uitest-motion 1`: lesson figures take the time path (they animate) in UI-test mode; without it every
     /// `-uitest` run shows the frozen final frame (PLAN-e4 §9.1). Since APP-8 the victory screen also plays its
-    /// sequence with it (otherwise the still final frame). Used by `test19_LessonFigures` launch 1 and
-    /// `test20_VictoryRecordAndMotion` launch 1.
+    /// sequence with it (otherwise the still final frame), and builds the hidden victory probe `uitest_victory_probe`
+    /// with the board-frame sensor (`VictoryHost.probe`, APP-8 review fixes). Used by `test19_LessonFigures` launch 1
+    /// and `test20_VictoryRecordAndMotion` launch 1.
     var motion: Bool = false
 
     /// The technique of `-uitest-explain`, nil for "open" or an unknown name.

@@ -6,12 +6,19 @@ import SudokuCore
 /// Reduce Motion, VoiceOver, or in UI tests unless `-uitest-motion 1` (the same switch as the lesson figures).
 struct VictoryHost: View {
     let model: GameModel
+    /// The board's global frame (`GameContent`, UI-test probe only; `.zero` otherwise).
+    let boardFrame: CGRect
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VictoryOverlay(model: model, motion: motion)
+        VictoryOverlay(model: model, motion: motion, probe: VictoryHost.probe(app.config), boardFrame: boardFrame)
+    }
+
+    /// The UI-test victory probe (`uitest_victory_probe`): only in UI tests with `-uitest-motion 1`, never otherwise.
+    static func probe(_ config: UITestConfig) -> Bool {
+        return config.isUITest && config.motion
     }
 
     private var motion: Bool {
@@ -29,6 +36,10 @@ struct VictoryHost: View {
 struct VictoryOverlay: View {
     let model: GameModel
     let motion: Bool
+    /// UI tests with `-uitest-motion 1` only: the hidden `uitest_victory_probe` (`VictoryProbeLabel`).
+    let probe: Bool
+    /// The board's global frame, reported by the probe (`.zero` without it).
+    let boardFrame: CGRect
 
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var colorScheme
@@ -38,17 +49,24 @@ struct VictoryOverlay: View {
     @State private var stage: VictoryStage
     /// Completion time: t = 0 of the beats and of the confetti.
     @State private var start: Date
-    /// The confetti layer exists (motion only, until the settled beat or the scene leaves `.active`).
+    /// The confetti layer exists (motion only, until its last piece has ended or the scene leaves `.active`).
     @State private var confettiOn: Bool
+    /// Time (ms after `start`) of a tap-to-skip; nil = not skipped. From then on only the pieces in flight at that
+    /// moment are drawn, and the layer goes when they end (no later shower).
+    @State private var skippedAtMs: Int? = nil
+    /// UI-test probe: every stage this overlay showed, in order (the initial one, then each change).
+    @State private var probeStages: [Int] = []
     /// Time (ms) of the last beat that played; -1 = none (`VictoryScript.skipHaptic`).
     @State private var firedUpTo: Int = -1
     @State private var hapticTick: Int = 0
     @State private var hapticKind: VictoryHaptic? = nil
     @State private var sealTrigger: Int = 0
 
-    init(model: GameModel, motion: Bool) {
+    init(model: GameModel, motion: Bool, probe: Bool, boardFrame: CGRect) {
         self.model = model
         self.motion = motion
+        self.probe = probe
+        self.boardFrame = boardFrame
         _stage = State(initialValue: motion ? VictoryStage.backdrop : VictoryStage.settled)
         _start = State(initialValue: Date())
         _confettiOn = State(initialValue: motion)
@@ -79,6 +97,9 @@ struct VictoryOverlay: View {
             content
             confetti
         }
+        .overlay(alignment: Alignment.topLeading) {
+            probeLabel
+        }
         .background {
             hapticsCarrier
         }
@@ -88,6 +109,15 @@ struct VictoryOverlay: View {
         .accessibilityAddTraits(.isModal)
         .task(id: model.completionTick) {
             await run()
+        }
+        .task(id: skippedAtMs) {
+            await removeConfettiAtEnd()
+        }
+        .onAppear {
+            recordProbe(stage)
+        }
+        .onChange(of: stage) { (_: VictoryStage, shown: VictoryStage) in
+            recordProbe(shown)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != ScenePhase.active {
@@ -143,13 +173,28 @@ struct VictoryOverlay: View {
         .padding(.vertical, 24)
     }
 
+    /// The pieces to draw: the whole plan, or after a skip only those in flight at the skip.
+    private var confettiPieces: [ConfettiPiece] {
+        return Confetti.pieces(facts, skippedAtMs: skippedAtMs)
+    }
+
     @ViewBuilder
     private var confetti: some View {
         if motion && confettiOn {
-            let f: VictoryFacts = facts
-            ConfettiLayer(pieces: Confetti.plan(f, seed: Confetti.seed(f)),
-                          colors: VictoryPalette.confetti(mode: model.request.mode), start: start)
-                .ignoresSafeArea()
+            let pieces: [ConfettiPiece] = confettiPieces
+            if !pieces.isEmpty {
+                ConfettiLayer(pieces: pieces, colors: VictoryPalette.confetti(mode: model.request.mode), start: start)
+                    .ignoresSafeArea()
+            }
+        }
+    }
+
+    /// UI-test probe (built only with `probe`): invisible, readable by XCUITest inside the modal overlay.
+    @ViewBuilder
+    private var probeLabel: some View {
+        if probe {
+            VictoryProbeLabel(text: VictoryProbeLabel.text(stages: probeStages, skippedAtMs: skippedAtMs,
+                                                           boardFrame: boardFrame))
         }
     }
 
@@ -234,7 +279,8 @@ struct VictoryOverlay: View {
     private static let reveal: Animation = Animation.spring(response: 0.42, dampingFraction: 0.72)
 
     /// Walks the beats once per completion. Motion off: the one success haptic. A skip or an interruption leaves the
-    /// stage at `.settled`; later beats then play nothing, and the settled beat still removes the confetti.
+    /// stage at `.settled`; later beats then play nothing. The confetti layer is removed on its own clock
+    /// (`removeConfettiAtEnd`), not by the settled beat.
     private func run() async {
         let script: VictoryScript = VictoryScript.make(facts, motion: motion)
         if !script.motion {
@@ -248,9 +294,6 @@ struct VictoryOverlay: View {
                 try? await Task.sleep(for: .seconds(wait))
             }
             if Task.isCancelled { return }
-            if beat.stage == VictoryStage.settled {
-                confettiOn = false
-            }
             if stage >= beat.stage { continue }
             withAnimation(VictoryOverlay.reveal) {
                 stage = beat.stage
@@ -266,16 +309,38 @@ struct VictoryOverlay: View {
         }
     }
 
+    /// UI-test probe: remembers each shown stage (kept after settling, so a test can see the beats really ran).
+    private func recordProbe(_ shown: VictoryStage) {
+        guard probe else { return }
+        probeStages.append(shown.rawValue)
+    }
+
     private func fire(_ haptic: VictoryHaptic, at ms: Int) {
         firedUpTo = ms
         hapticKind = haptic
         hapticTick &+= 1
     }
 
+    /// Removes the confetti layer when its last piece has ended: by 3.0 s (3.3 s with a record) after completion
+    /// whatever the beats do (`Confetti.boundMs`), sooner after a skip. Restarted by a skip (`skippedAtMs`).
+    private func removeConfettiAtEnd() async {
+        guard motion && confettiOn else { return }
+        let endMs: Int = Confetti.endMs(confettiPieces)
+        let wait: Double = start.addingTimeInterval(Double(endMs) / 1000.0).timeIntervalSinceNow
+        if wait > 0 {
+            try? await Task.sleep(for: .seconds(wait))
+        }
+        if Task.isCancelled { return }
+        confettiOn = false
+    }
+
     /// Tap before the end (or Reduce Motion turned on): the final frame at once; the success haptic if it has not
-    /// played yet. Confetti already falling keeps falling until the settled beat.
+    /// played yet. Only confetti already falling at the tap keeps falling (no later shower); the layer goes when it
+    /// ends.
     private func skip() {
         guard stage < VictoryStage.settled else { return }
+        let elapsed: Double = Date().timeIntervalSince(start) * 1000.0
+        skippedAtMs = max(0, Int(elapsed.rounded(.down)))
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
@@ -296,6 +361,34 @@ struct VictoryOverlay: View {
         withTransaction(transaction) {
             stage = VictoryStage.settled
         }
+    }
+}
+
+/// UI-test-only victory probe (APP-8 review fixes), placed like `NavProbeLabel`: an invisible 1-pt text inside the
+/// modal overlay whose accessibility label is, e.g., `"stages=0,1,2,…,15 skip=-1 board=16.0,118.0,370.0,370.0"`:
+/// every stage the overlay showed (the initial one, then each change), the skip time in ms (-1 = none) and the board's
+/// global frame (x, y, width, height). Built only with `-uitest-motion 1` in UI tests (`VictoryHost.probe`).
+struct VictoryProbeLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.system(size: 1))
+            .foregroundStyle(Color.clear)
+            .frame(width: 1, height: 1)
+            .allowsHitTesting(false)
+            .accessibilityLabel(Text(verbatim: text))
+            .accessibilityIdentifier("uitest_victory_probe")
+    }
+
+    static func text(stages: [Int], skippedAtMs: Int?, boardFrame: CGRect) -> String {
+        let list: String = stages.map { (n: Int) -> String in String(n) }.joined(separator: ",")
+        let skip: Int = skippedAtMs ?? -1
+        let values: [CGFloat] = [boardFrame.minX, boardFrame.minY, boardFrame.width, boardFrame.height]
+        let board: String = values.map { (v: CGFloat) -> String in
+            String(format: "%.1f", Double(v))
+        }.joined(separator: ",")
+        return "stages=" + list + " skip=" + String(skip) + " board=" + board
     }
 }
 

@@ -129,6 +129,8 @@ struct GameContent: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The "还有错误" notice is visible (driven by `model.noticeToken`).
     @State private var showsNotice: Bool = false
+    /// The board's global frame, measured only for the UI-test victory probe (`VictoryHost.probe`); `.zero` otherwise.
+    @State private var boardFrame: CGRect = CGRect.zero
 
     var body: some View {
         GeometryReader { geo in
@@ -153,6 +155,9 @@ struct GameContent: View {
             }
         }
         .navigationBarBackButtonHidden(model.showsCompletion)
+        // The bar is empty during the victory overlay; keep it explicitly visible so its height (and with it
+        // `GameMetrics` and the board's position) cannot change (APP-8 review fixes). Automatic otherwise, as before.
+        .toolbarVisibility(model.showsCompletion ? Visibility.visible : Visibility.automatic, for: .navigationBar)
         .task(id: model.noticeToken) {
             await showNotice(token: model.noticeToken)
         }
@@ -250,6 +255,7 @@ struct GameContent: View {
         let inside: Bool = !metrics.topAligned || metrics.isWide
         let gap: CGFloat = metrics.boardToActions
         return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
+            .victoryBoardSensor(enabled: VictoryHost.probe(app.config), frame: $boardFrame)
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
             .overlay(alignment: .bottom) {
@@ -423,7 +429,7 @@ struct GameContent: View {
     @ViewBuilder
     private var victoryOverlay: some View {
         if model.showsCompletion {
-            VictoryHost(model: model)
+            VictoryHost(model: model, boardFrame: boardFrame)
         }
     }
 }
@@ -735,5 +741,22 @@ struct GameMetrics {
     /// Board side rounded down so that one cell is a multiple of half a point.
     static func snap(_ side: CGFloat) -> CGFloat {
         return floor(side / 9 * 2) / 2 * 9
+    }
+}
+
+extension View {
+    /// UI-test-only board sensor (APP-8 review fixes): reports the view's global frame into `frame` for the victory
+    /// probe. Built only when `enabled` (`VictoryHost.probe`: UI tests with `-uitest-motion 1`), never otherwise.
+    @ViewBuilder
+    func victoryBoardSensor(enabled: Bool, frame: Binding<CGRect>) -> some View {
+        if enabled {
+            self.onGeometryChange(for: CGRect.self, of: { (proxy: GeometryProxy) -> CGRect in
+                return proxy.frame(in: .global)
+            }, action: { (newValue: CGRect) in
+                frame.wrappedValue = newValue
+            })
+        } else {
+            self
+        }
     }
 }
