@@ -1,0 +1,277 @@
+import Foundation
+
+/// A sum that `cells` distinct digits can make, with its number of digit combinations (teach E5, 杀手数独里的数).
+public struct LessonSumCount: Hashable, Sendable {
+    public let sum: Int
+    public let count: Int
+
+    public init(sum: Int, count: Int) {
+        self.sum = sum
+        self.count = count
+    }
+}
+
+/// The numbers and small grids the 数学 lessons draw (teach E5, COPY-E5-E6-FINAL §3.1 and §7.1, PLAN-e4 §10.3). Pure
+/// values: the app's figures only draw them, and `LessonMathTests` pins every number the card texts print.
+public enum LessonMath {
+
+    // MARK: - 杀手数独里的数 (f)
+
+    /// Digit combinations (9-bit masks) of `cells` distinct digits summing to `sum`, from `CageCombinations.table`.
+    public static func combinations(cells: Int, sum: Int) -> [UInt16] {
+        return CageCombinations.masks(count: cells, sum: sum)
+    }
+
+    /// Every sum `cells` distinct digits can make, ascending, with its number of combinations.
+    public static func sumCounts(cells: Int) -> [LessonSumCount] {
+        var result: [LessonSumCount] = []
+        guard cells >= 1 && cells <= 9 else { return result }
+        for s in 0...CageCombinations.maxSum {
+            let n: Int = CageCombinations.masks(count: cells, sum: s).count
+            if n > 0 {
+                result.append(LessonSumCount(sum: s, count: n))
+            }
+        }
+        return result
+    }
+
+    /// Smallest and largest sum of `cells` distinct digits (2 cells: 3...17, 3 cells: 6...24); nil out of range.
+    public static func sumRange(cells: Int) -> ClosedRange<Int>? {
+        let counts: [LessonSumCount] = LessonMath.sumCounts(cells: cells)
+        guard let first = counts.first, let last = counts.last else { return nil }
+        return first.sum...last.sum
+    }
+
+    /// Sums with exactly one combination (2 cells: 3, 4, 16, 17; 3 cells: 6, 7, 23, 24).
+    public static func uniqueSums(cells: Int) -> [Int] {
+        let counts: [LessonSumCount] = LessonMath.sumCounts(cells: cells)
+        return counts.filter { (c: LessonSumCount) -> Bool in c.count == 1 }
+            .map { (c: LessonSumCount) -> Int in c.sum }
+    }
+
+    /// The digits of a mask, ascending.
+    public static func digits(_ mask: UInt16) -> [Int] {
+        var result: [Int] = []
+        for d in 1...9 where mask & (UInt16(1) << UInt16(d - 1)) != 0 {
+            result.append(d)
+        }
+        return result
+    }
+
+    /// Every digit d of `mask` replaced by 10 − d (1 ↔ 9, 2 ↔ 8, …; 5 stays).
+    public static func mirror(_ mask: UInt16) -> UInt16 {
+        var result: UInt16 = 0
+        for d in LessonMath.digits(mask) {
+            result |= UInt16(1) << UInt16(9 - d)
+        }
+        return result
+    }
+
+    /// The mirrored sum: `cells` digits summing to `sum` become `cells` digits summing to 10 × cells − sum.
+    public static func mirrorSum(cells: Int, sum: Int) -> Int {
+        return 10 * cells - sum
+    }
+
+    /// The rest of a house after a cage of `sum`: 45 − sum (a cage of 6 leaves 39).
+    public static func rest(afterCage sum: Int) -> Int {
+        return LessonMath.houseSum - sum
+    }
+
+    /// The odd digits 1, 3, 5, 7, 9.
+    public static let oddDigits: [Int] = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter { (d: Int) -> Bool in d % 2 == 1 }
+
+    /// The row of the 「45 − 6 = 39」 figure (row 5, 0-based 4) in `SamplePuzzles.s1`: 7 9 3 6 8 4 2 1 5.
+    public static let row45Row: Int = 4
+    /// The lit cage of that row: r5c8 and r5c9, holding 1 and 5 (sum 6).
+    public static let row45Cage: [Int] = [43, 44]
+    /// The digits of that row in `SamplePuzzles.s1`.
+    public static var row45Values: [UInt8] {
+        let grid: [UInt8] = SamplePuzzles.grid(SamplePuzzles.s1)
+        guard grid.count == 81 else { return [] }
+        return House.row(LessonMath.row45Row).cells.map { (c: Int) -> UInt8 in grid[c] }
+    }
+
+    /// Sum of the lit cage of the row figure (6).
+    public static var row45CageSum: Int {
+        let grid: [UInt8] = SamplePuzzles.grid(SamplePuzzles.s1)
+        guard grid.count == 81 else { return 0 }
+        var total: Int = 0
+        for c in LessonMath.row45Cage {
+            total += Int(grid[c])
+        }
+        return total
+    }
+
+    // MARK: - 1 加到 9 (g)
+
+    /// 1 + 2 + … + n.
+    public static func gauss(_ n: Int) -> Int {
+        return n * (n + 1) / 2
+    }
+
+    /// 1² + 2² + … + n².
+    public static func squares(_ n: Int) -> Int {
+        return n * (n + 1) * (2 * n + 1) / 6
+    }
+
+    /// One row, column or box: 45.
+    public static let houseSum: Int = LessonMath.gauss(9)
+    /// The whole grid, 9 rows: 405.
+    public static let gridSum: Int = 9 * LessonMath.houseSum
+    /// The pairs of the bar figure, each summing to 10; 5 is left in the middle.
+    public static let gaussPairs: [[Int]] = [[1, 9], [2, 8], [3, 7], [4, 6]]
+    /// The middle digit left over by `gaussPairs`.
+    public static let gaussMiddle: Int = 5
+
+    // MARK: - 给点涂颜色 (d)
+
+    /// The cell whose 20 peers the figure joins (r5c5).
+    public static let coloringCenter: Int = 40
+    /// The row whose 9 dots the figure joins pairwise (row 5, 0-based 4).
+    public static let coloringRow: Int = 4
+    /// Three sample peers of `coloringCenter` for the first figure: one in its row, one in its column, one more in
+    /// its box (r5c2, r2c5, r4c6).
+    public static let coloringSamplePeers: [Int] = [37, 13, 32]
+
+    /// The cells that may not share a digit with `cell` (same row, column or box): 20 for every cell.
+    public static func peers(of cell: Int) -> [Int] {
+        guard cell >= 0 && cell < Board.peers.count else { return [] }
+        return Board.peers[cell]
+    }
+
+    /// Lines of the whole graph: 81 × 20 / 2 = 810.
+    public static var peerLineCount: Int {
+        var ends: Int = 0
+        for p in Board.peers {
+            ends += p.count
+        }
+        return ends / 2
+    }
+
+    // MARK: - 一共有多少种数独 (b)
+
+    /// Filled 9 x 9 grids (VF-4), as printed; too large for `Int`.
+    public static let filledGridsText: String = "6,670,903,752,021,072,936,960"
+    /// The same, approximately.
+    public static let filledGrids: Double = 6.670903752021072936960e21
+    /// Essentially different grids (VF-5).
+    public static let essentiallyDifferent: Int = 5_472_730_538
+    /// Row orders that keep a sudoku: 3!³ inside the bands × 3! band orders = 1,296.
+    public static let rowOrders: Int = 6 * 6 * 6 * 6
+    /// Row orders × column orders × transpose or not: 3,359,232.
+    public static let symmetries: Int = LessonMath.rowOrders * LessonMath.rowOrders * 2
+    /// Digit relabellings: 9! = 362,880.
+    public static let relabelings: Int = 362_880
+    /// Disguises: 9! × 3,359,232 = 1,218,998,108,160 (「约 1.2 万亿」).
+    public static let disguises: Int = LessonMath.relabelings * LessonMath.symmetries
+    /// Seconds in the age of the universe, 13.8 billion years (VF-12).
+    public static let universeSeconds: Double = 13.8e9 * 365.25 * 86_400
+
+    /// Filled grids per person for a world `population` (8.1 or 8.2 billion → about 8 × 10¹¹, 「约 8000 亿」).
+    public static func perPerson(population: Double) -> Double {
+        guard population > 0 else { return 0 }
+        return LessonMath.filledGrids / population
+    }
+
+    /// One grid per second: how many ages of the universe (about 15,318, 「约 1.5 万倍」).
+    public static var universeAges: Double {
+        return LessonMath.filledGrids / LessonMath.universeSeconds
+    }
+
+    /// `value` rounded to `digits` significant digits (8.236e11, 1 → 8e11).
+    public static func significant(_ value: Double, _ digits: Int) -> Double {
+        guard value > 0, digits > 0 else { return 0 }
+        let magnitude: Double = floor(log10(value))
+        let scale: Double = pow(10, magnitude - Double(digits - 1))
+        return (value / scale).rounded() * scale
+    }
+
+    /// A whole number with ASCII comma groups ("5,472,730,538"), the same in every language.
+    public static func grouped(_ value: Int) -> String {
+        let digits: [Character] = Array(String(abs(value)))
+        var out: String = value < 0 ? "-" : ""
+        for (k, ch) in digits.enumerated() {
+            if k > 0 && (digits.count - k) % 3 == 0 {
+                out.append(",")
+            }
+            out.append(ch)
+        }
+        return out
+    }
+
+    /// The 4 x 4 sudoku of the row-swap figure (the solution of `LatinExercise.rules4`), row-major.
+    public static let swap4: [UInt8] = [1, 2, 3, 4,
+                                        3, 4, 1, 2,
+                                        2, 1, 4, 3,
+                                        4, 3, 2, 1]
+    /// The two rows the figure swaps (rows 1 and 2: one band, so the result is still a sudoku).
+    public static let swap4Rows: [Int] = [0, 1]
+
+    /// `grid` (`size` x `size`, row-major) with rows `a` and `b` exchanged.
+    public static func swapRows(_ grid: [UInt8], size: Int, _ a: Int, _ b: Int) -> [UInt8] {
+        guard size > 0, grid.count == size * size, a >= 0, b >= 0, a < size, b < size else { return grid }
+        var out: [UInt8] = grid
+        for c in 0..<size {
+            out[a * size + c] = grid[b * size + c]
+            out[b * size + c] = grid[a * size + c]
+        }
+        return out
+    }
+
+    // MARK: - 拉丁方与 36 军官 (a)
+
+    /// The 4 x 4 Latin square of the first figure: the solution of `LatinExercise.latin4` (no boxes).
+    public static let latinSquare: [UInt8] = [1, 2, 3, 4,
+                                              2, 3, 4, 1,
+                                              3, 4, 1, 2,
+                                              4, 1, 2, 3]
+
+    /// The 3 x 3 pair (facts.py [pair3]): colour A = (r + c) mod 3, shape B = (2r + c) mod 3; every colour / shape
+    /// pair once.
+    public static let pair3Colors: [Int] = LessonMath.square(3) { (r: Int, c: Int) -> Int in (r + c) % 3 }
+    public static let pair3Shapes: [Int] = LessonMath.square(3) { (r: Int, c: Int) -> Int in (2 * r + c) % 3 }
+
+    /// An attempt for the 36 officers: ranks (r + c) mod 6 and regiments (r − c) mod 6 are both Latin, but some
+    /// rank / regiment pairs repeat (no 6 x 6 pair is possible), so one officer would have to stand twice.
+    public static let officerRanks: [Int] = LessonMath.square(6) { (r: Int, c: Int) -> Int in (r + c) % 6 }
+    public static let officerRegiments: [Int] = LessonMath.square(6) { (r: Int, c: Int) -> Int in (r + 5 * c) % 6 }
+
+    /// The first two cells (reading order) holding the same rank and the same regiment: r1c1 and r4c4.
+    public static var officerClash: [Int] {
+        let n: Int = 36
+        for a in 0..<n {
+            for b in (a + 1)..<n where officerRanks[a] == officerRanks[b] && officerRegiments[a] == officerRegiments[b] {
+                return [a, b]
+            }
+        }
+        return []
+    }
+
+    /// Each value 0..<size once in every row and column of `values` (`size` x `size`, row-major).
+    public static func isLatin(_ values: [Int], size: Int) -> Bool {
+        guard size > 0, values.count == size * size else { return false }
+        for i in 0..<size {
+            var row: Set<Int> = []
+            var column: Set<Int> = []
+            for j in 0..<size {
+                row.insert(values[i * size + j])
+                column.insert(values[j * size + i])
+            }
+            if row.count != size || column.count != size {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// A `size` x `size` grid, row-major, from `value(row, column)`.
+    private static func square(_ size: Int, _ value: (Int, Int) -> Int) -> [Int] {
+        var result: [Int] = []
+        for r in 0..<size {
+            for c in 0..<size {
+                result.append(value(r, c))
+            }
+        }
+        return result
+    }
+}

@@ -7,6 +7,13 @@ public enum LessonID: String, Hashable, Sendable, CaseIterable {
     case locked
     case pairs
     case xwing
+    // 数学 (teach E5): no techniques, so no explain chip links to them.
+    case latin
+    case count
+    case seventeen
+    case coloring
+    case killerMath
+    case gauss
 }
 
 /// Sections of the 「教学」 list, in display order (基础 / 技巧 / 杀手数独 / 数学).
@@ -42,6 +49,9 @@ public enum LessonCardKind: Hashable, Sendable {
     /// A practice board (teach E4c): the demo step's board, read-only; the player taps the cells `goal` asks for
     /// (`LessonPractice`).
     case practice(LessonDemo, goal: LessonPracticeGoal)
+    /// A drawn figure that is not a 9 x 9 board (teach E5, the 数学 group), named (for example "gauss.bars"). The same
+    /// name may appear on several cards of a lesson; the app draws later occurrences as later states.
+    case figure(String)
 }
 
 public struct LessonCard: Hashable, Sendable {
@@ -64,6 +74,8 @@ public struct LessonCard: Hashable, Sendable {
             return nil
         case .practice(let demo, _):
             return demo
+        case .figure:
+            return nil
         }
     }
 }
@@ -95,10 +107,12 @@ public struct LessonEntry: Hashable, Sendable {
 }
 
 /// Structure of the lessons (copy lives in the app, PLAN-e4 D2). E4 data: 基础 `rules`, 技巧 `singles`, `locked`,
-/// `pairs`, `xwing`; 杀手数独 and 数学 are still empty.
+/// `pairs`, `xwing`; E5: 数学 `latin`, `count`, `seventeen`, `coloring`, `killerMath`, `gauss` (COPY-E5-E6-FINAL §3.1);
+/// 杀手数独 is still empty.
 public enum LessonCatalog {
-    /// Every lesson, in list order.
-    public static let lessons: [Lesson] = [rules(), singles(), locked(), pairs(), xwing()]
+    /// Every lesson, in list order (within a group, the order of this list).
+    public static let lessons: [Lesson] = [rules(), singles(), locked(), pairs(), xwing(), latin(), count(),
+                                           seventeen(), coloring(), killerMath(), gauss()]
 
     public static func lesson(_ id: LessonID) -> Lesson? {
         let all: [Lesson] = LessonCatalog.lessons
@@ -165,6 +179,10 @@ public enum LessonCatalog {
         return LessonCard(kind: LessonCardKind.exercise(name))
     }
 
+    private static func figure(_ name: String) -> LessonCard {
+        return LessonCard(kind: LessonCardKind.figure(name))
+    }
+
     private static func practice(_ technique: Technique, _ variant: StepVariant,
                                  _ goal: LessonPracticeGoal) -> LessonCard {
         let demo = LessonDemo(technique: technique, variant: variant)
@@ -210,5 +228,48 @@ public enum LessonCatalog {
                                    demo(.xWing, .plain), practice(.xWing, .plain, .xWingRows)]
         return Lesson(id: LessonID.xwing, group: LessonGroup.techniques, techniques: [Technique.xWing],
                       cards: cards)
+    }
+
+    // MARK: - 数学 (teach E5, COPY-E5-E6-FINAL §3.1; no techniques)
+
+    /// 拉丁方与 36 军官: a Latin square, the 4 x 4 board without boxes, the 36 officers, a 3 x 3 pair, the clash.
+    private static func latin() -> Lesson {
+        let cards: [LessonCard] = [figure("latin.square"), exercise("latin4"), figure("latin.officers"),
+                                   figure("latin.pair3"), figure("latin.officers")]
+        return Lesson(id: LessonID.latin, group: LessonGroup.math, techniques: [], cards: cards)
+    }
+
+    /// 一共有多少种数独: the rolling count, its scale, the disguises (4 x 4 row swap), the essentially different count.
+    private static func count() -> Lesson {
+        let cards: [LessonCard] = [figure("count.roll"), figure("count.scale"), board("count.swap4"),
+                                   figure("count.ess")]
+        return Lesson(id: LessonID.count, group: LessonGroup.math, techniques: [], cards: cards)
+    }
+
+    /// 至少 17 个数: the two-solution board (flicking on card 1, still on cards 2 and 3).
+    private static func seventeen() -> Lesson {
+        let cards: [LessonCard] = [board("seventeen.two"), board("seventeen.two"), board("seventeen.two")]
+        return Lesson(id: LessonID.seventeen, group: LessonGroup.math, techniques: [], cards: cards)
+    }
+
+    /// 给点涂颜色: cells as dots, the 20 peers, colours, one row's clique.
+    private static func coloring() -> Lesson {
+        let cards: [LessonCard] = [board("coloring.dots"), board("coloring.peers"), board("coloring.colors"),
+                                   board("coloring.row")]
+        return Lesson(id: LessonID.coloring, group: LessonGroup.math, techniques: [], cards: cards)
+    }
+
+    /// 杀手数独里的数: sum ranges, the unique edge sums, the mirror, the rest of a row, odd digits.
+    private static func killerMath() -> Lesson {
+        let cards: [LessonCard] = [figure("killer.chips"), figure("killer.chips"), figure("killer.mirror"),
+                                   board("killer.row45"), figure("killer.odd")]
+        return Lesson(id: LessonID.killerMath, group: LessonGroup.math, techniques: [], cards: cards)
+    }
+
+    /// 1 加到 9: paired bars, the staircase, the houses of the grid, squares.
+    private static func gauss() -> Lesson {
+        let cards: [LessonCard] = [figure("gauss.bars"), figure("gauss.staircase"), board("gauss.houses"),
+                                   figure("gauss.squares")]
+        return Lesson(id: LessonID.gauss, group: LessonGroup.math, techniques: [], cards: cards)
     }
 }

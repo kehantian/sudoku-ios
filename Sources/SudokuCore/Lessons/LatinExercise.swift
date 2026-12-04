@@ -56,6 +56,32 @@ public struct LatinExercise: Hashable, Sendable {
                                                                      0, 0, 4, 0,
                                                                      4, 0, 0, 1])
 
+    /// 拉丁方与 36 军官, card 2 (teach E5): 4 x 4 WITHOUT boxes (rows and columns only), 6 givens, exactly one
+    /// solution as a Latin square, the cyclic 1 2 3 4 / 2 3 4 1 / 3 4 1 2 / 4 1 2 3, which is not a sudoku with
+    /// 2 x 2 boxes (pinned by `LatinExerciseTests.testLatin4IsUniqueWithoutBoxes`).
+    ///
+    ///     . 2 . .
+    ///     . . 4 .
+    ///     3 . . 2
+    ///     . 1 . 3
+    public static let latin4: LatinExercise = LatinExercise(size: 4, boxRows: 0, boxColumns: 0,
+                                                            givens: [0, 2, 0, 0,
+                                                                     0, 0, 4, 0,
+                                                                     3, 0, 0, 2,
+                                                                     0, 1, 0, 3])
+
+    /// The exercise of `LessonCardKind.exercise(name)`: "rules4", "latin4"; nil for another name.
+    public static func named(_ name: String) -> LatinExercise? {
+        switch name {
+        case "rules4":
+            return LatinExercise.rules4
+        case "latin4":
+            return LatinExercise.latin4
+        default:
+            return nil
+        }
+    }
+
     /// `boxRows` x `boxColumns` boxes tile a `size` x `size` board into exactly `size` boxes.
     public static func boxesTile(size: Int, boxRows: Int, boxColumns: Int) -> Bool {
         guard size > 0, boxRows > 0, boxColumns > 0 else { return false }
