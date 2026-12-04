@@ -302,7 +302,7 @@ struct ExplainPanel: View {
     /// VoiceOver: read the new step.
     private func announce() {
         guard UIAccessibility.isVoiceOverRunning, !explain.isLoading else { return }
-        let text: String = explain.title + "。" + explain.spokenSentence
+        let text: String = S.explainAnnouncement(title: explain.title, sentence: explain.spokenSentence)
         UIAccessibility.post(notification: UIAccessibility.Notification.announcement, argument: text)
     }
 }

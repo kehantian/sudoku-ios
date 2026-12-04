@@ -1,0 +1,3534 @@
+{
+  "sourceLanguage" : "zh-Hans",
+  "strings" : {
+    "a11y.cell" : {
+      "comment" : "App/Support/Strings.swift · cellLabel · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%1$lld行第%2$lld列"
+          }
+        }
+      }
+    },
+    "a11y.cell.empty" : {
+      "comment" : "App/Support/Strings.swift · cellEmpty",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空"
+          }
+        }
+      }
+    },
+    "a11y.cell.error" : {
+      "comment" : "App/Support/Strings.swift · cellError",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误"
+          }
+        }
+      }
+    },
+    "a11y.cell.notes" : {
+      "comment" : "App/Support/Strings.swift · cellLabel · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笔记 %@"
+          }
+        }
+      }
+    },
+    "action.back" : {
+      "comment" : "App/Support/Strings.swift · back",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
+          }
+        }
+      }
+    },
+    "action.nextLevel" : {
+      "comment" : "App/Support/Strings.swift · nextLevel",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一关"
+          }
+        }
+      }
+    },
+    "action.nextPuzzle" : {
+      "comment" : "App/Support/Strings.swift · nextPuzzle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一题"
+          }
+        }
+      }
+    },
+    "action.playAgain" : {
+      "comment" : "App/Support/Strings.swift · playAgain",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再来一局"
+          }
+        }
+      }
+    },
+    "action.resume" : {
+      "comment" : "App/Support/Strings.swift · resume",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续"
+          }
+        }
+      }
+    },
+    "action.skip" : {
+      "comment" : "App/Support/Strings.swift · skip",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过"
+          }
+        }
+      }
+    },
+    "action.start" : {
+      "comment" : "App/Support/Strings.swift · start",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始"
+          }
+        }
+      }
+    },
+    "app.title" : {
+      "comment" : "App/Support/Strings.swift · appTitle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数独"
+          }
+        }
+      }
+    },
+    "completion.stars" : {
+      "comment" : "App/Support/Strings.swift · starsSpoken · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 颗星中的 %lld 颗"
+          }
+        }
+      }
+    },
+    "completion.title" : {
+      "comment" : "App/Support/Strings.swift · completedTitle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恭喜完成"
+          }
+        }
+      }
+    },
+    "custom.clues" : {
+      "comment" : "App/Support/Strings.swift · customClues",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示数"
+          }
+        }
+      }
+    },
+    "custom.givens" : {
+      "comment" : "App/Support/Strings.swift · customGivens",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已知数"
+          }
+        }
+      }
+    },
+    "custom.maxCage" : {
+      "comment" : "App/Support/Strings.swift · customMaxCage",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大笼"
+          }
+        }
+      }
+    },
+    "custom.technique" : {
+      "comment" : "App/Support/Strings.swift · customTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高技巧"
+          }
+        }
+      }
+    },
+    "difficulty.custom" : {
+      "comment" : "App/Support/Strings.swift · custom",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义"
+          }
+        }
+      }
+    },
+    "difficulty.random" : {
+      "comment" : "App/Support/Strings.swift · random",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随机"
+          }
+        }
+      }
+    },
+    "explain.announcement" : {
+      "comment" : "App/Support/Strings.swift · explainAnnouncement · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@。%2$@"
+          }
+        }
+      }
+    },
+    "explain.apply" : {
+      "comment" : "App/Support/Strings.swift · explainApply",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填入"
+          }
+        }
+      }
+    },
+    "explain.board" : {
+      "comment" : "App/Support/Strings.swift · explainBoard",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讲解棋盘"
+          }
+        }
+      }
+    },
+    "explain.board.more" : {
+      "comment" : "App/Support/Strings.swift · explainBoardLabel · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等 %lld 格"
+          }
+        }
+      }
+    },
+    "explain.cage.chips" : {
+      "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String, 2=String, 3=Int, 4=String, 5=Int, 6=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@只能是下面 %3$lld 组，都没有 %4$@，所以这 %5$lld 格划掉 %6$@。"
+          }
+        }
+      }
+    },
+    "explain.cage.fallback" : {
+      "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String, 2=Int, 3=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@这 %2$lld 格划掉 %3$@。"
+          }
+        }
+      }
+    },
+    "explain.cage.inline" : {
+      "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String, 2=String, 3=String, 4=String, 5=Int, 6=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@只能是 %3$@，都没有 %4$@，所以这 %5$lld 格划掉 %6$@。"
+          }
+        }
+      }
+    },
+    "explain.cage.lead" : {
+      "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，"
+          }
+        }
+      }
+    },
+    "explain.cage.lead.filled" : {
+      "comment" : "App/Support/Strings.swift · explainCageLeadFilled · args 1=Int, 2=Int, 3=String, 4=Int, 5=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 %4$lld 格要凑 %5$lld。"
+          }
+        }
+      }
+    },
+    "explain.cage.noCage" : {
+      "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按这个笼子的总和，划掉 %@。"
+          }
+        }
+      }
+    },
+    "explain.cage.oneCell" : {
+      "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子只有 1 格，总和 %1$lld，它就是 %1$lld。"
+          }
+        }
+      }
+    },
+    "explain.cage.oneLeft" : {
+      "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=Int, 2=Int, 3=String, 4=Int, 5=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 1 格就是 %2$lld − %4$lld = %5$lld。"
+          }
+        }
+      }
+    },
+    "explain.cage.onlyCombo" : {
+      "comment" : "App/Support/Strings.swift · explainCageCombination · args 1=String, 2=String, 3=String, 4=Int, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@只能是 %3$@，所以这 %4$lld 格只留 %5$@。"
+          }
+        }
+      }
+    },
+    "explain.cage.why.both" : {
+      "comment" : "App/Support/Strings.swift · explainCageWhy · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用 %1$@、也不用这几格放不下的 %2$@ "
+          }
+        }
+      }
+    },
+    "explain.cage.why.filled" : {
+      "comment" : "App/Support/Strings.swift · explainCageWhy · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用 %@ "
+          }
+        }
+      }
+    },
+    "explain.cage.why.missing" : {
+      "comment" : "App/Support/Strings.swift · explainCageWhy · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用这几格放不下的 %@ "
+          }
+        }
+      }
+    },
+    "explain.cage.why.missingLead" : {
+      "comment" : "App/Support/Strings.swift · explainCageWhy · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用这几格放不下的 %@，"
+          }
+        }
+      }
+    },
+    "explain.cell" : {
+      "comment" : "App/Support/Strings.swift · explainCellName · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 行第 %2$lld 列"
+          }
+        }
+      }
+    },
+    "explain.cells.column" : {
+      "comment" : "App/Support/Strings.swift · explainCells · args 1=String, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$@ 行第 %2$lld 列"
+          }
+        }
+      }
+    },
+    "explain.cells.others" : {
+      "comment" : "App/Support/Strings.swift · explainCellCount .others · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另外 %lld 格"
+          }
+        }
+      }
+    },
+    "explain.cells.row" : {
+      "comment" : "App/Support/Strings.swift · explainCells · args 1=Int, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 行第 %2$@ 列"
+          }
+        }
+      }
+    },
+    "explain.cells.these" : {
+      "comment" : "App/Support/Strings.swift · explainCellCount .these · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这 %lld 格"
+          }
+        }
+      }
+    },
+    "explain.cells.two" : {
+      "comment" : "App/Support/Strings.swift · explainCells · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@和%2$@"
+          }
+        }
+      }
+    },
+    "explain.close" : {
+      "comment" : "App/Support/Strings.swift · explainClose",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        }
+      }
+    },
+    "explain.combos.spoken" : {
+      "comment" : "App/Support/Strings.swift · explainSpokenSentence · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@组合：%2$@。"
+          }
+        }
+      }
+    },
+    "explain.counter.spoken" : {
+      "comment" : "App/Support/Strings.swift · explainCounterSpoken · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 步，共 %2$lld 步"
+          }
+        }
+      }
+    },
+    "explain.counter.total" : {
+      "comment" : "App/Support/Strings.swift · explainCounterSpoken · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %lld 步"
+          }
+        }
+      }
+    },
+    "explain.enum.lead" : {
+      "comment" : "App/Support/Strings.swift · explainCageEnumeration · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld。"
+          }
+        }
+      }
+    },
+    "explain.enum.many" : {
+      "comment" : "App/Support/Strings.swift · explainCageEnumeration · args 1=String, 2=Int, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把各格候选一一配过，标红的 %2$lld 个候选都配不出 %3$lld，划掉。"
+          }
+        }
+      }
+    },
+    "explain.enum.noCage" : {
+      "comment" : "App/Support/Strings.swift · explainCageEnumeration",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按各格的候选一一配过，标红的候选都配不出来，划掉。"
+          }
+        }
+      }
+    },
+    "explain.enum.one" : {
+      "comment" : "App/Support/Strings.swift · explainCageEnumeration · args 1=String, 2=String, 3=Int, 4=Int, 5=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@放 %3$lld 时，另外 %4$lld 格要凑 %5$lld，用它们的候选凑不出来，所以这格划掉 %3$lld。"
+          }
+        }
+      }
+    },
+    "explain.enum.one.single" : {
+      "comment" : "App/Support/Strings.swift · explainCageEnumeration · args 1=String, 2=String, 3=Int, 4=Int, 5=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@放 %3$lld 时，另外 %4$lld 格要凑 %5$lld，用它的候选凑不出来，所以这格划掉 %3$lld。"
+          }
+        }
+      }
+    },
+    "explain.fallback.red" : {
+      "comment" : "App/Support/Strings.swift · explainRedFallback · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标红的 %lld 可以划掉。"
+          }
+        }
+      }
+    },
+    "explain.fromCurrent" : {
+      "comment" : "App/Support/Strings.swift · explainFromCurrent",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从当前讲"
+          }
+        }
+      }
+    },
+    "explain.fromStart" : {
+      "comment" : "App/Support/Strings.swift · explainFromStart",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从头讲"
+          }
+        }
+      }
+    },
+    "explain.hidden.blocked" : {
+      "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=String, 2=Int, 3=String, 4=String, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@还缺 %2$lld：%3$@已经有 %2$lld，挡住了%4$@别的空格，%2$lld 只能填%5$@。"
+          }
+        }
+      }
+    },
+    "explain.hidden.blockedEarlier" : {
+      "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=String, 2=Int, 3=String, 4=String, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@还缺 %2$lld：%3$@已经有 %2$lld，前面几步也划掉了%4$@的 %2$lld，%2$lld 只能填%5$@。"
+          }
+        }
+      }
+    },
+    "explain.hidden.earlier" : {
+      "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=String, 2=Int, 3=String, 4=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@还缺 %2$lld：前面几步划掉了%3$@的 %2$lld，%2$lld 只能填%4$@。"
+          }
+        }
+      }
+    },
+    "explain.hidden.last" : {
+      "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=String, 2=String, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@只剩%2$@一个空格，缺的 %3$lld 就填这里。"
+          }
+        }
+      }
+    },
+    "explain.hidden.noCell" : {
+      "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一格只能填 %lld。"
+          }
+        }
+      }
+    },
+    "explain.house.box" : {
+      "comment" : "App/Support/Strings.swift · explainHouseName · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 宫"
+          }
+        }
+      }
+    },
+    "explain.house.column" : {
+      "comment" : "App/Support/Strings.swift · explainHouseName · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 列"
+          }
+        }
+      }
+    },
+    "explain.house.row" : {
+      "comment" : "App/Support/Strings.swift · explainHouseName · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 行"
+          }
+        }
+      }
+    },
+    "explain.house.this.box" : {
+      "comment" : "App/Support/Strings.swift · explainThisHouse .box",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一宫"
+          }
+        }
+      }
+    },
+    "explain.house.this.column" : {
+      "comment" : "App/Support/Strings.swift · explainThisHouse .column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一列"
+          }
+        }
+      }
+    },
+    "explain.house.this.row" : {
+      "comment" : "App/Support/Strings.swift · explainThisHouse .row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一行"
+          }
+        }
+      }
+    },
+    "explain.kind.box" : {
+      "comment" : "App/Support/Strings.swift · explainKindWord .box",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宫"
+          }
+        }
+      }
+    },
+    "explain.kind.column" : {
+      "comment" : "App/Support/Strings.swift · explainKindWord .column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列"
+          }
+        }
+      }
+    },
+    "explain.kind.row" : {
+      "comment" : "App/Support/Strings.swift · explainKindWord .row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行"
+          }
+        }
+      }
+    },
+    "explain.lessonChip" : {
+      "comment" : "App/Support/Strings.swift · explainLessonChip",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "教学 ›"
+          }
+        }
+      }
+    },
+    "explain.lessonChip.a11y" : {
+      "comment" : "App/Support/Strings.swift · explainLessonLabel · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开教学：%@"
+          }
+        }
+      }
+    },
+    "explain.lines.columns" : {
+      "comment" : "App/Support/Strings.swift · explainLines (.column(let x), .column(let y)) · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld、%2$lld 列"
+          }
+        }
+      }
+    },
+    "explain.lines.rows" : {
+      "comment" : "App/Support/Strings.swift · explainLines (.row(let x), .row(let y)) · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld、%2$lld 行"
+          }
+        }
+      }
+    },
+    "explain.loading" : {
+      "comment" : "App/Support/Strings.swift · explainLoading",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析…"
+          }
+        }
+      }
+    },
+    "explain.locked.count" : {
+      "comment" : "App/Support/Strings.swift · explainLocked · args 1=String, 2=Int, 3=String, 4=Int, 5=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的 %2$lld 只能放在%3$@的 %4$lld 格里，所以%3$@的 %2$lld 一定在%1$@，%3$@别处另外 %5$lld 格划掉 %2$lld。"
+          }
+        }
+      }
+    },
+    "explain.locked.named" : {
+      "comment" : "App/Support/Strings.swift · explainLocked · args 1=String, 2=Int, 3=String, 4=Int, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的 %2$lld 只能放在%3$@的 %4$lld 格里，所以%3$@的 %2$lld 一定在%1$@，%3$@别处（%5$@）划掉 %2$lld。"
+          }
+        }
+      }
+    },
+    "explain.mistake.many" : {
+      "comment" : "App/Support/Strings.swift · explainMistake · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 格填错了，讲解时当作空格。"
+          }
+        }
+      }
+    },
+    "explain.mistake.one" : {
+      "comment" : "App/Support/Strings.swift · explainMistake · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@填错了，讲解时当作空格。"
+          }
+        }
+      }
+    },
+    "explain.mistake.title" : {
+      "comment" : "App/Support/Strings.swift · explainMistakeTitle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填错了"
+          }
+        }
+      }
+    },
+    "explain.naked.earlier" : {
+      "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=String, 4=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：行、列、宫里已有 %2$@，前面几步又划掉了 %3$@，只剩 %4$lld，填 %4$lld。"
+          }
+        }
+      }
+    },
+    "explain.naked.earlierCage" : {
+      "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=String, 4=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：行、列、宫和笼子里已有 %2$@，前面几步又划掉了 %3$@，只剩 %4$lld，填 %4$lld。"
+          }
+        }
+      }
+    },
+    "explain.naked.earlierOnly" : {
+      "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：前面几步划掉了 %2$@，只剩 %3$lld，填 %3$lld。"
+          }
+        }
+      }
+    },
+    "explain.naked.noCell" : {
+      "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一格的候选只剩 %1$lld，填 %1$lld。"
+          }
+        }
+      }
+    },
+    "explain.naked.oneHouse" : {
+      "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=String, 4=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@已经有 %3$@，只缺 %4$lld，填 %4$lld。"
+          }
+        }
+      }
+    },
+    "explain.naked.onlyLeft" : {
+      "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：候选只剩 %2$lld，填 %2$lld。"
+          }
+        }
+      }
+    },
+    "explain.naked.seen" : {
+      "comment" : "App/Support/Strings.swift · explainNakedSingle · args 1=String, 2=String, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@，只缺 %3$lld，填 %3$lld。"
+          }
+        }
+      }
+    },
+    "explain.next" : {
+      "comment" : "App/Support/Strings.swift · explainNext",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一步"
+          }
+        }
+      }
+    },
+    "explain.nextDigit" : {
+      "comment" : "App/Support/Strings.swift · explainNextDigit",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个数"
+          }
+        }
+      }
+    },
+    "explain.pair" : {
+      "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String, 2=String, 3=String, 4=Int, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@都只剩 %2$@，这两个数一定归这两格，所以%3$@另外 %4$lld 格划掉 %5$@。"
+          }
+        }
+      }
+    },
+    "explain.pair.named" : {
+      "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String, 2=String, 3=String, 4=Int, 5=String, 6=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@都只剩 %2$@，这两个数一定归这两格，所以%3$@另外 %4$lld 格（%5$@）划掉 %6$@。"
+          }
+        }
+      }
+    },
+    "explain.prev" : {
+      "comment" : "App/Support/Strings.swift · explainPrev",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一步"
+          }
+        }
+      }
+    },
+    "explain.r45.innie" : {
+      "comment" : "App/Support/Strings.swift · explainRuleOf45 .plain, .naked, .hidden, .pointing, .claiming, .innie · args 1=String, 2=Int, 3=Int, 4=String, 5=String, 6=String, 7=Int, 8=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld 格总和 %3$lld，整块在%4$@里的%5$@，剩下的%6$@就是 %3$lld − %7$lld = %8$lld。"
+          }
+        }
+      }
+    },
+    "explain.r45.innie.filled" : {
+      "comment" : "App/Support/Strings.swift · explainRuleOf45 .plain, .naked, .hidden, .pointing, .claiming, .innie · args 1=String, 2=Int, 3=Int, 4=String, 5=String, 6=Int, 7=String, 8=Int, 9=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld 格总和 %3$lld，整块在%4$@里的%5$@，已填 %6$lld，剩下的%7$@就是 %3$lld − %8$lld − %6$lld = %9$lld。"
+          }
+        }
+      }
+    },
+    "explain.r45.innie.noCage" : {
+      "comment" : "App/Support/Strings.swift · explainRuleOf45 .plain, .naked, .hidden, .pointing, .claiming, .innie · args 1=String, 2=Int, 3=Int, 4=Int, 5=String, 6=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld 格总和 %3$lld，已填的格共 %4$lld，剩下的%5$@就是 %3$lld − %4$lld = %6$lld。"
+          }
+        }
+      }
+    },
+    "explain.r45.noRegion" : {
+      "comment" : "App/Support/Strings.swift · explainRuleOf45 · args 1=String, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的总和是 45 的倍数，这一格是 %2$lld。"
+          }
+        }
+      }
+    },
+    "explain.r45.outie" : {
+      "comment" : "App/Support/Strings.swift · explainRuleOf45 .outie · args 1=String, 2=String, 3=Int, 4=Int, 5=String, 6=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "碰到%1$@的%2$@，比%1$@的 %3$lld 多 %4$lld，多出来的就是伸出去的%5$@：%6$lld。"
+          }
+        }
+      }
+    },
+    "explain.r45.outie.filled" : {
+      "comment" : "App/Support/Strings.swift · explainRuleOf45 .outie · args 1=String, 2=String, 3=Int, 4=Int, 5=Int, 6=String, 7=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "碰到%1$@的%2$@，比%1$@的 %3$lld 多 %4$lld，减去伸出去已填的 %5$lld，剩下的就是伸出去的%6$@：%7$lld。"
+          }
+        }
+      }
+    },
+    "explain.region.columns" : {
+      "comment" : "App/Support/Strings.swift · explainRegion .box · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld–%2$lld 列"
+          }
+        }
+      }
+    },
+    "explain.region.mixed" : {
+      "comment" : "App/Support/Strings.swift · explainRegion .box",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这几个区域"
+          }
+        }
+      }
+    },
+    "explain.region.none" : {
+      "comment" : "App/Support/Strings.swift · explainRegion",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一片"
+          }
+        }
+      }
+    },
+    "explain.region.rows" : {
+      "comment" : "App/Support/Strings.swift · explainRegion .box · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld–%2$lld 行"
+          }
+        }
+      }
+    },
+    "explain.region.this.box.1" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一宫"
+          }
+        }
+      }
+    },
+    "explain.region.this.box.2" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这两宫"
+          }
+        }
+      }
+    },
+    "explain.region.this.box.3" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这三宫"
+          }
+        }
+      }
+    },
+    "explain.region.this.box.4" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这四宫"
+          }
+        }
+      }
+    },
+    "explain.region.this.box.many" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisBoxes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这几宫"
+          }
+        }
+      }
+    },
+    "explain.region.this.column.1" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一列"
+          }
+        }
+      }
+    },
+    "explain.region.this.column.2" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这两列"
+          }
+        }
+      }
+    },
+    "explain.region.this.column.3" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这三列"
+          }
+        }
+      }
+    },
+    "explain.region.this.column.4" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这四列"
+          }
+        }
+      }
+    },
+    "explain.region.this.column.many" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisColumns",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这几列"
+          }
+        }
+      }
+    },
+    "explain.region.this.none" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThis",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里"
+          }
+        }
+      }
+    },
+    "explain.region.this.row.1" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisRows",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一行"
+          }
+        }
+      }
+    },
+    "explain.region.this.row.2" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisRows",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这两行"
+          }
+        }
+      }
+    },
+    "explain.region.this.row.3" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisRows",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这三行"
+          }
+        }
+      }
+    },
+    "explain.region.this.row.4" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisRows",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这四行"
+          }
+        }
+      }
+    },
+    "explain.region.this.row.many" : {
+      "comment" : "App/Support/Strings.swift · explainRegionThisRows",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这几行"
+          }
+        }
+      }
+    },
+    "explain.reveal" : {
+      "comment" : "App/Support/Strings.swift · explainReveal · args 1=String, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一步没有现成的技巧可讲，直接给出%1$@的答案：%2$lld。"
+          }
+        }
+      }
+    },
+    "explain.reveal.noCell" : {
+      "comment" : "App/Support/Strings.swift · explainReveal · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一步没有现成的技巧可讲，直接给出答案：%lld。"
+          }
+        }
+      }
+    },
+    "explain.seen.box.first" : {
+      "comment" : "App/Support/Strings.swift · explainSeenPart (.box, true) · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一宫有 %@"
+          }
+        }
+      }
+    },
+    "explain.seen.box.more" : {
+      "comment" : "App/Support/Strings.swift · explainSeenPart (.box, false) · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一宫还有 %@"
+          }
+        }
+      }
+    },
+    "explain.seen.cage.first" : {
+      "comment" : "App/Support/Strings.swift · explainSeenParts · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一笼子有 %@"
+          }
+        }
+      }
+    },
+    "explain.seen.cage.more" : {
+      "comment" : "App/Support/Strings.swift · explainSeenParts · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一笼子还有 %@"
+          }
+        }
+      }
+    },
+    "explain.seen.column.first" : {
+      "comment" : "App/Support/Strings.swift · explainSeenPart (.column, true) · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一列有 %@"
+          }
+        }
+      }
+    },
+    "explain.seen.column.more" : {
+      "comment" : "App/Support/Strings.swift · explainSeenPart (.column, false) · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一列还有 %@"
+          }
+        }
+      }
+    },
+    "explain.seen.row.first" : {
+      "comment" : "App/Support/Strings.swift · explainSeenPart (.row, true) · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一行有 %@"
+          }
+        }
+      }
+    },
+    "explain.seen.row.more" : {
+      "comment" : "App/Support/Strings.swift · explainSeenPart (.row, false) · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一行还有 %@"
+          }
+        }
+      }
+    },
+    "explain.subset.hidden.box" : {
+      "comment" : "App/Support/Strings.swift · explainHiddenSubset · args 1=String, 2=String, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@里，%2$@ 只能放在这 %3$lld 格，这 %3$lld 格就只能是 %2$@，划掉它们的其他候选。"
+          }
+        }
+      }
+    },
+    "explain.subset.hidden.box.list" : {
+      "comment" : "App/Support/Strings.swift · explainHiddenSubset · args 1=String, 2=String, 3=Int, 4=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@里，%2$@ 只能放在这 %3$lld 格，这 %3$lld 格就只能是 %2$@，划掉它们的其他候选 %4$@。"
+          }
+        }
+      }
+    },
+    "explain.subset.hidden.line" : {
+      "comment" : "App/Support/Strings.swift · explainHiddenSubset · args 1=String, 2=String, 3=String, 4=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@里，%2$@ 只能放在%3$@这 %4$lld 格，这 %4$lld 格就只能是 %2$@，划掉它们的其他候选。"
+          }
+        }
+      }
+    },
+    "explain.subset.hidden.line.list" : {
+      "comment" : "App/Support/Strings.swift · explainHiddenSubset · args 1=String, 2=String, 3=String, 4=Int, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@里，%2$@ 只能放在%3$@这 %4$lld 格，这 %4$lld 格就只能是 %2$@，划掉它们的其他候选 %5$@。"
+          }
+        }
+      }
+    },
+    "explain.subset.noHouse" : {
+      "comment" : "App/Support/Strings.swift · explainSubset · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这几格只能是 %@。"
+          }
+        }
+      }
+    },
+    "explain.sums.count" : {
+      "comment" : "App/Support/Strings.swift · explainCageSums · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " %1$lld 个笼子共 %2$lld"
+          }
+        }
+      }
+    },
+    "explain.sums.list" : {
+      "comment" : "App/Support/Strings.swift · explainCageSums · args 1=String, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笼子 %1$@ 共 %2$lld"
+          }
+        }
+      }
+    },
+    "explain.title" : {
+      "comment" : "App/Support/Strings.swift · explainTitle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讲解"
+          }
+        }
+      }
+    },
+    "explain.trial.chain" : {
+      "comment" : "App/Support/Strings.swift · explainTrial · args 1=String, 2=Int, 3=Int, 4=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "假设%1$@是 %2$lld，顺着推 %3$lld 步，%4$@，所以这格划掉 %2$lld。"
+          }
+        }
+      }
+    },
+    "explain.trial.fail.cell.chain" : {
+      "comment" : "App/Support/Strings.swift · explainTrialFailure · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@就无数可填"
+          }
+        }
+      }
+    },
+    "explain.trial.fail.cell.now" : {
+      "comment" : "App/Support/Strings.swift · explainTrialFailure · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@马上无数可填"
+          }
+        }
+      }
+    },
+    "explain.trial.fail.house.chain" : {
+      "comment" : "App/Support/Strings.swift · explainTrialFailure · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@就有一个数放不下"
+          }
+        }
+      }
+    },
+    "explain.trial.fail.house.now" : {
+      "comment" : "App/Support/Strings.swift · explainTrialFailure · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@马上有一个数放不下"
+          }
+        }
+      }
+    },
+    "explain.trial.fail.other.chain" : {
+      "comment" : "App/Support/Strings.swift · explainTrialFailure",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就出现矛盾"
+          }
+        }
+      }
+    },
+    "explain.trial.fail.other.now" : {
+      "comment" : "App/Support/Strings.swift · explainTrialFailure",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "马上出现矛盾"
+          }
+        }
+      }
+    },
+    "explain.trial.none" : {
+      "comment" : "App/Support/Strings.swift · explainTrial",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试过这个数会出现矛盾，所以划掉它。"
+          }
+        }
+      }
+    },
+    "explain.trial.now" : {
+      "comment" : "App/Support/Strings.swift · explainTrial · args 1=String, 2=Int, 3=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "假设%1$@是 %2$lld，%3$@，所以这格划掉 %2$lld。"
+          }
+        }
+      }
+    },
+    "explain.triple" : {
+      "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String, 2=String, 3=String, 4=Int, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@只剩 %2$@ 三个数，它们一定归这三格，所以%3$@另外 %4$lld 格划掉 %5$@。"
+          }
+        }
+      }
+    },
+    "explain.triple.named" : {
+      "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String, 2=String, 3=String, 4=Int, 5=String, 6=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@只剩 %2$@ 三个数，它们一定归这三格，所以%3$@另外 %4$lld 格（%5$@）划掉 %6$@。"
+          }
+        }
+      }
+    },
+    "explain.triple.unitCells" : {
+      "comment" : "App/Support/Strings.swift · explainSubset .plain, .naked, .pointing, .claiming, .innie, .outie · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@这三格"
+          }
+        }
+      }
+    },
+    "explain.unavailable" : {
+      "comment" : "App/Support/Strings.swift · explainUnavailable",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一局现在没法讲解。"
+          }
+        }
+      }
+    },
+    "explain.unit.columns" : {
+      "comment" : "App/Support/Strings.swift · explainCellsInUnit .row · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %@ 列"
+          }
+        }
+      }
+    },
+    "explain.unit.rows" : {
+      "comment" : "App/Support/Strings.swift · explainCellsInUnit .column · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %@ 行"
+          }
+        }
+      }
+    },
+    "explain.xwing" : {
+      "comment" : "App/Support/Strings.swift · explainXWing · args 1=String, 2=Int, 3=String, 4=String, 5=String, 6=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的 %2$lld 都只能在%3$@。两%4$@各占一%5$@，%3$@的 %2$lld 就都在这两%4$@，所以这两%5$@别处 %6$lld 格划掉 %2$lld。"
+          }
+        }
+      }
+    },
+    "fmt.dot" : {
+      "comment" : "App/Support/Strings.swift · dot · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "game.generating" : {
+      "comment" : "App/Support/Strings.swift · generating",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成中"
+          }
+        }
+      }
+    },
+    "game.key.erase" : {
+      "comment" : "App/Support/Strings.swift · erase",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擦除"
+          }
+        }
+      }
+    },
+    "game.key.hint" : {
+      "comment" : "App/Support/Strings.swift · hint",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示"
+          }
+        }
+      }
+    },
+    "game.key.notes" : {
+      "comment" : "App/Support/Strings.swift · notes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笔记"
+          }
+        }
+      }
+    },
+    "game.key.undo" : {
+      "comment" : "App/Support/Strings.swift · undo",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销"
+          }
+        }
+      }
+    },
+    "game.restart" : {
+      "comment" : "App/Support/Strings.swift · restart",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新开始"
+          }
+        }
+      }
+    },
+    "game.stillWrong" : {
+      "comment" : "App/Support/Strings.swift · stillWrong",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还有错误"
+          }
+        }
+      }
+    },
+    "history.date.monthDay" : {
+      "comment" : "App/Support/Strings.swift · historyDayTitle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M月d日"
+          }
+        }
+      }
+    },
+    "history.date.yearMonthDay" : {
+      "comment" : "App/Support/Strings.swift · historyDayTitle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "y年M月d日"
+          }
+        }
+      }
+    },
+    "history.empty" : {
+      "comment" : "App/Support/Strings.swift · historyEmpty",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无记录"
+          }
+        }
+      }
+    },
+    "history.outcome.abandoned" : {
+      "comment" : "App/Support/Strings.swift · outcomeAbandoned",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未完成"
+          }
+        }
+      }
+    },
+    "history.outcome.skipped" : {
+      "comment" : "App/Support/Strings.swift · outcomeSkipped",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已跳过"
+          }
+        }
+      }
+    },
+    "history.today" : {
+      "comment" : "App/Support/Strings.swift · today",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
+    "history.yesterday" : {
+      "comment" : "App/Support/Strings.swift · yesterday",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨天"
+          }
+        }
+      }
+    },
+    "lesson.cardCount" : {
+      "comment" : "App/Support/Strings.swift · lessonCardCount · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 张"
+          }
+        }
+      }
+    },
+    "lesson.counter.spoken" : {
+      "comment" : "App/Support/Strings.swift · lessonCounterSpoken · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 张，共 %2$lld 张"
+          }
+        }
+      }
+    },
+    "lesson.figure" : {
+      "comment" : "App/Support/Strings.swift · lessonFigure",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图示"
+          }
+        }
+      }
+    },
+    "lesson.group.basics" : {
+      "comment" : "App/Learn/LessonCopy.swift · groupTitle .basics",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基础"
+          }
+        }
+      }
+    },
+    "lesson.group.killer" : {
+      "comment" : "App/Learn/LessonCopy.swift · groupTitle .killer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "杀手数独"
+          }
+        }
+      }
+    },
+    "lesson.group.math" : {
+      "comment" : "App/Learn/LessonCopy.swift · groupTitle .math",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数学"
+          }
+        }
+      }
+    },
+    "lesson.group.techniques" : {
+      "comment" : "App/Learn/LessonCopy.swift · groupTitle .techniques",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "技巧"
+          }
+        }
+      }
+    },
+    "lesson.locked.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .locked",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这个宫里，一个数只能放进这两格。这两格又正好在同一列。"
+          }
+        }
+      }
+    },
+    "lesson.locked.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .locked",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不管它落在哪一格，都占着这一列。所以这一列别处，就不会是它了。"
+          }
+        }
+      }
+    },
+    "lesson.locked.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .locked",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是真题里的「区块」。用小箭头，看看它前后几步。"
+          }
+        }
+      }
+    },
+    "lesson.locked.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .locked",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：这个数在宫里只能放进同一列的两格。点出这一列里可以划掉它的格子。"
+          }
+        }
+      }
+    },
+    "lesson.locked.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .locked",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区块"
+          }
+        }
+      }
+    },
+    "lesson.next" : {
+      "comment" : "App/Support/Strings.swift · lessonNext",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一张"
+          }
+        }
+      }
+    },
+    "lesson.pairs.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这两格都只剩同样的两个数。这两个数，一定就分给这两格了。"
+          }
+        }
+      }
+    },
+    "lesson.pairs.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就像两个人占了两个座位，别人没法再用。同一行别处，删去这两个数。"
+          }
+        }
+      }
+    },
+    "lesson.pairs.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三个数只能放进这三格，也一样。这三格一定被它们占满，别的候选都删去。"
+          }
+        }
+      }
+    },
+    "lesson.pairs.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是真题里的「数对」。用小箭头前后看看。"
+          }
+        }
+      }
+    },
+    "lesson.pairs.card.5" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pairs",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：找出只剩同样两个数的那两格，再点出同一行里该删去这两个数的格子。"
+          }
+        }
+      }
+    },
+    "lesson.pairs.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .pairs",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数对与数组"
+          }
+        }
+      }
+    },
+    "lesson.prev" : {
+      "comment" : "App/Support/Strings.swift · lessonPrev",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一张"
+          }
+        }
+      }
+    },
+    "lesson.row.a11y" : {
+      "comment" : "App/Support/Strings.swift · lessonRowLabel · args 1=String, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$lld 张卡片"
+          }
+        }
+      }
+    },
+    "lesson.rules.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .rules",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一共 81 个格子，有些已经填好了。把空格填满，就完成了。"
+          }
+        }
+      }
+    },
+    "lesson.rules.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .rules",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每一行、每一列，1 到 9 都要各出现一次。"
+          }
+        }
+      }
+    },
+    "lesson.rules.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .rules",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粗线围出了九个宫。每个宫里，1 到 9 也要各出现一次。"
+          }
+        }
+      }
+    },
+    "lesson.rules.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .rules",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就像排座位：同一行、同一列、同一宫里，谁也不能重复。"
+          }
+        }
+      }
+    },
+    "lesson.rules.card.5" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .rules",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：把小棋盘填满，每行、每列、每宫 1 到 4 各一次。"
+          }
+        }
+      }
+    },
+    "lesson.rules.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .rules",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数独是什么"
+          }
+        }
+      }
+    },
+    "lesson.singles.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .singles",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一格的行、列、宫里，已经有 8 个不同的数。剩下的那一个只能填在这里，叫「唯余」。"
+          }
+        }
+      }
+    },
+    "lesson.singles.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .singles",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换个看法，盯住一个数。这一行里只有一格能放它，就只能填这格，叫「排除」。"
+          }
+        }
+      }
+    },
+    "lesson.singles.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .singles",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是一道真题。点棋盘下的小箭头，一步一步看。"
+          }
+        }
+      }
+    },
+    "lesson.singles.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .singles",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：哪一格的行、列、宫里已经有 8 个不同的数？点出那一格。"
+          }
+        }
+      }
+    },
+    "lesson.singles.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .singles",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最后一个数"
+          }
+        }
+      }
+    },
+    "lesson.xwing.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .xwing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一个数，在两行里都只能放进同样的两列。这四个格子，正好围成一个长方形。"
+          }
+        }
+      }
+    },
+    "lesson.xwing.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .xwing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它不是占这条对角线，就是占那条。不管哪种，这两列别处都不会是它。"
+          }
+        }
+      }
+    },
+    "lesson.xwing.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .xwing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是真题里的「X翼」。用小箭头前后看看。"
+          }
+        }
+      }
+    },
+    "lesson.xwing.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .xwing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：同一个数在两行里都只能放进同样的两列。点出这两列里可以划掉它的格子。"
+          }
+        }
+      }
+    },
+    "lesson.xwing.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .xwing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X翼"
+          }
+        }
+      }
+    },
+    "levels.completedTime" : {
+      "comment" : "App/Support/Strings.swift · levelCellLabel · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成 %@"
+          }
+        }
+      }
+    },
+    "levels.played" : {
+      "comment" : "App/Support/Strings.swift · played",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已玩过"
+          }
+        }
+      }
+    },
+    "levels.title" : {
+      "comment" : "App/Support/Strings.swift · levelTitle · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关卡 %lld"
+          }
+        }
+      }
+    },
+    "list.alt.last" : {
+      "comment" : "App/Support/L10n.swift · listLast .alt · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.alt.sep" : {
+      "comment" : "App/Support/L10n.swift · listSep .alt · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.alt.two" : {
+      "comment" : "App/Support/L10n.swift · listTwo .alt · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.and.last" : {
+      "comment" : "App/Support/L10n.swift · listLast .and · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.and.sep" : {
+      "comment" : "App/Support/L10n.swift · listSep .and · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.and.two" : {
+      "comment" : "App/Support/L10n.swift · listTwo .and · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 和 %2$@"
+          }
+        }
+      }
+    },
+    "list.clauses.last" : {
+      "comment" : "App/Support/L10n.swift · listLast .clauses · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "list.clauses.sep" : {
+      "comment" : "App/Support/L10n.swift · listSep .clauses · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "list.clauses.two" : {
+      "comment" : "App/Support/L10n.swift · listTwo .clauses · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "list.houses.last" : {
+      "comment" : "App/Support/L10n.swift · listLast .houses · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@和%2$@"
+          }
+        }
+      }
+    },
+    "list.houses.sep" : {
+      "comment" : "App/Support/L10n.swift · listSep .houses · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.houses.two" : {
+      "comment" : "App/Support/L10n.swift · listTwo .houses · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@和%2$@"
+          }
+        }
+      }
+    },
+    "list.label.last" : {
+      "comment" : "App/Support/L10n.swift · listLast .label · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "list.label.sep" : {
+      "comment" : "App/Support/L10n.swift · listSep .label · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "list.label.two" : {
+      "comment" : "App/Support/L10n.swift · listTwo .label · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "list.or.last" : {
+      "comment" : "App/Support/L10n.swift · listLast .or · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.or.sep" : {
+      "comment" : "App/Support/L10n.swift · listSep .or · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.or.two" : {
+      "comment" : "App/Support/L10n.swift · listTwo .or · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 和 %2$@"
+          }
+        }
+      }
+    },
+    "list.plain.last" : {
+      "comment" : "App/Support/L10n.swift · listLast .plain · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.plain.sep" : {
+      "comment" : "App/Support/L10n.swift · listSep .plain · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "list.plain.two" : {
+      "comment" : "App/Support/L10n.swift · listTwo .plain · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "mini.cell" : {
+      "comment" : "App/Support/Strings.swift · miniCellLabel · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 行第 %2$lld 列"
+          }
+        }
+      }
+    },
+    "mini.cell.repeated" : {
+      "comment" : "App/Support/Strings.swift · miniCellLabel",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重复"
+          }
+        }
+      }
+    },
+    "mini.conflict.box" : {
+      "comment" : "App/Support/Strings.swift · miniConflict .box · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一宫有两个 %lld。"
+          }
+        }
+      }
+    },
+    "mini.conflict.column" : {
+      "comment" : "App/Support/Strings.swift · miniConflict .column · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一列有两个 %lld。"
+          }
+        }
+      }
+    },
+    "mini.conflict.row" : {
+      "comment" : "App/Support/Strings.swift · miniConflict .row · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一行有两个 %lld。"
+          }
+        }
+      }
+    },
+    "mini.key" : {
+      "comment" : "App/Support/Strings.swift · miniKeyLabel · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填 %lld"
+          }
+        }
+      }
+    },
+    "mini.reset" : {
+      "comment" : "App/Support/Strings.swift · miniReset",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重来"
+          }
+        }
+      }
+    },
+    "mini.solved" : {
+      "comment" : "App/Support/Strings.swift · miniSolved",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填好了。"
+          }
+        }
+      }
+    },
+    "mini.start" : {
+      "comment" : "App/Support/Strings.swift · miniStart",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点一个空格，再点数字。"
+          }
+        }
+      }
+    },
+    "mode.classic" : {
+      "comment" : "App/Support/Strings.swift · modeClassic",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "经典"
+          }
+        }
+      }
+    },
+    "mode.infinite" : {
+      "comment" : "App/Support/Strings.swift · infinite",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无限"
+          }
+        }
+      }
+    },
+    "mode.infiniteTitle" : {
+      "comment" : "App/Support/Strings.swift · infiniteMode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无限模式"
+          }
+        }
+      }
+    },
+    "mode.killer" : {
+      "comment" : "App/Support/Strings.swift · modeKiller",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "杀手数独"
+          }
+        }
+      }
+    },
+    "more.version" : {
+      "comment" : "App/Support/Strings.swift · versionCaption · args 1=String, 2=String, 3=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ (%3$@)"
+          }
+        }
+      }
+    },
+    "practice.done" : {
+      "comment" : "App/Support/Strings.swift · practiceDone",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到了。"
+          }
+        }
+      }
+    },
+    "practice.found" : {
+      "comment" : "App/Support/Strings.swift · practiceCellLabel",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已找到"
+          }
+        }
+      }
+    },
+    "practice.partial" : {
+      "comment" : "App/Support/Strings.swift · practicePartial · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对了，还有 %lld 格。"
+          }
+        }
+      }
+    },
+    "practice.start" : {
+      "comment" : "App/Support/Strings.swift · practiceStart",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点出要找的格子。"
+          }
+        }
+      }
+    },
+    "practice.wrong" : {
+      "comment" : "App/Support/Strings.swift · practiceWrong",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是这一格。"
+          }
+        }
+      }
+    },
+    "preset.easy" : {
+      "comment" : "App/Support/Strings.swift · easy",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "简单"
+          }
+        }
+      }
+    },
+    "preset.expert" : {
+      "comment" : "App/Support/Strings.swift · expert",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专家"
+          }
+        }
+      }
+    },
+    "preset.hard" : {
+      "comment" : "App/Support/Strings.swift · hard",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "困难"
+          }
+        }
+      }
+    },
+    "preset.medium" : {
+      "comment" : "App/Support/Strings.swift · medium",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中等"
+          }
+        }
+      }
+    },
+    "settings.appearance" : {
+      "comment" : "App/Support/Strings.swift · appearance",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外观"
+          }
+        }
+      }
+    },
+    "settings.appearance.auto" : {
+      "comment" : "App/Support/Strings.swift · appearanceAuto",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动"
+          }
+        }
+      }
+    },
+    "settings.appearance.dark" : {
+      "comment" : "App/Support/Strings.swift · appearanceDark",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深色"
+          }
+        }
+      }
+    },
+    "settings.appearance.light" : {
+      "comment" : "App/Support/Strings.swift · appearanceLight",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浅色"
+          }
+        }
+      }
+    },
+    "settings.errorHighlight" : {
+      "comment" : "App/Support/Strings.swift · errorHighlight",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误提示"
+          }
+        }
+      }
+    },
+    "settings.haptics" : {
+      "comment" : "App/Support/Strings.swift · haptics",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "触感反馈"
+          }
+        }
+      }
+    },
+    "settings.timer" : {
+      "comment" : "App/Support/Strings.swift · showTimer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计时"
+          }
+        }
+      }
+    },
+    "stat.bestStreak" : {
+      "comment" : "App/Support/Strings.swift · bestStreak",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最佳连胜"
+          }
+        }
+      }
+    },
+    "stat.bestStreakCount" : {
+      "comment" : "App/Support/Strings.swift · bestStreakCount · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最佳连胜 %lld"
+          }
+        }
+      }
+    },
+    "stat.completed" : {
+      "comment" : "App/Support/Strings.swift · completed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成"
+          }
+        }
+      }
+    },
+    "stat.fastest" : {
+      "comment" : "App/Support/Strings.swift · fastest",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最快"
+          }
+        }
+      }
+    },
+    "stat.fastestValue" : {
+      "comment" : "App/Support/Strings.swift · levelsHeaderLabel · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最快 %@"
+          }
+        }
+      }
+    },
+    "stat.hints" : {
+      "comment" : "App/Support/Strings.swift · hintsUsed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示"
+          }
+        }
+      }
+    },
+    "stat.hintsValue" : {
+      "comment" : "App/Support/Strings.swift · hintsLabel · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示 %lld"
+          }
+        }
+      }
+    },
+    "stat.mistakes" : {
+      "comment" : "App/Support/Strings.swift · mistakes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误"
+          }
+        }
+      }
+    },
+    "stat.mistakesValue" : {
+      "comment" : "App/Support/Strings.swift · mistakesLabel · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误 %lld"
+          }
+        }
+      }
+    },
+    "stat.newRecord" : {
+      "comment" : "App/Support/Strings.swift · newRecord",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新纪录"
+          }
+        }
+      }
+    },
+    "stat.percent" : {
+      "comment" : "App/Support/Strings.swift · percent · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
+        }
+      }
+    },
+    "stat.progress" : {
+      "comment" : "App/Support/Strings.swift · progressLabel · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "stat.solvedCount" : {
+      "comment" : "App/Support/Strings.swift · solvedCount · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成 %lld"
+          }
+        }
+      }
+    },
+    "stat.streak" : {
+      "comment" : "App/Support/Strings.swift · streak",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连胜"
+          }
+        }
+      }
+    },
+    "stat.streakCount" : {
+      "comment" : "App/Support/Strings.swift · streakCount · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连胜 %lld"
+          }
+        }
+      }
+    },
+    "stat.time" : {
+      "comment" : "App/Support/Strings.swift · time",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用时"
+          }
+        }
+      }
+    },
+    "stat.timeValue" : {
+      "comment" : "App/Support/Strings.swift · timeLabel · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用时 %@"
+          }
+        }
+      }
+    },
+    "stat.totalTime" : {
+      "comment" : "App/Support/Strings.swift · totalTime",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总用时"
+          }
+        }
+      }
+    },
+    "stat.totalTimeValue" : {
+      "comment" : "App/Support/Strings.swift · levelsHeaderLabel · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总用时 %@"
+          }
+        }
+      }
+    },
+    "tab.history" : {
+      "comment" : "App/Support/Strings.swift · tabHistory",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录"
+          }
+        }
+      }
+    },
+    "tab.learn" : {
+      "comment" : "App/Support/Strings.swift · tabLearn",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "教学"
+          }
+        }
+      }
+    },
+    "tab.more" : {
+      "comment" : "App/Support/Strings.swift · more",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
+          }
+        }
+      }
+    },
+    "tab.play" : {
+      "comment" : "App/Support/Strings.swift · tabPlay",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏"
+          }
+        }
+      }
+    },
+    "technique.cageCombination" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .cageCombination",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笼子组合"
+          }
+        }
+      }
+    },
+    "technique.cageEnumeration" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .cageEnumeration",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笼内枚举"
+          }
+        }
+      }
+    },
+    "technique.level.1" : {
+      "comment" : "App/Support/Strings.swift · techniques",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "唯余"
+          }
+        }
+      }
+    },
+    "technique.level.2" : {
+      "comment" : "App/Support/Strings.swift · techniques",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排除"
+          }
+        }
+      }
+    },
+    "technique.level.3" : {
+      "comment" : "App/Support/Strings.swift · techniques",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区块"
+          }
+        }
+      }
+    },
+    "technique.level.4" : {
+      "comment" : "App/Support/Strings.swift · techniques",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数对"
+          }
+        }
+      }
+    },
+    "technique.level.5" : {
+      "comment" : "App/Support/Strings.swift · techniques",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数组"
+          }
+        }
+      }
+    },
+    "technique.level.6" : {
+      "comment" : "App/Support/Strings.swift · techniques",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X翼"
+          }
+        }
+      }
+    },
+    "technique.level.7" : {
+      "comment" : "App/Support/Strings.swift · techniques",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不限"
+          }
+        }
+      }
+    },
+    "technique.reveal" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .reveal",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接给出"
+          }
+        }
+      }
+    },
+    "technique.ruleOf45" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .ruleOf45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "45 法则"
+          }
+        }
+      }
+    },
+    "technique.ruleOf45.columns" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .ruleOf45Multi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "45 法则（多列）"
+          }
+        }
+      }
+    },
+    "technique.ruleOf45.rows" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .ruleOf45Multi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "45 法则（多行）"
+          }
+        }
+      }
+    },
+    "technique.trial" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .trial",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试数"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

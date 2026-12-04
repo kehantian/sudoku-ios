@@ -239,7 +239,7 @@ struct HomeView: View {
         } else {
             request = app.heroStartRequest()
         }
-        let line: String = S.modeName(request.mode) + " · " + S.gameTitle(request)
+        let line: String = S.heroLine(request)
         return HomeHero(summary: summary, line: line, height: m.heroHeight, boardSide: m.miniBoardSide,
                         vertical: m.wide, large: m.regular, action: { app.startHero() })
     }

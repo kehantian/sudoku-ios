@@ -1,97 +1,104 @@
 import Foundation
 import SudokuCore
 
-/// Every user-visible Chinese string of the app (no String Catalog, PLAN D4).
+/// Every user-visible string of the app (APP-7, PLAN-app7 D1-D3): each value is a String Catalog lookup
+/// (`App/Localization/Localizable.xcstrings`) whose zh-Hans source text stays here, at the call site. Values are
+/// computed (`static var`) so a language switch is never cached. Only 「∞」 and the easter egg stay literal.
 enum S {
-    static let appTitle = "数独"
-    static let modeClassic = "经典"
-    static let modeKiller = "杀手数独"
-    static let easy = "简单"
-    static let medium = "中等"
-    static let hard = "困难"
-    static let expert = "专家"
-    static let custom = "自定义"
-    static let levels = "关卡"
-    static let newGame = "新游戏"
-    static let randomGame = "随机新游戏"
-    static let resume = "继续"
-    static let nextLevel = "下一关"
-    static let playAgain = "再来一局"
-    static let back = "返回"
-    static let start = "开始"
-    static let notes = "笔记"
-    static let undo = "撤销"
-    static let erase = "擦除"
-    static let hint = "提示"
-    static let generating = "生成中"
-    static let completedTitle = "恭喜完成"
-    static let done = "完成"
-    static let time = "用时"
-    static let hintsUsed = "提示"
-    static let mistakes = "错误"
-    static let errorHighlight = "错误提示"
-    static let restart = "重新开始"
-    static let random = "随机"
-    static let customClues = "提示数"
-    static let customTechnique = "最高技巧"
-    static let customMaxCage = "最大笼"
-    static let customGivens = "已知数"
-    static let cellEmpty = "空"
-    static let cellNotes = "笔记"
-    static let completed = "已完成"
-    static let played = "已玩过"
-    static let more = "更多"
-    static let infinite = "无限"
-    static let infiniteMode = "无限模式"
-    static let nextPuzzle = "下一题"
-    static let infinitySymbol = "∞"
-    static let skip = "跳过"
-    static let stillWrong = "还有错误"
-    static let cellError = "错误"
-    static let streak = "连胜"
-    static let bestStreak = "最佳连胜"
-    static let settings = "设置"
-    static let showTimer = "计时"
-    static let haptics = "触感反馈"
-    static let appearance = "外观"
-    static let appearanceAuto = "自动"
-    static let appearanceLight = "浅色"
-    static let appearanceDark = "深色"
-    static let fastest = "最快"
-    static let totalTime = "总用时"
+    static var appTitle: String { L10n.string("app.title", "数独") }
+    static var modeClassic: String { L10n.string("mode.classic", "经典") }
+    static var modeKiller: String { L10n.string("mode.killer", "杀手数独") }
+    static var easy: String { L10n.string("preset.easy", "简单") }
+    static var medium: String { L10n.string("preset.medium", "中等") }
+    static var hard: String { L10n.string("preset.hard", "困难") }
+    static var expert: String { L10n.string("preset.expert", "专家") }
+    static var custom: String { L10n.string("difficulty.custom", "自定义") }
+    static var resume: String { L10n.string("action.resume", "继续") }
+    static var nextLevel: String { L10n.string("action.nextLevel", "下一关") }
+    static var playAgain: String { L10n.string("action.playAgain", "再来一局") }
+    static var back: String { L10n.string("action.back", "返回") }
+    static var start: String { L10n.string("action.start", "开始") }
+    static var notes: String { L10n.string("game.key.notes", "笔记") }
+    static var undo: String { L10n.string("game.key.undo", "撤销") }
+    static var erase: String { L10n.string("game.key.erase", "擦除") }
+    static var hint: String { L10n.string("game.key.hint", "提示") }
+    static var generating: String { L10n.string("game.generating", "生成中") }
+    static var completedTitle: String { L10n.string("completion.title", "恭喜完成") }
+    static var time: String { L10n.string("stat.time", "用时") }
+    static var hintsUsed: String { L10n.string("stat.hints", "提示") }
+    static var mistakes: String { L10n.string("stat.mistakes", "错误") }
+    static var errorHighlight: String { L10n.string("settings.errorHighlight", "错误提示") }
+    static var restart: String { L10n.string("game.restart", "重新开始") }
+    static var random: String { L10n.string("difficulty.random", "随机") }
+    static var customClues: String { L10n.string("custom.clues", "提示数") }
+    static var customTechnique: String { L10n.string("custom.technique", "最高技巧") }
+    static var customMaxCage: String { L10n.string("custom.maxCage", "最大笼") }
+    static var customGivens: String { L10n.string("custom.givens", "已知数") }
+    static var cellEmpty: String { L10n.string("a11y.cell.empty", "空") }
+    static var completed: String { L10n.string("stat.completed", "已完成") }
+    static var played: String { L10n.string("levels.played", "已玩过") }
+    static var more: String { L10n.string("tab.more", "更多") }
+    static var infinite: String { L10n.string("mode.infinite", "无限") }
+    static var infiniteMode: String { L10n.string("mode.infiniteTitle", "无限模式") }
+    static var nextPuzzle: String { L10n.string("action.nextPuzzle", "下一题") }
+    static let infinitySymbol: String = "∞"
+    static var skip: String { L10n.string("action.skip", "跳过") }
+    static var stillWrong: String { L10n.string("game.stillWrong", "还有错误") }
+    static var cellError: String { L10n.string("a11y.cell.error", "错误") }
+    static var streak: String { L10n.string("stat.streak", "连胜") }
+    static var bestStreak: String { L10n.string("stat.bestStreak", "最佳连胜") }
+    static var showTimer: String { L10n.string("settings.timer", "计时") }
+    static var haptics: String { L10n.string("settings.haptics", "触感反馈") }
+    static var appearance: String { L10n.string("settings.appearance", "外观") }
+    static var appearanceAuto: String { L10n.string("settings.appearance.auto", "自动") }
+    static var appearanceLight: String { L10n.string("settings.appearance.light", "浅色") }
+    static var appearanceDark: String { L10n.string("settings.appearance.dark", "深色") }
+    static var fastest: String { L10n.string("stat.fastest", "最快") }
+    static var totalTime: String { L10n.string("stat.totalTime", "总用时") }
     /// Tab labels (PLAN-tabbar, Tab naming); tab 4 reuses `more`. `tabHistory` and `tabLearn` are also their screens'
     /// large titles.
-    static let tabPlay = "游戏"
-    static let tabHistory = "记录"
-    static let historyEmpty = "暂无记录"
+    static var tabPlay: String { L10n.string("tab.play", "游戏") }
+    static var tabHistory: String { L10n.string("tab.history", "记录") }
+    static var historyEmpty: String { L10n.string("history.empty", "暂无记录") }
     /// 「教学」 tab (teach E4a, PLAN-e4 §3.1); also the large title of the lesson list (teach E4b).
-    static let tabLearn = "教学"
-    /// 「更多」 easter egg (seven quick taps on the version line).
-    static let moreEgg = "\u{2764}\u{FE0F}兽王"
+    static var tabLearn: String { L10n.string("tab.learn", "教学") }
+    /// 「更多」 easter egg (seven quick taps on the version line); not translated (PLAN-app7 §5.5).
+    static let moreEgg: String = "\u{2764}\u{FE0F}兽王"
 
     /// 「记录」 section headers of the current and the previous local day.
-    static let today = "今天"
-    static let yesterday = "昨天"
+    static var today: String { L10n.string("history.today", "今天") }
+    static var yesterday: String { L10n.string("history.yesterday", "昨天") }
     /// 「记录」 row accessibility: outcome words (completed reuses `completed`) and the new-best marker.
-    static let outcomeSkipped = "已跳过"
-    static let outcomeAbandoned = "未完成"
-    static let newRecord = "新纪录"
+    static var outcomeSkipped: String { L10n.string("history.outcome.skipped", "已跳过") }
+    static var outcomeAbandoned: String { L10n.string("history.outcome.abandoned", "未完成") }
+    static var newRecord: String { L10n.string("stat.newRecord", "新纪录") }
 
     /// Version caption on 「更多」, e.g. "数独 0.3.0 (3)".
     static func versionCaption(version: String, build: String) -> String {
-        return appTitle + " " + version + " (" + build + ")"
+        return L10n.string("more.version", "%1$@ %2$@ (%3$@)", .str(appTitle), .str(version), .str(build))
     }
 
     /// Technique names for levels 1...7.
-    static let techniques: [String] = ["唯余", "排除", "区块", "数对", "数组", "X翼", "不限"]
+    static var techniques: [String] {
+        return [
+            L10n.string("technique.level.1", "唯余"),
+            L10n.string("technique.level.2", "排除"),
+            L10n.string("technique.level.3", "区块"),
+            L10n.string("technique.level.4", "数对"),
+            L10n.string("technique.level.5", "数组"),
+            L10n.string("technique.level.6", "X翼"),
+            L10n.string("technique.level.7", "不限"),
+        ]
+    }
 
     static func technique(_ level: Int) -> String {
-        let i = min(max(level, 1), techniques.count) - 1
-        return techniques[i]
+        let names: [String] = techniques
+        let i = min(max(level, 1), names.count) - 1
+        return names[i]
     }
 
     static func levelTitle(_ n: Int) -> String {
-        return "关卡 \(n)"
+        return L10n.string("levels.title", "关卡 %lld", .int(n))
     }
 
     static func modeName(_ mode: GameMode) -> String {
@@ -116,23 +123,28 @@ enum S {
         }
     }
 
+    /// 「a · b」 (titles; the separator is a key so a language can change it).
+    static func dot(_ a: String, _ b: String) -> String {
+        return L10n.string("fmt.dot", "%1$@ · %2$@", .str(a), .str(b))
+    }
+
     /// "第3行第5列，7" / "第3行第5列，空" (+ "，笔记 1 2 3"); "第3行第5列，7，错误" when the digit is shown red.
     /// Row and column are 1-based.
     static func cellLabel(row: Int, col: Int, value: Int, notes: [Int], isError: Bool = false) -> String {
-        var text = "第\(row)行第\(col)列，"
+        var parts: [String] = [L10n.string("a11y.cell", "第%1$lld行第%2$lld列", .int(row), .int(col))]
         if value > 0 {
-            text += String(value)
+            parts.append(String(value))
             if isError {
-                text += "，" + cellError
+                parts.append(cellError)
             }
         } else {
-            text += cellEmpty
+            parts.append(cellEmpty)
         }
         if !notes.isEmpty {
-            let list = notes.map { String($0) }.joined(separator: " ")
-            text += "，" + cellNotes + " " + list
+            let list: String = notes.map { (n: Int) -> String in String(n) }.joined(separator: " ")
+            parts.append(L10n.string("a11y.cell.notes", "笔记 %@", .str(list)))
         }
-        return text
+        return L10n.list(parts, .label)
     }
 
     /// Short game title: "简单 · 12", "简单 · 随机", "自定义", "简单 · ∞", "自定义 · ∞".
@@ -141,18 +153,18 @@ enum S {
         case .preset(let preset):
             switch request.source {
             case .level(let n):
-                return presetName(preset) + " · " + String(n)
+                return dot(presetName(preset), String(n))
             case .random:
-                return presetName(preset) + " · " + random
+                return dot(presetName(preset), random)
             case .infinite:
-                return presetName(preset) + " · " + infinitySymbol
+                return dot(presetName(preset), infinitySymbol)
             }
         case .customClassic, .customKiller:
             switch request.source {
             case .level, .random:
                 return custom
             case .infinite:
-                return custom + " · " + infinitySymbol
+                return dot(custom, infinitySymbol)
             }
         }
     }
@@ -161,75 +173,141 @@ enum S {
 
     /// "经典 · 无限" (infinite picker title).
     static func infiniteTitle(_ mode: GameMode) -> String {
-        return modeName(mode) + " · " + infinite
+        return dot(modeName(mode), infinite)
+    }
+
+    /// "经典 · 简单 · 12" (home hero line).
+    static func heroLine(_ request: GenerationRequest) -> String {
+        return dot(modeName(request.mode), gameTitle(request))
+    }
+
+    /// "经典 · 简单" (level list title).
+    static func levelsTitle(_ mode: GameMode, _ preset: Preset) -> String {
+        return dot(modeName(mode), presetName(preset))
+    }
+
+    /// "下一关 · 8" (level list button).
+    static func nextLevelButton(_ level: Int) -> String {
+        return dot(nextLevel, String(level))
     }
 
     /// "已完成 128".
     static func solvedCount(_ n: Int) -> String {
-        return completed + " " + String(n)
+        return L10n.string("stat.solvedCount", "已完成 %lld", .int(n))
     }
 
     /// "连胜 4".
     static func streakCount(_ n: Int) -> String {
-        return streak + " " + String(n)
+        return L10n.string("stat.streakCount", "连胜 %lld", .int(n))
+    }
+
+    /// VoiceOver label of the victory screen's star row (APP-8, `completion_stars`): 「3 颗星中的 2 颗」.
+    static func starsSpoken(earned: Int) -> String {
+        return L10n.string("completion.stars", "3 颗星中的 %lld 颗", .int(earned))
     }
 
     /// "最佳连胜 9".
-    /// VoiceOver label of the victory screen's star row (APP-8, `completion_stars`): 「3 颗星中的 2 颗」.
-    static func starsSpoken(earned: Int) -> String {
-        return "3 颗星中的 " + String(earned) + " 颗"
-    }
-
     static func bestStreakCount(_ n: Int) -> String {
-        return bestStreak + " " + String(n)
+        return L10n.string("stat.bestStreakCount", "最佳连胜 %lld", .int(n))
     }
 
     /// "62%".
     static func percent(_ fraction: Double) -> String {
         let value = Int((min(max(fraction, 0), 1) * 100).rounded())
-        return String(value) + "%"
+        return L10n.string("stat.percent", "%lld%%", .int(value))
+    }
+
+    /// "已完成 7/300".
+    static func progressLabel(done: Int, total: Int) -> String {
+        return L10n.string("stat.progress", "已完成 %1$lld/%2$lld", .int(done), .int(total))
+    }
+
+    /// "用时 05:12" (the clock text as shown).
+    static func timeLabel(_ clock: String) -> String {
+        return L10n.string("stat.timeValue", "用时 %@", .str(clock))
+    }
+
+    /// "提示 2".
+    static func hintsLabel(_ n: Int) -> String {
+        return L10n.string("stat.hintsValue", "提示 %lld", .int(n))
+    }
+
+    /// "错误 3".
+    static func mistakesLabel(_ n: Int) -> String {
+        return L10n.string("stat.mistakesValue", "错误 %lld", .int(n))
     }
 
     /// Home preset tile: "简单，已完成 7/300".
     static func presetTileLabel(_ preset: Preset, done: Int, total: Int) -> String {
-        return presetName(preset) + "，" + completed + " " + String(done) + "/" + String(total)
+        return L10n.list([presetName(preset), progressLabel(done: done, total: total)], .label)
     }
 
     /// Home 无限 tile: "无限，连胜 4，已完成 17".
     static func infiniteTileLabel(streak current: Int, completed count: Int) -> String {
-        return infinite + "，" + streakCount(current) + "，" + solvedCount(count)
+        return L10n.list([infinite, streakCount(current), solvedCount(count)], .label)
     }
 
     /// Infinite picker row: "简单，已完成 12，连胜 4，最佳连胜 7" (+ "，继续" when a puzzle is in progress).
     static func infiniteRowLabel(_ name: String, completed count: Int, streak current: Int, best: Int,
                                  inProgress: Bool) -> String {
-        var text = name + "，" + solvedCount(count) + "，" + streakCount(current) + "，" + bestStreakCount(best)
+        var parts: [String] = [name, solvedCount(count), streakCount(current), bestStreakCount(best)]
         if inProgress {
-            text += "，" + resume
+            parts.append(resume)
         }
-        return text
+        return L10n.list(parts, .label)
     }
 
-    /// Home hero: "继续，经典 · 简单 · 12，05:12，62%" / "开始，经典 · 简单 · 1".
+    /// Home hero: "继续，经典 · 简单 · 12，用时 05:12，62%" / "开始，经典 · 简单 · 1".
     static func heroLabel(action: String, line: String, clock: String?, percentText: String?) -> String {
-        var text = action + "，" + line
+        var parts: [String] = [action, line]
         if let value = clock {
-            text += "，" + time + " " + value
+            parts.append(timeLabel(value))
         }
         if let value = percentText {
-            text += "，" + value
+            parts.append(value)
         }
-        return text
+        return L10n.list(parts, .label)
     }
 
     /// Level list header: "已完成 7/300，最快 03:05，总用时 37:26" (the fastest part only when one exists).
     static func levelsHeaderLabel(done: Int, total: Int, fastest: Int?, sum: Int) -> String {
-        var text = completed + " " + String(done) + "/" + String(total)
+        var parts: [String] = [progressLabel(done: done, total: total)]
         if let seconds = fastest {
-            text += "，" + S.fastest + " " + TimeFormat.clock(seconds)
+            parts.append(L10n.string("stat.fastestValue", "最快 %@", .str(TimeFormat.clock(seconds))))
         }
-        text += "，" + totalTime + " " + TimeFormat.clock(sum)
-        return text
+        parts.append(L10n.string("stat.totalTimeValue", "总用时 %@", .str(TimeFormat.clock(sum))))
+        return L10n.list(parts, .label)
+    }
+
+    /// Level cell: "关卡 3，已完成 03:05" / "关卡 4，已玩过" / "关卡 5".
+    static func levelCellLabel(level: Int, bestSeconds: Int?, played isPlayed: Bool) -> String {
+        var parts: [String] = [levelTitle(level)]
+        if let seconds = bestSeconds {
+            parts.append(L10n.string("levels.completedTime", "已完成 %@", .str(TimeFormat.clock(seconds))))
+        } else if isPlayed {
+            parts.append(played)
+        }
+        return L10n.list(parts, .label)
+    }
+
+    // MARK: - Victory (APP-8) accessibility
+
+    /// 「用时 12:34」, record 「用时 12:34，新纪录」.
+    static func victoryTimeLabel(_ clock: String, record: Bool) -> String {
+        var parts: [String] = [timeLabel(clock)]
+        if record {
+            parts.append(newRecord)
+        }
+        return L10n.list(parts, .label)
+    }
+
+    /// 「连胜 4」, new best 「连胜 4，最佳连胜」.
+    static func victoryStreakLabel(_ streak: Int, best: Bool) -> String {
+        var parts: [String] = [streakCount(streak)]
+        if best {
+            parts.append(bestStreak)
+        }
+        return L10n.list(parts, .label)
     }
 
     // MARK: - 「记录」 (PLAN-tabbar §2.3)
@@ -242,7 +320,7 @@ enum S {
     }
 
     /// Section header of the local day starting at `dayStart`: "今天", "昨天", "11月28日", or "2025年11月28日"
-    /// when the year differs from the year of `now`.
+    /// when the year differs from the year of `now`. The date patterns are catalog values (ICU patterns).
     static func historyDayTitle(_ dayStart: Date, now: Date, calendar: Calendar) -> String {
         if calendar.isDate(dayStart, inSameDayAs: now) {
             return today
@@ -251,21 +329,23 @@ enum S {
            calendar.isDate(dayStart, inSameDayAs: previous) {
             return yesterday
         }
-        let units: Set<Calendar.Component> = [Calendar.Component.year, Calendar.Component.month,
-                                              Calendar.Component.day]
-        let day: DateComponents = calendar.dateComponents(units, from: dayStart)
+        let year: Int = calendar.component(Calendar.Component.year, from: dayStart)
         let current: Int = calendar.component(Calendar.Component.year, from: now)
-        let year: Int = day.year ?? current
-        let monthDay: String = String(day.month ?? 1) + "月" + String(day.day ?? 1) + "日"
+        let formatter: DateFormatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = L10n.locale
         if year != current {
-            return String(year) + "年" + monthDay
+            formatter.dateFormat = L10n.string("history.date.yearMonthDay", "y年M月d日")
+        } else {
+            formatter.dateFormat = L10n.string("history.date.monthDay", "M月d日")
         }
-        return monthDay
+        return formatter.string(from: dayStart)
     }
 
     /// Row title: "经典 · 简单 · 3", "杀手数独 · 自定义 · ∞".
     static func historyTitle(_ request: GenerationRequest) -> String {
-        return modeName(request.mode) + " · " + gameTitle(request)
+        return dot(modeName(request.mode), gameTitle(request))
     }
 
     static func outcomeName(_ outcome: HistoryOutcome) -> String {
@@ -282,21 +362,21 @@ enum S {
     /// One history row: "已完成，经典 · 简单 · 3，提示 2，错误 3，用时 12:34，新纪录" (hints and mistakes only when
     /// > 0, the last part only for a new best; an assisted game without filled hints says "提示" without a count).
     static func historyRowLabel(_ record: HistoryRecord) -> String {
-        var text: String = outcomeName(record.outcome) + "，" + historyTitle(record.request)
+        var parts: [String] = [outcomeName(record.outcome), historyTitle(record.request)]
         if record.hints > 0 {
-            text += "，" + hintsUsed + " " + String(record.hints)
+            parts.append(hintsLabel(record.hints))
         } else if record.assisted {
             // Explained but nothing filled in (teach E3, PLAN-teach §3.5): 「提示」 without a count.
-            text += "，" + hintsUsed
+            parts.append(hintsUsed)
         }
         if record.mistakes > 0 {
-            text += "，" + mistakes + " " + String(record.mistakes)
+            parts.append(mistakesLabel(record.mistakes))
         }
-        text += "，" + time + " " + TimeFormat.clock(record.seconds)
+        parts.append(timeLabel(TimeFormat.clock(record.seconds)))
         if record.newBest {
-            text += "，" + newRecord
+            parts.append(newRecord)
         }
-        return text
+        return L10n.list(parts, .label)
     }
 
     /// Difficulty name only: "简单" or "自定义".
@@ -312,21 +392,22 @@ enum S {
 
 // MARK: - Explain mode (teach E3, PLAN-teach §3.2, §3.4, §3.7; sentences rewritten in teach E4a, PLAN-e4 §4). Core
 // emits facts only (D3): the `SolveStep` and its `StepEvidence`; every sentence is built here. Rows, columns and boxes
-// are shown 1-based. No English names (Q7).
+// are shown 1-based. APP-7 (PLAN-app7 §4.1): one catalog key per sentence form, fragments (cells, houses, regions,
+// lists) are keys of their own passed in as `%@`, no word is assembled from pieces.
 
 extension S {
-    static let explainTitle = "讲解"
-    static let explainLoading = "正在分析…"
-    static let explainClose = "关闭"
-    static let explainPrev = "上一步"
-    static let explainNext = "下一步"
-    static let explainNextDigit = "下一个数"
-    static let explainApply = "填入"
-    static let explainFromStart = "从头讲"
-    static let explainFromCurrent = "从当前讲"
-    static let explainMistakeTitle = "填错了"
-    static let explainUnavailable = "这一局现在没法讲解。"
-    static let explainBoard = "讲解棋盘"
+    static var explainTitle: String { L10n.string("explain.title", "讲解") }
+    static var explainLoading: String { L10n.string("explain.loading", "正在分析…") }
+    static var explainClose: String { L10n.string("explain.close", "关闭") }
+    static var explainPrev: String { L10n.string("explain.prev", "上一步") }
+    static var explainNext: String { L10n.string("explain.next", "下一步") }
+    static var explainNextDigit: String { L10n.string("explain.nextDigit", "下一个数") }
+    static var explainApply: String { L10n.string("explain.apply", "填入") }
+    static var explainFromStart: String { L10n.string("explain.fromStart", "从头讲") }
+    static var explainFromCurrent: String { L10n.string("explain.fromCurrent", "从当前讲") }
+    static var explainMistakeTitle: String { L10n.string("explain.mistake.title", "填错了") }
+    static var explainUnavailable: String { L10n.string("explain.unavailable", "这一局现在没法讲解。") }
+    static var explainBoard: String { L10n.string("explain.board", "讲解棋盘") }
 
     /// Technique name; the six classic ones reuse `techniques` (唯余 … X翼).
     static func techniqueName(_ technique: Technique, houses: [House]) -> String {
@@ -334,26 +415,26 @@ extension S {
         case .nakedSingle, .hiddenSingle, .lockedCandidates, .pair, .triple, .xWing:
             return S.technique(technique.classicLevel ?? 7)
         case .cageCombination:
-            return "笼子组合"
+            return L10n.string("technique.cageCombination", "笼子组合")
         case .ruleOf45:
-            return "45 法则"
+            return L10n.string("technique.ruleOf45", "45 法则")
         case .cageEnumeration:
-            return "笼内枚举"
+            return L10n.string("technique.cageEnumeration", "笼内枚举")
         case .ruleOf45Multi:
             if let first = houses.first, case .column = first {
-                return "45 法则（多列）"
+                return L10n.string("technique.ruleOf45.columns", "45 法则（多列）")
             }
-            return "45 法则（多行）"
+            return L10n.string("technique.ruleOf45.rows", "45 法则（多行）")
         case .trial:
-            return "试数"
+            return L10n.string("technique.trial", "试数")
         case .reveal:
-            return "直接给出"
+            return L10n.string("technique.reveal", "直接给出")
         }
     }
 
-    /// Concatenation without long `+` chains (keeps the type checker fast).
-    static func explainJoin(_ parts: [String]) -> String {
-        return parts.joined()
+    /// Announcement when a step changes: 「区块。第 6 宫的 6 …」.
+    static func explainAnnouncement(title: String, sentence: String) -> String {
+        return L10n.string("explain.announcement", "%1$@。%2$@", .str(title), .str(sentence))
     }
 
     /// Visible counter "3/41"; the mistake card is step 0.
@@ -364,26 +445,26 @@ extension S {
     /// Spoken counter "第 3 步，共 41 步"; the mistake card says "共 41 步".
     static func explainCounterSpoken(_ position: Int, of count: Int) -> String {
         if position <= 0 {
-            return "共 " + String(count) + " 步"
+            return L10n.string("explain.counter.total", "共 %lld 步", .int(count))
         }
-        return explainJoin(["第 ", String(position), " 步，共 ", String(count), " 步"])
+        return L10n.string("explain.counter.spoken", "第 %1$lld 步，共 %2$lld 步", .int(position), .int(count))
     }
 
     /// "第 5 行第 2 列" (cell index 0...80).
     static func explainCellName(_ cell: Int) -> String {
         let c: Int = min(max(cell, 0), 80)
-        return explainJoin(["第 ", String(c / 9 + 1), " 行第 ", String(c % 9 + 1), " 列"])
+        return L10n.string("explain.cell", "第 %1$lld 行第 %2$lld 列", .int(c / 9 + 1), .int(c % 9 + 1))
     }
 
     /// "第 3 行", "第 7 列", "第 5 宫".
     static func explainHouseName(_ house: House) -> String {
         switch house {
         case .row(let r):
-            return "第 " + String(r + 1) + " 行"
+            return L10n.string("explain.house.row", "第 %lld 行", .int(r + 1))
         case .column(let c):
-            return "第 " + String(c + 1) + " 列"
+            return L10n.string("explain.house.column", "第 %lld 列", .int(c + 1))
         case .box(let b):
-            return "第 " + String(b + 1) + " 宫"
+            return L10n.string("explain.house.box", "第 %lld 宫", .int(b + 1))
         }
     }
 
@@ -391,23 +472,11 @@ extension S {
     static func explainThisHouse(_ house: House) -> String {
         switch house {
         case .row:
-            return "这一行"
+            return L10n.string("explain.house.this.row", "这一行")
         case .column:
-            return "这一列"
+            return L10n.string("explain.house.this.column", "这一列")
         case .box:
-            return "这一宫"
-        }
-    }
-
-    /// "同一行" / "同一列" / "同一宫".
-    static func explainSameHouse(_ house: House) -> String {
-        switch house {
-        case .row:
-            return "同一行"
-        case .column:
-            return "同一列"
-        case .box:
-            return "同一宫"
+            return L10n.string("explain.house.this.box", "这一宫")
         }
     }
 
@@ -422,15 +491,17 @@ extension S {
 
     /// "2、9".
     static func explainDigitList(_ digits: [Int]) -> String {
-        return digits.map { (d: Int) -> String in String(d) }.joined(separator: "、")
+        return L10n.list(digits.map { (d: Int) -> String in String(d) }, .plain)
     }
 
     /// "2 和 9" for two digits, "1、4、8" otherwise.
     static func explainDigitPhrase(_ digits: [Int]) -> String {
-        if digits.count == 2 {
-            return String(digits[0]) + " 和 " + String(digits[1])
-        }
-        return explainDigitList(digits)
+        return L10n.list(digits.map { (d: Int) -> String in String(d) }, .and)
+    }
+
+    /// As `explainDigitPhrase`, in a negative sense (「都没有 1 和 3」; English "none has 1 or 3").
+    static func explainDigitPhraseOr(_ digits: [Int]) -> String {
+        return L10n.list(digits.map { (d: Int) -> String in String(d) }, .or)
     }
 
     /// Combination chip text "568": digits side by side, no separator (teach E4a, KT).
@@ -438,36 +509,34 @@ extension S {
         return explainDigits(mask).map { (d: Int) -> String in String(d) }.joined()
     }
 
-    /// Spoken combination list "1+9、2+8".
+    /// Combination list "1+9、2+8".
     static func explainComboList(_ masks: [UInt16]) -> String {
-        let parts: [String] = masks.map { (m: UInt16) -> String in
-            explainDigits(m).map { (d: Int) -> String in String(d) }.joined(separator: "+")
-        }
-        return parts.joined(separator: "、")
+        let parts: [String] = masks.map { (m: UInt16) -> String in explainCombo(m) }
+        return L10n.list(parts, .alt)
     }
 
     /// Mistake card (PLAN-teach §3.4).
     static func explainMistake(_ cells: [Int]) -> String {
         if cells.count == 1, let first = cells.first {
-            return explainCellName(first) + "填错了，讲解时当作空格。"
+            return L10n.string("explain.mistake.one", "%@填错了，讲解时当作空格。", .str(explainCellName(first)))
         }
-        return "有 " + String(cells.count) + " 格填错了，讲解时当作空格。"
+        return L10n.string("explain.mistake.many", "有 %lld 格填错了，讲解时当作空格。", .int(cells.count))
     }
 
     /// Board accessibility label: "讲解棋盘，第 2 行第 2 列，第 5 行第 6 列".
     static func explainBoardLabel(_ cells: [Int]) -> String {
-        var text: String = explainBoard
+        var parts: [String] = [explainBoard]
         for cell in cells.prefix(6) {
-            text += "，" + explainCellName(cell)
+            parts.append(explainCellName(cell))
         }
         if cells.count > 6 {
-            text += "，等 " + String(cells.count) + " 格"
+            parts.append(L10n.string("explain.board.more", "等 %lld 格", .int(cells.count)))
         }
-        return text
+        return L10n.list(parts, .label)
     }
 
     // MARK: Sentences (teach E4a, PLAN-e4 §4): each says where its numbers come from, then which cells change.
-    // One interpolated literal per form (D4); lists come from the list helpers below. Facts from `StepEvidence`.
+    // One catalog key per form (PLAN-app7 §4.1); lists come from `L10n.list`. Facts from `StepEvidence`.
 
     /// One sentence for `step`, with its evidence (`StepEvidence.make` on the board before the step) and the
     /// puzzle's cages ([] for classic; the rule of 45 names their sums).
@@ -504,7 +573,7 @@ extension S {
         if combos.isEmpty || explainSentenceListsCombos(step, evidence: evidence) {
             return sentence
         }
-        return sentence + "组合：" + explainComboList(combos) + "。"
+        return L10n.string("explain.combos.spoken", "%1$@组合：%2$@。", .str(sentence), .str(explainComboList(combos)))
     }
 
     /// Combinations shown as chips: a cage-combination step with at least two surviving sets; else [].
@@ -536,7 +605,7 @@ extension S {
 
     /// "3、5、6" (numbers, not digits: cage sums, columns).
     private static func explainNumberList(_ numbers: [Int]) -> String {
-        return numbers.map { (n: Int) -> String in String(n) }.joined(separator: "、")
+        return L10n.list(numbers.map { (n: Int) -> String in String(n) }, .plain)
     }
 
     /// "5+6+8".
@@ -546,24 +615,7 @@ extension S {
 
     /// "第 1 宫", "第 1 宫和第 9 列", "第 1 宫、第 2 宫和第 9 列".
     static func explainHouseList(_ houses: [House]) -> String {
-        let names: [String] = houses.map { (h: House) -> String in explainHouseName(h) }
-        guard let last = names.last else { return "" }
-        if names.count == 1 {
-            return last
-        }
-        return names.dropLast().joined(separator: "、") + "和" + last
-    }
-
-    /// "行" / "列" / "宫".
-    private static func explainKindWord(_ house: House) -> String {
-        switch house {
-        case .row:
-            return "行"
-        case .column:
-            return "列"
-        case .box:
-            return "宫"
-        }
+        return L10n.list(houses.map { (h: House) -> String in explainHouseName(h) }, .houses)
     }
 
     /// True if the cells share one row or one column.
@@ -574,9 +626,25 @@ extension S {
         return sameRow || sameColumn
     }
 
+    /// How `explainCells` names more than two scattered cells: 「这 4 格」 or 「另外 4 格」.
+    enum ExplainCellsWord {
+        case these
+        case others
+    }
+
+    /// 「这 4 格」 / 「另外 4 格」.
+    static func explainCellCount(_ count: Int, _ word: ExplainCellsWord) -> String {
+        switch word {
+        case .these:
+            return L10n.string("explain.cells.these", "这 %lld 格", .int(count))
+        case .others:
+            return L10n.string("explain.cells.others", "另外 %lld 格", .int(count))
+        }
+    }
+
     /// Cells named compactly: one name; "第 7 行第 7、9 列" (one row); "第 3、5 行第 2 列" (one column); two full
-    /// names joined by 和; otherwise `many` + " n 格" ("这 4 格", "另外 4 格").
-    static func explainCells(_ cells: [Int], many: String) -> String {
+    /// names joined by 和; otherwise `many` with the count ("这 4 格", "另外 4 格").
+    static func explainCells(_ cells: [Int], many: ExplainCellsWord) -> String {
         let list: [Int] = cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }.sorted()
         guard let first = list.first else { return "" }
         if list.count == 1 {
@@ -584,16 +652,17 @@ extension S {
         }
         if list.allSatisfy({ (c: Int) -> Bool in c / 9 == first / 9 }) {
             let columns: String = explainNumberList(list.map { (c: Int) -> Int in c % 9 + 1 })
-            return "第 \(first / 9 + 1) 行第 \(columns) 列"
+            return L10n.string("explain.cells.row", "第 %1$lld 行第 %2$@ 列", .int(first / 9 + 1), .str(columns))
         }
         if list.allSatisfy({ (c: Int) -> Bool in c % 9 == first % 9 }) {
             let rows: String = explainNumberList(list.map { (c: Int) -> Int in c / 9 + 1 })
-            return "第 \(rows) 行第 \(first % 9 + 1) 列"
+            return L10n.string("explain.cells.column", "第 %1$@ 行第 %2$lld 列", .str(rows), .int(first % 9 + 1))
         }
         if list.count == 2 {
-            return explainCellName(list[0]) + "和" + explainCellName(list[1])
+            return L10n.string("explain.cells.two", "%1$@和%2$@", .str(explainCellName(list[0])),
+                               .str(explainCellName(list[1])))
         }
-        return "\(many) \(list.count) 格"
+        return explainCellCount(list.count, many)
     }
 
     /// Cells inside `unit` by their varying coordinate: row unit "第 3、5、6 列", column unit "第 2、4 行"; nil in a box.
@@ -602,9 +671,11 @@ extension S {
         if list.isEmpty { return nil }
         switch unit {
         case .row:
-            return "第 " + explainNumberList(list.map { (c: Int) -> Int in c % 9 + 1 }) + " 列"
+            let columns: String = explainNumberList(list.map { (c: Int) -> Int in c % 9 + 1 })
+            return L10n.string("explain.unit.columns", "第 %@ 列", .str(columns))
         case .column:
-            return "第 " + explainNumberList(list.map { (c: Int) -> Int in c / 9 + 1 }) + " 行"
+            let rows: String = explainNumberList(list.map { (c: Int) -> Int in c / 9 + 1 })
+            return L10n.string("explain.unit.rows", "第 %@ 行", .str(rows))
         case .box:
             return nil
         }
@@ -641,21 +712,23 @@ extension S {
     private static func explainNakedSingle(_ step: SolveStep, evidence ev: StepEvidence) -> String {
         let d: Int = explainPlacedDigit(step)
         guard let cell = step.placements.first?.cell else {
-            return "这一格的候选只剩 \(d)，填 \(d)。"
+            return L10n.string("explain.naked.noCell", "这一格的候选只剩 %1$lld，填 %1$lld。", .int(d))
         }
         let name: String = explainCellName(cell)
         let earlier: [Int] = explainInts(ev.earlierRemoved)
         if earlier.isEmpty && ev.cageSeen.isEmpty && ev.seen.count == 1, let only = ev.seen.first {
             let house: String = explainHouseName(only.house)
             let list: String = explainDigitList(explainInts(only.digits))
-            return "\(name)：\(house)已经有 \(list)，只缺 \(d)，填 \(d)。"
+            return L10n.string("explain.naked.oneHouse", "%1$@：%2$@已经有 %3$@，只缺 %4$lld，填 %4$lld。",
+                               .str(name), .str(house), .str(list), .int(d))
         }
         if earlier.isEmpty {
             let parts: String = explainSeenParts(ev)
             if parts.isEmpty {
-                return "\(name)：候选只剩 \(d)，填 \(d)。"
+                return L10n.string("explain.naked.onlyLeft", "%1$@：候选只剩 %2$lld，填 %2$lld。", .str(name), .int(d))
             }
-            return "\(name)：\(parts)，只缺 \(d)，填 \(d)。"
+            return L10n.string("explain.naked.seen", "%1$@：%2$@，只缺 %3$lld，填 %3$lld。", .str(name), .str(parts),
+                               .int(d))
         }
         var seen: [Int] = explainInts(ev.cageSeen)
         for h in ev.seen {
@@ -664,67 +737,110 @@ extension S {
         seen.sort()
         let removed: String = explainDigitList(earlier)
         if seen.isEmpty {
-            return "\(name)：前面几步划掉了 \(removed)，只剩 \(d)，填 \(d)。"
+            return L10n.string("explain.naked.earlierOnly", "%1$@：前面几步划掉了 %2$@，只剩 %3$lld，填 %3$lld。",
+                               .str(name), .str(removed), .int(d))
         }
         let list: String = explainDigitList(seen)
         if ev.cageSeen.isEmpty {
-            return "\(name)：行、列、宫里已有 \(list)，前面几步又划掉了 \(removed)，只剩 \(d)，填 \(d)。"
+            return L10n.string("explain.naked.earlier",
+                               "%1$@：行、列、宫里已有 %2$@，前面几步又划掉了 %3$@，只剩 %4$lld，填 %4$lld。",
+                               .str(name), .str(list), .str(removed), .int(d))
         }
-        return "\(name)：行、列、宫和笼子里已有 \(list)，前面几步又划掉了 \(removed)，只剩 \(d)，填 \(d)。"
+        return L10n.string("explain.naked.earlierCage",
+                           "%1$@：行、列、宫和笼子里已有 %2$@，前面几步又划掉了 %3$@，只剩 %4$lld，填 %4$lld。",
+                           .str(name), .str(list), .str(removed), .int(d))
+    }
+
+    /// One part of the naked-single list: 「同一行有 2、4、8」 (first) or 「同一列还有 1、6、9」 (later).
+    private static func explainSeenPart(_ house: House, first: Bool, list: String) -> String {
+        switch (house, first) {
+        case (.row, true):
+            return L10n.string("explain.seen.row.first", "同一行有 %@", .str(list))
+        case (.row, false):
+            return L10n.string("explain.seen.row.more", "同一行还有 %@", .str(list))
+        case (.column, true):
+            return L10n.string("explain.seen.column.first", "同一列有 %@", .str(list))
+        case (.column, false):
+            return L10n.string("explain.seen.column.more", "同一列还有 %@", .str(list))
+        case (.box, true):
+            return L10n.string("explain.seen.box.first", "同一宫有 %@", .str(list))
+        case (.box, false):
+            return L10n.string("explain.seen.box.more", "同一宫还有 %@", .str(list))
+        }
     }
 
     /// "同一行有 2、4、8，同一列还有 1、6、9，同一宫还有 3、5，同一笼子还有 7" (empty parts left out).
     private static func explainSeenParts(_ ev: StepEvidence) -> String {
         var parts: [String] = []
         for h in ev.seen where !h.digits.isEmpty {
-            let verb: String = parts.isEmpty ? "有" : "还有"
             let list: String = explainDigitList(explainInts(h.digits))
-            parts.append(explainSameHouse(h.house) + verb + " " + list)
+            parts.append(explainSeenPart(h.house, first: parts.isEmpty, list: list))
         }
         if !ev.cageSeen.isEmpty {
-            let verb: String = parts.isEmpty ? "有" : "还有"
-            parts.append("同一笼子" + verb + " " + explainDigitList(explainInts(ev.cageSeen)))
+            let list: String = explainDigitList(explainInts(ev.cageSeen))
+            if parts.isEmpty {
+                parts.append(L10n.string("explain.seen.cage.first", "同一笼子有 %@", .str(list)))
+            } else {
+                parts.append(L10n.string("explain.seen.cage.more", "同一笼子还有 %@", .str(list)))
+            }
         }
-        return parts.joined(separator: "，")
+        return L10n.list(parts, .clauses)
     }
 
     /// 排除: the houses that already hold the digit block the unit's other empty cells.
     private static func explainHiddenSingle(_ step: SolveStep, evidence ev: StepEvidence) -> String {
         let d: Int = explainPlacedDigit(step)
         guard let cell = step.placements.first?.cell, let unit = step.houses.first else {
-            return "这一格只能填 \(d)。"
+            return L10n.string("explain.hidden.noCell", "这一格只能填 %lld。", .int(d))
         }
         let unitName: String = explainHouseName(unit)
         let name: String = explainCellName(cell)
         let houses: [House] = ev.blockers.map { (h: HouseDigits) -> House in h.house }
         if houses.isEmpty && ev.blockedEarlier.isEmpty {
-            return "\(unitName)只剩\(name)一个空格，缺的 \(d) 就填这里。"
+            return L10n.string("explain.hidden.last", "%1$@只剩%2$@一个空格，缺的 %3$lld 就填这里。", .str(unitName),
+                               .str(name), .int(d))
         }
         let list: String = explainHouseList(houses)
         if ev.blockedEarlier.isEmpty {
             let this: String = explainThisHouse(unit)
-            return "\(unitName)还缺 \(d)：\(list)已经有 \(d)，挡住了\(this)别的空格，\(d) 只能填\(name)。"
+            return L10n.string("explain.hidden.blocked",
+                               "%1$@还缺 %2$lld：%3$@已经有 %2$lld，挡住了%4$@别的空格，%2$lld 只能填%5$@。",
+                               .str(unitName), .int(d), .str(list), .str(this), .str(name))
         }
-        let earlier: String = explainCells(ev.blockedEarlier, many: "另外")
+        let earlier: String = explainCells(ev.blockedEarlier, many: ExplainCellsWord.others)
         if houses.isEmpty {
-            return "\(unitName)还缺 \(d)：前面几步划掉了\(earlier)的 \(d)，\(d) 只能填\(name)。"
+            return L10n.string("explain.hidden.earlier", "%1$@还缺 %2$lld：前面几步划掉了%3$@的 %2$lld，%2$lld 只能填%4$@。",
+                               .str(unitName), .int(d), .str(earlier), .str(name))
         }
-        return "\(unitName)还缺 \(d)：\(list)已经有 \(d)，前面几步也划掉了\(earlier)的 \(d)，\(d) 只能填\(name)。"
+        return L10n.string("explain.hidden.blockedEarlier",
+                           "%1$@还缺 %2$lld：%3$@已经有 %2$lld，前面几步也划掉了%4$@的 %2$lld，%2$lld 只能填%5$@。",
+                           .str(unitName), .int(d), .str(list), .str(earlier), .str(name))
+    }
+
+    /// 「标红的 6 可以划掉。」 (locked candidates or X-Wing without their houses).
+    private static func explainRedFallback(_ d: Int) -> String {
+        return L10n.string("explain.fallback.red", "标红的 %lld 可以划掉。", .int(d))
     }
 
     /// 区块 (pointing: box then line; claiming: line then box).
     private static func explainLocked(_ step: SolveStep) -> String {
         let d: Int = explainDigits(step.digits).first ?? 0
         guard step.houses.count >= 2 else {
-            return "标红的 \(d) 可以划掉。"
+            return explainRedFallback(d)
         }
         let a: String = explainHouseName(step.houses[0])
         let b: String = explainHouseName(step.houses[1])
         let k: Int = step.cells.count
         let removed: [Int] = explainEliminatedCells(step)
-        let others: String = removed.count <= 2 ? "（" + explainCells(removed, many: "另外") + "）"
-            : "另外 \(removed.count) 格"
-        return "\(a)的 \(d) 只能放在\(b)的 \(k) 格里，所以\(b)的 \(d) 一定在\(a)，\(b)别处\(others)划掉 \(d)。"
+        if removed.count <= 2 {
+            let named: String = explainCells(removed, many: ExplainCellsWord.others)
+            return L10n.string("explain.locked.named",
+                               "%1$@的 %2$lld 只能放在%3$@的 %4$lld 格里，所以%3$@的 %2$lld 一定在%1$@，%3$@别处（%5$@）划掉 %2$lld。",
+                               .str(a), .int(d), .str(b), .int(k), .str(named))
+        }
+        return L10n.string("explain.locked.count",
+                           "%1$@的 %2$lld 只能放在%3$@的 %4$lld 格里，所以%3$@的 %2$lld 一定在%1$@，%3$@别处另外 %5$lld 格划掉 %2$lld。",
+                           .str(a), .int(d), .str(b), .int(k), .int(removed.count))
     }
 
     /// 数对 / 数组, naked or hidden.
@@ -732,43 +848,77 @@ extension S {
         let digits: [Int] = explainDigits(step.digits)
         let phrase: String = explainDigitPhrase(digits)
         guard let unit = step.houses.first else {
-            return "这几格只能是 \(phrase)。"
+            return L10n.string("explain.subset.noHouse", "这几格只能是 %@。", .str(phrase))
         }
         let unitName: String = explainHouseName(unit)
-        let k: Int = step.cells.count
         let removedCells: [Int] = explainEliminatedCells(step)
         let removed: [Int] = explainEliminatedDigits(step)
         switch step.variant {
         case .hidden:
-            let inUnit: String = explainCellsInUnit(step.cells, unit: unit) ?? ""
-            let tail: String = removed.isEmpty || removed.count > 4 ? "" : " " + explainDigitList(removed)
-            return "\(unitName)里，\(phrase) 只能放在\(inUnit)这 \(k) 格，这 \(k) 格就只能是 \(phrase)，划掉它们的其他候选\(tail)。"
+            return explainHiddenSubset(step, unit: unit, unitName: unitName, phrase: phrase, removed: removed)
         case .plain, .naked, .pointing, .claiming, .innie, .outie:
-            var paren: String = ""
-            if let inUnit = explainCellsInUnit(removedCells, unit: unit) {
-                paren = "（" + inUnit + "）"
-            }
+            let inUnit: String? = explainCellsInUnit(removedCells, unit: unit)
             let m: Int = removedCells.count
             let list: String = explainDigitList(removed)
             if step.technique == Technique.pair {
-                let who: String = explainCells(step.cells, many: "这")
-                return "\(who)都只剩 \(phrase)，这两个数一定归这两格，所以\(unitName)另外 \(m) 格\(paren)划掉 \(list)。"
+                let who: String = explainCells(step.cells, many: ExplainCellsWord.these)
+                if let paren = inUnit {
+                    return L10n.string("explain.pair.named",
+                                       "%1$@都只剩 %2$@，这两个数一定归这两格，所以%3$@另外 %4$lld 格（%5$@）划掉 %6$@。",
+                                       .str(who), .str(phrase), .str(unitName), .int(m), .str(paren), .str(list))
+                }
+                return L10n.string("explain.pair", "%1$@都只剩 %2$@，这两个数一定归这两格，所以%3$@另外 %4$lld 格划掉 %5$@。",
+                                   .str(who), .str(phrase), .str(unitName), .int(m), .str(list))
             }
-            let who: String = explainInLine(step.cells) ? explainCells(step.cells, many: "这") : unitName + "这三格"
+            let who: String = explainInLine(step.cells) ? explainCells(step.cells, many: ExplainCellsWord.these)
+                : L10n.string("explain.triple.unitCells", "%@这三格", .str(unitName))
             let three: String = explainDigitList(digits)
-            return "\(who)只剩 \(three) 三个数，它们一定归这三格，所以\(unitName)另外 \(m) 格\(paren)划掉 \(list)。"
+            if let paren = inUnit {
+                return L10n.string("explain.triple.named",
+                                   "%1$@只剩 %2$@ 三个数，它们一定归这三格，所以%3$@另外 %4$lld 格（%5$@）划掉 %6$@。",
+                                   .str(who), .str(three), .str(unitName), .int(m), .str(paren), .str(list))
+            }
+            return L10n.string("explain.triple", "%1$@只剩 %2$@ 三个数，它们一定归这三格，所以%3$@另外 %4$lld 格划掉 %5$@。",
+                               .str(who), .str(three), .str(unitName), .int(m), .str(list))
         }
+    }
+
+    /// Hidden pair / triple: the digits fit only these cells, which lose their other candidates (listed when at
+    /// most 4).
+    private static func explainHiddenSubset(_ step: SolveStep, unit: House, unitName: String, phrase: String,
+                                            removed: [Int]) -> String {
+        let k: Int = step.cells.count
+        let listed: Bool = !removed.isEmpty && removed.count <= 4
+        let tail: String = explainDigitList(removed)
+        if let inUnit = explainCellsInUnit(step.cells, unit: unit) {
+            if listed {
+                return L10n.string("explain.subset.hidden.line.list",
+                                   "%1$@里，%2$@ 只能放在%3$@这 %4$lld 格，这 %4$lld 格就只能是 %2$@，划掉它们的其他候选 %5$@。",
+                                   .str(unitName), .str(phrase), .str(inUnit), .int(k), .str(tail))
+            }
+            return L10n.string("explain.subset.hidden.line",
+                               "%1$@里，%2$@ 只能放在%3$@这 %4$lld 格，这 %4$lld 格就只能是 %2$@，划掉它们的其他候选。",
+                               .str(unitName), .str(phrase), .str(inUnit), .int(k))
+        }
+        if listed {
+            return L10n.string("explain.subset.hidden.box.list",
+                               "%1$@里，%2$@ 只能放在这 %3$lld 格，这 %3$lld 格就只能是 %2$@，划掉它们的其他候选 %4$@。",
+                               .str(unitName), .str(phrase), .int(k), .str(tail))
+        }
+        return L10n.string("explain.subset.hidden.box",
+                           "%1$@里，%2$@ 只能放在这 %3$lld 格，这 %3$lld 格就只能是 %2$@，划掉它们的其他候选。",
+                           .str(unitName), .str(phrase), .int(k))
     }
 
     /// "第 2、8 行" from two lines of the same kind.
     private static func explainLines(_ a: House, _ b: House) -> String {
         switch (a, b) {
         case (.row(let x), .row(let y)):
-            return "第 \(min(x, y) + 1)、\(max(x, y) + 1) 行"
+            return L10n.string("explain.lines.rows", "第 %1$lld、%2$lld 行", .int(min(x, y) + 1), .int(max(x, y) + 1))
         case (.column(let x), .column(let y)):
-            return "第 \(min(x, y) + 1)、\(max(x, y) + 1) 列"
+            return L10n.string("explain.lines.columns", "第 %1$lld、%2$lld 列", .int(min(x, y) + 1), .int(max(x, y) + 1))
         default:
-            return explainHouseName(a) + "和" + explainHouseName(b)
+            return L10n.list([explainHouseName(a), explainHouseName(b)], .houses)
         }
     }
 
@@ -776,65 +926,98 @@ extension S {
     private static func explainXWing(_ step: SolveStep) -> String {
         let d: Int = explainDigits(step.digits).first ?? 0
         guard step.houses.count >= 4 else {
-            return "标红的 \(d) 可以划掉。"
+            return explainRedFallback(d)
         }
         let base: String = explainLines(step.houses[0], step.houses[1])
         let cover: String = explainLines(step.houses[2], step.houses[3])
         let baseWord: String = explainKindWord(step.houses[0])
         let coverWord: String = explainKindWord(step.houses[2])
         let m: Int = explainEliminatedCells(step).count
-        return "\(base)的 \(d) 都只能在\(cover)。两\(baseWord)各占一\(coverWord)，\(cover)的 \(d) 就都在这两\(baseWord)，所以这两\(coverWord)别处 \(m) 格划掉 \(d)。"
+        return L10n.string("explain.xwing",
+                           "%1$@的 %2$lld 都只能在%3$@。两%4$@各占一%5$@，%3$@的 %2$lld 就都在这两%4$@，所以这两%5$@别处 %6$lld 格划掉 %2$lld。",
+                           .str(base), .int(d), .str(cover), .str(baseWord), .str(coverWord), .int(m))
+    }
+
+    /// "行" / "列" / "宫".
+    private static func explainKindWord(_ house: House) -> String {
+        switch house {
+        case .row:
+            return L10n.string("explain.kind.row", "行")
+        case .column:
+            return L10n.string("explain.kind.column", "列")
+        case .box:
+            return L10n.string("explain.kind.box", "宫")
+        }
+    }
+
+    /// What breaks at the end of a trial: 「第 5 行第 4 列就无数可填」, 「第 3 行马上有一个数放不下」, 「就出现矛盾」.
+    private static func explainTrialFailure(_ trial: TrialFacts, chained: Bool) -> String {
+        if let dead = trial.deadCell {
+            let cell: String = explainCellName(dead)
+            return chained ? L10n.string("explain.trial.fail.cell.chain", "%@就无数可填", .str(cell))
+                : L10n.string("explain.trial.fail.cell.now", "%@马上无数可填", .str(cell))
+        }
+        if let house = trial.deadHouse {
+            let name: String = explainHouseName(house)
+            return chained ? L10n.string("explain.trial.fail.house.chain", "%@就有一个数放不下", .str(name))
+                : L10n.string("explain.trial.fail.house.now", "%@马上有一个数放不下", .str(name))
+        }
+        return chained ? L10n.string("explain.trial.fail.other.chain", "就出现矛盾")
+            : L10n.string("explain.trial.fail.other.now", "马上出现矛盾")
     }
 
     /// 试数: the assumption, the chain length, what breaks.
     private static func explainTrial(_ step: SolveStep) -> String {
         guard let trial = step.trial else {
-            return "试过这个数会出现矛盾，所以划掉它。"
+            return L10n.string("explain.trial.none", "试过这个数会出现矛盾，所以划掉它。")
         }
         let cell: String = explainCellName(trial.assumption.cell)
         let d: Int = Int(trial.assumption.digit)
-        let soon: String = trial.chain > 0 ? "就" : "马上"
-        let failure: String
-        if let dead = trial.deadCell {
-            failure = explainCellName(dead) + soon + "无数可填"
-        } else if let house = trial.deadHouse {
-            failure = explainHouseName(house) + soon + "有一个数放不下"
-        } else {
-            failure = soon + "出现矛盾"
-        }
+        let failure: String = explainTrialFailure(trial, chained: trial.chain > 0)
         if trial.chain > 0 {
-            return "假设\(cell)是 \(d)，顺着推 \(trial.chain) 步，\(failure)，所以这格划掉 \(d)。"
+            return L10n.string("explain.trial.chain", "假设%1$@是 %2$lld，顺着推 %3$lld 步，%4$@，所以这格划掉 %2$lld。",
+                               .str(cell), .int(d), .int(trial.chain), .str(failure))
         }
-        return "假设\(cell)是 \(d)，\(failure)，所以这格划掉 \(d)。"
+        return L10n.string("explain.trial.now", "假设%1$@是 %2$lld，%3$@，所以这格划掉 %2$lld。", .str(cell), .int(d),
+                           .str(failure))
     }
 
     /// 直接给出.
     private static func explainReveal(_ step: SolveStep) -> String {
         let d: Int = explainPlacedDigit(step)
         guard let cell = step.placements.first?.cell else {
-            return "这一步没有现成的技巧可讲，直接给出答案：\(d)。"
+            return L10n.string("explain.reveal.noCell", "这一步没有现成的技巧可讲，直接给出答案：%lld。", .int(d))
         }
-        let name: String = explainCellName(cell)
-        return "这一步没有现成的技巧可讲，直接给出\(name)的答案：\(d)。"
+        return L10n.string("explain.reveal", "这一步没有现成的技巧可讲，直接给出%1$@的答案：%2$lld。",
+                           .str(explainCellName(cell)), .int(d))
     }
 
     // MARK: Killer forms
 
     /// 「不用 7、也不用这几格放不下的 9 」, 「不用 7 」, 「不用这几格放不下的 9，」 (nothing filled) or "": why the
-    /// other combinations of the cage's size and sum drop out.
+    /// other combinations of the cage's size and sum drop out (the zh-Hans fragments end in a space or 「，」).
     private static func explainCageWhy(filled: [Int], reusesFilled: Bool, missing: [Int]) -> String {
         let f: String = explainDigitList(filled)
         let x: String = explainDigitList(missing)
         if !filled.isEmpty && reusesFilled && !missing.isEmpty {
-            return "不用 \(f)、也不用这几格放不下的 \(x) "
+            return L10n.string("explain.cage.why.both", "不用 %1$@、也不用这几格放不下的 %2$@ ", .str(f), .str(x))
         }
         if !filled.isEmpty && reusesFilled {
-            return "不用 \(f) "
+            return L10n.string("explain.cage.why.filled", "不用 %@ ", .str(f))
         }
         if !missing.isEmpty {
-            return filled.isEmpty ? "不用这几格放不下的 \(x)，" : "不用这几格放不下的 \(x) "
+            return filled.isEmpty ? L10n.string("explain.cage.why.missingLead", "不用这几格放不下的 %@，", .str(x))
+                : L10n.string("explain.cage.why.missing", "不用这几格放不下的 %@ ", .str(x))
         }
         return ""
+    }
+
+    /// 「这个笼子 4 格总和 26，已填 7，剩下 3 格要凑 19。」 (the cage-combination and enumeration lead when some
+    /// cells are filled).
+    private static func explainCageLeadFilled(cells n: Int, total: Int, filled: String, left k: Int,
+                                              remaining r: Int) -> String {
+        return L10n.string("explain.cage.lead.filled", "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 %4$lld 格要凑 %5$lld。",
+                           .int(n), .int(total), .str(filled), .int(k), .int(r))
     }
 
     /// 笼子组合 (KT's template): the cage's size and total, what is filled, what is left to make, which
@@ -843,7 +1026,7 @@ extension S {
         let removed: [Int] = explainEliminatedDigits(step)
         let list: String = explainDigitList(removed)
         guard let c = ev.cage else {
-            return "按这个笼子的总和，划掉 \(list)。"
+            return L10n.string("explain.cage.noCage", "按这个笼子的总和，划掉 %@。", .str(list))
         }
         let n: Int = c.cellCount
         let total: Int = c.total
@@ -852,35 +1035,42 @@ extension S {
         let filledDigits: [Int] = explainInts(c.filled)
         let filled: String = explainDigitList(filledDigits)
         if n == 1 {
-            return "这个笼子只有 1 格，总和 \(total)，它就是 \(total)。"
+            return L10n.string("explain.cage.oneCell", "这个笼子只有 1 格，总和 %1$lld，它就是 %1$lld。", .int(total))
         }
         if k == 1 {
             let placed: Int = total - r
-            return "这个笼子 \(n) 格总和 \(total)，已填 \(filled)，剩下 1 格就是 \(total) − \(placed) = \(r)。"
+            return L10n.string("explain.cage.oneLeft", "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 1 格就是 %2$lld − %4$lld = %5$lld。",
+                               .int(n), .int(total), .str(filled), .int(placed), .int(r))
         }
-        let lead: String = filledDigits.isEmpty ? "这个笼子 \(n) 格总和 \(total)，"
-            : "这个笼子 \(n) 格总和 \(total)，已填 \(filled)，剩下 \(k) 格要凑 \(r)。"
+        let lead: String = filledDigits.isEmpty
+            ? L10n.string("explain.cage.lead", "这个笼子 %1$lld 格总和 %2$lld，", .int(n), .int(total))
+            : explainCageLeadFilled(cells: n, total: total, filled: filled, left: k, remaining: r)
         let why: String = explainCageWhy(filled: filledDigits, reusesFilled: !c.excludedByFilled.isEmpty,
                                          missing: explainDigits(c.unplaceable))
         let combos: [UInt16] = c.allowed
         if combos.count == 1, let only = combos.first {
             let keep: String = explainDigitPhrase(explainDigits(only))
-            return "\(lead)\(why)只能是 \(explainCombo(only))，所以这 \(k) 格只留 \(keep)。"
+            return L10n.string("explain.cage.onlyCombo", "%1$@%2$@只能是 %3$@，所以这 %4$lld 格只留 %5$@。", .str(lead),
+                               .str(why), .str(explainCombo(only)), .int(k), .str(keep))
         }
         if combos.isEmpty || removed.isEmpty {
-            return "\(lead)这 \(k) 格划掉 \(list)。"
+            return L10n.string("explain.cage.fallback", "%1$@这 %2$lld 格划掉 %3$@。", .str(lead), .int(k), .str(list))
         }
-        let none: String = explainDigitPhrase(removed)
+        let none: String = explainDigitPhraseOr(removed)
         if combos.count <= 3 {
             let inline: String = explainComboList(combos)
-            return "\(lead)\(why)只能是 \(inline)，都没有 \(none)，所以这 \(k) 格划掉 \(list)。"
+            return L10n.string("explain.cage.inline", "%1$@%2$@只能是 %3$@，都没有 %4$@，所以这 %5$lld 格划掉 %6$@。",
+                               .str(lead), .str(why), .str(inline), .str(none), .int(k), .str(list))
         }
-        return "\(lead)\(why)只能是下面 \(combos.count) 组，都没有 \(none)，所以这 \(k) 格划掉 \(list)。"
+        return L10n.string("explain.cage.chips", "%1$@%2$@只能是下面 %3$lld 组，都没有 %4$@，所以这 %5$lld 格划掉 %6$@。",
+                           .str(lead), .str(why), .int(combos.count), .str(none), .int(k), .str(list))
     }
 
     /// 「第 4 行」 or 「第 1–2 行」 / 「第 3–5 列」 for the region of a 45 step.
     private static func explainRegion(_ houses: [House]) -> String {
-        guard let first = houses.first else { return "这一片" }
+        guard let first = houses.first else {
+            return L10n.string("explain.region.none", "这一片")
+        }
         if houses.count == 1 {
             return explainHouseName(first)
         }
@@ -897,39 +1087,81 @@ extension S {
             }
         }
         if rows.count == houses.count, let lo = rows.min(), let hi = rows.max() {
-            return "第 \(lo + 1)–\(hi + 1) 行"
+            return L10n.string("explain.region.rows", "第 %1$lld–%2$lld 行", .int(lo + 1), .int(hi + 1))
         }
         if columns.count == houses.count, let lo = columns.min(), let hi = columns.max() {
-            return "第 \(lo + 1)–\(hi + 1) 列"
+            return L10n.string("explain.region.columns", "第 %1$lld–%2$lld 列", .int(lo + 1), .int(hi + 1))
         }
-        return "这几个区域"
+        return L10n.string("explain.region.mixed", "这几个区域")
     }
 
-    /// 「这一行」, 「这两行」 … 「这四列」.
+    /// 「这一行」, 「这两行」 … 「这四列」, 「这几行」 (whole keys, no word built from pieces).
     private static func explainRegionThis(_ houses: [House]) -> String {
-        guard let first = houses.first else { return "这里" }
-        let word: String = explainKindWord(first)
-        switch houses.count {
-        case 1:
-            return "这一" + word
-        case 2:
-            return "这两" + word
-        case 3:
-            return "这三" + word
-        case 4:
-            return "这四" + word
-        default:
-            return "这几" + word
+        guard let first = houses.first else {
+            return L10n.string("explain.region.this.none", "这里")
+        }
+        switch first {
+        case .row:
+            return explainRegionThisRows(houses.count)
+        case .column:
+            return explainRegionThisColumns(houses.count)
+        case .box:
+            return explainRegionThisBoxes(houses.count)
         }
     }
 
-    /// 「笼子 14、9、15 共 38」 for at most 4 cages, else 「 9 个笼子共 130」.
+    private static func explainRegionThisRows(_ count: Int) -> String {
+        switch count {
+        case 1:
+            return L10n.string("explain.region.this.row.1", "这一行")
+        case 2:
+            return L10n.string("explain.region.this.row.2", "这两行")
+        case 3:
+            return L10n.string("explain.region.this.row.3", "这三行")
+        case 4:
+            return L10n.string("explain.region.this.row.4", "这四行")
+        default:
+            return L10n.string("explain.region.this.row.many", "这几行")
+        }
+    }
+
+    private static func explainRegionThisColumns(_ count: Int) -> String {
+        switch count {
+        case 1:
+            return L10n.string("explain.region.this.column.1", "这一列")
+        case 2:
+            return L10n.string("explain.region.this.column.2", "这两列")
+        case 3:
+            return L10n.string("explain.region.this.column.3", "这三列")
+        case 4:
+            return L10n.string("explain.region.this.column.4", "这四列")
+        default:
+            return L10n.string("explain.region.this.column.many", "这几列")
+        }
+    }
+
+    private static func explainRegionThisBoxes(_ count: Int) -> String {
+        switch count {
+        case 1:
+            return L10n.string("explain.region.this.box.1", "这一宫")
+        case 2:
+            return L10n.string("explain.region.this.box.2", "这两宫")
+        case 3:
+            return L10n.string("explain.region.this.box.3", "这三宫")
+        case 4:
+            return L10n.string("explain.region.this.box.4", "这四宫")
+        default:
+            return L10n.string("explain.region.this.box.many", "这几宫")
+        }
+    }
+
+    /// 「笼子 14、9、15 共 38」 for at most 4 cages, else 「 9 个笼子共 130」 (zh-Hans: leading space).
     private static func explainCageSums(_ indices: [Int], cages: [Cage], total: Int) -> String {
         if indices.count <= 4 {
             let sums: [Int] = indices.map { (k: Int) -> Int in k >= 0 && k < cages.count ? cages[k].sum : 0 }
-            return "笼子 \(explainNumberList(sums)) 共 \(total)"
+            return L10n.string("explain.sums.list", "笼子 %1$@ 共 %2$lld", .str(explainNumberList(sums)), .int(total))
         }
-        return " \(indices.count) 个笼子共 \(total)"
+        return L10n.string("explain.sums.count", " %1$lld 个笼子共 %2$lld", .int(indices.count), .int(total))
     }
 
     /// 45 法则 innie / outie, one house or several rows or columns.
@@ -937,7 +1169,7 @@ extension S {
         let d: Int = explainPlacedDigit(step)
         let region: String = explainRegion(step.houses)
         guard let r = ev.region, let cell = step.placements.first?.cell else {
-            return "\(region)的总和是 45 的倍数，这一格是 \(d)。"
+            return L10n.string("explain.r45.noRegion", "%1$@的总和是 45 的倍数，这一格是 %2$lld。", .str(region), .int(d))
         }
         let name: String = explainCellName(cell)
         let w: Int = r.total
@@ -948,59 +1180,78 @@ extension S {
             let extra: Int = t - w
             let sums: String = explainCageSums(r.touchingCages, cages: cages, total: t)
             if r.filledOutside > 0 {
-                let p: Int = r.filledOutside
-                return "碰到\(region)的\(sums)，比\(region)的 \(w) 多 \(extra)，减去伸出去已填的 \(p)，剩下的就是伸出去的\(name)：\(d)。"
+                return L10n.string("explain.r45.outie.filled",
+                                   "碰到%1$@的%2$@，比%1$@的 %3$lld 多 %4$lld，减去伸出去已填的 %5$lld，剩下的就是伸出去的%6$@：%7$lld。",
+                                   .str(region), .str(sums), .int(w), .int(extra), .int(r.filledOutside), .str(name),
+                                   .int(d))
             }
-            return "碰到\(region)的\(sums)，比\(region)的 \(w) 多 \(extra)，多出来的就是伸出去的\(name)：\(d)。"
+            return L10n.string("explain.r45.outie", "碰到%1$@的%2$@，比%1$@的 %3$lld 多 %4$lld，多出来的就是伸出去的%5$@：%6$lld。",
+                               .str(region), .str(sums), .int(w), .int(extra), .str(name), .int(d))
         case .plain, .naked, .hidden, .pointing, .claiming, .innie:
             let inside: Int = r.insideSum
             let p: Int = r.filledInside
             if r.insideCages.isEmpty {
-                return "\(region) \(size) 格总和 \(w)，已填的格共 \(p)，剩下的\(name)就是 \(w) − \(p) = \(d)。"
+                return L10n.string("explain.r45.innie.noCage",
+                                   "%1$@ %2$lld 格总和 %3$lld，已填的格共 %4$lld，剩下的%5$@就是 %3$lld − %4$lld = %6$lld。",
+                                   .str(region), .int(size), .int(w), .int(p), .str(name), .int(d))
             }
             let this: String = explainRegionThis(step.houses)
             let sums: String = explainCageSums(r.insideCages, cages: cages, total: inside)
             if p > 0 {
-                return "\(region) \(size) 格总和 \(w)，整块在\(this)里的\(sums)，已填 \(p)，剩下的\(name)就是 \(w) − \(inside) − \(p) = \(d)。"
+                return L10n.string("explain.r45.innie.filled",
+                                   "%1$@ %2$lld 格总和 %3$lld，整块在%4$@里的%5$@，已填 %6$lld，剩下的%7$@就是 %3$lld − %8$lld − %6$lld = %9$lld。",
+                                   .str(region), .int(size), .int(w), .str(this), .str(sums), .int(p), .str(name),
+                                   .int(inside), .int(d))
             }
-            return "\(region) \(size) 格总和 \(w)，整块在\(this)里的\(sums)，剩下的\(name)就是 \(w) − \(inside) = \(d)。"
+            return L10n.string("explain.r45.innie",
+                               "%1$@ %2$lld 格总和 %3$lld，整块在%4$@里的%5$@，剩下的%6$@就是 %3$lld − %7$lld = %8$lld。",
+                               .str(region), .int(size), .int(w), .str(this), .str(sums), .str(name), .int(inside),
+                               .int(d))
         }
     }
 
     /// 笼内枚举: one candidate (why it cannot work) or several (counted).
     private static func explainCageEnumeration(_ step: SolveStep, evidence ev: StepEvidence) -> String {
         guard let c = ev.cage else {
-            return "按各格的候选一一配过，标红的候选都配不出来，划掉。"
+            return L10n.string("explain.enum.noCage", "按各格的候选一一配过，标红的候选都配不出来，划掉。")
         }
         let n: Int = c.cellCount
         let total: Int = c.total
         let k: Int = c.emptyCells.count
         let r: Int = c.remaining
         let filled: String = explainDigitList(explainInts(c.filled))
-        let lead: String = c.filled.isEmpty ? "这个笼子 \(n) 格总和 \(total)。"
-            : "这个笼子 \(n) 格总和 \(total)，已填 \(filled)，剩下 \(k) 格要凑 \(r)。"
+        let lead: String = c.filled.isEmpty
+            ? L10n.string("explain.enum.lead", "这个笼子 %1$lld 格总和 %2$lld。", .int(n), .int(total))
+            : explainCageLeadFilled(cells: n, total: total, filled: filled, left: k, remaining: r)
         if step.eliminations.count == 1, let only = step.eliminations.first, k >= 2, r - Int(only.digit) > 0 {
             let name: String = explainCellName(only.cell)
             let d: Int = Int(only.digit)
             let rest: Int = k - 1
             let need: Int = r - d
-            let them: String = rest == 1 ? "它" : "它们"
-            return "\(lead)\(name)放 \(d) 时，另外 \(rest) 格要凑 \(need)，用\(them)的候选凑不出来，所以这格划掉 \(d)。"
+            if rest == 1 {
+                return L10n.string("explain.enum.one.single",
+                                   "%1$@%2$@放 %3$lld 时，另外 %4$lld 格要凑 %5$lld，用它的候选凑不出来，所以这格划掉 %3$lld。",
+                                   .str(lead), .str(name), .int(d), .int(rest), .int(need))
+            }
+            return L10n.string("explain.enum.one",
+                               "%1$@%2$@放 %3$lld 时，另外 %4$lld 格要凑 %5$lld，用它们的候选凑不出来，所以这格划掉 %3$lld。",
+                               .str(lead), .str(name), .int(d), .int(rest), .int(need))
         }
         let m: Int = step.eliminations.count
-        return "\(lead)把各格候选一一配过，标红的 \(m) 个候选都配不出 \(r)，划掉。"
+        return L10n.string("explain.enum.many", "%1$@把各格候选一一配过，标红的 %2$lld 个候选都配不出 %3$lld，划掉。",
+                           .str(lead), .int(m), .int(r))
     }
 }
 
 // MARK: - Lessons (teach E4b, PLAN-e4 §7.5, §8.1). Titles and card texts live in `LessonCopy`.
 
 extension S {
-    static let lessonPrev = "上一张"
-    static let lessonNext = "下一张"
-    static let lessonClose: String = S.explainClose
+    static var lessonPrev: String { L10n.string("lesson.prev", "上一张") }
+    static var lessonNext: String { L10n.string("lesson.next", "下一张") }
+    static var lessonClose: String { S.explainClose }
     /// Chip in the explain title row that opens the lesson sheet (「教学 ›」).
-    static let explainLessonChip = "教学 ›"
-    static let lessonFigure = "图示"
+    static var explainLessonChip: String { L10n.string("explain.lessonChip", "教学 ›") }
+    static var lessonFigure: String { L10n.string("lesson.figure", "图示") }
 
     /// Visible card counter "2/4".
     static func lessonCounter(_ card: Int, of count: Int) -> String {
@@ -1009,22 +1260,22 @@ extension S {
 
     /// Spoken card counter "第 2 张，共 4 张".
     static func lessonCounterSpoken(_ card: Int, of count: Int) -> String {
-        return "第 \(card) 张，共 \(count) 张"
+        return L10n.string("lesson.counter.spoken", "第 %1$lld 张，共 %2$lld 张", .int(card), .int(count))
     }
 
     /// Visible card count of a list row: "3 张".
     static func lessonCardCount(_ count: Int) -> String {
-        return "\(count) 张"
+        return L10n.string("lesson.cardCount", "%lld 张", .int(count))
     }
 
     /// List row: "区块，3 张卡片".
     static func lessonRowLabel(_ title: String, cards count: Int) -> String {
-        return "\(title)，\(count) 张卡片"
+        return L10n.string("lesson.row.a11y", "%1$@，%2$lld 张卡片", .str(title), .int(count))
     }
 
     /// Spoken label of the explain chip: "打开教学：排除".
     static func explainLessonLabel(_ technique: String) -> String {
-        return "打开教学：" + technique
+        return L10n.string("explain.lessonChip.a11y", "打开教学：%@", .str(technique))
     }
 
     /// Figure value: the stage shown, "2/3".
@@ -1037,57 +1288,56 @@ extension S {
 
 extension S {
     /// Status line of the 4 x 4 board when nothing is wrong and it is not full.
-    static let miniStart = "点一个空格，再点数字。"
-    static let miniSolved = "填好了。"
+    static var miniStart: String { L10n.string("mini.start", "点一个空格，再点数字。") }
+    static var miniSolved: String { L10n.string("mini.solved", "填好了。") }
     /// Reset key of the mini board and of the practice boards.
-    static let miniReset = "重来"
+    static var miniReset: String { L10n.string("mini.reset", "重来") }
 
     /// 「同一行有两个 3。」 / 「同一列…」 / 「同一宫…」.
     static func miniConflict(house: House, digit: UInt8) -> String {
-        let kind: String
+        let d: Int = Int(digit)
         switch house {
         case .row:
-            kind = "行"
+            return L10n.string("mini.conflict.row", "同一行有两个 %lld。", .int(d))
         case .column:
-            kind = "列"
+            return L10n.string("mini.conflict.column", "同一列有两个 %lld。", .int(d))
         case .box:
-            kind = "宫"
+            return L10n.string("mini.conflict.box", "同一宫有两个 %lld。", .int(d))
         }
-        return "同一" + kind + "有两个 " + String(digit) + "。"
     }
 
     /// 「第 1 行第 2 列，空」 / 「…，3」 / 「…，3，重复」 (row and column 1-based).
     static func miniCellLabel(row: Int, column: Int, value: UInt8, repeated: Bool) -> String {
-        var text: String = "第 " + String(row) + " 行第 " + String(column) + " 列，"
-        text += value == 0 ? S.cellEmpty : String(value)
+        var parts: [String] = [L10n.string("mini.cell", "第 %1$lld 行第 %2$lld 列", .int(row), .int(column))]
+        parts.append(value == 0 ? S.cellEmpty : String(value))
         if repeated && value != 0 {
-            text += "，重复"
+            parts.append(L10n.string("mini.cell.repeated", "重复"))
         }
-        return text
+        return L10n.list(parts, .label)
     }
 
     /// Digit key of the mini board: 「填 3」.
     static func miniKeyLabel(_ digit: Int) -> String {
-        return "填 " + String(digit)
+        return L10n.string("mini.key", "填 %lld", .int(digit))
     }
 
     /// Practice boards (KT, verbatim): start, wrong tap, partly found, done.
-    static let practiceStart = "点出要找的格子。"
-    static let practiceWrong = "不是这一格。"
-    static let practiceDone = "找到了。"
+    static var practiceStart: String { L10n.string("practice.start", "点出要找的格子。") }
+    static var practiceWrong: String { L10n.string("practice.wrong", "不是这一格。") }
+    static var practiceDone: String { L10n.string("practice.done", "找到了。") }
 
     /// 「对了，还有 2 格。」
     static func practicePartial(_ remaining: Int) -> String {
-        return "对了，还有 " + String(remaining) + " 格。"
+        return L10n.string("practice.partial", "对了，还有 %lld 格。", .int(remaining))
     }
 
     /// 「第 5 行第 6 列，空」 / 「…，3」, plus 「，已找到」 on a found target.
     static func practiceCellLabel(_ cell: Int, value: UInt8, found: Bool) -> String {
-        var text: String = explainCellName(cell) + "，"
-        text += value == 0 ? S.cellEmpty : String(value)
+        var parts: [String] = [explainCellName(cell)]
+        parts.append(value == 0 ? S.cellEmpty : String(value))
         if found {
-            text += "，已找到"
+            parts.append(L10n.string("practice.found", "已找到"))
         }
-        return text
+        return L10n.list(parts, .label)
     }
 }

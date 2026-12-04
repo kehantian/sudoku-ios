@@ -192,8 +192,10 @@ def split_call_args(text, start):
 
 
 CALL_RE = re.compile(r"\bL10n\.string\(")
-ENCLOSING_RE = re.compile(r"^\s*(?:@\w+\s+)*(?:(?:private|fileprivate|internal|public|static|nonisolated)\s+)*"
-                          r"(?:func|var|let)\s+([A-Za-z_][A-Za-z0-9_]*)|^\s*case\s+\.([A-Za-z_][A-Za-z0-9_]*)")
+ENCLOSING_RE = re.compile(r"^\s*(?:@\w+\s+)*(?:(?:private|fileprivate|internal|public|nonisolated)\s+)*"
+                          r"(?:static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)"
+                          r"|^\s*(?:(?:private|fileprivate|internal|public)\s+)*static\s+(?:var|let)\s+([A-Za-z_][A-Za-z0-9_]*)"
+                          r"|^\s*case\s+(\.[A-Za-z_][A-Za-z0-9_]*(?:\s*,\s*\.[A-Za-z_][A-Za-z0-9_]*)*|\(.*\))\s*:")
 
 
 class Call:
@@ -273,19 +275,21 @@ def scan_swift(problems):
 
 
 def enclosing(text, offset):
-    """Name of the closest preceding declaration (`func x`, `var x`, `case .x`), for translator comments."""
+    """Name of the enclosing declaration (`func x`, `static var x`) and the nearest `case …:` inside it, for
+    translator comments."""
     lines = text[:offset].split("\n")
-    names = []
+    case = None
     for ln in reversed(lines):
         m = ENCLOSING_RE.match(ln)
-        if m:
-            if m.group(2):
-                if not names:
-                    names.append("." + m.group(2))
-                continue
-            names.append(m.group(1))
-            break
-    return " ".join(reversed(names))
+        if not m:
+            continue
+        if m.group(3):
+            if case is None:
+                case = m.group(3).strip()
+            continue
+        name = m.group(1) or m.group(2)
+        return name + (" " + case if case else "")
+    return case or ""
 
 
 def lint_literals(source_spans, problems):

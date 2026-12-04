@@ -182,10 +182,7 @@ struct VictoryCard: View {
     /// (`completion_time`; 「用时 12:34」, record 「用时 12:34，新纪录」).
     private var timeRow: some View {
         let clock: String = TimeFormat.clock(facts.seconds)
-        var spoken: String = S.time + " " + clock
-        if record {
-            spoken += "，" + S.newRecord
-        }
+        let spoken: String = S.victoryTimeLabel(clock, record: record)
         let landing: Bool = motion && stage == VictoryStage.timeLands
         return HStack(alignment: .center, spacing: 8) {
             countingDigits
@@ -272,10 +269,10 @@ struct VictoryCard: View {
             firstChip
                 .modifier(VictoryReveal(shown: stage >= VictoryStage.chip1, scale: 0.8, offset: 0))
             chip(icon: "lightbulb", tint: facts.hints == 0 ? gold : Color.secondary, text: String(facts.hints),
-                 accessibility: S.hintsUsed + " " + String(facts.hints), rim: false)
+                 accessibility: S.hintsLabel(facts.hints), rim: false)
                 .modifier(VictoryReveal(shown: stage >= VictoryStage.chip2, scale: 0.8, offset: 0))
             chip(icon: "xmark", tint: facts.mistakes == 0 ? gold : Color.secondary, text: String(facts.mistakes),
-                 accessibility: S.mistakes + " " + String(facts.mistakes), rim: false)
+                 accessibility: S.mistakesLabel(facts.mistakes), rim: false)
                 .modifier(VictoryReveal(shown: stage >= VictoryStage.chip3, scale: 0.8, offset: 0))
         }
     }
@@ -288,8 +285,7 @@ struct VictoryCard: View {
             let best: Bool = facts.celebratesStreak
             let rolling: Bool = motion && streak > 0 && stage < VictoryStage.chip1
             let shown: Int = rolling ? streak - 1 : streak
-            let plain: String = S.streak + " " + String(streak)
-            let spoken: String = best ? plain + "，" + S.bestStreak : plain
+            let spoken: String = S.victoryStreakLabel(streak, best: best)
             let tint: Color = best ? gold : (streak > 0 ? Color.accentColor : Color.secondary)
             chip(icon: best ? "flame.fill" : "flame", tint: tint, text: String(shown), accessibility: spoken,
                  rim: best)

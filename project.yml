@@ -3,7 +3,11 @@ options:
   bundleIdPrefix: com.kehantian
   deploymentTarget:
     iOS: "26.0"
-  developmentLanguage: zh-Hans
+  # APP-7 (KT Q5): the bundle's development region is English, so a language the app does not ship (fr, ja, de, ...)
+  # falls back to English for system text and the home-screen name. The String Catalogs keep zh-Hans as their
+  # source language (App/Localization/*.xcstrings "sourceLanguage"); zh-Hans users match zh-Hans.lproj directly.
+  # App text follows L10n's own resolution (App/Support/L10n.swift), which makes the same choice.
+  developmentLanguage: en
   createIntermediateGroups: true
 settings:
   base:
@@ -47,7 +51,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kehantian.sudoku
         GENERATE_INFOPLIST_FILE: "YES"
+        # Base value; App/Localization/InfoPlist.xcstrings localizes it (数独 / 數獨 / Sudoku, KT Q1).
         INFOPLIST_KEY_CFBundleDisplayName: "数独"
+        # APP-7 (PLAN-app7 D4, §7.1): the catalogs are maintained by scripts/l10n.py, not extracted by Xcode, and no
+        # generated catalog symbols are used.
+        LOCALIZATION_PREFERS_STRING_CATALOGS: "YES"
+        SWIFT_EMIT_LOC_STRINGS: "NO"
+        STRING_CATALOG_GENERATE_SYMBOLS: "NO"
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"

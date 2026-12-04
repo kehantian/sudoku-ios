@@ -28,7 +28,7 @@ struct LevelGridView: View {
         }
         .softScrollEdges(Edge.Set.bottom)
         .background { PageBackground(mode: mode, style: BackgroundStyle.list) }
-        .navigationTitle(S.modeName(mode) + " · " + S.presetName(preset))
+        .navigationTitle(S.levelsTitle(mode, preset))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -59,7 +59,7 @@ struct LevelGridView: View {
             Button {
                 app.startLevel(mode: mode, preset: preset, level: next)
             } label: {
-                Text(verbatim: S.nextLevel + " · " + String(next))
+                Text(verbatim: S.nextLevelButton(next))
                     .font(.headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -212,12 +212,7 @@ struct LevelCell: View {
     }
 
     private var accessibilityText: String {
-        var text = S.levelTitle(level)
-        if isCompleted {
-            text += "，" + S.completed + " " + TimeFormat.clock(record?.bestSeconds ?? 0)
-        } else if isPlayed {
-            text += "，" + S.played
-        }
-        return text
+        let best: Int? = isCompleted ? (record?.bestSeconds ?? 0) : nil
+        return S.levelCellLabel(level: level, bestSeconds: best, played: isPlayed)
     }
 }

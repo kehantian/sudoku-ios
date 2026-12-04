@@ -29,6 +29,8 @@ jobs:
             echo "Liquid Glass API used outside App/Support/GlassStyles.swift"
             exit 1
           fi
+      - name: String Catalog gate (scripts/l10n.py check)
+        run: python3 scripts/l10n.py check
       - name: Select Xcode
         run: ./scripts/select-xcode.sh
       - name: Swift version
@@ -57,9 +59,9 @@ jobs:
     # head commit message, so they always run everything).
     if: ${{ !contains(github.event.head_commit.message, '[core-only]') }}
     runs-on: macos-26
-    # Worst case on iPhone-17 (the only cell with icon and unit steps): build 20 + icon 4 + render 6 + unit 8 + UI 30
-    # = 68 minutes of step timeouts; the other cells need at most 50 + setup.
-    timeout-minutes: 70
+    # Worst case on iPhone-17 (the only cell with icon, localization and unit steps): build 20 + icon 4 +
+    # localizations 2 + render 6 + unit 8 + UI 30 = 70 minutes of step timeouts; the other cells need at most 50 + setup.
+    timeout-minutes: 72
     # One group per device: the four cells of one run never cancel each other; a newer full push cancels the
     # previous run's job for the same device.
     concurrency:
@@ -95,8 +97,27 @@ jobs:
         run: |
           which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
           xcodegen --version || true
+      - name: XcodeGen supports String Catalogs (>= 2.39.0)
+        run: |
+          V=$(xcodegen --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          echo "XcodeGen $V"
+          python3 -c "import sys; v=tuple(int(x) for x in sys.argv[1].split('.')); sys.exit(0 if v >= (2, 39, 0) else 1)" "$V" \
+            || { echo "::error::XcodeGen $V is older than 2.39.0 (no .xcstrings regions)"; exit 1; }
       - name: Generate project
         run: xcodegen generate
+      - name: Generated project has the catalogs and regions
+        run: |
+          awk '/knownRegions = \(/,/\);/' Sudoku.xcodeproj/project.pbxproj
+          FAIL=0
+          for L in en zh-Hans zh-Hant; do
+            awk '/knownRegions = \(/,/\);/' Sudoku.xcodeproj/project.pbxproj | grep -qE "^[[:space:]]*\"?$L\"?,?[[:space:]]*$" \
+              || { echo "::error::knownRegions lacks $L"; FAIL=1; }
+          done
+          for C in Localizable InfoPlist; do
+            grep -q "$C.xcstrings in Resources" Sudoku.xcodeproj/project.pbxproj \
+              || { echo "::error::$C.xcstrings is not in the Resources phase"; FAIL=1; }
+          done
+          exit $FAIL
       - name: Pick build simulator
         run: |
           xcrun simctl list runtimes
@@ -127,6 +148,16 @@ jobs:
           echo "ICON_APP=$APP" >> "$GITHUB_ENV"
           ./scripts/verify-icon.sh "${APP:-build/DerivedData/Build/Products/Debug-iphonesimulator/Sudoku.app}" \
             Sudoku.xcodeproj/project.pbxproj logs/build.log 2>&1 | tee logs/verify-icon.log
+      - name: Verify localizations
+        id: l10n
+        if: ${{ !cancelled() && matrix.slug == 'iPhone-17' && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -o pipefail
+          APP=$(find build/DerivedData/Build/Products -maxdepth 2 -type d -name Sudoku.app 2>/dev/null | head -1)
+          ./scripts/verify-localizations.sh "${APP:-build/DerivedData/Build/Products/Debug-iphonesimulator/Sudoku.app}" \
+            Sudoku.xcodeproj/project.pbxproj 2>&1 | tee logs/verify-localizations.log
       - name: Render app icon (ictool)
         if: ${{ !cancelled() && matrix.slug == 'iPhone-17' }}
         continue-on-error: true
@@ -197,14 +228,15 @@ jobs:
         env:
           BUILD: ${{ steps.build.outcome }}
           ICON: ${{ steps.icon.outcome }}
+          L10N: ${{ steps.l10n.outcome }}
           UNIT: ${{ steps.unit.outcome }}
           UI: ${{ steps.ui.outcome }}
         run: |
-          echo "$SLUG: build=$BUILD icon=$ICON unit=$UNIT ui=$UI (icon/unit required: $PRIMARY)"
+          echo "$SLUG: build=$BUILD icon=$ICON l10n=$L10N unit=$UNIT ui=$UI (icon/l10n/unit required: $PRIMARY)"
           grep -hn -E "error:|failed|XCTAssert" logs/*.log 2>/dev/null | head -200 || true
           OUTCOMES=("$BUILD" "$UI")
           if [ "$PRIMARY" = "true" ]; then
-            OUTCOMES+=("$ICON" "$UNIT")
+            OUTCOMES+=("$ICON" "$L10N" "$UNIT")
           fi
           FAIL=0
           for o in "${OUTCOMES[@]}"; do
