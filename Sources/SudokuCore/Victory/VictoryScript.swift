@@ -102,7 +102,8 @@ public enum VictoryStage: Int, CaseIterable, Comparable, Hashable, Sendable {
     case chip3 = 13
     /// 下一关 / 返回 and the glints.
     case buttons = 14
-    /// Everything still; the confetti is gone.
+    /// Everything still. The confetti layer ends on its own at its last piece's expiry (`Confetti.boundMs`), not at
+    /// this beat.
     case settled = 15
 
     public static func < (lhs: VictoryStage, rhs: VictoryStage) -> Bool {
@@ -357,6 +358,28 @@ public enum Confetti {
         return Int((end * 1000.0).rounded(.up))
     }
 
+    /// The confetti layer is gone by this time (PLAN-app8 D7, §5): 3.0 s, 3.3 s with the record shower. Holds for
+    /// every case, also when a new best streak delays the chips and the settled beat (embers end ≤ chip1 + 0.95 s).
+    public static func boundMs(_ facts: VictoryFacts) -> Int {
+        return 3000 + (facts.celebratesRecord ? VictoryScript.recordShiftMs : 0)
+    }
+
+    /// The pieces still to draw after a tap-to-skip at `ms` (APP-8 review fixes): only those already in flight
+    /// (started, not yet ended); nothing that has not started yet (no later shower or embers after a skip).
+    public static func inFlight(_ pieces: [ConfettiPiece], atMs ms: Int) -> [ConfettiPiece] {
+        let t: Double = Double(ms) / 1000.0
+        return pieces.filter { (p: ConfettiPiece) -> Bool in
+            return p.delay <= t && p.delay + p.lifetime > t
+        }
+    }
+
+    /// The pieces the layer draws: the whole plan, or after a skip at `skippedAtMs` only those in flight then.
+    public static func pieces(_ facts: VictoryFacts, skippedAtMs: Int?) -> [ConfettiPiece] {
+        let all: [ConfettiPiece] = Confetti.plan(facts, seed: Confetti.seed(facts))
+        guard let skip = skippedAtMs else { return all }
+        return Confetti.inFlight(all, atMs: skip)
+    }
+
     /// Uniform double in 0..<1 from the generator.
     static func unit(_ rng: inout SplitMix64) -> Double {
         return Double(rng.next() >> 11) / 9_007_199_254_740_992.0
@@ -447,7 +470,7 @@ public enum Confetti {
                              sway: range(&rng, 0.004, 0.01), swayRate: range(&rng, 6.0, 10.0),
                              phase: range(&rng, 0, 6.283), angle0: 0, spin: range(&rng, -2.0, 2.0), flipRate: 0,
                              size: range(&rng, 4.0, 6.5), delay: start + range(&rng, 0, 0.1),
-                             lifetime: range(&rng, 0.8, 1.0))
+                             lifetime: range(&rng, 0.65, 0.85))
     }
 
     /// The piece at `t` seconds after completion (closed form; no state, no drift).
