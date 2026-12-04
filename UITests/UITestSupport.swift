@@ -147,16 +147,16 @@ enum UITestSupport {
     /// Cards per lesson as the list rows say them (「区块，4 张卡片」). E4c: rules card 5 (mini board) and one practice
     /// card at the end of each technique lesson.
     /// Teach E5: the six 数学 lessons (COPY-E5-E6-FINAL §3.1); E5c: four more (§3.3); E5b: the two 杀手数独 lessons
-    /// (§3.2), each ending on a practice card.
+    /// (§3.2), each ending on a practice card; E6: three more 杀手数独 lessons (§3.4: 5, 4 and 5 cards).
     static let lessonCardCounts: [String: Int] = ["rules": 5, "singles": 4, "locked": 4, "pairs": 5, "xwing": 4,
-                                                  "sum45": 5, "cages": 5,
+                                                  "sum45": 5, "cages": 5, "pair45": 5, "cageLock": 4, "cageClash": 5,
                                                   "latin": 5, "count": 4, "seventeen": 3, "coloring": 4,
                                                   "killerMath": 5, "gauss": 4, "exactCover": 5,
                                                   "integerProgram": 4, "symmetry": 4, "growth": 4]
     /// The lesson rows top to bottom (`LessonCatalog.lessons` order), so a test can scroll down through the list.
     /// Teach E5b: the 杀手数独 section lists between 技巧 and 数学.
     static let lessonOrder: [String] = ["rules", "singles", "locked", "pairs", "xwing", "sum45", "cages",
-                                        "latin", "count", "seventeen", "coloring", "killerMath", "gauss",
+                                        "pair45", "cageLock", "cageClash", "latin", "count", "seventeen", "coloring", "killerMath", "gauss",
                                         "exactCover", "integerProgram", "symmetry", "growth"]
     /// 拉丁方与 36 军官 (teach E5): card 1 is a drawn figure (two key frames, "2/2"), card 2 the 4 x 4 board without
     /// boxes (`LatinExercise.latin4`, pinned by `LatinExerciseTests.testLatin4IsUniqueWithoutBoxes`): cell 0 = r1c1
@@ -196,6 +196,14 @@ enum UITestSupport {
     static let practiceSum45Targets: [Int] = [14]
     /// A cell that is not an answer there: r2c5, its left neighbour.
     static let practiceSum45Miss: Int = 13
+    /// 两格的 45 (teach E6): the practice card (5) is the first 45 法则（两格） sum step of `SamplePuzzles.killerE6`
+    /// (shipped killer 专家 84, explained with the explain-only techniques), step 32 of 176: box 3 minus its cages 9 and
+    /// 20 leaves r2c8 and r3c8 (16 = 7+9), the only such pair on that board (0-based 16, 25).
+    /// `LessonPracticeTests.testKillerExtrasTargets` pins the same cells.
+    static let pair45Lesson: String = "pair45"
+    static let practicePair45Targets: [Int] = [16, 25]
+    /// A cell that is not an answer there: r2c7, the left neighbour of r2c8.
+    static let practicePair45Miss: Int = 15
     /// Spoken card counters (`S.lessonCounterSpoken`: 「第 2 张，共 4 张」).
     static let lessonFirstCard: String = "第 1 张，"
     static let lessonSecondCard: String = "第 2 张，"

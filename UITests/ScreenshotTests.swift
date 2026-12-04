@@ -743,7 +743,9 @@ final class ScreenshotTests: XCTestCase {
     /// 总和 − is disabled; ▶ ×2 → card 3, the preset 2 cells / 10: the 4 chips 19, 28, 37, 46 and 「4 组」 (FINAL card 3),
     /// snap `33-lesson-cages`. Same launch: Back, open 为什么总是 45, ▶ ×4 → card 5, the practice board on the killer
     /// fixture's first innie (step 31): start text → r2c5 → 「不是这一格。」 → r2c6 → 「找到了。」 → 「重来」 → start text;
-    /// ▶ disabled.
+    /// ▶ disabled. Teach E6, same launch: Back, open 两格的 45, ▶ ×4 → card 5, the practice on the first 45 法则（两格）
+    /// step of killer 专家 84 (step 32): r2c7 → 「不是这一格。」 → r2c8 → 「对了，还有 1 格。」 → r3c8 → 「找到了。」, snap
+    /// `34-lesson-killer`.
     @MainActor
     func test22_KillerLessons() throws {
         let app = launchApp(appearance: "dark", extraArguments: UITestSupport.learnArguments)
@@ -799,6 +801,32 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(app, "practice_status", containing: UITestSupport.practiceStartText)
         XCTAssertEqual(element(app, "practice_status").label, UITestSupport.practiceStartText, "practice_reset")
         XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
+        // Teach E6 (same launch): 两格的 45 → card 5, the practice on the first 45 法则（两格） step of killer 专家 84
+        // (r2c7 wrong; r2c8, r3c8 → 「找到了。」) → snap `34-lesson-killer`.
+        tapBack(app)
+        let pair45Row: String = "learn_lesson_" + UITestSupport.pair45Lesson
+        revealListRow(app, pair45Row)
+        tap(app, pair45Row)
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        for _ in 0..<4 {
+            tap(app, "lesson_next")
+        }
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFifthCard)
+        waitFor(app, "practice_board")
+        waitForLabel(app, "practice_status", containing: UITestSupport.practiceStartText)
+        tap(app, "practice_cell_\(UITestSupport.practicePair45Miss)")
+        waitForLabel(app, "practice_status", containing: UITestSupport.practiceWrongText)
+        let pairTargets: [Int] = UITestSupport.practicePair45Targets
+        for (k, cell) in pairTargets.enumerated() {
+            tap(app, "practice_cell_\(cell)")
+            if k < pairTargets.count - 1 {
+                waitForLabel(app, "practice_status",
+                             containing: UITestSupport.practicePartialPrefix + String(pairTargets.count - k - 1))
+            } else {
+                waitForLabel(app, "practice_status", containing: UITestSupport.practiceDoneText)
+            }
+        }
+        snap("34-lesson-killer", appearance: "dark")
         app.terminate()
     }
 
