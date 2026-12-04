@@ -553,6 +553,30 @@
         }
       }
     },
+    "common.cancel" : {
+      "comment" : "App/Support/Strings.swift · cancel",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "取消"
+          }
+        }
+      }
+    },
     "completion.stars" : {
       "comment" : "App/Support/Strings.swift · starsSpoken · args 1=Int",
       "extractionState" : "manual",
@@ -5443,6 +5467,102 @@
         }
       }
     },
+    "game.restart.confirmMessage" : {
+      "comment" : "App/Support/Strings.swift · restartConfirmMessage",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Filled digits, notes and time will be cleared. This can't be undone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已填的数字、笔记和用时都会清空，无法撤销。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已填的數字、筆記和用時都會清除，無法復原。"
+          }
+        }
+      }
+    },
+    "game.restart.confirmTitle" : {
+      "comment" : "App/Support/Strings.swift · restartConfirmTitle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Restart this game?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新开始这一局？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重新開始這一局？"
+          }
+        }
+      }
+    },
+    "game.skip.confirmMessage" : {
+      "comment" : "App/Support/Strings.swift · skipConfirmMessage",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Your streak will end and this puzzle counts as skipped."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连胜会中断，这一题记为跳过。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "連勝會中斷，這一題記為略過。"
+          }
+        }
+      }
+    },
+    "game.skip.confirmTitle" : {
+      "comment" : "App/Support/Strings.swift · skipConfirmTitle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Skip this puzzle?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过这一题？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "略過這一題？"
+          }
+        }
+      }
+    },
     "game.stillWrong" : {
       "comment" : "App/Support/Strings.swift · stillWrong",
       "extractionState" : "manual",
@@ -9829,6 +9949,78 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "計時"
+          }
+        }
+      }
+    },
+    "shortcut.classic" : {
+      "comment" : "App/Support/Strings.swift · shortcutClassic",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Classic Sudoku"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "经典数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "經典數獨"
+          }
+        }
+      }
+    },
+    "shortcut.continue" : {
+      "comment" : "App/Support/Strings.swift · shortcutContinue",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Continue Game"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "繼續遊戲"
+          }
+        }
+      }
+    },
+    "shortcut.killer" : {
+      "comment" : "App/Support/Strings.swift · shortcutKiller",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Killer Sudoku"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "杀手数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "殺手數獨"
           }
         }
       }
