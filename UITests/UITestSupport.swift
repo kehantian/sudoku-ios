@@ -146,13 +146,16 @@ enum UITestSupport {
     static let clockRunArguments: [String] = ["-uitest-clock", "run"]
     /// Cards per lesson as the list rows say them (「区块，4 张卡片」). E4c: rules card 5 (mini board) and one practice
     /// card at the end of each technique lesson.
-    /// Teach E5: the six 数学 lessons (COPY-E5-E6-FINAL §3.1); E5c: four more (§3.3).
+    /// Teach E5: the six 数学 lessons (COPY-E5-E6-FINAL §3.1); E5c: four more (§3.3); E5b: the two 杀手数独 lessons
+    /// (§3.2), each ending on a practice card.
     static let lessonCardCounts: [String: Int] = ["rules": 5, "singles": 4, "locked": 4, "pairs": 5, "xwing": 4,
+                                                  "sum45": 5, "cages": 5,
                                                   "latin": 5, "count": 4, "seventeen": 3, "coloring": 4,
                                                   "killerMath": 5, "gauss": 4, "exactCover": 5,
                                                   "integerProgram": 4, "symmetry": 4, "growth": 4]
     /// The lesson rows top to bottom (`LessonCatalog.lessons` order), so a test can scroll down through the list.
-    static let lessonOrder: [String] = ["rules", "singles", "locked", "pairs", "xwing",
+    /// Teach E5b: the 杀手数独 section lists between 技巧 and 数学.
+    static let lessonOrder: [String] = ["rules", "singles", "locked", "pairs", "xwing", "sum45", "cages",
                                         "latin", "count", "seventeen", "coloring", "killerMath", "gauss",
                                         "exactCover", "integerProgram", "symmetry", "growth"]
     /// 拉丁方与 36 军官 (teach E5): card 1 is a drawn figure (two key frames, "2/2"), card 2 the 4 x 4 board without
@@ -174,6 +177,25 @@ enum UITestSupport {
     static let symmetryStartCell0: String = "第 1 行第 1 列，1"
     static let symmetrySwappedCell0: String = "第 1 行第 1 列，3"
     static let symmetryMirroredCell1: String = "第 1 行第 2 列，1"
+    /// 笼子：凑数 (teach E5b): card 1 is the combination explorer preset 2 cells / 3 (one chip 「12」); 格数 + → 3 cells,
+    /// the sum re-clamped to 6 (「123」); 总和 + → 7 (「124」); 总和 − → 6 again, where 总和 − is disabled (the bottom of
+    /// 6–24). Card 3 is the preset 2 cells / 10: the 4 chips FINAL's card 3 counts (「2 格凑 10 有 4 组」). Pinned by
+    /// `CageExplorerTests.testStepsReclampAndLimits` and `testPresetsAndCounts`.
+    static let cagesLesson: String = "cages"
+    static let cageStartChip: String = "cage_combo_12"
+    static let cageThreeCellChip: String = "cage_combo_123"
+    static let cageRaisedChip: String = "cage_combo_124"
+    static let cageThreeCellLabel: String = "格数，3 格"
+    static let cageSumSevenLabel: String = "总和 7"
+    static let cageTenChips: [String] = ["cage_combo_19", "cage_combo_28", "cage_combo_37", "cage_combo_46"]
+    static let cageTenTotal: String = "4 组"
+    /// 为什么总是 45 (teach E5b): the practice card (5) is the killer fixture's (`SamplePuzzles.killerFixture`) first
+    /// ruleOf45 / innie step, step 31 of 158: box 2 minus the cages wholly inside it (13, 9, 15) leaves r2c6, the only
+    /// such cell on that board (0-based row-major 14). `LessonPracticeTests.testKillerTargets` pins the same cell.
+    static let sum45Lesson: String = "sum45"
+    static let practiceSum45Targets: [Int] = [14]
+    /// A cell that is not an answer there: r2c5, its left neighbour.
+    static let practiceSum45Miss: Int = 13
     /// Spoken card counters (`S.lessonCounterSpoken`: 「第 2 张，共 4 张」).
     static let lessonFirstCard: String = "第 1 张，"
     static let lessonSecondCard: String = "第 2 张，"

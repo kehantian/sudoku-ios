@@ -735,6 +735,73 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
     }
 
+    // MARK: - Teach E5b: the 杀手数独 group
+
+    /// The 杀手数独 group (teach E5b, COPY-E5-E6-FINAL §3.2), one dark launch with `-uitest-tab learn` (frozen figures):
+    /// scroll the list to 笼子：凑数 and open it; card 1 is the combination explorer preset 2 cells / 3 (chip 「12」):
+    /// 格数 + → 「格数，3 格」 and the sum re-clamped to 6 (「123」); 总和 + → 「总和 7」 (「124」); 总和 − → 「123」 again, where
+    /// 总和 − is disabled; ▶ ×2 → card 3, the preset 2 cells / 10: the 4 chips 19, 28, 37, 46 and 「4 组」 (FINAL card 3),
+    /// snap `33-lesson-cages`. Same launch: Back, open 为什么总是 45, ▶ ×4 → card 5, the practice board on the killer
+    /// fixture's first innie (step 31): start text → r2c5 → 「不是这一格。」 → r2c6 → 「找到了。」 → 「重来」 → start text;
+    /// ▶ disabled.
+    @MainActor
+    func test22_KillerLessons() throws {
+        let app = launchApp(appearance: "dark", extraArguments: UITestSupport.learnArguments)
+        let cagesRow: String = "learn_lesson_" + UITestSupport.cagesLesson
+        revealListRow(app, cagesRow)
+        tap(app, cagesRow)
+        waitFor(app, "lesson_card")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        waitFor(app, "cage_explorer")
+        waitFor(app, UITestSupport.cageStartChip)
+        XCTAssertFalse(element(app, "cage_count_minus").isEnabled, "cage_count_minus is enabled at 2 cells")
+        tap(app, "cage_count_plus")
+        waitForLabel(app, "cage_count", containing: UITestSupport.cageThreeCellLabel)
+        waitFor(app, UITestSupport.cageThreeCellChip)
+        tap(app, "cage_sum_plus")
+        waitForLabel(app, "cage_sum", containing: UITestSupport.cageSumSevenLabel)
+        waitFor(app, UITestSupport.cageRaisedChip)
+        tap(app, "cage_sum_minus")
+        waitFor(app, UITestSupport.cageThreeCellChip)
+        XCTAssertFalse(element(app, "cage_sum_minus").isEnabled, "cage_sum_minus is enabled at the bottom of the range")
+        tap(app, "lesson_next")
+        tap(app, "lesson_next")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonThirdCard)
+        for chip in UITestSupport.cageTenChips {
+            waitFor(app, chip)
+        }
+        waitForLabel(app, "cage_total", containing: UITestSupport.cageTenTotal)
+        snap("33-lesson-cages", appearance: "dark")
+        tapBack(app)
+        let sum45Row: String = "learn_lesson_" + UITestSupport.sum45Lesson
+        revealListRow(app, sum45Row)
+        tap(app, sum45Row)
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        for _ in 0..<4 {
+            tap(app, "lesson_next")
+        }
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFifthCard)
+        waitFor(app, "practice_board")
+        waitForLabel(app, "practice_status", containing: UITestSupport.practiceStartText)
+        tap(app, "practice_cell_\(UITestSupport.practiceSum45Miss)")
+        waitForLabel(app, "practice_status", containing: UITestSupport.practiceWrongText)
+        let targets: [Int] = UITestSupport.practiceSum45Targets
+        for (k, cell) in targets.enumerated() {
+            tap(app, "practice_cell_\(cell)")
+            if k < targets.count - 1 {
+                waitForLabel(app, "practice_status",
+                             containing: UITestSupport.practicePartialPrefix + String(targets.count - k - 1))
+            } else {
+                waitForLabel(app, "practice_status", containing: UITestSupport.practiceDoneText)
+            }
+        }
+        tap(app, "practice_reset")
+        waitForLabel(app, "practice_status", containing: UITestSupport.practiceStartText)
+        XCTAssertEqual(element(app, "practice_status").label, UITestSupport.practiceStartText, "practice_reset")
+        XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
+        app.terminate()
+    }
+
     // MARK: - APP-7: other languages
 
     /// English (APP-7, PLAN-app7 §8.3; iPhone 17e only: runs when `UITEST_LANGS` lists `en`), two light launches.

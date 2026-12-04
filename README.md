@@ -16,7 +16,7 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **四个标签页**：「游戏」「记录」「教学」「更多」。进入关卡列表、无限题目选择、游戏画面和课程时，标签栏自动隐藏。
 - **「游戏」（首页）**：继续最近的游戏（或开始下一关），用 Liquid Glass 开关切换经典 / 杀手模式，进入各难度、无限与自定义。
 - **「记录」**：顶部一栏显示总完成数、当前连胜与最佳连胜；下方按天分组列出已结束的游戏（今天、昨天、日期），每行显示结果图标、模式 · 难度/关卡、提示数与错误数、用时，以及新纪录星标。记录完成、跳过与放弃（玩过 60 秒以上）的游戏，后两种显示为浅色。最多保留最近 1000 局；更新后记录从空开始，不补录旧游戏。
-- **「教学」**：分「基础」「技巧」两组共五课——数独是什么、最后一个数（唯余、排除）、区块、数对与数组、X翼，每课 4–5 张卡片，用 ◀ ▶ 翻看。棋盘图示取自真实解题步骤，会按步骤动起来（开启「减弱动态效果」时直接显示最后一帧，点一下图示逐帧看），下方是讲解的那句话；技巧课的真题用棋盘下的 ‹ › 一步一步看，最后一张是练习：在真题棋盘上点出要找的格子。「数独是什么」最后一张是一个 4×4 小棋盘，可以自己填。另有「数学」一组十课：拉丁方与 36 军官（含一个不分宫的 4×4 小方阵）、一共有多少种数独、至少 17 个数、给点涂颜色、杀手数独里的数、1 加到 9、正好一次、开关和等式、换个样子（一个 4×4 小棋盘，点「换行」「换列」「镜像」看它变样）、更大的数独，配有画出来的图示。
+- **「教学」**：分「基础」「技巧」两组共五课——数独是什么、最后一个数（唯余、排除）、区块、数对与数组、X翼，每课 4–5 张卡片，用 ◀ ▶ 翻看。棋盘图示取自真实解题步骤，会按步骤动起来（开启「减弱动态效果」时直接显示最后一帧，点一下图示逐帧看），下方是讲解的那句话；技巧课的真题用棋盘下的 ‹ › 一步一步看，最后一张是练习：在真题棋盘上点出要找的格子。「数独是什么」最后一张是一个 4×4 小棋盘，可以自己填。「杀手数独」一组两课：为什么总是 45（一行、一列、一宫都是 45，笼子外只剩一格时它就是 45 减去笼子的和）、笼子：凑数（选 2–4 格和总和，看能凑出哪几组），各以真题和练习收尾。另有「数学」一组十课：拉丁方与 36 军官（含一个不分宫的 4×4 小方阵）、一共有多少种数独、至少 17 个数、给点涂颜色、杀手数独里的数、1 加到 9、正好一次、开关和等式、换个样子（一个 4×4 小棋盘，点「换行」「换列」「镜像」看它变样）、更大的数独，配有画出来的图示。
 - **讲解里的「教学 ›」**：讲解到唯余、排除、区块、数对、数组或 X翼 时，标题旁的「教学 ›」会打开对应的课程；课程打开时计时暂停，关闭后继续。
 - **「更多」**：四项设置——错误提示（关闭后不标红，错误只在完成时统计）、计时、触感反馈、外观（自动 / 浅色 / 深色），以及版本号。
 - **辅助**：笔记、撤销、擦除、提示；选中格所在行、列、宫以及相同数字的高亮。
@@ -42,10 +42,11 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
   - the newest 1000 games are kept. The list starts empty after the update; older games are not back-filled.
 - **「教学」 (learn):** five lessons in two groups, 基础 (basics) and 技巧 (techniques): what sudoku is, the last digit (naked and hidden singles), locked candidates, pairs and triples, and X-Wing.
   - Each lesson has 4–5 cards, stepped with ◀ ▶. The board figures come from real solving steps, with the explain sentence under them. They play as short drawn animations (sweeps, rings, links, struck candidates); with Reduce Motion they show the final frame, and a tap steps through the key frames.
+  - A 杀手数独 (killer) group (0.4.0) adds two technique lessons: why always 45 (a row, column or box sums to 45, so the one cell outside the cages lying wholly in it is 45 minus their sums) and making sums in cages (a combination explorer: choose 2–4 cells and a sum, see every digit combination as chips). Each ends with a real killer puzzle and a practice card whose board draws the cages.
   - A 数学 (math) group adds six lessons with drawn figures (no explain chip links to them): Latin squares and the 36 officers (with a 4 × 4 board without boxes to fill), how many sudokus there are, at least 17 clues, sudoku as dot colouring, the numbers of killer cages, adding 1 to 9, exact cover (exactly once), switches and equations, symmetries (a 4 × 4 board with keys that swap rows, swap columns or mirror it, still a sudoku), and bigger sudokus.
   - A technique lesson then has a real puzzle, stepped with the ‹ › under the board, and ends with a practice card: tap the cells the card asks for on that puzzle's board (wrong taps are named on the status line, 「重来」 starts over).
   - 数独是什么 ends with a 4 × 4 board to fill in (tap a cell, then 1–4; repeats are shown red).
-- **「教学 ›」 in explain mode:** on a naked or hidden single, locked candidates, a pair, a triple or an X-Wing, the chip next to the title opens that lesson as a sheet. The game clock pauses while the sheet is open and runs again when it closes.
+- **「教学 ›」 in explain mode:** on a naked or hidden single, locked candidates, a pair, a triple, an X-Wing, a cage combination or enumeration, or the rule of 45, the chip next to the title opens that lesson as a sheet. The game clock pauses while the sheet is open and runs again when it closes.
 - **「更多」 (more):** the version line and four settings:
   - error hints: when off, nothing turns red and mistakes are only counted for the completion screen;
   - timer, haptics, and appearance (auto, light or dark).
@@ -155,6 +156,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `30-lesson-figure` | X翼 card 2: the frozen final frame of the drawn figure (rectangle, diagonals, struck candidates) (dark only) |
 | `31-completion-killer-record` | Victory screen of `killer-almost` (killer 简单 level 2, 402 s beats the seeded 689 s): three stars, gold time + trophy (`test20_VictoryRecordAndMotion`; light is taken after the real sequence with `-uitest-motion 1` has settled, dark is the still frame) |
 | `32-lesson-math` | 拉丁方与 36 军官 card 2 (数学 group): the 4 × 4 board without boxes, rows and columns only, back at its start text after a row conflict was made and cleared (light only; `test21_MathLessons`, taken with `-uitest-motion 1`) |
+| `33-lesson-cages` | 笼子：凑数 card 3 (杀手数独 group): the combination explorer at 2 cells / 10 with its 4 chips 19, 28, 37, 46, after the explorer on card 1 was used (dark only; `test22_KillerLessons`) |
 | `en-23-explain-killer`, `en-08-killer-board`, `en-01-home`, `en-24-learn`, `en-25-lesson`, `en-13-more` | English (APP-7; iPhone 17e only, light): explain on the killer fixture (step 2, cell names spelled out), the board, home, the lesson list, 最后一个数 card 1, 「更多」 (`test30_LanguageEnglish`, `-AppleLanguages (en)`) |
 | `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (fr-FR)` (an unsupported language falls back to English; the hidden probe `uitest_lang_probe` must first report `received=fr-FR shown=en`): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
 | `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain step 1 (mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |
