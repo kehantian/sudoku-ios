@@ -124,13 +124,13 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `03-levels` | Level list |
 | `04-custom-classic`, `05-custom-killer` | Custom difficulty sheet |
 | `06-classic-board`, `07-classic-notes`, `08-killer-board` | Game screen; iPad also `06-…-landscape`, `08-…-landscape` |
-| `09-completion` | Completion sheet (level game) |
+| `09-completion` | Victory screen (APP-8), still final frame: level 3 first clear = a time record (gold time + trophy), stars ★☆★ (one hint), full-screen over the dimmed board |
 | `10-generated-classic-expert`, `11-generated-killer-expert` | Freshly generated expert puzzles |
 | `12-home-continue` | Home with a game to continue; iPad also `12-home-continue-landscape` |
 | `13-more` | 「更多」 tab (settings and version) |
 | `14-infinite`, `15-infinite-board` | Infinite picker, a generated infinite puzzle |
 | `16-errors-off` | Game screen with error hints off |
-| `17-infinite-completion` | Completion sheet of an infinite puzzle (streak) |
+| `17-infinite-completion` | Victory screen of an infinite puzzle: streak chip, 下一题, no record (754 s does not beat the seeded 141 s) |
 | `18-history-empty` | 「记录」 tab with no games yet (stats strip and empty state) |
 | `19-history` | 「记录」 tab with games; iPad also `19-history-landscape` (light only) |
 | `19-history-end` | iPhone only (light): the 「记录」 list scrolled to its end, above the tab bar |
@@ -145,6 +145,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `28-home-after-pop` | Home right after Back from the level list, tab bar back (light only; test only, `test18_TabBarPop`). Taken with animations on (`-uitest-animations on`), so it is not a pixel reference |
 | `29-lesson-exercise` | 数独是什么 card 5: the 4 × 4 board with a repeated 2 in row 1 and its status line (light only; `test19_LessonFigures`, taken with `-uitest-motion 1`) |
 | `30-lesson-figure` | X翼 card 2: the frozen final frame of the drawn figure (rectangle, diagonals, struck candidates) (dark only) |
+| `31-completion-killer-record` | Victory screen of `killer-almost` (killer 简单 level 2, 402 s beats the seeded 689 s): three stars, gold time + trophy (`test20_VictoryRecordAndMotion`; light is taken after the real sequence with `-uitest-motion 1` has settled, dark is the still frame) |
 
 Logs are per device in `logs-app-<device>` (the unit-test log is in `logs-app-iPhone-17`). The result bundle of
 any failing device is uploaded too (`xcresult-<device>`, and `xcresult-unit` for the unit tests).

@@ -104,6 +104,8 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// Level 3 with no seeded progress: its first clear is a time record (APP-8, KT Q3), so the victory screen shows
+    /// the trophy and the `completion_time` label says 「新纪录」.
     @MainActor
     func test07_Completion() throws {
         for appearance in UITestSupport.appearances {
@@ -113,6 +115,7 @@ final class ScreenshotTests: XCTestCase {
             tap(app, "pad_9")
             waitFor(app, "completion_title")
             waitFor(app, "completion_next")
+            waitForLabel(app, "completion_time", containing: UITestSupport.recordWord)
             snap("09-completion", appearance: appearance)
             // Back to the root: home with the tab bar again.
             tap(app, "completion_back")
@@ -231,7 +234,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// Finishing infinite puzzle 13 shows the streak chip; 下一题 replaces the game with a generated puzzle.
+    /// Finishing infinite puzzle 13 shows the streak chip (not a time record); 下一题 replaces the game with a generated puzzle.
     @MainActor
     func test14_InfiniteCompletion() throws {
         for appearance in UITestSupport.appearances {
@@ -242,6 +245,10 @@ final class ScreenshotTests: XCTestCase {
             tap(app, "pad_9")
             waitFor(app, "completion_title")
             waitFor(app, "completion_streak")
+            // The seeded classic 简单 bucket has a best of 141 s; 754 s does not beat it: no record (APP-8).
+            let time: String = waitFor(app, "completion_time").label
+            XCTAssertFalse(time.contains(UITestSupport.recordWord),
+                           "infinite 754 s counted as a record: '" + time + "'")
             snap("17-infinite-completion", appearance: appearance)
             tap(app, "completion_next")
             // The fixture board also has cell_1_1: first make sure the sheet (and the finished game) is gone.
@@ -599,6 +606,56 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(element(dark, "practice_status").label, UITestSupport.practiceStartText, "practice_reset")
         XCTAssertFalse(element(dark, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
         dark.terminate()
+    }
+
+    // MARK: - APP-8: victory screen
+
+    /// The victory screen on a beaten best (APP-8, PLAN-app8 §7.2), two launches of `killer-almost` +
+    /// `-uitest-progress 1` (killer 简单 level 2, 402 s against a seeded best of 689 s, no hint, no mistake).
+    /// 1. Light with `-uitest-motion 1`: the real sequence. Right after 「恭喜完成」 appears, `completion_next` must not
+    ///    exist yet when that is less than `victoryEarliestNextMilliseconds` after the last digit (it joins the tree at
+    ///    the settled beat, 3.3 s); it must exist within 6 s (the sequence settles and never traps the player). Then the
+    ///    record and star labels, snap `31-completion-killer-record` (the settled final frame: the confetti layer is
+    ///    gone at that beat), 返回 → home.
+    /// 2. Dark, motion off (still final frame at once): the same labels, snap `31-completion-killer-record`.
+    @MainActor
+    func test20_VictoryRecordAndMotion() throws {
+        var args: [String] = UITestSupport.fixtureArguments("killer-almost")
+        args.append(contentsOf: UITestSupport.progressArguments)
+        var motionArgs: [String] = args
+        motionArgs.append(contentsOf: UITestSupport.motionArguments)
+        let app = launchApp(appearance: "light", extraArguments: motionArgs)
+        tap(app, UITestSupport.killerAlmostCell)
+        let digit: XCUIElement = waitFor(app, UITestSupport.killerAlmostDigit)
+        let tappedAt: Int = UITestSupport.nowMilliseconds()
+        digit.tap()
+        waitFor(app, "completion_title")
+        let seenAfter: Int = UITestSupport.nowMilliseconds() - tappedAt
+        let early: Bool = element(app, "completion_next").exists
+        XCTAssertFalse(early && seenAfter < UITestSupport.victoryEarliestNextMilliseconds,
+                       "completion_next already exists \(seenAfter) ms after the last digit: the sequence did not run")
+        waitFor(app, "completion_next", timeout: 6)
+        checkVictoryRecord(app)
+        snap("31-completion-killer-record", appearance: "light")
+        tap(app, "completion_back")
+        waitFor(app, "home_title")
+        app.terminate()
+
+        let dark = launchApp(appearance: "dark", extraArguments: args)
+        tap(dark, UITestSupport.killerAlmostCell)
+        tap(dark, UITestSupport.killerAlmostDigit)
+        waitFor(dark, "completion_next")
+        checkVictoryRecord(dark)
+        snap("31-completion-killer-record", appearance: "dark")
+        dark.terminate()
+    }
+
+    /// A record with three stars: 「新纪录」 in the time label, 「3 颗星中的 3 颗」 on the star row.
+    @MainActor
+    private func checkVictoryRecord(_ app: XCUIApplication) {
+        waitForLabel(app, "completion_time", containing: UITestSupport.recordWord)
+        let stars: String = waitFor(app, "completion_stars").label
+        XCTAssertEqual(stars, UITestSupport.threeStarsLabel, "completion_stars")
     }
 
     // MARK: - APP-11: tab bar on pop

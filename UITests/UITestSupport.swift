@@ -61,6 +61,17 @@ enum UITestSupport {
 
     /// `-uitest-motion 1` (teach E4c): lesson figures animate (time path) in UI-test mode.
     static let motionArguments: [String] = ["-uitest-motion", "1"]
+    /// Victory screen (APP-8): the `completion_time` label of a time record (first clear, or an earlier best
+    /// beaten) contains 「新纪录」 (`S.newRecord`); `completion_stars` reads 「3 颗星中的 n 颗」 (`S.starsSpoken`).
+    static let recordWord: String = "新纪录"
+    static let threeStarsLabel: String = "3 颗星中的 3 颗"
+    /// `killer-almost` (killer 简单 level 2, 402 s; seeded best 689 s with `-uitest-progress 1`): the one empty cell
+    /// r9c9 and its solution digit (the last digit of `SamplePuzzles.killerSolution`).
+    static let killerAlmostCell: String = "cell_9_9"
+    static let killerAlmostDigit: String = "pad_9"
+    /// With motion, `completion_next` joins the tree only at the settled beat (3.3 s after the last digit for a
+    /// record). Seeing it this soon after the tap means the sequence did not run.
+    static let victoryEarliestNextMilliseconds: Int = 2500
     /// Final key frame of the 数独是什么 card 1 figure (two stages: givens → solved), `S.lessonFigureStage`.
     static let rulesFigureFinal: String = "2/2"
     /// With `-uitest-motion 1` the figure's value also counts the plays that ran to the end (`FigurePlayer` probe,
