@@ -55,7 +55,8 @@ struct DrawnFigureView: View {
 }
 
 /// The drawings (nonisolated, like `ExplainBoardView`). Every number comes from `LessonMath` (Core); no words are
-/// drawn except the localised caption of the 4 x 4 board.
+/// drawn except the localised caption of the 4 x 4 boards (count.swap4, cover.matrix). The E5c drawings (正好一次,
+/// 开关和等式, 换个样子, 更大的数独) are in the extension at the end of this file.
 enum MathFigures {
 
     nonisolated static func draw(in context: inout GraphicsContext, name: String, occurrence: Int, progress: Double,
@@ -90,6 +91,26 @@ enum MathFigures {
             staircase(in: &context, s: s, p: p)
         case "gauss.squares":
             digitBars(in: &context, s: s, p: p, squares: true)
+        case "cover.floor":
+            coverFloor(in: &context, s: s, p: p)
+        case "cover.matrix":
+            coverMatrix(in: &context, s: s, p: p, occurrence: occurrence, caption: caption)
+        case "cover.links":
+            coverLinks(in: &context, s: s, p: p)
+        case "ip.switches":
+            ipSwitches(in: &context, s: s, p: p)
+        case "ip.equation":
+            ipEquation(in: &context, s: s, p: p)
+        case "ip.cage":
+            ipCage(in: &context, s: s, p: p)
+        case "sym.matrix":
+            symMatrix(in: &context, s: s, p: p)
+        case "sym.count":
+            symCount(in: &context, s: s, p: p)
+        case "sym.compose":
+            symCompose(in: &context, s: s, p: p)
+        case "growth.bars":
+            growthBars(in: &context, s: s, p: p, occurrence: occurrence)
         default:
             break
         }
@@ -681,5 +702,605 @@ enum MathFigures {
         stroke(in: &context, bracket, Color.primary.opacity(label), width: 1.5)
         text(in: &context, "101", at: CGPoint(x: right + 12, y: (topY + base) / 2), size: s * 0.05,
              weight: Font.Weight.semibold, color: Color.primary.opacity(label), anchor: UnitPoint.leading)
+    }
+}
+
+// MARK: - teach E5c drawings (COPY-E5-E6-FINAL §3.3)
+
+extension MathFigures {
+
+    // MARK: Shared glyphs
+
+    /// A toggle switch: a capsule `width` wide with a knob; `on` 0...1 slides the knob right and fills the capsule.
+    private nonisolated static func toggle(in context: inout GraphicsContext, at center: CGPoint, width: CGFloat,
+                                           on: Double, color: Color) {
+        let height: CGFloat = width * 0.56
+        let rect = CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+        let capsule = Path(roundedRect: rect, cornerRadius: height / 2)
+        fill(in: &context, capsule, Color.secondary.opacity(0.25))
+        if on > 0 {
+            fill(in: &context, capsule, color.opacity(on))
+        }
+        let knob: CGFloat = height * 0.78
+        let inset: CGFloat = (height - knob) / 2
+        let x: CGFloat = lerp(rect.minX + inset, rect.maxX - inset - knob, on)
+        let knobRect = CGRect(x: x, y: rect.minY + inset, width: knob, height: knob)
+        fill(in: &context, Path(ellipseIn: knobRect), Color.white)
+        stroke(in: &context, Path(ellipseIn: knobRect), Color.black.opacity(0.12), width: 0.5)
+    }
+
+    /// A small arrow head at `tip`, pointing along `from` → `tip`.
+    private nonisolated static func arrowHead(in context: inout GraphicsContext, from: CGPoint, tip: CGPoint,
+                                              size: CGFloat, color: Color) {
+        let dx: CGFloat = tip.x - from.x
+        let dy: CGFloat = tip.y - from.y
+        let length: CGFloat = max(sqrt(dx * dx + dy * dy), 0.001)
+        let ux: CGFloat = dx / length
+        let uy: CGFloat = dy / length
+        var head = Path()
+        head.move(to: CGPoint(x: tip.x - ux * size - uy * size * 0.6, y: tip.y - uy * size + ux * size * 0.6))
+        head.addLine(to: tip)
+        head.addLine(to: CGPoint(x: tip.x - ux * size + uy * size * 0.6, y: tip.y - uy * size - ux * size * 0.6))
+        stroke(in: &context, head, color, width: 2)
+    }
+
+    /// The digits of a 4 x 4 board in a grid with 2 x 2 boxes; `lit(cell)` draws a cell's digit in the accent colour.
+    private nonisolated static func board4(in context: inout GraphicsContext, _ values: [UInt8], origin: CGPoint,
+                                           cell: CGFloat, alpha: Double, lit: (Int) -> Bool) {
+        guard alpha > 0 else { return }
+        let n: Int = 4
+        for i in 0..<(n * n) where i < values.count {
+            let rect: CGRect = cellRect(origin: origin, row: i / n, column: i % n, cell: cell)
+            let isLit: Bool = lit(i)
+            if isLit {
+                fill(in: &context, Path(rect), Color.accentColor.opacity(0.16 * alpha))
+            }
+            text(in: &context, String(values[i]), at: CGPoint(x: rect.midX, y: rect.midY), size: cell * 0.5,
+                 weight: Font.Weight.medium, color: (isLit ? Color.accentColor : Color.primary).opacity(alpha))
+        }
+        grid(in: &context, origin: origin, n: n, cell: cell, box: 2)
+    }
+
+    /// A move glyph: two rows with a swap arrow (0), two columns (1), or a square with its diagonal (2).
+    private nonisolated static func moveGlyph(in context: inout GraphicsContext, _ kind: Int, at center: CGPoint,
+                                              size: CGFloat, color: Color) {
+        let h: CGFloat = size / 2
+        var path = Path()
+        switch kind {
+        case 0:
+            path.move(to: CGPoint(x: center.x - h, y: center.y - h * 0.5))
+            path.addLine(to: CGPoint(x: center.x + h * 0.4, y: center.y - h * 0.5))
+            path.move(to: CGPoint(x: center.x - h, y: center.y + h * 0.5))
+            path.addLine(to: CGPoint(x: center.x + h * 0.4, y: center.y + h * 0.5))
+            path.move(to: CGPoint(x: center.x + h * 0.8, y: center.y - h * 0.7))
+            path.addLine(to: CGPoint(x: center.x + h * 0.8, y: center.y + h * 0.7))
+        case 1:
+            path.move(to: CGPoint(x: center.x - h * 0.5, y: center.y - h))
+            path.addLine(to: CGPoint(x: center.x - h * 0.5, y: center.y + h * 0.4))
+            path.move(to: CGPoint(x: center.x + h * 0.5, y: center.y - h))
+            path.addLine(to: CGPoint(x: center.x + h * 0.5, y: center.y + h * 0.4))
+            path.move(to: CGPoint(x: center.x - h * 0.7, y: center.y + h * 0.8))
+            path.addLine(to: CGPoint(x: center.x + h * 0.7, y: center.y + h * 0.8))
+        default:
+            path.addRect(CGRect(x: center.x - h, y: center.y - h, width: size, height: size))
+            path.move(to: CGPoint(x: center.x - h, y: center.y - h))
+            path.addLine(to: CGPoint(x: center.x + h, y: center.y + h))
+        }
+        stroke(in: &context, path, color, width: 2)
+    }
+
+    // MARK: 正好一次
+
+    /// A 4 x 4 floor covered by 8 tiles, laid one by one: every square is covered exactly once.
+    private nonisolated static func coverFloor(in context: inout GraphicsContext, s: CGFloat, p: Double) {
+        let n: Int = 4
+        let cell: CGFloat = s * 0.18
+        let origin = CGPoint(x: (s - cell * 4) / 2, y: (s - cell * 4) / 2)
+        // (row, column, horizontal): rows 1–4 and columns 1–4 tiled by dominoes.
+        let tiles: [(Int, Int, Bool)] = [(0, 0, true), (0, 2, false), (0, 3, false), (1, 0, false), (1, 1, false),
+                                         (2, 2, true), (3, 0, true), (3, 2, true)]
+        let palette: [Color] = [Color.orange, Color.teal, Color.indigo, Color.green]
+        for r in 0..<n {
+            for c in 0..<n {
+                let rect: CGRect = cellRect(origin: origin, row: r, column: c, cell: cell)
+                stroke(in: &context, Path(rect.insetBy(dx: 2, dy: 2)), Color.secondary.opacity(0.35), width: 1)
+            }
+        }
+        for (k, tile) in tiles.enumerated() {
+            let start: Double = 0.9 * Double(k) / Double(tiles.count)
+            let alpha: Double = window(p, start, start + 0.12)
+            if alpha <= 0 { continue }
+            let width: CGFloat = tile.2 ? cell * 2 : cell
+            let height: CGFloat = tile.2 ? cell : cell * 2
+            let drop: CGFloat = (1 - CGFloat(alpha)) * cell * 0.3
+            let rect = CGRect(x: origin.x + CGFloat(tile.1) * cell + 3, y: origin.y + CGFloat(tile.0) * cell + 3 - drop,
+                              width: width - 6, height: height - 6)
+            fill(in: &context, Path(roundedRect: rect, cornerRadius: 6), palette[k % palette.count].opacity(0.8 * alpha))
+        }
+        let frame = CGRect(x: origin.x, y: origin.y, width: cell * 4, height: cell * 4)
+        stroke(in: &context, Path(roundedRect: frame, cornerRadius: 4), Theme.boxLine, width: 2)
+    }
+
+    /// Colours of the four kinds of rules (cell, row-digit, column-digit, box-digit).
+    private nonisolated static func ruleColor(_ group: Int) -> Color {
+        let palette: [Color] = [Color.accentColor, Color.orange, Color.green, Color.purple]
+        return palette[((group % palette.count) + palette.count) % palette.count]
+    }
+
+    /// The 4 x 4 exact-cover matrix: 64 choices (rows) x 64 rules (columns, four coloured groups), 4 ticks per row.
+    /// 1st card: the ticks appear row by row; 2nd: one choice lit; 3rd: the 16 choices of a solution lit, every
+    /// column once. Caption 「小棋盘示意」.
+    private nonisolated static func coverMatrix(in context: inout GraphicsContext, s: CGFloat, p: Double,
+                                                occurrence: Int, caption: String) {
+        let n: Int = LessonMath.coverFigureSize
+        let box: Int = LessonMath.coverFigureBox
+        let rows: Int = LessonMath.coverChoices(n)
+        let columns: Int = LessonMath.coverConditions(n)
+        let side: CGFloat = s * 0.74
+        let left: CGFloat = (s - side) / 2
+        let top: CGFloat = s * 0.1
+        let cw: CGFloat = side / CGFloat(columns)
+        let ch: CGFloat = side / CGFloat(rows)
+        // The four rule groups as coloured strips above the matrix.
+        for g in 0..<4 {
+            let strip = CGRect(x: left + CGFloat(g * n * n) * cw, y: top - s * 0.035, width: CGFloat(n * n) * cw - 2,
+                               height: s * 0.02)
+            fill(in: &context, Path(roundedRect: strip, cornerRadius: 2), ruleColor(g).opacity(0.7))
+        }
+        let frame = CGRect(x: left, y: top, width: side, height: side)
+        fill(in: &context, Path(frame), Color.secondary.opacity(0.06))
+        var lit: Set<Int> = []
+        if occurrence == 1 {
+            lit = [LessonMath.coverLitChoice]
+        } else if occurrence >= 2 {
+            lit = Set(LessonMath.coverSolutionRows(LessonMath.swap4, size: n))
+        }
+        let litAlpha: Double = window(p, 0.2, 0.9)
+        for choice in 0..<rows {
+            let cellIndex: Int = choice / n
+            let digit: Int = choice % n + 1
+            let ticks: [Int] = LessonMath.coverColumns(row: cellIndex / n, column: cellIndex % n, digit: digit,
+                                                       size: n, box: box)
+            let isLit: Bool = lit.contains(choice)
+            var alpha: Double = 1
+            if occurrence == 0 {
+                let start: Double = 0.9 * Double(choice) / Double(rows)
+                alpha = window(p, start, start + 0.08)
+            } else if !isLit {
+                alpha = 1 - 0.6 * litAlpha
+            }
+            if alpha <= 0 { continue }
+            let y: CGFloat = top + CGFloat(choice) * ch
+            if isLit && litAlpha > 0 {
+                let band = CGRect(x: left, y: y, width: side, height: ch)
+                fill(in: &context, Path(band), Color.accentColor.opacity(0.18 * litAlpha))
+            }
+            for k in ticks {
+                let rect = CGRect(x: left + CGFloat(k) * cw + cw * 0.1, y: y + ch * 0.1, width: cw * 0.8,
+                                  height: ch * 0.8)
+                let group: Int = k / (n * n)
+                let color: Color = isLit && litAlpha > 0 ? Color.accentColor : ruleColor(group)
+                fill(in: &context, Path(rect), color.opacity(alpha))
+            }
+        }
+        stroke(in: &context, Path(frame), Theme.boxLine, width: 1.5)
+        text(in: &context, caption, at: CGPoint(x: s / 2, y: top + side + s * 0.07), size: s * 0.045,
+             weight: Font.Weight.regular, color: Color.secondary)
+    }
+
+    /// Five linked nodes; the middle one is unhooked (its neighbours link past it) and hooked back again.
+    private nonisolated static func coverLinks(in context: inout GraphicsContext, s: CGFloat, p: Double) {
+        let count: Int = 5
+        let lift: Double = min(window(p, 0.05, 0.4), 1 - window(p, 0.6, 0.95))
+        let base: CGFloat = s * 0.58
+        let r: CGFloat = s * 0.055
+        var centers: [CGPoint] = []
+        for k in 0..<count {
+            let x: CGFloat = s * 0.14 + CGFloat(k) * s * 0.18
+            let y: CGFloat = k == 2 ? base - CGFloat(lift) * s * 0.3 : base
+            centers.append(CGPoint(x: x, y: y))
+        }
+        for k in 0..<(count - 1) {
+            let a: CGPoint = centers[k]
+            let b: CGPoint = centers[k + 1]
+            let touchesMiddle: Bool = k == 1 || k == 2
+            var path = Path()
+            path.move(to: a)
+            path.addLine(to: b)
+            if touchesMiddle {
+                let dash: [CGFloat] = lift > 0 ? [5, 4] : []
+                let shade: Color = Color.secondary.opacity(0.4 + 0.5 * (1 - lift))
+                context.stroke(path, with: GraphicsContext.Shading.color(shade),
+                               style: StrokeStyle(lineWidth: 2.5, dash: dash))
+            } else {
+                stroke(in: &context, path, Color.secondary.opacity(0.9), width: 2.5)
+            }
+        }
+        if lift > 0 {
+            var bypass = Path()
+            let a: CGPoint = centers[1]
+            let b: CGPoint = centers[3]
+            bypass.move(to: CGPoint(x: a.x, y: a.y + r))
+            bypass.addQuadCurve(to: CGPoint(x: b.x, y: b.y + r), control: CGPoint(x: (a.x + b.x) / 2, y: base + s * 0.16))
+            stroke(in: &context, bypass, Color.accentColor.opacity(lift), width: 3)
+        }
+        for (k, center) in centers.enumerated() {
+            let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
+            let color: Color = k == 2 ? Color.orange : Color.accentColor
+            fill(in: &context, Path(ellipseIn: rect), color)
+            text(in: &context, String(k + 1), at: center, size: r, weight: Font.Weight.bold, color: Color.white)
+        }
+    }
+
+    // MARK: 开关和等式
+
+    /// Three rows of 9 switches that turn on here and there, under the number 729.
+    private nonisolated static func ipSwitches(in context: inout GraphicsContext, s: CGFloat, p: Double) {
+        let total: Double = window(p, 0, 0.3)
+        text(in: &context, LessonMath.grouped(LessonMath.coverChoices(9)), at: CGPoint(x: s / 2, y: s * 0.18),
+             size: s * 0.1, weight: Font.Weight.semibold, color: Color.accentColor.opacity(max(total, 0.25)))
+        let width: CGFloat = s * 0.08
+        for row in 0..<3 {
+            for column in 0..<9 {
+                let k: Int = row * 9 + column
+                let center = CGPoint(x: s * 0.1 + CGFloat(column) * s * 0.1, y: s * 0.4 + CGFloat(row) * s * 0.13)
+                let isOn: Bool = (k * 7 + row) % 5 == 0
+                let start: Double = 0.2 + 0.7 * Double(k) / 27
+                let on: Double = isOn ? window(p, start, start + 0.1) : 0
+                toggle(in: &context, at: center, width: width, on: on, color: Color.accentColor)
+            }
+        }
+        text(in: &context, "…", at: CGPoint(x: s / 2, y: s * 0.84), size: s * 0.07, weight: Font.Weight.bold,
+             color: Color.secondary)
+    }
+
+    /// One cell's 9 switches (digits 1–9): exactly one turns on, and the 0s and the 1 add up to 1.
+    private nonisolated static func ipEquation(in context: inout GraphicsContext, s: CGFloat, p: Double) {
+        let digit: Int = LessonMath.ipEquationDigit
+        let on: Double = window(p, 0.15, 0.5)
+        let sum: Double = window(p, 0.55, 0.95)
+        // The cell, filled with the digit once its switch is on.
+        let cell: CGFloat = s * 0.16
+        let cellRectangle = CGRect(x: (s - cell) / 2, y: s * 0.1, width: cell, height: cell)
+        fill(in: &context, Path(roundedRect: cellRectangle, cornerRadius: 6), Color.secondary.opacity(0.08))
+        stroke(in: &context, Path(roundedRect: cellRectangle, cornerRadius: 6), Theme.boxLine, width: 2)
+        if on > 0 {
+            text(in: &context, String(digit), at: CGPoint(x: cellRectangle.midX, y: cellRectangle.midY),
+                 size: cell * 0.55, weight: Font.Weight.medium, color: Color.accentColor.opacity(on))
+        }
+        var terms: [String] = []
+        for d in 1...9 {
+            let x: CGFloat = s * 0.1 + CGFloat(d - 1) * s * 0.1
+            text(in: &context, String(d), at: CGPoint(x: x, y: s * 0.4), size: s * 0.045, weight: Font.Weight.semibold,
+                 color: d == digit ? Color.accentColor : Color.secondary)
+            toggle(in: &context, at: CGPoint(x: x, y: s * 0.5), width: s * 0.08, on: d == digit ? on : 0,
+                   color: Color.accentColor)
+            terms.append(d == digit ? "1" : "0")
+        }
+        guard sum > 0 else { return }
+        let equation: String = terms.joined(separator: "+") + " = 1"
+        text(in: &context, equation, at: CGPoint(x: s / 2, y: s * 0.7), size: s * 0.05, weight: Font.Weight.semibold,
+             color: Color.primary.opacity(sum))
+    }
+
+    /// A 2-cell cage of 10: each cell's 9 switches weighted by their digit; 3 and 7 are on, and 3 + 7 = 10.
+    private nonisolated static func ipCage(in context: inout GraphicsContext, s: CGFloat, p: Double) {
+        let digits: [Int] = LessonMath.ipCageDigits
+        let late: Double = window(p, 0.65, 1.0)
+        let cell: CGFloat = s * 0.1
+        let rowY: [CGFloat] = [s * 0.3, s * 0.52]
+        let outline = CGRect(x: s * 0.04, y: rowY[0] - cell / 2 - 6, width: cell + 12,
+                             height: rowY[1] - rowY[0] + cell + 12)
+        context.stroke(Path(roundedRect: outline, cornerRadius: 4),
+                       with: GraphicsContext.Shading.color(Color.accentColor),
+                       style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        text(in: &context, String(LessonMath.ipCageSum), at: CGPoint(x: outline.minX + 3, y: outline.minY - s * 0.03),
+             size: s * 0.04, weight: Font.Weight.bold, color: Color.accentColor, anchor: UnitPoint.leading)
+        for (k, y) in rowY.enumerated() where k < digits.count {
+            let on: Double = window(p, 0.15 + 0.2 * Double(k), 0.4 + 0.2 * Double(k))
+            let box = CGRect(x: s * 0.04 + 6, y: y - cell / 2, width: cell, height: cell)
+            stroke(in: &context, Path(box), Theme.boxLine, width: 1.5)
+            if on > 0 {
+                text(in: &context, String(digits[k]), at: CGPoint(x: box.midX, y: box.midY), size: cell * 0.55,
+                     weight: Font.Weight.medium, color: Color.accentColor.opacity(on))
+            }
+            for d in 1...9 {
+                let x: CGFloat = s * 0.24 + CGFloat(d - 1) * s * 0.085
+                let isDigit: Bool = d == digits[k]
+                text(in: &context, String(d), at: CGPoint(x: x, y: y - s * 0.055), size: s * 0.032,
+                     weight: Font.Weight.semibold, color: isDigit ? Color.accentColor : Color.secondary)
+                toggle(in: &context, at: CGPoint(x: x, y: y + s * 0.01), width: s * 0.068, on: isDigit ? on : 0,
+                       color: Color.accentColor)
+            }
+        }
+        guard late > 0 else { return }
+        let parts: [String] = digits.map { (d: Int) -> String in String(d) }
+        let equation: String = parts.joined(separator: " + ") + " = " + String(LessonMath.ipCageSum)
+        text(in: &context, equation, at: CGPoint(x: s / 2, y: s * 0.78), size: s * 0.08, weight: Font.Weight.semibold,
+             color: Color.accentColor.opacity(late))
+    }
+
+    // MARK: 换个样子
+
+    /// Top: the permutation matrix × the board = the board with rows 1 and 2 swapped. Bottom: the board and its
+    /// mirror (transpose), the diagonal dashed.
+    private nonisolated static func symMatrix(in context: inout GraphicsContext, s: CGFloat, p: Double) {
+        let n: Int = 4
+        let lines: [Int] = SymmetryExercise.swappedLines
+        let matrix: [Int] = LessonMath.permutationMatrix(size: n, swapping: lines[0], lines[1])
+        let start: [UInt8] = LessonMath.swap4
+        let swapped: [UInt8] = LessonMath.swapRows(start, size: n, lines[0], lines[1])
+        let mirrored: [UInt8] = SymmetryExercise.transpose(start, size: n)
+        let first: Double = window(p, 0, 0.3)
+        let product: Double = window(p, 0.2, 0.5)
+        let mirror: Double = window(p, 0.55, 0.95)
+        let cell: CGFloat = s * 0.055
+        let top: CGFloat = s * 0.1
+        let pOrigin = CGPoint(x: s * 0.05, y: top)
+        if first > 0 {
+            for i in 0..<(n * n) where i < matrix.count {
+                let rect: CGRect = cellRect(origin: pOrigin, row: i / n, column: i % n, cell: cell)
+                let one: Bool = matrix[i] == 1
+                text(in: &context, String(matrix[i]), at: CGPoint(x: rect.midX, y: rect.midY), size: cell * 0.55,
+                     weight: one ? Font.Weight.bold : Font.Weight.regular,
+                     color: (one ? Color.accentColor : Color.secondary).opacity(first))
+            }
+            grid(in: &context, origin: pOrigin, n: n, cell: cell, box: 0)
+            text(in: &context, "×", at: CGPoint(x: s * 0.33, y: top + cell * 2), size: s * 0.06,
+                 weight: Font.Weight.semibold, color: Color.primary.opacity(first))
+            board4(in: &context, start, origin: CGPoint(x: s * 0.38, y: top), cell: cell, alpha: first,
+                   lit: { (_: Int) -> Bool in false })
+        }
+        if product > 0 {
+            text(in: &context, "=", at: CGPoint(x: s * 0.66, y: top + cell * 2), size: s * 0.06,
+                 weight: Font.Weight.semibold, color: Color.primary.opacity(product))
+            board4(in: &context, swapped, origin: CGPoint(x: s * 0.71, y: top), cell: cell, alpha: product,
+                   lit: { (i: Int) -> Bool in lines.contains(i / n) })
+        }
+        guard mirror > 0 else { return }
+        let big: CGFloat = s * 0.07
+        let bottom: CGFloat = s * 0.52
+        let leftOrigin = CGPoint(x: s * 0.08, y: bottom)
+        let rightOrigin = CGPoint(x: s * 0.64, y: bottom)
+        board4(in: &context, start, origin: leftOrigin, cell: big, alpha: mirror, lit: { (_: Int) -> Bool in false })
+        board4(in: &context, mirrored, origin: rightOrigin, cell: big, alpha: mirror,
+               lit: { (i: Int) -> Bool in i / n != i % n })
+        for origin in [leftOrigin, rightOrigin] {
+            var diagonal = Path()
+            diagonal.move(to: origin)
+            diagonal.addLine(to: CGPoint(x: origin.x + big * 4, y: origin.y + big * 4))
+            context.stroke(diagonal, with: GraphicsContext.Shading.color(Color.orange.opacity(mirror)),
+                           style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+        }
+        let y: CGFloat = bottom + big * 2
+        var arrow = Path()
+        arrow.move(to: CGPoint(x: s * 0.42, y: y))
+        arrow.addLine(to: CGPoint(x: s * 0.58, y: y))
+        stroke(in: &context, arrow, Color.accentColor.opacity(mirror), width: 2)
+        arrowHead(in: &context, from: CGPoint(x: s * 0.42, y: y), tip: CGPoint(x: s * 0.58, y: y), size: 8,
+                  color: Color.accentColor.opacity(mirror))
+    }
+
+    /// 1,296 (rows) × 1,296 (columns) × 2 (mirror) = 3,359,232, line by line.
+    private nonisolated static func symCount(in context: inout GraphicsContext, s: CGFloat, p: Double) {
+        let rows: String = LessonMath.grouped(LessonMath.rowOrders)
+        let lines: [(String, Int, Double, Double)] = [(rows, 0, 0, 0.25), ("× " + rows, 1, 0.25, 0.5),
+                                                      ("× 2", 2, 0.5, 0.7)]
+        let size: CGFloat = s * 0.085
+        for (k, line) in lines.enumerated() {
+            let alpha: Double = window(p, line.2, line.3)
+            if alpha <= 0 { continue }
+            let y: CGFloat = s * (0.18 + 0.18 * CGFloat(k))
+            moveGlyph(in: &context, line.1, at: CGPoint(x: s * 0.17, y: y), size: s * 0.08,
+                      color: Color.accentColor.opacity(alpha))
+            text(in: &context, line.0, at: CGPoint(x: s * 0.88, y: y), size: size, weight: Font.Weight.semibold,
+                 color: Color.primary.opacity(alpha), anchor: UnitPoint.trailing)
+        }
+        let total: Double = window(p, 0.7, 1.0)
+        guard total > 0 else { return }
+        var rule = Path()
+        rule.move(to: CGPoint(x: s * 0.3, y: s * 0.67))
+        rule.addLine(to: CGPoint(x: s * 0.88, y: s * 0.67))
+        stroke(in: &context, rule, Color.primary.opacity(total), width: 1.5)
+        text(in: &context, "= " + LessonMath.grouped(LessonMath.symmetries), at: CGPoint(x: s * 0.88, y: s * 0.78),
+             size: size, weight: Font.Weight.bold, color: Color.accentColor.opacity(total), anchor: UnitPoint.trailing)
+    }
+
+    /// Three boards: swap rows, then mirror; the two moves together are one move (arc above), and it can be undone
+    /// (arc below).
+    private nonisolated static func symCompose(in context: inout GraphicsContext, s: CGFloat, p: Double) {
+        let n: Int = 4
+        let a: [UInt8] = LessonMath.swap4
+        let b: [UInt8] = SymmetryExercise.applying(SymmetryMove.swapRows, to: a, size: n)
+        let c: [UInt8] = SymmetryExercise.applying(SymmetryMove.mirror, to: b, size: n)
+        let cell: CGFloat = s * 0.05
+        let top: CGFloat = s * 0.38
+        let xs: [CGFloat] = [s * 0.05, s * 0.4, s * 0.75]
+        let boards: [[UInt8]] = [a, b, c]
+        let steps: [Double] = [window(p, 0, 0.15), window(p, 0.1, 0.3), window(p, 0.25, 0.45)]
+        for k in 0..<3 {
+            board4(in: &context, boards[k], origin: CGPoint(x: xs[k], y: top), cell: cell, alpha: steps[k],
+                   lit: { (_: Int) -> Bool in false })
+        }
+        let midY: CGFloat = top + cell * 2
+        for k in 0..<2 where steps[k + 1] > 0 {
+            let from = CGPoint(x: xs[k] + cell * 4 + 6, y: midY)
+            let to = CGPoint(x: xs[k + 1] - 6, y: midY)
+            var path = Path()
+            path.move(to: from)
+            path.addLine(to: to)
+            let color: Color = Color.secondary.opacity(steps[k + 1])
+            stroke(in: &context, path, color, width: 2)
+            arrowHead(in: &context, from: from, tip: to, size: 6, color: color)
+            moveGlyph(in: &context, k == 0 ? 0 : 2, at: CGPoint(x: (from.x + to.x) / 2, y: midY - s * 0.06),
+                      size: s * 0.04, color: color)
+        }
+        let together: Double = window(p, 0.45, 0.7)
+        if together > 0 {
+            let from = CGPoint(x: xs[0] + cell * 2, y: top - 6)
+            let to = CGPoint(x: xs[2] + cell * 2, y: top - 6)
+            let control = CGPoint(x: (from.x + to.x) / 2, y: top - s * 0.3)
+            var arc = Path()
+            arc.move(to: from)
+            arc.addQuadCurve(to: to, control: control)
+            let color: Color = Color.accentColor.opacity(together)
+            stroke(in: &context, arc, color, width: 2.5)
+            arrowHead(in: &context, from: control, tip: to, size: 8, color: color)
+        }
+        let back: Double = window(p, 0.7, 0.95)
+        if back > 0 {
+            let from = CGPoint(x: xs[2] + cell * 2, y: top + cell * 4 + 6)
+            let to = CGPoint(x: xs[0] + cell * 2, y: top + cell * 4 + 6)
+            let control = CGPoint(x: (from.x + to.x) / 2, y: top + cell * 4 + s * 0.3)
+            var arc = Path()
+            arc.move(to: from)
+            arc.addQuadCurve(to: to, control: control)
+            let color: Color = Color.orange.opacity(back)
+            stroke(in: &context, arc, color, width: 2.5)
+            arrowHead(in: &context, from: control, tip: to, size: 8, color: color)
+        }
+    }
+
+    // MARK: 更大的数独
+
+    /// 1st and 4th card: the four boards side by side with their sizes and cells (4th: 9 x 9 lit, the others dim).
+    /// 2nd: bars of the choices (log scale). 3rd: bars of the filled grids (log scale; 16 x 16 and 25 x 25 unknown,
+    /// dashed with 「?」).
+    private nonisolated static func growthBars(in context: inout GraphicsContext, s: CGFloat, p: Double,
+                                               occurrence: Int) {
+        switch occurrence {
+        case 1:
+            let values: [Double?] = LessonMath.growthBoxes.map { (b: Int) -> Double? in
+                log10(Double(LessonMath.growthChoices(b)))
+            }
+            let labels: [String] = LessonMath.growthBoxes.map { (b: Int) -> String in
+                LessonMath.grouped(LessonMath.growthChoices(b))
+            }
+            logBars(in: &context, s: s, p: p, values: values, labels: labels, top: 5)
+        case 2:
+            let values: [Double?] = LessonMath.growthBoxes.map { (b: Int) -> Double? in
+                LessonMath.growthGridsLog10(b)
+            }
+            let labels: [String] = LessonMath.growthBoxes.map { (b: Int) -> String in
+                if b == 2 {
+                    return LessonMath.grouped(LessonMath.filledGrids4)
+                }
+                if b == 3 {
+                    return MathFigures.scientific(LessonMath.filledGrids)
+                }
+                return "?"
+            }
+            logBars(in: &context, s: s, p: p, values: values, labels: labels, top: 24)
+        default:
+            growthBoards(in: &context, s: s, p: p, highlightNine: occurrence >= 3)
+        }
+    }
+
+    /// "≈ 6.7 × 10²¹" (two significant digits).
+    nonisolated static func scientific(_ value: Double) -> String {
+        guard value >= 10 else { return String(Int(value.rounded())) }
+        var exponent: Int = Int(floor(log10(value)))
+        var mantissa: Int = Int((value / pow(10, Double(exponent - 1))).rounded())
+        if mantissa >= 100 {
+            mantissa /= 10
+            exponent += 1
+        }
+        let superscripts: [Character] = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"]
+        var power: String = ""
+        for ch in String(exponent) {
+            if let d = ch.wholeNumberValue {
+                power.append(superscripts[d])
+            }
+        }
+        return "≈ " + String(mantissa / 10) + "." + String(mantissa % 10) + " × 10" + power
+    }
+
+    /// Size names "4×4" … "25×25" under the four columns.
+    private nonisolated static func sizeLabels(in context: inout GraphicsContext, s: CGFloat, centers: [CGFloat],
+                                               y: CGFloat, alpha: Double) {
+        for (k, box) in LessonMath.growthBoxes.enumerated() where k < centers.count {
+            let side: Int = LessonMath.growthSide(box)
+            text(in: &context, String(side) + "×" + String(side), at: CGPoint(x: centers[k], y: y), size: s * 0.042,
+                 weight: Font.Weight.semibold, color: Color.secondary.opacity(alpha))
+        }
+    }
+
+    private nonisolated static func growthBoards(in context: inout GraphicsContext, s: CGFloat, p: Double,
+                                                 highlightNine: Bool) {
+        let widths: [CGFloat] = [s * 0.12, s * 0.17, s * 0.22, s * 0.27]
+        let gap: CGFloat = s * 0.035
+        let total: CGFloat = widths.reduce(0, +) + gap * 3
+        var x: CGFloat = (s - total) / 2
+        let base: CGFloat = s * 0.62
+        var centers: [CGFloat] = []
+        let boxes: [Int] = LessonMath.growthBoxes
+        for (k, width) in widths.enumerated() where k < boxes.count {
+            let box: Int = boxes[k]
+            let side: Int = LessonMath.growthSide(box)
+            let alpha: Double = window(p, 0.15 * Double(k), 0.15 * Double(k) + 0.25)
+            centers.append(x + width / 2)
+            if alpha > 0 {
+                let dim: Bool = highlightNine && box != 3
+                var sub = context
+                sub.opacity = alpha * (dim ? 0.35 : 1)
+                let origin = CGPoint(x: x, y: base - width)
+                grid(in: &sub, origin: origin, n: side, cell: width / CGFloat(side), box: box)
+                if highlightNine && box == 3 {
+                    let frame = CGRect(x: origin.x - 4, y: origin.y - 4, width: width + 8, height: width + 8)
+                    stroke(in: &sub, Path(roundedRect: frame, cornerRadius: 6), Color.accentColor, width: 3)
+                }
+            }
+            x += width + gap
+        }
+        sizeLabels(in: &context, s: s, centers: centers, y: base + s * 0.06, alpha: 1)
+        let cellsAlpha: Double = window(p, 0.65, 1.0)
+        guard cellsAlpha > 0 else { return }
+        for (k, box) in boxes.enumerated() where k < centers.count {
+            let dim: Bool = highlightNine && box != 3
+            text(in: &context, LessonMath.grouped(LessonMath.growthCells(box)), at: CGPoint(x: centers[k], y: base + s * 0.14),
+                 size: s * 0.055, weight: Font.Weight.bold,
+                 color: Color.accentColor.opacity(cellsAlpha * (dim ? 0.35 : 1)))
+        }
+    }
+
+    /// Four bars on a log scale (0...`top` powers of ten); a nil value is drawn as a dashed bar to the top.
+    private nonisolated static func logBars(in context: inout GraphicsContext, s: CGFloat, p: Double, values: [Double?],
+                                            labels: [String], top: Double) {
+        let grow: Double = window(p, 0, 0.7)
+        let late: Double = window(p, 0.55, 1.0)
+        let base: CGFloat = s * 0.78
+        let maxHeight: CGFloat = s * 0.56
+        let width: CGFloat = s * 0.12
+        var centers: [CGFloat] = []
+        for k in 0..<values.count {
+            let center: CGFloat = s * (0.17 + 0.22 * CGFloat(k))
+            centers.append(center)
+            let rect: CGRect
+            if let value = values[k] {
+                let height: CGFloat = maxHeight * CGFloat(min(max(value / top, 0), 1)) * CGFloat(grow)
+                rect = CGRect(x: center - width / 2, y: base - height, width: width, height: height)
+                if height > 0 {
+                    fill(in: &context, Path(roundedRect: rect, cornerRadius: 4), Color.accentColor)
+                }
+            } else {
+                let height: CGFloat = maxHeight * CGFloat(grow)
+                rect = CGRect(x: center - width / 2, y: base - height, width: width, height: height)
+                if height > 0 {
+                    context.stroke(Path(roundedRect: rect, cornerRadius: 4),
+                                   with: GraphicsContext.Shading.color(Color.secondary),
+                                   style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                }
+            }
+            if late > 0 && k < labels.count {
+                let size: CGFloat = labels[k].count > 8 ? s * 0.034 : s * 0.045
+                text(in: &context, labels[k], at: CGPoint(x: center, y: rect.minY - s * 0.04), size: size,
+                     weight: Font.Weight.semibold, color: Color.primary.opacity(late))
+            }
+        }
+        var axis = Path()
+        axis.move(to: CGPoint(x: s * 0.05, y: base))
+        axis.addLine(to: CGPoint(x: s * 0.95, y: base))
+        stroke(in: &context, axis, Color.secondary.opacity(0.6), width: 1)
+        sizeLabels(in: &context, s: s, centers: centers, y: base + s * 0.05, alpha: 1)
     }
 }

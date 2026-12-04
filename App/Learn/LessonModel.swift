@@ -53,6 +53,8 @@ final class LessonModel {
     /// 数独是什么 card 5 (teach E4c): the 4 x 4 board and its selected cell. Kept while the lesson is open.
     private(set) var exercise: LatinExercise = LatinExercise.rules4
     private(set) var miniSelected: Int? = nil
+    /// 换个样子 card 1 (teach E5c): the 4 x 4 board the keys move. Kept while the lesson is open, never saved.
+    private(set) var symmetry: SymmetryExercise = SymmetryExercise.sym4
     /// Practice cards (teach E4c), keyed by the card's index in the Core lesson (`DeckCard.index`).
     private(set) var practices: [Int: LessonPractice] = [:]
 
@@ -327,6 +329,16 @@ final class LessonModel {
     func resetMini() {
         exercise.reset()
         miniSelected = nil
+    }
+
+    // MARK: - 换个样子 board (teach E5c)
+
+    func applySymmetry(_ move: SymmetryMove) {
+        symmetry.apply(move)
+    }
+
+    func resetSymmetry() {
+        symmetry.reset()
     }
 
     // MARK: - Practice cards (teach E4c)

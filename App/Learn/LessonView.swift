@@ -75,11 +75,18 @@ struct LessonView: View {
     @ViewBuilder
     private func figureView(_ card: DeckCard, _ figure: LessonFigure, side: CGFloat) -> some View {
         switch card.card.kind {
-        case .exercise:
-            MiniExerciseView(exercise: model.exercise, selected: model.miniSelected, side: side,
-                             select: { (cell: Int) -> Void in model.selectMini(cell) },
-                             enter: { (digit: Int) -> Void in model.enterMini(digit) },
-                             reset: { () -> Void in model.resetMini() })
+        case .exercise(let name):
+            if SymmetryExercise.named(name) != nil {
+                // 换个样子 (teach E5c): keys move the whole board.
+                SymmetryExerciseView(exercise: model.symmetry, side: side,
+                                     apply: { (move: SymmetryMove) -> Void in model.applySymmetry(move) },
+                                     reset: { () -> Void in model.resetSymmetry() })
+            } else {
+                MiniExerciseView(exercise: model.exercise, selected: model.miniSelected, side: side,
+                                 select: { (cell: Int) -> Void in model.selectMini(cell) },
+                                 enter: { (digit: Int) -> Void in model.enterMini(digit) },
+                                 reset: { () -> Void in model.resetMini() })
+            }
         case .practice:
             practiceView(card, side: side)
                 .compositingGroup()

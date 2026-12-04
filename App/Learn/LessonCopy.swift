@@ -42,6 +42,14 @@ enum LessonCopy {
             return L10n.string("lesson.killerMath.title", "杀手数独里的数")
         case .gauss:
             return L10n.string("lesson.gauss.title", "1 加到 9")
+        case .exactCover:
+            return L10n.string("lesson.exactCover.title", "正好一次")
+        case .integerProgram:
+            return L10n.string("lesson.integerProgram.title", "开关和等式")
+        case .symmetry:
+            return L10n.string("lesson.symmetry.title", "换个样子")
+        case .growth:
+            return L10n.string("lesson.growth.title", "更大的数独")
         }
     }
 
@@ -129,6 +137,36 @@ enum LessonCopy {
                 L10n.string("lesson.gauss.card.2", "1 加到 100：正着排一行，倒着排一行，每列都是 101，共 100 列。取一半，就是 5,050。"),
                 L10n.string("lesson.gauss.card.3", "每行、每列、每宫都是 45，整盘 9 行共 405。45 法则就是从这里来的。"),
                 L10n.string("lesson.gauss.card.4", "平方也一样：每一行的 1²+2²+…+9²，都是 285。"),
+            ]
+        // 数学 (teach E5c): COPY-E5-E6-FINAL §3.3, verbatim.
+        case .exactCover:
+            return [
+                L10n.string("lesson.exactCover.card.1", "像拼地板：每块地方都要正好铺一次。数独的每条规则，也都是「正好一次」。"),
+                L10n.string("lesson.exactCover.card.2", "每格一个数，每行、每列、每宫里每个数各一次：一共 324 条规则。"),
+                L10n.string("lesson.exactCover.card.3", "「第几行第几列填几」，共 729 种选法。每一种都正好满足 4 条规则。"),
+                L10n.string("lesson.exactCover.card.4", "解题，就是挑出 81 种选法，让 324 条规则各满足一次。"),
+                L10n.string("lesson.exactCover.card.5", "电脑有个快办法：选了就把相关的线摘下，走不通再挂回去，叫「舞蹈链」。"),
+            ]
+        case .integerProgram:
+            return [
+                L10n.string("lesson.integerProgram.card.1", "把每种选法当成一个开关：「第几行第几列填几」，开或关，共 729 个。"),
+                L10n.string("lesson.integerProgram.card.2", "每条规则写成一个等式：有关的开关里，正好开 1 个。共 324 条，给的数先开好。"),
+                L10n.string("lesson.integerProgram.card.3", "杀手数独每个笼子再加一条：笼子里开着的数加起来，等于笼子的和。"),
+                L10n.string("lesson.integerProgram.card.4", "排课表、排送货路线这类问题，也能写成这样的开关和等式。"),
+            ]
+        case .symmetry:
+            return [
+                L10n.string("lesson.symmetry.card.1", "试一试：点「换行」「换列」或「镜像」。小棋盘变了样，还是一个数独。"),
+                L10n.string("lesson.symmetry.card.2", "换两行，就是用一个每行、每列只有一个 1、别处是 0 的方阵去乘棋盘。镜像，就是行和列对调。"),
+                L10n.string("lesson.symmetry.card.3", "9×9 不破坏规则的换行法有 1,296 种，换列也是。再乘翻不翻的 2，共 3,359,232 种。"),
+                L10n.string("lesson.symmetry.card.4", "连做两次变法，还是一种变法；每一种都能变回去。这样的一套变法，叫「群」。"),
+            ]
+        case .growth:
+            return [
+                L10n.string("lesson.growth.card.1", "数独还能更大：4×4、9×9、16×16、25×25。格子数是 16、81、256、625。"),
+                L10n.string("lesson.growth.card.2", "选法涨得更快：64、729、4,096、15,625。"),
+                L10n.string("lesson.growth.card.3", "填满的盘面，4×4 只有 288 种，9×9 约 67 万亿亿种。16×16 的，至今没人算出准数。"),
+                L10n.string("lesson.growth.card.4", "什么大小都管用的快办法，至今没人找到。9×9 对电脑来说还是很容易。"),
             ]
         }
     }

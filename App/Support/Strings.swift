@@ -1412,8 +1412,60 @@ extension S {
             return L10n.string("figure.gauss.staircase.a11y", "两个阶梯拼成一个长方形")
         case "gauss.squares":
             return L10n.string("figure.gauss.squares.a11y", "1 到 9 的平方相加等于 285")
+        case "cover.floor":
+            return L10n.string("figure.cover.floor.a11y", "地板，每块地方正好铺一次")
+        case "cover.matrix":
+            return L10n.string("figure.cover.matrix.a11y", "64 种选法，64 条规则")
+        case "cover.links":
+            return L10n.string("figure.cover.links.a11y", "线摘下又挂回去")
+        case "ip.switches":
+            return L10n.string("figure.ip.switches.a11y", "一排开关，开或关")
+        case "ip.equation":
+            return L10n.string("figure.ip.equation.a11y", "有关的开关里正好开 1 个")
+        case "ip.cage":
+            return L10n.string("figure.ip.cage.a11y", "笼子里开着的数加起来等于笼子的和")
+        case "sym.matrix":
+            return L10n.string("figure.sym.matrix.a11y", "每行、每列只有一个 1 的方阵")
+        case "sym.count":
+            return L10n.string("figure.sym.count.a11y", "1,296 乘 1,296 乘 2，共 3,359,232 种")
+        case "sym.compose":
+            return L10n.string("figure.sym.compose.a11y", "两次变法连起来，还是一种变法")
+        case "growth.bars":
+            return L10n.string("figure.growth.bars.a11y", "格子和选法，越来越多")
         default:
             return nil
         }
     }
+}
+
+// MARK: - 换个样子 board (teach E5c, COPY-E5-E6-FINAL §4.4)
+
+extension S {
+    /// Visible key title: 「换行」 / 「换列」 / 「镜像」.
+    static func symmetryKey(_ move: SymmetryMove) -> String {
+        switch move {
+        case .swapRows:
+            return L10n.string("sym.swapRows", "换行")
+        case .swapColumns:
+            return L10n.string("sym.swapColumns", "换列")
+        case .mirror:
+            return L10n.string("sym.mirror", "镜像")
+        }
+    }
+
+    /// Spoken key label: 「交换第 1、2 行」 / 「交换第 1、2 列」 / 「沿对角线翻过来」.
+    static func symmetryKeyLabel(_ move: SymmetryMove) -> String {
+        switch move {
+        case .swapRows:
+            return L10n.string("sym.swapRows.a11y", "交换第 1、2 行")
+        case .swapColumns:
+            return L10n.string("sym.swapColumns.a11y", "交换第 1、2 列")
+        case .mirror:
+            return L10n.string("sym.mirror.a11y", "沿对角线翻过来")
+        }
+    }
+
+    /// Status line: 「点一个键，看看棋盘怎么变。」 at the start, 「变了样，还是一个数独。」 once the board differs.
+    static var symmetryStart: String { L10n.string("sym.start", "点一个键，看看棋盘怎么变。") }
+    static var symmetryChanged: String { L10n.string("sym.changed", "变了样，还是一个数独。") }
 }
