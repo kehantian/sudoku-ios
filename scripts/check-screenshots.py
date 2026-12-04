@@ -5,13 +5,27 @@ Usage: scripts/check-screenshots.py <manifest> <shots dir> <device slug>...
 
 For every device slug, <shots dir>/<slug>/ must hold exactly the expected top-level PNGs of its class (a slug
 starting with "iPad" is class ipad, any other slug is class iphone; manifest lines are "<name> <all|iphone|ipad>").
-Subfolders (raw/, direct/, retries/) are ignored. Prints, per device, the missing and the unexpected files and
-exits 1 if any device differs (or the manifest is malformed), else 0.
+Subfolders (raw/, direct/, retries/) are ignored. XCTest's automatic debug attachments (for example
+Synthesized_Event_2026-12-03_at_06.55.20_PM.png or UI_Snapshot_..., written when a test fails once and passes on
+retry) are not screenshots: they are counted and listed as ignored, never as unexpected, and they can never satisfy
+an expected name. Prints, per device, the missing and the unexpected files and exits 1 if any device differs (or the
+manifest is malformed), else 0.
 """
 import os
+import re
 import sys
 
 CLASSES = ("all", "iphone", "ipad")
+
+# XCTest auto attachments: a known XCTest prefix, or XCTest's export timestamp suffix
+# "_<yyyy>-<mm>-<dd>_at_<hh>.<mm>.<ss>_<AM|PM>" (optionally followed by "_<n>"). snap() names never look like this.
+XCTEST_PREFIXES = ("Synthesized_Event_", "UI_Snapshot_", "Debug_Description_", "Element_Debug_Description_",
+                   "App_UI_Hierarchy_", "Screen_Recording_", "kXCTAttachment")
+XCTEST_STAMP = re.compile(r"_\d{4}-\d{2}-\d{2}_at_\d{1,2}\.\d{2}\.\d{2}(_[AP]M)?(_\d+)?$")
+
+
+def is_xctest_attachment(name):
+    return name.startswith(XCTEST_PREFIXES) or XCTEST_STAMP.search(name) is not None
 
 
 def read_manifest(path):
@@ -75,10 +89,15 @@ def main(argv):
                   % (slug, os.path.join(shots, slug), len(want)))
             failed = True
             continue
+        ignored = sorted(name for name in have if name not in want and is_xctest_attachment(name))
+        have = have - set(ignored)
         missing = sorted(want - have)
         unexpected = sorted(have - want)
+        for name in ignored:
+            print("  ignored (XCTest debug attachment): %s.png" % name)
         if not missing and not unexpected:
-            print("check-screenshots: %s: ok, %d PNGs (%s)" % (slug, len(have), device_class(slug)))
+            print("check-screenshots: %s: ok, %d PNGs (%s)%s" % (slug, len(have), device_class(slug),
+                  ", %d XCTest debug attachments ignored" % len(ignored) if ignored else ""))
             continue
         failed = True
         print("check-screenshots: %s: FAILED, %d of %d expected PNGs present (%s)"
