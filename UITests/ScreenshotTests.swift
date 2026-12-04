@@ -218,7 +218,8 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - v0.2 B4: error-hints off, infinite completion
 
-    /// 错误提示 off: the wrong 5 at r5c2 of the `classic-progress` fixture is not red.
+    /// 错误提示 off: the wrong 5 at r5c2 of the `classic-progress` fixture is not red. Light also checks the restart
+    /// confirmation (APP-14) after `16-errors-off`, in the same launch.
     @MainActor
     func test13_ErrorsOff() throws {
         for appearance in UITestSupport.appearances {
@@ -228,8 +229,97 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "cell_5_2")
             waitFor(app, "pad_9")
             snap("16-errors-off", appearance: appearance)
+            if appearance == "light" {
+                checkRestartConfirmation(app)
+            }
             app.terminate()
         }
+    }
+
+    /// APP-14 (KT): ⋯ → 「重新开始」 asks first. The open dialog is `light-40-restart-confirm` (iPad: the popover at ⋯).
+    /// iPhone, when the dialog shows a 「取消」 button: it keeps the game (r5c2 still holds its 5), then the dialog is
+    /// opened again. A popover-style dialog has no cancel button (a tap outside dismisses it; always so on iPad), so
+    /// that step is skipped then, never failed. Every device: 「重新开始」 in the dialog clears the board (r5c2 empty).
+    /// The fixture game never saves, so nothing else changes.
+    @MainActor
+    private func checkRestartConfirmation(_ app: XCUIApplication) {
+        let filled: String = element(app, "cell_5_2").label
+        XCTAssertFalse(filled.contains(UITestSupport.cellEmptyWord), "r5c2 should hold the fixture's 5: '" + filled + "'")
+        openMenuItem(app, identifier: "game_restart", label: UITestSupport.restartTitle)
+        var confirm: XCUIElement = dialogButton(app, identifier: "game_restart_confirm",
+                                                label: UITestSupport.restartTitle)
+        snap("40-restart-confirm", appearance: "light")
+        if !isPad, let cancel = optionalDialogButton(app, identifier: "game_restart_cancel",
+                                                     label: UITestSupport.cancelTitle) {
+            cancel.tap()
+            waitUntilGone(confirm, "the restart dialog after 取消")
+            let kept: String = element(app, "cell_5_2").label
+            XCTAssertFalse(kept.contains(UITestSupport.cellEmptyWord), "取消 changed r5c2: '" + kept + "'")
+            openMenuItem(app, identifier: "game_restart", label: UITestSupport.restartTitle)
+            confirm = dialogButton(app, identifier: "game_restart_confirm", label: UITestSupport.restartTitle)
+        }
+        confirm.tap()
+        waitUntilGone(confirm, "the restart dialog after 重新开始")
+        waitForLabel(app, "cell_5_2", containing: UITestSupport.cellEmptyWord)
+    }
+
+    /// A dialog button that may be absent (the cancel button of a popover-style dialog): by identifier, else by
+    /// title, about 2 s each, nil if neither exists. Never fails the test.
+    @MainActor
+    private func optionalDialogButton(_ app: XCUIApplication, identifier: String, label: String) -> XCUIElement? {
+        let byIdentifier: XCUIElement = element(app, identifier)
+        if byIdentifier.waitForExistence(timeout: 2) && byIdentifier.isHittable {
+            return byIdentifier
+        }
+        let byLabel: XCUIElement = buttonLabelled(app, label)
+        if byLabel.waitForExistence(timeout: 2) && byLabel.isHittable {
+            return byLabel
+        }
+        return nil
+    }
+
+    /// Opens the in-game ⋯ menu and taps one of its items: by identifier (3 s), else the button with `label`.
+    @MainActor
+    private func openMenuItem(_ app: XCUIApplication, identifier: String, label: String) {
+        tap(app, "game_menu")
+        let item: XCUIElement = element(app, identifier)
+        if item.waitForExistence(timeout: 3) && item.isHittable {
+            item.tap()
+            return
+        }
+        let byLabel: XCUIElement = buttonLabelled(app, label)
+        let found: Bool = byLabel.waitForExistence(timeout: UITestSupport.defaultTimeout)
+        XCTAssertTrue(found, "Menu item '\(identifier)' / '\(label)' did not appear")
+        byLabel.tap()
+    }
+
+    /// A button of a confirmation dialog: by identifier (5 s; SwiftUI may not hand it to the system sheet), else by
+    /// its title. Fails the test if neither appears.
+    @MainActor
+    private func dialogButton(_ app: XCUIApplication, identifier: String, label: String) -> XCUIElement {
+        let byIdentifier: XCUIElement = element(app, identifier)
+        if byIdentifier.waitForExistence(timeout: 5) {
+            return byIdentifier
+        }
+        let byLabel: XCUIElement = buttonLabelled(app, label)
+        let found: Bool = byLabel.waitForExistence(timeout: UITestSupport.defaultTimeout)
+        XCTAssertTrue(found, "Dialog button '\(identifier)' / '\(label)' did not appear")
+        return byLabel
+    }
+
+    /// The first button whose label is exactly `label` (no error if the closing menu still lists the same title).
+    @MainActor
+    private func buttonLabelled(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        return app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// Waits (bounded, event-driven) until `el` no longer exists; fails the test otherwise.
+    @MainActor
+    private func waitUntilGone(_ el: XCUIElement, _ what: String) {
+        let predicate = NSPredicate(format: "exists == false")
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        let result = XCTWaiter().wait(for: [expectation], timeout: UITestSupport.defaultTimeout)
+        XCTAssertEqual(result, XCTWaiter.Result.completed, what + " is still shown")
     }
 
     /// Finishing infinite puzzle 13 shows the streak chip (not a time record); 下一题 replaces the game with a generated puzzle.

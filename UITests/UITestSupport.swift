@@ -14,6 +14,11 @@ enum UITestSupport {
     static let saveArguments: [String] = ["-uitest-save", "1"]
     /// 错误提示 off.
     static let errorsOffArguments: [String] = ["-uitest-errors", "off"]
+    /// zh-Hans texts of the restart confirmation (APP-14): the menu item and the dialog's destructive button share
+    /// 「重新开始」; the cancel button; the empty-cell word of a cell's accessibility label (「第5行第2列，空」).
+    static let restartTitle: String = "重新开始"
+    static let cancelTitle: String = "取消"
+    static let cellEmptyWord: String = "空"
     /// 8 seeded history records, all before today (PLAN-tabbar §6.1).
     static let historyArguments: [String] = ["-uitest-history", "1"]
     /// Fixture games are persisted, so finishing one writes a real history record.
