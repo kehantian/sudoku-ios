@@ -69,9 +69,12 @@ enum UITestSupport {
     /// r9c9 and its solution digit (the last digit of `SamplePuzzles.killerSolution`).
     static let killerAlmostCell: String = "cell_9_9"
     static let killerAlmostDigit: String = "pad_9"
-    /// With motion, `completion_next` joins the tree only at the settled beat (3.3 s after the last digit for a
-    /// record). Seeing it this soon after the tap means the sequence did not run.
-    static let victoryEarliestNextMilliseconds: Int = 2500
+    /// The UI-test victory probe (`-uitest-motion 1` only, `VictoryProbeLabel` in the app; `VictoryProbeRecord`).
+    static let victoryProbe: String = "uitest_victory_probe"
+    /// Part of the probe label once the settled stage (15) follows an earlier one: `stages=…,15 skip=…`.
+    static let victoryProbeSettledMarker: String = ",15 skip="
+    /// The board must not move when the victory overlay appears (APP-8 review fixes): frame tolerance in points.
+    static let victoryBoardSlack: Double = 0.5
     /// Final key frame of the 数独是什么 card 1 figure (two stages: givens → solved), `S.lessonFigureStage`.
     static let rulesFigureFinal: String = "2/2"
     /// With `-uitest-motion 1` the figure's value also counts the plays that ran to the end (`FigurePlayer` probe,
@@ -460,5 +463,98 @@ extension XCTestCase {
         snap(name, appearance: appearance, landscape: .landscapeLeft)
         XCUIDevice.shared.orientation = .portrait
         _ = waitFor(app, waitIdentifier).frame
+    }
+}
+
+/// The victory probe label (`VictoryProbeLabel` in the app, APP-8 review fixes), parsed strictly:
+/// `stages=<n>[,<n>…] skip=<ms|-1> board=<x>,<y>,<w>,<h>`: every stage the overlay showed (the initial one, then
+/// each change; `VictoryStage` raw values 0…15), the tap-to-skip time (-1 = none), and the board's global frame with
+/// one decimal. Anything else is rejected, so a missing or garbled probe can never let the checks pass.
+struct VictoryProbeRecord: Equatable {
+    let stages: [Int]
+    let skippedAtMs: Int
+    let board: CGRect
+
+    /// `VictoryStage.backdrop` / `.settled` raw values (SudokuCore).
+    static let backdropStage: Int = 0
+    static let settledStage: Int = 15
+
+    /// nil unless `label` has exactly the probe's shape.
+    static func parse(_ label: String) -> VictoryProbeRecord? {
+        let words: [String] = label.components(separatedBy: " ")
+        guard words.count == 3, words[0].hasPrefix("stages="), words[1].hasPrefix("skip="),
+              words[2].hasPrefix("board=") else { return nil }
+        let stageText: String = String(words[0].dropFirst("stages=".count))
+        guard !stageText.isEmpty else { return nil }
+        var stages: [Int] = []
+        for part in stageText.components(separatedBy: ",") {
+            guard let n = wholeNumber(part), n <= settledStage else { return nil }
+            stages.append(n)
+        }
+        let skipText: String = String(words[1].dropFirst("skip=".count))
+        let skip: Int
+        if skipText == "-1" {
+            skip = -1
+        } else if let ms = wholeNumber(skipText) {
+            skip = ms
+        } else {
+            return nil
+        }
+        let boardParts: [String] = String(words[2].dropFirst("board=".count)).components(separatedBy: ",")
+        guard boardParts.count == 4 else { return nil }
+        var values: [Double] = []
+        for part in boardParts {
+            guard let v = points(part) else { return nil }
+            values.append(v)
+        }
+        let frame = CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
+        return VictoryProbeRecord(stages: stages, skippedAtMs: skip, board: frame)
+    }
+
+    /// Why this record does not show a sequence that really played, or nil if it does: not skipped, stages in order,
+    /// ending at the settled stage, and at least one stage strictly between the backdrop and the final frame shown
+    /// before it. A sequence that jumped straight to the final frame (`stages=15` or `stages=0,15`) fails.
+    var motionProblem: String? {
+        if skippedAtMs != -1 { return "the sequence was skipped at \(skippedAtMs) ms" }
+        guard let last = stages.last, last == VictoryProbeRecord.settledStage else {
+            return "the overlay did not settle: \(stages)"
+        }
+        for i in 1..<stages.count where stages[i] < stages[i - 1] {
+            return "stages out of order: \(stages)"
+        }
+        let earlier: [Int] = Array(stages.dropLast())
+        let intermediate: Bool = earlier.contains { (n: Int) -> Bool in
+            return n > VictoryProbeRecord.backdropStage && n < VictoryProbeRecord.settledStage
+        }
+        if !intermediate { return "no intermediate beat was shown before the final frame: \(stages)" }
+        return nil
+    }
+
+    /// Why the board measured under the overlay differs from `before` (the runner's frame of `board` before the last
+    /// digit) by more than `slack` points in x, y, width or height, or nil if it does not.
+    func boardProblem(before: CGRect, slack: Double) -> String? {
+        if board.width <= 0 || board.height <= 0 { return "no board frame in the probe" }
+        let deltas: [Double] = [Double(board.minX - before.minX), Double(board.minY - before.minY),
+                                Double(board.width - before.width), Double(board.height - before.height)]
+        for d in deltas where abs(d) > slack {
+            return "the board moved under the victory overlay: \(before) -> \(board)"
+        }
+        return nil
+    }
+
+    /// A non-negative decimal integer (digits only).
+    private static func wholeNumber(_ text: String) -> Int? {
+        guard !text.isEmpty, text.allSatisfy({ (c: Character) -> Bool in c.isASCII && c.isNumber }) else { return nil }
+        return Int(text)
+    }
+
+    /// A value with exactly one decimal (`%.1f`), optionally negative, e.g. "118.0" or "-0.0".
+    private static func points(_ text: String) -> Double? {
+        let body: String = text.hasPrefix("-") ? String(text.dropFirst()) : text
+        let halves: [String] = body.components(separatedBy: ".")
+        guard halves.count == 2, wholeNumber(halves[0]) != nil, halves[1].count == 1, wholeNumber(halves[1]) != nil else {
+            return nil
+        }
+        return Double(text)
     }
 }

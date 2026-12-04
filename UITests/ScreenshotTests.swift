@@ -612,11 +612,13 @@ final class ScreenshotTests: XCTestCase {
 
     /// The victory screen on a beaten best (APP-8, PLAN-app8 §7.2), two launches of `killer-almost` +
     /// `-uitest-progress 1` (killer 简单 level 2, 402 s against a seeded best of 689 s, no hint, no mistake).
-    /// 1. Light with `-uitest-motion 1`: the real sequence. Right after 「恭喜完成」 appears, `completion_next` must not
-    ///    exist yet when that is less than `victoryEarliestNextMilliseconds` after the last digit (it joins the tree at
-    ///    the settled beat, 3.3 s); it must exist within 6 s (the sequence settles and never traps the player). Then the
-    ///    record and star labels, snap `31-completion-killer-record` (the settled final frame: the confetti layer is
-    ///    gone at that beat), 返回 → home.
+    /// 1. Light with `-uitest-motion 1`: the real sequence. The runner reads the `board` frame before the last digit;
+    ///    `completion_next` must exist within 6 s (the sequence settles and never traps the player). The UI-test-only
+    ///    probe `uitest_victory_probe` (APP-8 review fixes) then must show that intermediate beats were really shown
+    ///    before the final frame (no skip; fails if the overlay jumped straight to it) and that the board under the
+    ///    overlay kept its frame (±0.5 pt: the navigation bar stays visible). Then the record and star labels, snap
+    ///    `31-completion-killer-record` (the settled final frame: the confetti layer has ended by 3.3 s, the settled
+    ///    beat is at 3.3 s), 返回 → home.
     /// 2. Dark, motion off (still final frame at once): the same labels, snap `31-completion-killer-record`.
     @MainActor
     func test20_VictoryRecordAndMotion() throws {
@@ -626,15 +628,17 @@ final class ScreenshotTests: XCTestCase {
         motionArgs.append(contentsOf: UITestSupport.motionArguments)
         let app = launchApp(appearance: "light", extraArguments: motionArgs)
         tap(app, UITestSupport.killerAlmostCell)
-        let digit: XCUIElement = waitFor(app, UITestSupport.killerAlmostDigit)
-        let tappedAt: Int = UITestSupport.nowMilliseconds()
-        digit.tap()
+        let boardBefore: CGRect = waitFor(app, "board").frame
+        tap(app, UITestSupport.killerAlmostDigit)
         waitFor(app, "completion_title")
-        let seenAfter: Int = UITestSupport.nowMilliseconds() - tappedAt
-        let early: Bool = element(app, "completion_next").exists
-        XCTAssertFalse(early && seenAfter < UITestSupport.victoryEarliestNextMilliseconds,
-                       "completion_next already exists \(seenAfter) ms after the last digit: the sequence did not run")
         waitFor(app, "completion_next", timeout: 6)
+        waitForLabel(app, UITestSupport.victoryProbe, containing: UITestSupport.victoryProbeSettledMarker)
+        let probeText: String = element(app, UITestSupport.victoryProbe).label
+        let probe: VictoryProbeRecord = try XCTUnwrap(VictoryProbeRecord.parse(probeText),
+                                                      "victory probe: '" + probeText + "'")
+        XCTAssertNil(probe.motionProblem, "victory motion: '" + probeText + "'")
+        XCTAssertNil(probe.boardProblem(before: boardBefore, slack: UITestSupport.victoryBoardSlack),
+                     "victory board: '" + probeText + "'")
         checkVictoryRecord(app)
         snap("31-completion-killer-record", appearance: "light")
         tap(app, "completion_back")
