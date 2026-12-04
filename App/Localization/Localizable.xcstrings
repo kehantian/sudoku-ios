@@ -289,6 +289,270 @@
         }
       }
     },
+    "combo.cells" : {
+      "comment" : "App/Support/Strings.swift · comboCells",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cells"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "格數"
+          }
+        }
+      }
+    },
+    "combo.cells.a11y" : {
+      "comment" : "App/Support/Strings.swift · comboCellsSpoken · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cells, %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格数，%lld 格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "格數，%lld 格"
+          }
+        }
+      }
+    },
+    "combo.cells.minus.a11y" : {
+      "comment" : "App/Support/Strings.swift · comboCellsMinus",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "One cell fewer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少一格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "少一格"
+          }
+        }
+      }
+    },
+    "combo.cells.plus.a11y" : {
+      "comment" : "App/Support/Strings.swift · comboCellsPlus",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "One cell more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多一格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "多一格"
+          }
+        }
+      }
+    },
+    "combo.cells.value" : {
+      "comment" : "App/Support/Strings.swift · comboCellsValue · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld cells"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld 格"
+          }
+        }
+      }
+    },
+    "combo.count" : {
+      "comment" : "App/Support/Strings.swift · comboCount · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Combinations: %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 组"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld 組"
+          }
+        }
+      }
+    },
+    "combo.none" : {
+      "comment" : "App/Support/Strings.swift · comboCount",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No combination."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "凑不出来。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "湊不出來。"
+          }
+        }
+      }
+    },
+    "combo.sum" : {
+      "comment" : "App/Support/Strings.swift · comboSum",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sum"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总和"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "總和"
+          }
+        }
+      }
+    },
+    "combo.sum.a11y" : {
+      "comment" : "App/Support/Strings.swift · comboSumSpoken · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sum %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总和 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "總和 %lld"
+          }
+        }
+      }
+    },
+    "combo.sum.minus.a11y" : {
+      "comment" : "App/Support/Strings.swift · comboSumMinus",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sum minus 1"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总和减 1"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "總和減 1"
+          }
+        }
+      }
+    },
+    "combo.sum.plus.a11y" : {
+      "comment" : "App/Support/Strings.swift · comboSumPlus",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sum plus 1"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总和加 1"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "總和加 1"
+          }
+        }
+      }
+    },
     "completion.stars" : {
       "comment" : "App/Support/Strings.swift · starsSpoken · args 1=Int",
       "extractionState" : "manual",
@@ -4771,6 +5035,150 @@
         }
       }
     },
+    "lesson.cages.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cages",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Like making change: two different coins that make 3 can only be 1 and 2. Numbers in a cage cannot repeat either."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "像找零：两枚不同的硬币凑 3 块，只能是 1 和 2。笼子里的数也不能重复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "像找零：兩枚不同的硬幣湊 3 塊，只能是 1 和 2。籠子裡的數也不能重複。"
+          }
+        }
+      }
+    },
+    "lesson.cages.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cages",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: change the cells and the sum, and see which combinations make it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：改格数和总和，看看能凑出哪几组。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：改格數和總和，看看能湊出哪幾組。"
+          }
+        }
+      }
+    },
+    "lesson.cages.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cages",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sums near the middle have more combinations. 2 cells make 10 in 4 ways, but 3 or 17 in only 1."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "越靠中间，凑法越多。2 格凑 10 有 4 组，凑 3 或 17 只有 1 组。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "越靠中間，湊法越多。2 格湊 10 有 4 組，湊 3 或 17 只有 1 組。"
+          }
+        }
+      }
+    },
+    "lesson.cages.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cages",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "These are cage combinations in a real puzzle. Use the small arrows to look back and forth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是真题里的「笼子组合」。用小箭头前后看看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是真題裡的「籠子組合」。用小箭頭前後看看。"
+          }
+        }
+      }
+    },
+    "lesson.cages.card.5" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cages",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: which cage has a number that none of its combinations uses? Tap the cells that lose it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：哪个笼子的每一组里都没有某个数？点出要划掉它的格子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：哪個籠子的每一組裡都沒有某個數？點出要劃掉它的格子。"
+          }
+        }
+      }
+    },
+    "lesson.cages.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .cages",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cages: Making Sums"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笼子：凑数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "籠子：湊數"
+          }
+        }
+      }
+    },
     "lesson.cardCount" : {
       "comment" : "App/Support/Strings.swift · lessonCardCount · args 1=Int",
       "extractionState" : "manual",
@@ -6721,6 +7129,150 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "最後一個數"
+          }
+        }
+      }
+    },
+    "lesson.sum45.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .sum45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nine people pay 1 to 9 dollars each, always 45 in all: pairs make four 10s, plus the 5 in the middle."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "9 个人分别付 1 到 9 块钱，一共总是 45 块：两两凑成 4 个 10，再加中间的 5。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "9 個人分別付 1 到 9 塊錢，一共總是 45 塊：兩兩湊成 4 個 10，再加中間的 5。"
+          }
+        }
+      }
+    },
+    "lesson.sum45.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .sum45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Every row, column and box holds 1 to 9 once each, so each one adds up to 45."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每一行、每一列、每一宫，都是 1 到 9 各一次，所以和都是 45。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每一列、每一行、每一宮，都是 1 到 9 各一次，所以和都是 45。"
+          }
+        }
+      }
+    },
+    "lesson.sum45.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .sum45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The cages lying wholly in this row make 38, and one cell is left. That cell is 45 − 38 = 7."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整块在这一行里的笼子共 38，还差一格。那一格就是 45 − 38 = 7。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "整塊在這一列裡的籠子共 38，還差一格。那一格就是 45 − 38 = 7。"
+          }
+        }
+      }
+    },
+    "lesson.sum45.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .sum45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This is the rule of 45 in a real puzzle. Use the small arrows to look back and forth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是真题里的「45 法则」。用小箭头前后看看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是真題裡的「45 法則」。用小箭頭前後看看。"
+          }
+        }
+      }
+    },
+    "lesson.sum45.card.5" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .sum45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: in which row, column or box is only one cell outside the cages lying wholly in it? Tap that cell."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：哪一行、列或宫里，只有一格不在整块的笼子里？点出那一格。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：哪一列、行或宮裡，只有一格不在整塊的籠子裡？點出那一格。"
+          }
+        }
+      }
+    },
+    "lesson.sum45.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .sum45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Why Always 45"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为什么总是 45"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "為什麼總是 45"
           }
         }
       }
