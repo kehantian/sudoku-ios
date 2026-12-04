@@ -1175,6 +1175,366 @@
         }
       }
     },
+    "explain.cageClash.counted" : {
+      "comment" : "App/Support/Strings.swift · explainCageClash · args 1=Int, 2=Int, 3=Int, 4=String, 5=Int, 6=Int, 7=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%3$lld ways of this %1$lld-cell cage of %2$lld leave the %5$lld-cell cage of %6$lld in %4$@ impossible. Red candidates out: %7$lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，有 %3$lld 组会让同在%4$@的另一个笼子 %5$lld 格总和 %6$lld 凑不出来，标红的 %7$lld 个候选划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，有 %3$lld 組會讓同在%4$@的另一個籠子 %5$lld 格總和 %6$lld 湊不出來，標紅的 %7$lld 個候選劃掉。"
+          }
+        }
+      }
+    },
+    "explain.cageClash.general" : {
+      "comment" : "App/Support/Strings.swift · explainCageClash · args 1=Int, 2=Int, 3=String, 4=String, 5=Int, 6=Int, 7=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "If this %1$lld-cell cage of %2$lld were %3$@, the %5$lld-cell cage of %6$lld in %4$@ couldn't be made, so it isn't %3$@. Red candidates out: %7$lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，如果是 %3$@，同在%4$@的另一个笼子 %5$lld 格总和 %6$lld 就凑不出来，所以不能是 %3$@，标红的 %7$lld 个候选划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，如果是 %3$@，同在%4$@的另一個籠子 %5$lld 格總和 %6$lld 就湊不出來，所以不能是 %3$@，標紅的 %7$lld 個候選劃掉。"
+          }
+        }
+      }
+    },
+    "explain.cageClash.kind.box" : {
+      "comment" : "App/Support/Strings.swift · explainCageClashKind .box",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "box"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "宮"
+          }
+        }
+      }
+    },
+    "explain.cageClash.kind.column" : {
+      "comment" : "App/Support/Strings.swift · explainCageClashKind .column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "column"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "行"
+          }
+        }
+      }
+    },
+    "explain.cageClash.kind.row" : {
+      "comment" : "App/Support/Strings.swift · explainCageClashKind .row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "row"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "列"
+          }
+        }
+      }
+    },
+    "explain.cageClash.shared" : {
+      "comment" : "App/Support/Strings.swift · explainCageClash · args 1=String, 2=Int, 3=Int, 4=String, 5=Int, 6=Int, 7=Int, 8=String, 9=Int, 10=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Another %2$lld-cell cage of %3$lld in this %1$@ is only %4$@, all with %5$lld, so this %6$lld-cell cage of %7$lld isn't %8$@: its %9$lld cells lose %10$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一%1$@的另一个笼子 %2$lld 格总和 %3$lld，只能是 %4$@，都有 %5$lld。所以这个笼子 %6$lld 格总和 %7$lld 不能是 %8$@，这 %9$lld 格划掉 %10$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一%1$@的另一個籠子 %2$lld 格總和 %3$lld，只能是 %4$@，都有 %5$lld。所以這個籠子 %6$lld 格總和 %7$lld 不能是 %8$@，這 %9$lld 格劃掉 %10$@。"
+          }
+        }
+      }
+    },
+    "explain.cageClash.shared.any" : {
+      "comment" : "App/Support/Strings.swift · explainCageClash · args 1=String, 2=Int, 3=Int, 4=String, 5=Int, 6=Int, 7=Int, 8=Int, 9=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Another %2$lld-cell cage of %3$lld in this %1$@ is only %4$@, all with %5$lld, so this %6$lld-cell cage of %7$lld can't use %5$lld: its %8$lld cells lose %9$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一%1$@的另一个笼子 %2$lld 格总和 %3$lld，只能是 %4$@，都有 %5$lld。所以这个笼子 %6$lld 格总和 %7$lld 不能带 %5$lld，这 %8$lld 格划掉 %9$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一%1$@的另一個籠子 %2$lld 格總和 %3$lld，只能是 %4$@，都有 %5$lld。所以這個籠子 %6$lld 格總和 %7$lld 不能帶 %5$lld，這 %8$lld 格劃掉 %9$@。"
+          }
+        }
+      }
+    },
+    "explain.cageClash.shared.count" : {
+      "comment" : "App/Support/Strings.swift · explainCageClash · args 1=String, 2=Int, 3=Int, 4=Int, 5=Int, 6=Int, 7=Int, 8=String, 9=Int, 10=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Another %2$lld-cell cage of %3$lld in this %1$@ has %5$lld in all %4$lld ways, so this %6$lld-cell cage of %7$lld isn't %8$@: its %9$lld cells lose %10$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一%1$@的另一个笼子 %2$lld 格总和 %3$lld，%4$lld 组凑法都有 %5$lld。所以这个笼子 %6$lld 格总和 %7$lld 不能是 %8$@，这 %9$lld 格划掉 %10$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一%1$@的另一個籠子 %2$lld 格總和 %3$lld，%4$lld 組湊法都有 %5$lld。所以這個籠子 %6$lld 格總和 %7$lld 不能是 %8$@，這 %9$lld 格劃掉 %10$@。"
+          }
+        }
+      }
+    },
+    "explain.cageClash.shared.count.any" : {
+      "comment" : "App/Support/Strings.swift · explainCageClash · args 1=String, 2=Int, 3=Int, 4=Int, 5=Int, 6=Int, 7=Int, 8=Int, 9=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Another %2$lld-cell cage of %3$lld in this %1$@ has %5$lld in all %4$lld ways, so this %6$lld-cell cage of %7$lld can't use %5$lld: its %8$lld cells lose %9$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一%1$@的另一个笼子 %2$lld 格总和 %3$lld，%4$lld 组凑法都有 %5$lld。所以这个笼子 %6$lld 格总和 %7$lld 不能带 %5$lld，这 %8$lld 格划掉 %9$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同一%1$@的另一個籠子 %2$lld 格總和 %3$lld，%4$lld 組湊法都有 %5$lld。所以這個籠子 %6$lld 格總和 %7$lld 不能帶 %5$lld，這 %8$lld 格劃掉 %9$@。"
+          }
+        }
+      }
+    },
+    "explain.cageLock" : {
+      "comment" : "App/Support/Strings.swift · explainCageLock · args 1=Int, 2=Int, 3=String, 4=Int, 5=String, 6=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld: only %3$@, all with %4$lld. Its %4$lld is in %5$@, so the rest of %5$@ loses %4$lld (cells: %6$lld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，只能是 %3$@，都有 %4$lld。能放 %4$lld 的格都在%5$@，所以%5$@别处另外 %6$lld 格划掉 %4$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，只能是 %3$@，都有 %4$lld。能放 %4$lld 的格都在%5$@，所以%5$@別處另外 %6$lld 格劃掉 %4$lld。"
+          }
+        }
+      }
+    },
+    "explain.cageLock.chips" : {
+      "comment" : "App/Support/Strings.swift · explainCageLock · args 1=Int, 2=Int, 3=Int, 4=Int, 5=String, 6=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld: only the %3$lld below, all with %4$lld. Its %4$lld is in %5$@, so the rest of %5$@ loses %4$lld (cells: %6$lld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，只能是下面 %3$lld 组，都有 %4$lld。能放 %4$lld 的格都在%5$@，所以%5$@别处另外 %6$lld 格划掉 %4$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，只能是下面 %3$lld 組，都有 %4$lld。能放 %4$lld 的格都在%5$@，所以%5$@別處另外 %6$lld 格劃掉 %4$lld。"
+          }
+        }
+      }
+    },
+    "explain.cageLock.filled" : {
+      "comment" : "App/Support/Strings.swift · explainCageLock · args 1=Int, 2=Int, 3=String, 4=Int, 5=Int, 6=String, 7=Int, 8=String, 9=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld, %3$@ placed; %4$lld cells make %5$lld: only %6$@, all with %7$lld, all in %8$@, so the rest of %8$@ loses %7$lld (cells: %9$lld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 %4$lld 格要凑 %5$lld，只能是 %6$@，都有 %7$lld。这几格都在%8$@，所以%8$@别处另外 %9$lld 格划掉 %7$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，已填 %3$@，剩下 %4$lld 格要湊 %5$lld，只能是 %6$@，都有 %7$lld。這幾格都在%8$@，所以%8$@別處另外 %9$lld 格劃掉 %7$lld。"
+          }
+        }
+      }
+    },
+    "explain.cageLock.filled.chips" : {
+      "comment" : "App/Support/Strings.swift · explainCageLock · args 1=Int, 2=Int, 3=String, 4=Int, 5=Int, 6=Int, 7=Int, 8=String, 9=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld, %3$@ placed; %4$lld cells make %5$lld: only the %6$lld below, all with %7$lld, all in %8$@, so the rest of %8$@ loses %7$lld (cells: %9$lld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 %4$lld 格要凑 %5$lld，只能是下面 %6$lld 组，都有 %7$lld。这几格都在%8$@，所以%8$@别处另外 %9$lld 格划掉 %7$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，已填 %3$@，剩下 %4$lld 格要湊 %5$lld，只能是下面 %6$lld 組，都有 %7$lld。這幾格都在%8$@，所以%8$@別處另外 %9$lld 格劃掉 %7$lld。"
+          }
+        }
+      }
+    },
+    "explain.cageLock.filled.one" : {
+      "comment" : "App/Support/Strings.swift · explainCageLock · args 1=Int, 2=Int, 3=String, 4=Int, 5=Int, 6=String, 7=Int, 8=String, 9=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld, %3$@ placed; %4$lld cells make %5$lld: only %6$@, so it has %7$lld, all in %8$@, so the rest of %8$@ loses %7$lld (cells: %9$lld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，已填 %3$@，剩下 %4$lld 格要凑 %5$lld，只能是 %6$@，一定有 %7$lld。这几格都在%8$@，所以%8$@别处另外 %9$lld 格划掉 %7$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，已填 %3$@，剩下 %4$lld 格要湊 %5$lld，只能是 %6$@，一定有 %7$lld。這幾格都在%8$@，所以%8$@別處另外 %9$lld 格劃掉 %7$lld。"
+          }
+        }
+      }
+    },
+    "explain.cageLock.one" : {
+      "comment" : "App/Support/Strings.swift · explainCageLock · args 1=Int, 2=Int, 3=String, 4=Int, 5=String, 6=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld-cell cage, sum %2$lld: only %3$@, so it has %4$lld. Its %4$lld is in %5$@, so the rest of %5$@ loses %4$lld (cells: %6$lld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个笼子 %1$lld 格总和 %2$lld，只能是 %3$@，一定有 %4$lld。能放 %4$lld 的格都在%5$@，所以%5$@别处另外 %6$lld 格划掉 %4$lld。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個籠子 %1$lld 格總和 %2$lld，只能是 %3$@，一定有 %4$lld。能放 %4$lld 的格都在%5$@，所以%5$@別處另外 %6$lld 格劃掉 %4$lld。"
+          }
+        }
+      }
+    },
     "explain.cell" : {
       "comment" : "App/Support/Strings.swift · explainCellName .visible · args 1=Int, 2=Int",
       "extractionState" : "manual",
@@ -2473,6 +2833,246 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%1$@都只剩 %2$@，這兩個數一定歸這兩格，所以%3$@另外 %4$lld 格（%5$@）劃掉 %6$@。"
+          }
+        }
+      }
+    },
+    "explain.pair45.diff.equal" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=String, 2=String, 3=Int, 4=Int, 5=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %2$@, %1$@ cover %3$lld cells and 1 outside, exactly %4$lld: the outside cell equals the one left. Unpaired go: %5$lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，盖住%2$@的 %3$lld 格，还伸出去 1 格。和 %4$lld 一样多，伸出去的那格就和剩下的那格一样大，配不上的 %5$lld 个候选划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，蓋住%2$@的 %3$lld 格，還伸出去 1 格。和 %4$lld 一樣多，伸出去的那格就和剩下的那格一樣大，配不上的 %5$lld 個候選劃掉。"
+          }
+        }
+      }
+    },
+    "explain.pair45.diff.less" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=String, 2=String, 3=Int, 4=Int, 5=Int, 6=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %2$@, %1$@ cover %3$lld cells and 1 outside, %5$lld under %4$lld: the outside cell is %5$lld less than the one left. Unpaired go: %6$lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，盖住%2$@的 %3$lld 格，还伸出去 1 格。比 %4$lld 少 %5$lld，伸出去的那格就比剩下的那格小 %5$lld，配不上的 %6$lld 个候选划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，蓋住%2$@的 %3$lld 格，還伸出去 1 格。比 %4$lld 少 %5$lld，伸出去的那格就比剩下的那格小 %5$lld，配不上的 %6$lld 個候選劃掉。"
+          }
+        }
+      }
+    },
+    "explain.pair45.diff.more" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=String, 2=String, 3=Int, 4=Int, 5=Int, 6=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %2$@, %1$@ cover %3$lld cells and 1 outside, %5$lld over %4$lld: the outside cell is %5$lld more than the one left. Unpaired go: %6$lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，盖住%2$@的 %3$lld 格，还伸出去 1 格。比 %4$lld 多 %5$lld，伸出去的那格就比剩下的那格大 %5$lld，配不上的 %6$lld 个候选划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，蓋住%2$@的 %3$lld 格，還伸出去 1 格。比 %4$lld 多 %5$lld，伸出去的那格就比剩下的那格大 %5$lld，配不上的 %6$lld 個候選劃掉。"
+          }
+        }
+      }
+    },
+    "explain.pair45.source.filled" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "cages and digits (total %lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笼子和已填的数共 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "籠子和已填的數共 %lld"
+          }
+        }
+      }
+    },
+    "explain.pair45.split" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=String, 2=Int, 3=String, 4=String, 5=Int, 6=Int, 7=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %4$@ cover %3$@ but 2 cells: %2$lld − %5$lld = %6$lld. Candidates that can't make %6$lld go: %7$lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，配不出 %6$lld 的 %7$lld 个候选划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@總和 %2$lld，整塊在%3$@裡的%4$@，剩下 2 格合起來是 %2$lld − %5$lld = %6$lld，配不出 %6$lld 的 %7$lld 個候選劃掉。"
+          }
+        }
+      }
+    },
+    "explain.pair45.sum" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=String, 2=Int, 3=String, 4=String, 5=Int, 6=Int, 7=String, 8=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %4$@ cover %3$@ but 2 cells: %2$lld − %5$lld = %6$lld, only %7$@. They lose %8$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是 %7$@，所以这 2 格划掉 %8$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@總和 %2$lld，整塊在%3$@裡的%4$@，剩下 2 格合起來是 %2$lld − %5$lld = %6$lld，只能是 %7$@，所以這 2 格劃掉 %8$@。"
+          }
+        }
+      }
+    },
+    "explain.pair45.sum.chips" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=String, 2=Int, 3=String, 4=String, 5=Int, 6=Int, 7=Int, 8=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %4$@ cover %3$@ but 2 cells: %2$lld − %5$lld = %6$lld, only the %7$lld below. They lose %8$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是下面 %7$lld 组，所以这 2 格划掉 %8$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@總和 %2$lld，整塊在%3$@裡的%4$@，剩下 2 格合起來是 %2$lld − %5$lld = %6$lld，只能是下面 %7$lld 組，所以這 2 格劃掉 %8$@。"
+          }
+        }
+      }
+    },
+    "explain.pair45.sum.chips.rest" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=String, 2=Int, 3=String, 4=String, 5=Int, 6=Int, 7=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %4$@ cover %3$@ but 2 cells: %2$lld − %5$lld = %6$lld, only the %7$lld below. Drop their other candidates."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是下面 %7$lld 组，所以这 2 格别的候选都划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@總和 %2$lld，整塊在%3$@裡的%4$@，剩下 2 格合起來是 %2$lld − %5$lld = %6$lld，只能是下面 %7$lld 組，所以這 2 格別的候選都劃掉。"
+          }
+        }
+      }
+    },
+    "explain.pair45.sum.one" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=String, 2=Int, 3=String, 4=String, 5=Int, 6=Int, 7=String, 8=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %4$@ cover %3$@ but 2 cells: %2$lld − %5$lld = %6$lld, only %7$@. They keep %8$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是 %7$@，所以这 2 格只留 %8$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@總和 %2$lld，整塊在%3$@裡的%4$@，剩下 2 格合起來是 %2$lld − %5$lld = %6$lld，只能是 %7$@，所以這 2 格只留 %8$@。"
+          }
+        }
+      }
+    },
+    "explain.pair45.sum.rest" : {
+      "comment" : "App/Support/Strings.swift · explainPairOf45 · args 1=String, 2=Int, 3=String, 4=String, 5=Int, 6=Int, 7=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In %1$@, %4$@ cover %3$@ but 2 cells: %2$lld − %5$lld = %6$lld, only %7$@. Drop their other candidates."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@总和 %2$lld，整块在%3$@里的%4$@，剩下 2 格合起来是 %2$lld − %5$lld = %6$lld，只能是 %7$@，所以这 2 格别的候选都划掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@總和 %2$lld，整塊在%3$@裡的%4$@，剩下 2 格合起來是 %2$lld − %5$lld = %6$lld，只能是 %7$@，所以這 2 格別的候選都劃掉。"
           }
         }
       }
@@ -5035,6 +5635,270 @@
         }
       }
     },
+    "lesson.cageClash.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cageClash",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two people want one chair, and only one can sit. Two cages in the same row cannot both use the same digit either."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两个人抢一把椅子，只有一个能坐。同一行的两个笼子，也不能都用同一个数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "兩個人搶一把椅子，只有一個能坐。同一列的兩個籠子，也不能都用同一個數。"
+          }
+        }
+      }
+    },
+    "lesson.cageClash.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cageClash",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "On the right, 3 cells making 22 can only be 5+8+9 or 6+7+9: always a 9."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右边 3 格凑 22，只能是 5+8+9、6+7+9，一定有 9。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "右邊 3 格湊 22，只能是 5+8+9、6+7+9，一定有 9。"
+          }
+        }
+      }
+    },
+    "lesson.cageClash.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cageClash",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "On the left, 2 cells making 10 cannot be 1+9, which leaves 2+8, 3+7 and 4+6. So 1 and 9 go."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左边 2 格凑 10，就不能是 1+9，只剩 2+8、3+7、4+6。所以划掉 1 和 9。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "左邊 2 格湊 10，就不能是 1+9，只剩 2+8、3+7、4+6。所以劃掉 1 和 9。"
+          }
+        }
+      }
+    },
+    "lesson.cageClash.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cageClash",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This is a cage clash in a real puzzle. Use the small arrows to look back and forth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是真题里的「笼间组合」。用小箭头前后看看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是真題裡的「籠間組合」。用小箭頭前後看看。"
+          }
+        }
+      }
+    },
+    "lesson.cageClash.card.5" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cageClash",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: these two cages want the same digit. Tap the cells of the losing cage that lose a candidate."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：这两个笼子在抢同一个数。点出抢不到的笼子里要划掉数的格子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：這兩個籠子在搶同一個數。點出搶不到的籠子裡要劃掉數的格子。"
+          }
+        }
+      }
+    },
+    "lesson.cageClash.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .cageClash",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two Cages, One Digit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两个笼子抢数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "兩個籠子搶數"
+          }
+        }
+      }
+    },
+    "lesson.cageLock.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cageLock",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Both set meals come with rice, so rice arrives whichever you order. A digit in every combination must be in the cage."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两份套餐都有米饭，点哪份，米饭都会上。每组都有的数，一定在笼子里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "兩份套餐都有米飯，點哪份，米飯都會上。每組都有的數，一定在籠子裡。"
+          }
+        }
+      }
+    },
+    "lesson.cageLock.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cageLock",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "3 cells making 8 can only be 1+2+5 or 1+3+4, both with 1. All 3 are in one box, so the rest of the box cannot be 1."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 格凑 8，只能是 1+2+5、1+3+4，都有 1。这 3 格都在一个宫里，宫里别处就不会是 1。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "3 格湊 8，只能是 1+2+5、1+3+4，都有 1。這 3 格都在一個宮裡，宮裡別處就不會是 1。"
+          }
+        }
+      }
+    },
+    "lesson.cageLock.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cageLock",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This is a required cage digit in a real puzzle. Use the small arrows to look back and forth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是真题里的「笼子必有数」。用小箭头前后看看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是真題裡的「籠子必有數」。用小箭頭前後看看。"
+          }
+        }
+      }
+    },
+    "lesson.cageLock.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .cageLock",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: which cage has this digit in every combination? Tap the cells outside the cage that lose it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：哪个笼子的每一组里都有这个数？点出笼子外面要划掉它的格子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：哪個籠子的每一組裡都有這個數？點出籠子外面要劃掉它的格子。"
+          }
+        }
+      }
+    },
+    "lesson.cageLock.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .cageLock",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The Must-Have Digit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每组都有的数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每組都有的數"
+          }
+        }
+      }
+    },
     "lesson.cages.card.1" : {
       "comment" : "App/Learn/LessonCopy.swift · texts .cages",
       "extractionState" : "manual",
@@ -6531,6 +7395,150 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "下一張"
+          }
+        }
+      }
+    },
+    "lesson.pair45.card.1" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pair45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The cages lying wholly in this row make 31, and two cells are left. Together they make 45 − 31 = 14."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整块在这一行里的笼子共 31，还差两格。这两格加起来，就是 45 − 31 = 14。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "整塊在這一列裡的籠子共 31，還差兩格。這兩格加起來，就是 45 − 31 = 14。"
+          }
+        }
+      }
+    },
+    "lesson.pair45.card.2" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pair45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Two cells making 14 are like an invisible 2-cell cage: only 5+9 or 6+8."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两格凑 14，就像一个看不见的 2 格笼子：只能是 5+9、6+8。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "兩格湊 14，就像一個看不見的 2 格籠子：只能是 5+9、6+8。"
+          }
+        }
+      }
+    },
+    "lesson.pair45.card.3" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pair45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "With one cell inside and one sticking out, you get a difference: the cell outside is 2 more than the one inside."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一格在里、一格伸出去时，算出的是差：伸出去的那格比里面那格大 2。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一格在裡、一格伸出去時，算出的是差：伸出去的那格比裡面那格大 2。"
+          }
+        }
+      }
+    },
+    "lesson.pair45.card.4" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pair45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This is the rule of 45 for two cells in a real puzzle. Use the small arrows to look back and forth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是真题里的「45 法则（两格）」。用小箭头前后看看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是真題裡的「45 法則（兩格）」。用小箭頭前後看看。"
+          }
+        }
+      }
+    },
+    "lesson.pair45.card.5" : {
+      "comment" : "App/Learn/LessonCopy.swift · texts .pair45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try it: in which row, column or box are only two cells outside the cages lying wholly in it? Tap those two cells."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试一试：哪一行、列或宫里，只有两格不在整块的笼子里？点出这两格。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試一試：哪一列、行或宮裡，只有兩格不在整塊的籠子裡？點出這兩格。"
+          }
+        }
+      }
+    },
+    "lesson.pair45.title" : {
+      "comment" : "App/Learn/LessonCopy.swift · title .pair45",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "45 for Two Cells"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两格的 45"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "兩格的 45"
           }
         }
       }
@@ -9569,6 +10577,30 @@
         }
       }
     },
+    "technique.cageClash" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .cageClash",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cage Clash"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笼间组合"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "籠間組合"
+          }
+        }
+      }
+    },
     "technique.cageCombination" : {
       "comment" : "App/Support/Strings.swift · techniqueName .cageCombination",
       "extractionState" : "manual",
@@ -9613,6 +10645,30 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "籠內枚舉"
+          }
+        }
+      }
+    },
+    "technique.cageLock" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .cageLock",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Required Cage Digit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笼子必有数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "籠子必有數"
           }
         }
       }
@@ -9877,6 +10933,30 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "45 法則（多列）"
+          }
+        }
+      }
+    },
+    "technique.ruleOf45Pair" : {
+      "comment" : "App/Support/Strings.swift · techniqueName .ruleOf45Pair",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rule of 45 (Two Cells)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "45 法则（两格）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "45 法則（兩格）"
           }
         }
       }
