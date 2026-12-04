@@ -111,9 +111,7 @@ final class ScreenshotTests: XCTestCase {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance,
                                 extraArguments: UITestSupport.fixtureArguments("classic-almost"))
-            tap(app, "cell_9_1")
-            tap(app, "pad_9")
-            waitFor(app, "completion_title")
+            completeFixture(app, cell: "cell_9_1", digit: "pad_9")
             waitFor(app, "completion_next")
             waitForLabel(app, "completion_time", containing: UITestSupport.recordWord)
             snap("09-completion", appearance: appearance)
@@ -241,9 +239,7 @@ final class ScreenshotTests: XCTestCase {
             var args: [String] = UITestSupport.fixtureArguments("infinite-almost")
             args.append(contentsOf: UITestSupport.infiniteArguments)
             let app = launchApp(appearance: appearance, extraArguments: args)
-            tap(app, "cell_9_1")
-            tap(app, "pad_9")
-            waitFor(app, "completion_title")
+            completeFixture(app, cell: "cell_9_1", digit: "pad_9")
             waitFor(app, "completion_streak")
             // The seeded classic 简单 bucket has a best of 141 s; 754 s does not beat it: no record (APP-8).
             let time: String = waitFor(app, "completion_time").label
@@ -271,9 +267,7 @@ final class ScreenshotTests: XCTestCase {
         args.append(contentsOf: UITestSupport.historyArguments)
         args.append(contentsOf: UITestSupport.infiniteArguments)
         let app = launchApp(appearance: "light", extraArguments: args)
-        tap(app, "cell_9_1")
-        tap(app, "pad_9")
-        waitFor(app, "completion_title")
+        completeFixture(app, cell: "cell_9_1", digit: "pad_9")
         tap(app, "completion_back")
         waitFor(app, "home_title")
         tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
@@ -634,10 +628,9 @@ final class ScreenshotTests: XCTestCase {
         var motionArgs: [String] = args
         motionArgs.append(contentsOf: UITestSupport.motionArguments)
         let app = launchApp(appearance: "light", extraArguments: motionArgs)
-        tap(app, UITestSupport.killerAlmostCell)
+        // The board's frame does not depend on the selection: read before the last cell is selected and filled.
         let boardBefore: CGRect = waitFor(app, "board").frame
-        tap(app, UITestSupport.killerAlmostDigit)
-        waitFor(app, "completion_title")
+        completeFixture(app, cell: UITestSupport.killerAlmostCell, digit: UITestSupport.killerAlmostDigit)
         waitFor(app, "completion_next", timeout: 6)
         waitForLabel(app, UITestSupport.victoryProbe, containing: UITestSupport.victoryProbeSettledMarker)
         let probeText: String = element(app, UITestSupport.victoryProbe).label
@@ -653,8 +646,7 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
 
         let dark = launchApp(appearance: "dark", extraArguments: args)
-        tap(dark, UITestSupport.killerAlmostCell)
-        tap(dark, UITestSupport.killerAlmostDigit)
+        completeFixture(dark, cell: UITestSupport.killerAlmostCell, digit: UITestSupport.killerAlmostDigit)
         waitFor(dark, "completion_next")
         checkVictoryRecord(dark)
         snap("31-completion-killer-record", appearance: "dark")
@@ -891,8 +883,7 @@ final class ScreenshotTests: XCTestCase {
         // KT Q5 only counts if the French preference reached the app: the CI simulator is English already, so English
         // text alone would also appear if `-AppleLanguages (fr-FR)` were ignored (APP-7 review fixes).
         checkLanguageProbe(other, received: UITestSupport.unsupportedLanguage, shown: "en")
-        tap(other, "cell_9_1")
-        tap(other, "pad_9")
+        completeFixture(other, cell: "cell_9_1", digit: "pad_9")
         waitFor(other, "completion_next")
         waitForLabel(other, "completion_title", containing: En.completedTitle)
         waitForLabel(other, "completion_stars", containing: En.starsSuffix)

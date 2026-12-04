@@ -541,6 +541,33 @@ extension XCTestCase {
                        "Element '\(identifier)' still exists after \(timeout) s")
     }
 
+    /// Fills the last empty cell of an `*-almost` fixture and waits for the victory screen (CI fixes): taps `cell`,
+    /// checks that the board selected it (the cell's selected trait, `CellView`) before the digit goes in, taps
+    /// `digit` once, then waits for `completion_title`. A cell tap that did not select the cell (CI run 47307200644,
+    /// test15 on the iPhone 17: the digit then had no cell and the victory screen never came) is repeated once;
+    /// selecting is idempotent (`GameModel.select`), so a second tap changes nothing else. If the trait is still not
+    /// seen, the digit goes in anyway and `completion_title` decides. The digit is never tapped twice: with the
+    /// overlay up, a second tap would skip the victory sequence.
+    @MainActor
+    func completeFixture(_ app: XCUIApplication, cell: String, digit: String) {
+        let target: XCUIElement = waitFor(app, cell)
+        target.tap()
+        if !waitForSelection(target, timeout: 3) {
+            target.tap()
+            _ = waitForSelection(target, timeout: 3)
+        }
+        tap(app, digit)
+        waitFor(app, "completion_title")
+    }
+
+    /// True once the element reports the selected trait within `timeout`.
+    @MainActor
+    func waitForSelection(_ el: XCUIElement, timeout: TimeInterval) -> Bool {
+        let predicate = NSPredicate(format: "selected == true")
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == XCTWaiter.Result.completed
+    }
+
     /// Waits for an element, then taps it.
     @MainActor
     func tap(_ app: XCUIApplication, _ identifier: String,
@@ -666,15 +693,20 @@ struct VictoryProbeRecord: Equatable {
         return VictoryProbeRecord(stages: stages, skippedAtMs: skip, board: frame)
     }
 
-    /// Why this record does not show a sequence that really played, or nil if it does: not skipped, stages in order,
-    /// ending at the settled stage, and at least one stage strictly between the backdrop and the final frame shown
-    /// before it. A sequence that jumped straight to the final frame (`stages=15` or `stages=0,15`) fails.
+    /// Why this record does not show a sequence that really played, or nil if it does: not skipped, starting at the
+    /// backdrop, every stage at most once in strictly ascending order, ending at the settled stage, and at least one
+    /// stage strictly between the backdrop and the final frame before it. A sequence that jumped straight to the
+    /// final frame (`stages=15` or `stages=0,15`) fails. The app records each stage where it is assigned (CI fixes),
+    /// so a played sequence is exactly `0,1,…,15` (no `.record` stage without a record); gaps are still tolerated.
     var motionProblem: String? {
         if skippedAtMs != -1 { return "the sequence was skipped at \(skippedAtMs) ms" }
         guard let last = stages.last, last == VictoryProbeRecord.settledStage else {
             return "the overlay did not settle: \(stages)"
         }
-        for i in 1..<stages.count where stages[i] < stages[i - 1] {
+        guard let first = stages.first, first == VictoryProbeRecord.backdropStage else {
+            return "the sequence did not start at the backdrop: \(stages)"
+        }
+        for i in 1..<stages.count where stages[i] <= stages[i - 1] {
             return "stages out of order: \(stages)"
         }
         let earlier: [Int] = Array(stages.dropLast())

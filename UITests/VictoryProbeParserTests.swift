@@ -26,6 +26,12 @@ final class VictoryProbeParserTests: XCTestCase {
             "stages=0,1,2,15 skip=420 board=16.0,118.0,370.0,370.0",
             "stages=0,1,2,3 skip=-1 board=16.0,118.0,370.0,370.0",
             "stages=0,5,3,15 skip=-1 board=16.0,118.0,370.0,370.0",
+            // CI run 47307200644 (probe recorded from onAppear / onChange): late initial stage, repeated stage.
+            "stages=3,1,2,4,5,11,12,13,14,15 skip=-1 board=12.8,109.0,364.5,364.5",
+            "stages=1,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 skip=-1 board=12.0,124.0,378.0,378.0",
+            // Not starting at the backdrop, or a stage shown twice (CI fixes: strictly ascending from 0).
+            "stages=1,2,3,15 skip=-1 board=16.0,118.0,370.0,370.0",
+            "stages=0,1,1,2,15 skip=-1 board=16.0,118.0,370.0,370.0",
         ]
         for label in failing {
             let record = try XCTUnwrap(VictoryProbeRecord.parse(label), label)
