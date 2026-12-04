@@ -446,7 +446,19 @@
       }
     },
     "explain.cell" : {
-      "comment" : "App/Support/Strings.swift · explainCellName · args 1=Int, 2=Int",
+      "comment" : "App/Support/Strings.swift · explainCellName .visible · args 1=Int, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 行第 %2$lld 列"
+          }
+        }
+      }
+    },
+    "explain.cell.spoken" : {
+      "comment" : "App/Support/Strings.swift · explainCellName .spoken · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -789,42 +801,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一行"
-          }
-        }
-      }
-    },
-    "explain.kind.box" : {
-      "comment" : "App/Support/Strings.swift · explainKindWord .box",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "宫"
-          }
-        }
-      }
-    },
-    "explain.kind.column" : {
-      "comment" : "App/Support/Strings.swift · explainKindWord .column",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "列"
-          }
-        }
-      }
-    },
-    "explain.kind.row" : {
-      "comment" : "App/Support/Strings.swift · explainKindWord .row",
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "行"
           }
         }
       }
@@ -1777,6 +1753,18 @@
         }
       }
     },
+    "explain.unit.column" : {
+      "comment" : "App/Support/Strings.swift · explainCellsInUnit .row · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 列"
+          }
+        }
+      }
+    },
     "explain.unit.columns" : {
       "comment" : "App/Support/Strings.swift · explainCellsInUnit .row · args 1=String",
       "extractionState" : "manual",
@@ -1785,6 +1773,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %@ 列"
+          }
+        }
+      }
+    },
+    "explain.unit.row" : {
+      "comment" : "App/Support/Strings.swift · explainCellsInUnit .column · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 行"
           }
         }
       }
@@ -1801,14 +1801,26 @@
         }
       }
     },
-    "explain.xwing" : {
-      "comment" : "App/Support/Strings.swift · explainXWing · args 1=String, 2=Int, 3=String, 4=String, 5=String, 6=Int",
+    "explain.xwing.columns" : {
+      "comment" : "App/Support/Strings.swift · explainXWing · args 1=String, 2=Int, 3=String, 4=Int",
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@的 %2$lld 都只能在%3$@。两%4$@各占一%5$@，%3$@的 %2$lld 就都在这两%4$@，所以这两%5$@别处 %6$lld 格划掉 %2$lld。"
+            "value" : "%1$@的 %2$lld 都只能在%3$@。两列各占一行，%3$@的 %2$lld 就都在这两列，所以这两行别处 %4$lld 格划掉 %2$lld。"
+          }
+        }
+      }
+    },
+    "explain.xwing.rows" : {
+      "comment" : "App/Support/Strings.swift · explainXWing · args 1=String, 2=Int, 3=String, 4=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的 %2$lld 都只能在%3$@。两行各占一列，%3$@的 %2$lld 就都在这两行，所以这两列别处 %4$lld 格划掉 %2$lld。"
           }
         }
       }

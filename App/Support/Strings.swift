@@ -450,10 +450,27 @@ extension S {
         return L10n.string("explain.counter.spoken", "第 %1$lld 步，共 %2$lld 步", .int(position), .int(count))
     }
 
-    /// "第 5 行第 2 列" (cell index 0...80).
+    /// Shown text or text read by VoiceOver (PLAN-app7 §2.4, §4.3): only the cell name has its own spoken key, so a
+    /// language may write a compact name on screen and a spelled-out one aloud. KT Q4: English spells it out in both.
+    enum ExplainVoice {
+        case visible
+        case spoken
+    }
+
+    /// "第 5 行第 2 列" (cell index 0...80), as shown.
     static func explainCellName(_ cell: Int) -> String {
+        return explainCellName(cell, voice: ExplainVoice.visible)
+    }
+
+    /// "第 5 行第 2 列" (cell index 0...80), shown or spoken.
+    static func explainCellName(_ cell: Int, voice: ExplainVoice) -> String {
         let c: Int = min(max(cell, 0), 80)
-        return L10n.string("explain.cell", "第 %1$lld 行第 %2$lld 列", .int(c / 9 + 1), .int(c % 9 + 1))
+        switch voice {
+        case .visible:
+            return L10n.string("explain.cell", "第 %1$lld 行第 %2$lld 列", .int(c / 9 + 1), .int(c % 9 + 1))
+        case .spoken:
+            return L10n.string("explain.cell.spoken", "第 %1$lld 行第 %2$lld 列", .int(c / 9 + 1), .int(c % 9 + 1))
+        }
     }
 
     /// "第 3 行", "第 7 列", "第 5 宫".
@@ -527,7 +544,7 @@ extension S {
     static func explainBoardLabel(_ cells: [Int]) -> String {
         var parts: [String] = [explainBoard]
         for cell in cells.prefix(6) {
-            parts.append(explainCellName(cell))
+            parts.append(explainCellName(cell, voice: ExplainVoice.spoken))
         }
         if cells.count > 6 {
             parts.append(L10n.string("explain.board.more", "等 %lld 格", .int(cells.count)))
@@ -541,34 +558,40 @@ extension S {
     /// One sentence for `step`, with its evidence (`StepEvidence.make` on the board before the step) and the
     /// puzzle's cages ([] for classic; the rule of 45 names their sums).
     static func explainSentence(_ step: SolveStep, evidence: StepEvidence, cages: [Cage]) -> String {
+        return explainSentence(step, evidence: evidence, cages: cages, voice: ExplainVoice.visible)
+    }
+
+    /// The sentence with its cell names shown (`visible`) or read aloud (`spoken`).
+    static func explainSentence(_ step: SolveStep, evidence: StepEvidence, cages: [Cage],
+                                voice: ExplainVoice) -> String {
         switch step.technique {
         case .nakedSingle:
-            return explainNakedSingle(step, evidence: evidence)
+            return explainNakedSingle(step, evidence: evidence, voice: voice)
         case .hiddenSingle:
-            return explainHiddenSingle(step, evidence: evidence)
+            return explainHiddenSingle(step, evidence: evidence, voice: voice)
         case .lockedCandidates:
-            return explainLocked(step)
+            return explainLocked(step, voice: voice)
         case .pair, .triple:
-            return explainSubset(step)
+            return explainSubset(step, voice: voice)
         case .xWing:
             return explainXWing(step)
         case .cageCombination:
             return explainCageCombination(step, evidence: evidence)
         case .ruleOf45, .ruleOf45Multi:
-            return explainRuleOf45(step, evidence: evidence, cages: cages)
+            return explainRuleOf45(step, evidence: evidence, cages: cages, voice: voice)
         case .cageEnumeration:
-            return explainCageEnumeration(step, evidence: evidence)
+            return explainCageEnumeration(step, evidence: evidence, voice: voice)
         case .trial:
-            return explainTrial(step)
+            return explainTrial(step, voice: voice)
         case .reveal:
-            return explainReveal(step)
+            return explainReveal(step, voice: voice)
         }
     }
 
     /// Spoken form: the sentence, plus 「组合：5+6+8、…。」 only when the chips carry combinations the sentence did
     /// not list (the 「下面 n 组」 form), so VoiceOver never reads them twice.
     static func explainSpokenSentence(_ step: SolveStep, evidence: StepEvidence, cages: [Cage]) -> String {
-        let sentence: String = explainSentence(step, evidence: evidence, cages: cages)
+        let sentence: String = explainSentence(step, evidence: evidence, cages: cages, voice: ExplainVoice.spoken)
         let combos: [UInt16] = explainChipCombos(step)
         if combos.isEmpty || explainSentenceListsCombos(step, evidence: evidence) {
             return sentence
@@ -645,10 +668,15 @@ extension S {
     /// Cells named compactly: one name; "第 7 行第 7、9 列" (one row); "第 3、5 行第 2 列" (one column); two full
     /// names joined by 和; otherwise `many` with the count ("这 4 格", "另外 4 格").
     static func explainCells(_ cells: [Int], many: ExplainCellsWord) -> String {
+        return explainCells(cells, many: many, voice: ExplainVoice.visible)
+    }
+
+    /// `explainCells` with the cell names shown or spoken.
+    static func explainCells(_ cells: [Int], many: ExplainCellsWord, voice: ExplainVoice) -> String {
         let list: [Int] = cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }.sorted()
         guard let first = list.first else { return "" }
         if list.count == 1 {
-            return explainCellName(first)
+            return explainCellName(first, voice: voice)
         }
         if list.allSatisfy({ (c: Int) -> Bool in c / 9 == first / 9 }) {
             let columns: String = explainNumberList(list.map { (c: Int) -> Int in c % 9 + 1 })
@@ -659,21 +687,29 @@ extension S {
             return L10n.string("explain.cells.column", "第 %1$@ 行第 %2$lld 列", .str(rows), .int(first % 9 + 1))
         }
         if list.count == 2 {
-            return L10n.string("explain.cells.two", "%1$@和%2$@", .str(explainCellName(list[0])),
-                               .str(explainCellName(list[1])))
+            return L10n.string("explain.cells.two", "%1$@和%2$@", .str(explainCellName(list[0], voice: voice)),
+                               .str(explainCellName(list[1], voice: voice)))
         }
         return explainCellCount(list.count, many)
     }
 
-    /// Cells inside `unit` by their varying coordinate: row unit "第 3、5、6 列", column unit "第 2、4 行"; nil in a box.
+    /// Cells inside `unit` by their varying coordinate: row unit "第 3 列" / "第 3、5、6 列", column unit "第 2 行" /
+    /// "第 2、4 行" (one key for one cell, one for a list, so a language can tell "column 3" from "columns 3 and 5");
+    /// nil in a box.
     private static func explainCellsInUnit(_ cells: [Int], unit: House) -> String? {
         let list: [Int] = cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }.sorted()
         if list.isEmpty { return nil }
         switch unit {
         case .row:
+            if list.count == 1, let only = list.first {
+                return L10n.string("explain.unit.column", "第 %lld 列", .int(only % 9 + 1))
+            }
             let columns: String = explainNumberList(list.map { (c: Int) -> Int in c % 9 + 1 })
             return L10n.string("explain.unit.columns", "第 %@ 列", .str(columns))
         case .column:
+            if list.count == 1, let only = list.first {
+                return L10n.string("explain.unit.row", "第 %lld 行", .int(only / 9 + 1))
+            }
             let rows: String = explainNumberList(list.map { (c: Int) -> Int in c / 9 + 1 })
             return L10n.string("explain.unit.rows", "第 %@ 行", .str(rows))
         case .box:
@@ -709,12 +745,13 @@ extension S {
     // MARK: Classic forms
 
     /// 唯余: A (one house holds the other 8), B (the houses together), C (earlier steps removed some).
-    private static func explainNakedSingle(_ step: SolveStep, evidence ev: StepEvidence) -> String {
+    private static func explainNakedSingle(_ step: SolveStep, evidence ev: StepEvidence,
+                                           voice: ExplainVoice) -> String {
         let d: Int = explainPlacedDigit(step)
         guard let cell = step.placements.first?.cell else {
             return L10n.string("explain.naked.noCell", "这一格的候选只剩 %1$lld，填 %1$lld。", .int(d))
         }
-        let name: String = explainCellName(cell)
+        let name: String = explainCellName(cell, voice: voice)
         let earlier: [Int] = explainInts(ev.earlierRemoved)
         if earlier.isEmpty && ev.cageSeen.isEmpty && ev.seen.count == 1, let only = ev.seen.first {
             let house: String = explainHouseName(only.house)
@@ -788,13 +825,14 @@ extension S {
     }
 
     /// 排除: the houses that already hold the digit block the unit's other empty cells.
-    private static func explainHiddenSingle(_ step: SolveStep, evidence ev: StepEvidence) -> String {
+    private static func explainHiddenSingle(_ step: SolveStep, evidence ev: StepEvidence,
+                                            voice: ExplainVoice) -> String {
         let d: Int = explainPlacedDigit(step)
         guard let cell = step.placements.first?.cell, let unit = step.houses.first else {
             return L10n.string("explain.hidden.noCell", "这一格只能填 %lld。", .int(d))
         }
         let unitName: String = explainHouseName(unit)
-        let name: String = explainCellName(cell)
+        let name: String = explainCellName(cell, voice: voice)
         let houses: [House] = ev.blockers.map { (h: HouseDigits) -> House in h.house }
         if houses.isEmpty && ev.blockedEarlier.isEmpty {
             return L10n.string("explain.hidden.last", "%1$@只剩%2$@一个空格，缺的 %3$lld 就填这里。", .str(unitName),
@@ -807,7 +845,7 @@ extension S {
                                "%1$@还缺 %2$lld：%3$@已经有 %2$lld，挡住了%4$@别的空格，%2$lld 只能填%5$@。",
                                .str(unitName), .int(d), .str(list), .str(this), .str(name))
         }
-        let earlier: String = explainCells(ev.blockedEarlier, many: ExplainCellsWord.others)
+        let earlier: String = explainCells(ev.blockedEarlier, many: ExplainCellsWord.others, voice: voice)
         if houses.isEmpty {
             return L10n.string("explain.hidden.earlier", "%1$@还缺 %2$lld：前面几步划掉了%3$@的 %2$lld，%2$lld 只能填%4$@。",
                                .str(unitName), .int(d), .str(earlier), .str(name))
@@ -823,7 +861,7 @@ extension S {
     }
 
     /// 区块 (pointing: box then line; claiming: line then box).
-    private static func explainLocked(_ step: SolveStep) -> String {
+    private static func explainLocked(_ step: SolveStep, voice: ExplainVoice) -> String {
         let d: Int = explainDigits(step.digits).first ?? 0
         guard step.houses.count >= 2 else {
             return explainRedFallback(d)
@@ -833,7 +871,7 @@ extension S {
         let k: Int = step.cells.count
         let removed: [Int] = explainEliminatedCells(step)
         if removed.count <= 2 {
-            let named: String = explainCells(removed, many: ExplainCellsWord.others)
+            let named: String = explainCells(removed, many: ExplainCellsWord.others, voice: voice)
             return L10n.string("explain.locked.named",
                                "%1$@的 %2$lld 只能放在%3$@的 %4$lld 格里，所以%3$@的 %2$lld 一定在%1$@，%3$@别处（%5$@）划掉 %2$lld。",
                                .str(a), .int(d), .str(b), .int(k), .str(named))
@@ -844,7 +882,7 @@ extension S {
     }
 
     /// 数对 / 数组, naked or hidden.
-    private static func explainSubset(_ step: SolveStep) -> String {
+    private static func explainSubset(_ step: SolveStep, voice: ExplainVoice) -> String {
         let digits: [Int] = explainDigits(step.digits)
         let phrase: String = explainDigitPhrase(digits)
         guard let unit = step.houses.first else {
@@ -861,7 +899,7 @@ extension S {
             let m: Int = removedCells.count
             let list: String = explainDigitList(removed)
             if step.technique == Technique.pair {
-                let who: String = explainCells(step.cells, many: ExplainCellsWord.these)
+                let who: String = explainCells(step.cells, many: ExplainCellsWord.these, voice: voice)
                 if let paren = inUnit {
                     return L10n.string("explain.pair.named",
                                        "%1$@都只剩 %2$@，这两个数一定归这两格，所以%3$@另外 %4$lld 格（%5$@）划掉 %6$@。",
@@ -870,7 +908,8 @@ extension S {
                 return L10n.string("explain.pair", "%1$@都只剩 %2$@，这两个数一定归这两格，所以%3$@另外 %4$lld 格划掉 %5$@。",
                                    .str(who), .str(phrase), .str(unitName), .int(m), .str(list))
             }
-            let who: String = explainInLine(step.cells) ? explainCells(step.cells, many: ExplainCellsWord.these)
+            let who: String = explainInLine(step.cells)
+                ? explainCells(step.cells, many: ExplainCellsWord.these, voice: voice)
                 : L10n.string("explain.triple.unitCells", "%@这三格", .str(unitName))
             let three: String = explainDigitList(digits)
             if let paren = inUnit {
@@ -922,7 +961,7 @@ extension S {
         }
     }
 
-    /// X翼 (rows then columns, or columns then rows).
+    /// X翼 (rows then columns, or columns then rows): one whole key per direction, no word built from pieces.
     private static func explainXWing(_ step: SolveStep) -> String {
         let d: Int = explainDigits(step.digits).first ?? 0
         guard step.houses.count >= 4 else {
@@ -930,30 +969,21 @@ extension S {
         }
         let base: String = explainLines(step.houses[0], step.houses[1])
         let cover: String = explainLines(step.houses[2], step.houses[3])
-        let baseWord: String = explainKindWord(step.houses[0])
-        let coverWord: String = explainKindWord(step.houses[2])
         let m: Int = explainEliminatedCells(step).count
-        return L10n.string("explain.xwing",
-                           "%1$@的 %2$lld 都只能在%3$@。两%4$@各占一%5$@，%3$@的 %2$lld 就都在这两%4$@，所以这两%5$@别处 %6$lld 格划掉 %2$lld。",
-                           .str(base), .int(d), .str(cover), .str(baseWord), .str(coverWord), .int(m))
-    }
-
-    /// "行" / "列" / "宫".
-    private static func explainKindWord(_ house: House) -> String {
-        switch house {
-        case .row:
-            return L10n.string("explain.kind.row", "行")
-        case .column:
-            return L10n.string("explain.kind.column", "列")
-        case .box:
-            return L10n.string("explain.kind.box", "宫")
+        if case .column = step.houses[0] {
+            return L10n.string("explain.xwing.columns",
+                               "%1$@的 %2$lld 都只能在%3$@。两列各占一行，%3$@的 %2$lld 就都在这两列，所以这两行别处 %4$lld 格划掉 %2$lld。",
+                               .str(base), .int(d), .str(cover), .int(m))
         }
+        return L10n.string("explain.xwing.rows",
+                           "%1$@的 %2$lld 都只能在%3$@。两行各占一列，%3$@的 %2$lld 就都在这两行，所以这两列别处 %4$lld 格划掉 %2$lld。",
+                           .str(base), .int(d), .str(cover), .int(m))
     }
 
     /// What breaks at the end of a trial: 「第 5 行第 4 列就无数可填」, 「第 3 行马上有一个数放不下」, 「就出现矛盾」.
-    private static func explainTrialFailure(_ trial: TrialFacts, chained: Bool) -> String {
+    private static func explainTrialFailure(_ trial: TrialFacts, chained: Bool, voice: ExplainVoice) -> String {
         if let dead = trial.deadCell {
-            let cell: String = explainCellName(dead)
+            let cell: String = explainCellName(dead, voice: voice)
             return chained ? L10n.string("explain.trial.fail.cell.chain", "%@就无数可填", .str(cell))
                 : L10n.string("explain.trial.fail.cell.now", "%@马上无数可填", .str(cell))
         }
@@ -967,13 +997,13 @@ extension S {
     }
 
     /// 试数: the assumption, the chain length, what breaks.
-    private static func explainTrial(_ step: SolveStep) -> String {
+    private static func explainTrial(_ step: SolveStep, voice: ExplainVoice) -> String {
         guard let trial = step.trial else {
             return L10n.string("explain.trial.none", "试过这个数会出现矛盾，所以划掉它。")
         }
-        let cell: String = explainCellName(trial.assumption.cell)
+        let cell: String = explainCellName(trial.assumption.cell, voice: voice)
         let d: Int = Int(trial.assumption.digit)
-        let failure: String = explainTrialFailure(trial, chained: trial.chain > 0)
+        let failure: String = explainTrialFailure(trial, chained: trial.chain > 0, voice: voice)
         if trial.chain > 0 {
             return L10n.string("explain.trial.chain", "假设%1$@是 %2$lld，顺着推 %3$lld 步，%4$@，所以这格划掉 %2$lld。",
                                .str(cell), .int(d), .int(trial.chain), .str(failure))
@@ -983,13 +1013,13 @@ extension S {
     }
 
     /// 直接给出.
-    private static func explainReveal(_ step: SolveStep) -> String {
+    private static func explainReveal(_ step: SolveStep, voice: ExplainVoice) -> String {
         let d: Int = explainPlacedDigit(step)
         guard let cell = step.placements.first?.cell else {
             return L10n.string("explain.reveal.noCell", "这一步没有现成的技巧可讲，直接给出答案：%lld。", .int(d))
         }
         return L10n.string("explain.reveal", "这一步没有现成的技巧可讲，直接给出%1$@的答案：%2$lld。",
-                           .str(explainCellName(cell)), .int(d))
+                           .str(explainCellName(cell, voice: voice)), .int(d))
     }
 
     // MARK: Killer forms
@@ -1165,13 +1195,14 @@ extension S {
     }
 
     /// 45 法则 innie / outie, one house or several rows or columns.
-    private static func explainRuleOf45(_ step: SolveStep, evidence ev: StepEvidence, cages: [Cage]) -> String {
+    private static func explainRuleOf45(_ step: SolveStep, evidence ev: StepEvidence, cages: [Cage],
+                                        voice: ExplainVoice) -> String {
         let d: Int = explainPlacedDigit(step)
         let region: String = explainRegion(step.houses)
         guard let r = ev.region, let cell = step.placements.first?.cell else {
             return L10n.string("explain.r45.noRegion", "%1$@的总和是 45 的倍数，这一格是 %2$lld。", .str(region), .int(d))
         }
-        let name: String = explainCellName(cell)
+        let name: String = explainCellName(cell, voice: voice)
         let w: Int = r.total
         let size: Int = 9 * step.houses.count
         switch step.variant {
@@ -1211,7 +1242,8 @@ extension S {
     }
 
     /// 笼内枚举: one candidate (why it cannot work) or several (counted).
-    private static func explainCageEnumeration(_ step: SolveStep, evidence ev: StepEvidence) -> String {
+    private static func explainCageEnumeration(_ step: SolveStep, evidence ev: StepEvidence,
+                                               voice: ExplainVoice) -> String {
         guard let c = ev.cage else {
             return L10n.string("explain.enum.noCage", "按各格的候选一一配过，标红的候选都配不出来，划掉。")
         }
@@ -1224,7 +1256,7 @@ extension S {
             ? L10n.string("explain.enum.lead", "这个笼子 %1$lld 格总和 %2$lld。", .int(n), .int(total))
             : explainCageLeadFilled(cells: n, total: total, filled: filled, left: k, remaining: r)
         if step.eliminations.count == 1, let only = step.eliminations.first, k >= 2, r - Int(only.digit) > 0 {
-            let name: String = explainCellName(only.cell)
+            let name: String = explainCellName(only.cell, voice: voice)
             let d: Int = Int(only.digit)
             let rest: Int = k - 1
             let need: Int = r - d
@@ -1333,7 +1365,7 @@ extension S {
 
     /// 「第 5 行第 6 列，空」 / 「…，3」, plus 「，已找到」 on a found target.
     static func practiceCellLabel(_ cell: Int, value: UInt8, found: Bool) -> String {
-        var parts: [String] = [explainCellName(cell)]
+        var parts: [String] = [explainCellName(cell, voice: ExplainVoice.spoken)]
         parts.append(value == 0 ? S.cellEmpty : String(value))
         if found {
             parts.append(L10n.string("practice.found", "已找到"))
