@@ -416,10 +416,17 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     func test17_Learn() throws {
         let app = launchApp(appearance: "light", extraArguments: UITestSupport.learnArguments)
-        for (lesson, count) in UITestSupport.lessonCardCounts {
-            waitFor(app, "learn_lesson_" + lesson)
+        // Top to bottom (teach E5: the 数学 rows lie below the fold; the List is lazy, so scroll to each).
+        XCTAssertEqual(UITestSupport.lessonOrder.count, UITestSupport.lessonCardCounts.count, "lessonOrder")
+        for lesson in UITestSupport.lessonOrder {
+            guard let count = UITestSupport.lessonCardCounts[lesson] else {
+                XCTFail("no card count for " + lesson)
+                continue
+            }
+            revealListRow(app, "learn_lesson_" + lesson)
             waitForLabel(app, "learn_lesson_" + lesson, containing: UITestSupport.cardCountText(count))
         }
+        scrollListToTop(app)
         tap(app, "learn_lesson_singles")
         waitFor(app, "lesson_card")
         waitFor(app, "lesson_caption")
@@ -660,6 +667,52 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(app, "completion_time", containing: UITestSupport.recordWord)
         let stars: String = waitFor(app, "completion_stars").label
         XCTAssertEqual(stars, UITestSupport.threeStarsLabel, "completion_stars")
+    }
+
+    // MARK: - Teach E5: the 数学 group
+
+    /// The 数学 group (teach E5, COPY-E5-E6-FINAL §3.1), one light launch with `-uitest-tab learn -uitest-motion 1`:
+    /// scroll the list to 拉丁方与 36 军官 and open it; card 1 is a drawn figure whose time path plays to its final key
+    /// frame ("2/2 #1": the UI-test probe counts finished plays); ▶ → card 2, the 4 x 4 board WITHOUT boxes: r1c1 = 2
+    /// → 「同一行有两个 2。」; 1 → the conflict is gone and r1c1 holds 1; 「重来」 → r1c1 empty and the start text; snap
+    /// `32-lesson-math` (the exercise card, start state: no box lines); ▶ ×3 → card 5 (the officers' clash) draws and
+    /// ▶ is disabled. E5c extends this launch.
+    @MainActor
+    func test21_MathLessons() throws {
+        var args: [String] = UITestSupport.learnArguments
+        args.append(contentsOf: UITestSupport.motionArguments)
+        let app = launchApp(appearance: "light", extraArguments: args)
+        let row: String = "learn_lesson_" + UITestSupport.mathLesson
+        revealListRow(app, row)
+        tap(app, row)
+        waitFor(app, "lesson_card")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        waitFor(app, "lesson_figure")
+        waitForValue(app, "lesson_figure", equalTo: UITestSupport.drawnFigureFinal + " #1", timeout: 6)
+        tap(app, "lesson_next")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonSecondCard)
+        waitFor(app, "mini_board")
+        waitForLabel(app, "mini_status", containing: UITestSupport.miniStartText)
+        let cell: String = "mini_cell_\(UITestSupport.latinEmptyCell)"
+        tap(app, cell)
+        tap(app, "mini_key_\(UITestSupport.latinConflictDigit)")
+        waitForLabel(app, "mini_status", containing: UITestSupport.latinConflictText)
+        tap(app, "mini_key_\(UITestSupport.latinRightDigit)")
+        XCTAssertFalse(element(app, "mini_status").label.contains(UITestSupport.miniConflictWord),
+                       "the conflict status stayed after the right digit")
+        XCTAssertEqual(element(app, cell).label, UITestSupport.miniCellRightLabel,
+                       "the right digit is not in the mini cell before 重来")
+        tap(app, "mini_reset")
+        XCTAssertEqual(element(app, cell).label, UITestSupport.miniCellEmptyLabel, "mini_reset did not empty the cell")
+        XCTAssertEqual(element(app, "mini_status").label, UITestSupport.miniStartText, "mini_reset")
+        snap("32-lesson-math", appearance: "light")
+        for _ in 0..<3 {
+            tap(app, "lesson_next")
+        }
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFifthCard)
+        waitFor(app, "lesson_figure")
+        XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
+        app.terminate()
     }
 
     // MARK: - APP-7: other languages
@@ -1062,6 +1115,42 @@ final class ScreenshotTests: XCTestCase {
             let shown: String = element(app, identifier).label
             XCTFail(identifier + " label lacks '" + text + "': '" + shown + "'")
         }
+    }
+
+    /// Scrolls the lazy 「教学」 list down (short slow drags, at most 8) until the row exists and is hittable; on an
+    /// iPhone also fully above the floating tab bar (teach E5).
+    @MainActor
+    private func revealListRow(_ app: XCUIApplication, _ identifier: String) {
+        let row: XCUIElement = element(app, identifier)
+        for _ in 0..<8 {
+            if row.exists && row.isHittable && (isPad || row.frame.maxY <= tabBarTop(app) - 2) {
+                return
+            }
+            listDrag(app, from: 0.75, to: 0.4)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), identifier + " does not exist")
+        XCTAssertTrue(row.isHittable, identifier + " is not hittable")
+    }
+
+    /// Scrolls the 「教学」 list back to its top (the first row hittable; at most 8 drags).
+    @MainActor
+    private func scrollListToTop(_ app: XCUIApplication) {
+        let first: XCUIElement = element(app, "learn_lesson_rules")
+        for _ in 0..<8 {
+            if first.exists && first.isHittable {
+                return
+            }
+            listDrag(app, from: 0.3, to: 0.8)
+        }
+    }
+
+    /// One slow vertical drag on the screen between two normalised heights (no fling).
+    @MainActor
+    private func listDrag(_ app: XCUIApplication, from: CGFloat, to: CGFloat) {
+        let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+        let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
+                    thenHoldForDuration: 0.1)
     }
 
     /// Top edge of the tab bar: the tab bar element, else the 「记录」 tab button (see `tapTab`).

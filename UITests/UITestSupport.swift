@@ -146,7 +146,23 @@ enum UITestSupport {
     static let clockRunArguments: [String] = ["-uitest-clock", "run"]
     /// Cards per lesson as the list rows say them (「区块，4 张卡片」). E4c: rules card 5 (mini board) and one practice
     /// card at the end of each technique lesson.
-    static let lessonCardCounts: [String: Int] = ["rules": 5, "singles": 4, "locked": 4, "pairs": 5, "xwing": 4]
+    /// Teach E5: the six 数学 lessons (COPY-E5-E6-FINAL §3.1).
+    static let lessonCardCounts: [String: Int] = ["rules": 5, "singles": 4, "locked": 4, "pairs": 5, "xwing": 4,
+                                                  "latin": 5, "count": 4, "seventeen": 3, "coloring": 4,
+                                                  "killerMath": 5, "gauss": 4]
+    /// The lesson rows top to bottom (`LessonCatalog.lessons` order), so a test can scroll down through the list.
+    static let lessonOrder: [String] = ["rules", "singles", "locked", "pairs", "xwing",
+                                        "latin", "count", "seventeen", "coloring", "killerMath", "gauss"]
+    /// 拉丁方与 36 军官 (teach E5): card 1 is a drawn figure (two key frames, "2/2"), card 2 the 4 x 4 board without
+    /// boxes (`LatinExercise.latin4`, pinned by `LatinExerciseTests.testLatin4IsUniqueWithoutBoxes`): cell 0 = r1c1
+    /// is empty; 2 repeats the given r1c2 in row 1 (「同一行有两个 2。」); 1 is its digit in the solution.
+    static let mathLesson: String = "latin"
+    static let drawnFigureFinal: String = "2/2"
+    static let latinEmptyCell: Int = 0
+    static let latinConflictDigit: Int = 2
+    static let latinRightDigit: Int = 1
+    /// `S.miniConflict(house: .row(0), digit: 2)`.
+    static let latinConflictText: String = "同一行有两个 2。"
     /// Spoken card counters (`S.lessonCounterSpoken`: 「第 2 张，共 4 张」).
     static let lessonFirstCard: String = "第 1 张，"
     static let lessonSecondCard: String = "第 2 张，"
