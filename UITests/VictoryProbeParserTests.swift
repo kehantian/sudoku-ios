@@ -18,6 +18,23 @@ final class VictoryProbeParserTests: XCTestCase {
         XCTAssertNil(sparse.motionProblem)
     }
 
+    /// The record fixture (test20) needs exactly 0…15 and no skip (review fixes): gaps, a skip or an early jump fail.
+    func testRecordPlayNeedsEveryStage() throws {
+        let record = try XCTUnwrap(VictoryProbeRecord.parse(played))
+        XCTAssertNil(record.recordPlayProblem)
+        XCTAssertEqual(record.stages, Array(0...15))
+        let failing: [String] = [
+            "stages=0,4,15 skip=-1 board=16.0,118.0,370.0,370.0",
+            "stages=0,1,2,3,4,5,6,7,8,9,11,12,13,14,15 skip=-1 board=16.0,118.0,370.0,370.0",
+            "stages=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 skip=420 board=16.0,118.0,370.0,370.0",
+            "stages=0,1,2,15 skip=420 board=16.0,118.0,370.0,370.0",
+        ]
+        for label in failing {
+            let parsed = try XCTUnwrap(VictoryProbeRecord.parse(label), label)
+            XCTAssertNotNil(parsed.recordPlayProblem, "accepted: '" + label + "'")
+        }
+    }
+
     /// A sequence that jumped straight to the final frame, was skipped, or did not settle must fail.
     func testSkippedOrStillSequenceFails() throws {
         let failing: [String] = [

@@ -18,6 +18,9 @@ enum UITestSupport {
     /// 「重新开始」; the cancel button; the empty-cell word of a cell's accessibility label (「第5行第2列，空」).
     static let restartTitle: String = "重新开始"
     static let cancelTitle: String = "取消"
+    /// The restart dialog's title and message (zh-Hans), waited for before its buttons are resolved (review fixes).
+    static let restartConfirmTitle: String = "重新开始这一局？"
+    static let restartConfirmMessage: String = "已填的数字、笔记和用时都会清空，无法撤销。"
     static let cellEmptyWord: String = "空"
     /// 8 seeded history records, all before today (PLAN-tabbar §6.1).
     static let historyArguments: [String] = ["-uitest-history", "1"]
@@ -719,6 +722,17 @@ struct VictoryProbeRecord: Equatable {
             return n > VictoryProbeRecord.backdropStage && n < VictoryProbeRecord.settledStage
         }
         if !intermediate { return "no intermediate beat was shown before the final frame: \(stages)" }
+        return nil
+    }
+
+    /// Why this record is not the full played sequence of a record finish, or nil if it is (review fixes): not
+    /// skipped (-1) and exactly every stage `0,1,…,15` once, in order. With a record every beat exists, and the app
+    /// records each assignment, so a gap (e.g. `0,4,15`: an interruption jumps to the final frame without a skip
+    /// time) means the sequence did not really play.
+    var recordPlayProblem: String? {
+        if skippedAtMs != -1 { return "the sequence was skipped at \(skippedAtMs) ms" }
+        let full: [Int] = Array(VictoryProbeRecord.backdropStage...VictoryProbeRecord.settledStage)
+        if stages != full { return "not every stage was shown in order: \(stages)" }
         return nil
     }
 

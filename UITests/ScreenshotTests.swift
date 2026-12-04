@@ -237,30 +237,53 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// APP-14 (KT): ⋯ → 「重新开始」 asks first. The open dialog is `light-40-restart-confirm` (iPad: the popover at ⋯).
-    /// iPhone, when the dialog shows a 「取消」 button: it keeps the game (r5c2 still holds its 5), then the dialog is
-    /// opened again. A popover-style dialog has no cancel button (a tap outside dismisses it; always so on iPad), so
-    /// that step is skipped then, never failed. Every device: 「重新开始」 in the dialog clears the board (r5c2 empty).
-    /// The fixture game never saves, so nothing else changes.
+    /// 「取消」 keeps the game (r5c2 still holds its 5), then the dialog is opened again. iPad: 「取消」 is required (the
+    /// app shows it as a plain button in the popover, review fixes). iPhone: done when the dialog shows a 「取消」
+    /// button; a popover-style dialog without one skips that step, never fails. Every device: 「重新开始」 in the
+    /// dialog clears the board (r5c2 empty). The fixture game never saves, so nothing else changes.
     @MainActor
     private func checkRestartConfirmation(_ app: XCUIApplication) {
         let filled: String = element(app, "cell_5_2").label
         XCTAssertFalse(filled.contains(UITestSupport.cellEmptyWord), "r5c2 should hold the fixture's 5: '" + filled + "'")
-        openMenuItem(app, identifier: "game_restart", label: UITestSupport.restartTitle)
-        var confirm: XCUIElement = dialogButton(app, identifier: "game_restart_confirm",
-                                                label: UITestSupport.restartTitle)
+        var confirm: XCUIElement = openRestartDialog(app)
         snap("40-restart-confirm", appearance: "light")
-        if !isPad, let cancel = optionalDialogButton(app, identifier: "game_restart_cancel",
-                                                     label: UITestSupport.cancelTitle) {
+        let cancel: XCUIElement?
+        if isPad {
+            cancel = dialogButton(app, identifier: "game_restart_cancel", label: UITestSupport.cancelTitle)
+        } else {
+            cancel = optionalDialogButton(app, identifier: "game_restart_cancel", label: UITestSupport.cancelTitle)
+        }
+        if let cancel = cancel {
             cancel.tap()
-            waitUntilGone(confirm, "the restart dialog after 取消")
+            waitUntilGone(dialogText(app, UITestSupport.restartConfirmTitle), "the restart dialog after 取消")
             let kept: String = element(app, "cell_5_2").label
             XCTAssertFalse(kept.contains(UITestSupport.cellEmptyWord), "取消 changed r5c2: '" + kept + "'")
-            openMenuItem(app, identifier: "game_restart", label: UITestSupport.restartTitle)
-            confirm = dialogButton(app, identifier: "game_restart_confirm", label: UITestSupport.restartTitle)
+            confirm = openRestartDialog(app)
         }
         confirm.tap()
-        waitUntilGone(confirm, "the restart dialog after 重新开始")
+        waitUntilGone(dialogText(app, UITestSupport.restartConfirmTitle), "the restart dialog after 重新开始")
         waitForLabel(app, "cell_5_2", containing: UITestSupport.cellEmptyWord)
+    }
+
+    /// ⋯ → 「重新开始」, then waits (15 s each) for the dialog's title 「重新开始这一局？」 and its message, so the menu
+    /// is gone and the dialog is up; returns the dialog's hittable 「重新开始」 (`dialogButton`), not the menu item.
+    @MainActor
+    private func openRestartDialog(_ app: XCUIApplication) -> XCUIElement {
+        openMenuItem(app, identifier: "game_restart", label: UITestSupport.restartTitle)
+        let title: XCUIElement = dialogText(app, UITestSupport.restartConfirmTitle)
+        XCTAssertTrue(title.waitForExistence(timeout: UITestSupport.defaultTimeout),
+                      "The restart dialog's title '" + UITestSupport.restartConfirmTitle + "' did not appear")
+        let message: XCUIElement = dialogText(app, UITestSupport.restartConfirmMessage)
+        XCTAssertTrue(message.waitForExistence(timeout: UITestSupport.defaultTimeout),
+                      "The restart dialog's message did not appear")
+        return dialogButton(app, identifier: "game_restart_confirm", label: UITestSupport.restartTitle)
+    }
+
+    /// Any element whose label contains `text` (a dialog's title or message; its element type may differ between
+    /// an action sheet and a popover).
+    @MainActor
+    private func dialogText(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
     /// A dialog button that may be absent (the cancel button of a popover-style dialog): by identifier, else by
@@ -293,18 +316,43 @@ final class ScreenshotTests: XCTestCase {
         byLabel.tap()
     }
 
-    /// A button of a confirmation dialog: by identifier (5 s; SwiftUI may not hand it to the system sheet), else by
-    /// its title. Fails the test if neither appears.
+    /// A hittable button of the presented confirmation dialog (call once its title is up): by identifier (5 s;
+    /// SwiftUI may not hand it to the system sheet), else the button titled `label` inside an action sheet or a
+    /// popover (3 s), else any hittable button with that title other than the ⋯ menu items (15 s; the closing menu
+    /// lists 「重新开始」 too). Fails the test if none becomes hittable.
     @MainActor
     private func dialogButton(_ app: XCUIApplication, identifier: String, label: String) -> XCUIElement {
         let byIdentifier: XCUIElement = element(app, identifier)
-        if byIdentifier.waitForExistence(timeout: 5) {
+        if waitUntilHittable(byIdentifier, timeout: 5) {
             return byIdentifier
         }
-        let byLabel: XCUIElement = buttonLabelled(app, label)
-        let found: Bool = byLabel.waitForExistence(timeout: UITestSupport.defaultTimeout)
-        XCTAssertTrue(found, "Dialog button '\(identifier)' / '\(label)' did not appear")
-        return byLabel
+        let containers: NSPredicate = NSPredicate(format: "elementType == %lu OR elementType == %lu",
+                                                  XCUIElement.ElementType.sheet.rawValue,
+                                                  XCUIElement.ElementType.popover.rawValue)
+        let inDialog: XCUIElement = app.descendants(matching: .any).matching(containers)
+            .buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+        if waitUntilHittable(inDialog, timeout: 3) {
+            return inDialog
+        }
+        let notMenu: NSPredicate = NSPredicate(format: "label == %@ AND identifier != %@ AND identifier != %@",
+                                               label, "game_restart", "game_skip")
+        let other: XCUIElement = app.buttons.matching(notMenu).firstMatch
+        let found: Bool = waitUntilHittable(other, timeout: UITestSupport.defaultTimeout)
+        XCTAssertTrue(found, "Dialog button '\(identifier)' / '\(label)' did not become hittable")
+        return other
+    }
+
+    /// True once `el` exists and is hittable within `timeout` (bounded, event-driven): existence first, so
+    /// hittability is only read on an element that exists.
+    @MainActor
+    private func waitUntilHittable(_ el: XCUIElement, timeout: TimeInterval) -> Bool {
+        let start: Date = Date()
+        guard el.waitForExistence(timeout: timeout) else { return false }
+        if el.isHittable { return true }
+        let remaining: TimeInterval = max(0.5, timeout - Date().timeIntervalSince(start))
+        let predicate = NSPredicate(format: "hittable == true")
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        return XCTWaiter().wait(for: [expectation], timeout: remaining) == XCTWaiter.Result.completed
     }
 
     /// The first button whose label is exactly `label` (no error if the closing menu still lists the same title).
@@ -706,7 +754,8 @@ final class ScreenshotTests: XCTestCase {
     /// 1. Light with `-uitest-motion 1`: the real sequence. The runner reads the `board` frame before the last digit;
     ///    `completion_next` must exist within 6 s (the sequence settles and never traps the player). The UI-test-only
     ///    probe `uitest_victory_probe` (APP-8 review fixes) then must show that intermediate beats were really shown
-    ///    before the final frame (no skip; fails if the overlay jumped straight to it) and that the board under the
+    ///    before the final frame (no skip; fails if the overlay jumped straight to it), exactly the stages 0…15 with
+    ///    skip -1 (a record finish has every beat; review fixes), and that the board under the
     ///    overlay kept its frame (±0.5 pt: the navigation bar stays visible). Then the record and star labels, snap
     ///    `31-completion-killer-record` (the settled final frame: the confetti layer has ended by 3.3 s, the settled
     ///    beat is at 3.3 s), 返回 → home.
@@ -727,6 +776,10 @@ final class ScreenshotTests: XCTestCase {
         let probe: VictoryProbeRecord = try XCTUnwrap(VictoryProbeRecord.parse(probeText),
                                                       "victory probe: '" + probeText + "'")
         XCTAssertNil(probe.motionProblem, "victory motion: '" + probeText + "'")
+        // A record finish has every beat: the stages must be exactly 0…15 with no skip (review fixes).
+        XCTAssertEqual(probe.stages, Array(0...15), "victory stages: '" + probeText + "'")
+        XCTAssertEqual(probe.skippedAtMs, -1, "victory skip: '" + probeText + "'")
+        XCTAssertNil(probe.recordPlayProblem, "victory record play: '" + probeText + "'")
         XCTAssertNil(probe.boardProblem(before: boardBefore, slack: UITestSupport.victoryBoardSlack),
                      "victory board: '" + probeText + "'")
         checkVictoryRecord(app)
