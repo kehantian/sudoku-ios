@@ -54,8 +54,10 @@ struct VictoryOverlay: View {
     /// Time (ms after `start`) of a tap-to-skip; nil = not skipped. From then on only the pieces in flight at that
     /// moment are drawn, and the layer goes when they end (no later shower).
     @State private var skippedAtMs: Int? = nil
-    /// UI-test probe: every stage this overlay showed, in order (the initial one, then each change).
-    @State private var probeStages: [Int] = []
+    /// UI-test probe: every stage this overlay set, in order: the initial one (seeded in `init`), then each change,
+    /// appended where `stage` is assigned (`run`, `skip`, `interrupt`), never from `onAppear` / `onChange`, whose
+    /// order against the beat task is not defined and which can coalesce changes (CI fixes). Empty without `probe`.
+    @State private var probeStages: [Int]
     /// Time (ms) of the last beat that played; -1 = none (`VictoryScript.skipHaptic`).
     @State private var firedUpTo: Int = -1
     @State private var hapticTick: Int = 0
@@ -67,7 +69,9 @@ struct VictoryOverlay: View {
         self.motion = motion
         self.probe = probe
         self.boardFrame = boardFrame
-        _stage = State(initialValue: motion ? VictoryStage.backdrop : VictoryStage.settled)
+        let initial: VictoryStage = motion ? VictoryStage.backdrop : VictoryStage.settled
+        _stage = State(initialValue: initial)
+        _probeStages = State(initialValue: probe ? [initial.rawValue] : [])
         _start = State(initialValue: Date())
         _confettiOn = State(initialValue: motion)
     }
@@ -112,12 +116,6 @@ struct VictoryOverlay: View {
         }
         .task(id: skippedAtMs) {
             await removeConfettiAtEnd()
-        }
-        .onAppear {
-            recordProbe(stage)
-        }
-        .onChange(of: stage) { (_: VictoryStage, shown: VictoryStage) in
-            recordProbe(shown)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != ScenePhase.active {
@@ -298,6 +296,7 @@ struct VictoryOverlay: View {
             withAnimation(VictoryOverlay.reveal) {
                 stage = beat.stage
             }
+            recordProbe(beat.stage)
             if beat.stage == VictoryStage.seal {
                 sealTrigger += 1
             }
@@ -309,7 +308,9 @@ struct VictoryOverlay: View {
         }
     }
 
-    /// UI-test probe: remembers each shown stage (kept after settling, so a test can see the beats really ran).
+    /// UI-test probe: remembers each stage set after the initial one (kept after settling, so a test can see the
+    /// beats really ran). Called right after every assignment of `stage`, so the list is exactly the order of the
+    /// assignments: strictly ascending, from the initial stage to `.settled`.
     private func recordProbe(_ shown: VictoryStage) {
         guard probe else { return }
         probeStages.append(shown.rawValue)
@@ -346,6 +347,7 @@ struct VictoryOverlay: View {
         withTransaction(transaction) {
             stage = VictoryStage.settled
         }
+        recordProbe(VictoryStage.settled)
         let script: VictoryScript = VictoryScript.make(facts, motion: motion)
         if let haptic = script.skipHaptic(firedUpTo: firedUpTo) {
             fire(haptic, at: firedUpTo)
@@ -361,6 +363,7 @@ struct VictoryOverlay: View {
         withTransaction(transaction) {
             stage = VictoryStage.settled
         }
+        recordProbe(VictoryStage.settled)
     }
 }
 
