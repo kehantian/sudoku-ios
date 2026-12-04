@@ -14,6 +14,11 @@ public enum LessonID: String, Hashable, Sendable, CaseIterable {
     case coloring
     case killerMath
     case gauss
+    // 数学 (teach E5c).
+    case exactCover
+    case integerProgram
+    case symmetry
+    case growth
 }
 
 /// Sections of the 「教学」 list, in display order (基础 / 技巧 / 杀手数独 / 数学).
@@ -44,7 +49,8 @@ public enum LessonCardKind: Hashable, Sendable {
     case pattern(LessonDemo, firstStage: Int, lastStage: Int)
     /// The demo puzzle, steppable.
     case demo(LessonDemo)
-    /// A tappable small board (teach E4c): "rules4" = `LatinExercise.rules4`.
+    /// A tappable small board (teach E4c): "rules4" = `LatinExercise.rules4`, "latin4" = `LatinExercise.latin4`;
+    /// "sym4" = `SymmetryExercise.sym4` (teach E5c, keys instead of digits).
     case exercise(String)
     /// A practice board (teach E4c): the demo step's board, read-only; the player taps the cells `goal` asks for
     /// (`LessonPractice`).
@@ -108,11 +114,12 @@ public struct LessonEntry: Hashable, Sendable {
 
 /// Structure of the lessons (copy lives in the app, PLAN-e4 D2). E4 data: 基础 `rules`, 技巧 `singles`, `locked`,
 /// `pairs`, `xwing`; E5: 数学 `latin`, `count`, `seventeen`, `coloring`, `killerMath`, `gauss` (COPY-E5-E6-FINAL §3.1);
-/// 杀手数独 is still empty.
+/// E5c: 数学 `exactCover`, `integerProgram`, `symmetry`, `growth` (§3.3); 杀手数独 is still empty.
 public enum LessonCatalog {
     /// Every lesson, in list order (within a group, the order of this list).
     public static let lessons: [Lesson] = [rules(), singles(), locked(), pairs(), xwing(), latin(), count(),
-                                           seventeen(), coloring(), killerMath(), gauss()]
+                                           seventeen(), coloring(), killerMath(), gauss(), exactCover(),
+                                           integerProgram(), symmetry(), growth()]
 
     public static func lesson(_ id: LessonID) -> Lesson? {
         let all: [Lesson] = LessonCatalog.lessons
@@ -271,5 +278,35 @@ public enum LessonCatalog {
         let cards: [LessonCard] = [figure("gauss.bars"), figure("gauss.staircase"), board("gauss.houses"),
                                    figure("gauss.squares")]
         return Lesson(id: LessonID.gauss, group: LessonGroup.math, techniques: [], cards: cards)
+    }
+
+    // MARK: - 数学 (teach E5c, COPY-E5-E6-FINAL §3.3; no techniques)
+
+    /// 正好一次: floor tiles, the 4 x 4 exact-cover matrix (ticks, one choice, a full cover), dancing links.
+    private static func exactCover() -> Lesson {
+        let cards: [LessonCard] = [figure("cover.floor"), figure("cover.matrix"), figure("cover.matrix"),
+                                   figure("cover.matrix"), figure("cover.links")]
+        return Lesson(id: LessonID.exactCover, group: LessonGroup.math, techniques: [], cards: cards)
+    }
+
+    /// 开关和等式: switches, one equation, a cage's equation, switches again.
+    private static func integerProgram() -> Lesson {
+        let cards: [LessonCard] = [figure("ip.switches"), figure("ip.equation"), figure("ip.cage"),
+                                   figure("ip.switches")]
+        return Lesson(id: LessonID.integerProgram, group: LessonGroup.math, techniques: [], cards: cards)
+    }
+
+    /// 换个样子: the 4 x 4 board with keys, the permutation matrix, the count, two moves composed.
+    private static func symmetry() -> Lesson {
+        let cards: [LessonCard] = [exercise("sym4"), figure("sym.matrix"), figure("sym.count"),
+                                   figure("sym.compose")]
+        return Lesson(id: LessonID.symmetry, group: LessonGroup.math, techniques: [], cards: cards)
+    }
+
+    /// 更大的数独: four boards (cells), the choices, the filled grids, the fast method.
+    private static func growth() -> Lesson {
+        let cards: [LessonCard] = [figure("growth.bars"), figure("growth.bars"), figure("growth.bars"),
+                                   figure("growth.bars")]
+        return Lesson(id: LessonID.growth, group: LessonGroup.math, techniques: [], cards: cards)
     }
 }

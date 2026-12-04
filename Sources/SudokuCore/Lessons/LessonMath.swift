@@ -275,3 +275,170 @@ public enum LessonMath {
         return result
     }
 }
+
+// MARK: - teach E5c: 正好一次 (e), 开关和等式 (h), 换个样子 (i), 更大的数独 (j)
+
+extension LessonMath {
+
+    // MARK: 正好一次 / 开关和等式
+
+    /// Exact-cover conditions of an `n` x `n` sudoku: each cell, each row-digit, column-digit and box-digit once
+    /// (9 x 9: 324; the 4 x 4 figure: 64). Also the equations of the 0/1 model.
+    public static func coverConditions(_ n: Int) -> Int {
+        return 4 * n * n
+    }
+
+    /// Choices 「第几行第几列填几」 of an `n` x `n` sudoku (9 x 9: 729; 4 x 4: 64). Also the switches of the 0/1 model.
+    public static func coverChoices(_ n: Int) -> Int {
+        return n * n * n
+    }
+
+    /// Conditions each choice satisfies: its cell, its row-digit, its column-digit, its box-digit.
+    public static let coverTicksPerChoice: Int = 4
+
+    /// Size and box side of the drawn exact-cover matrix (4 x 4 with 2 x 2 boxes: 64 x 64).
+    public static let coverFigureSize: Int = 4
+    public static let coverFigureBox: Int = 2
+
+    /// Row of the choice "digit `digit` (1...n) in row `row`, column `column`" (0-based) of the exact-cover matrix:
+    /// cells in reading order, digits inside a cell.
+    public static func coverChoice(row: Int, column: Int, digit: Int, size n: Int) -> Int {
+        return (row * n + column) * n + digit - 1
+    }
+
+    /// The 4 condition columns (ascending: cell, row-digit, column-digit, box-digit) the choice ticks, for an
+    /// `n` x `n` board with `box` x `box` boxes.
+    public static func coverColumns(row: Int, column: Int, digit: Int, size n: Int, box: Int) -> [Int] {
+        guard n > 0, box > 0, n % box == 0 else { return [] }
+        let boxIndex: Int = (row / box) * (n / box) + column / box
+        return [row * n + column, n * n + row * n + digit - 1, 2 * n * n + column * n + digit - 1,
+                3 * n * n + boxIndex * n + digit - 1]
+    }
+
+    /// The matrix rows (choices) of a filled `grid`: one per cell, in reading order (`swap4`: 16 rows).
+    public static func coverSolutionRows(_ grid: [UInt8], size n: Int) -> [Int] {
+        guard n > 0, grid.count == n * n else { return [] }
+        var rows: [Int] = []
+        for cell in 0..<(n * n) {
+            let d: Int = Int(grid[cell])
+            guard d >= 1 && d <= n else { return [] }
+            rows.append(LessonMath.coverChoice(row: cell / n, column: cell % n, digit: d, size: n))
+        }
+        return rows
+    }
+
+    /// The choice the figure lights on its second card: digit 1 in row 1, column 1.
+    public static let coverLitChoice: Int = 0
+
+    /// The 0/1 model's cage line (开关和等式, card 3): a 2-cell cage of 10 whose switches 3 and 7 are on.
+    public static let ipCageSum: Int = 10
+    public static let ipCageDigits: [Int] = [3, 7]
+    /// The cell of the equation figure (card 2): its switch 4 is on, the other 8 off, so they add up to 1.
+    public static let ipEquationDigit: Int = 4
+
+    // MARK: 换个样子
+
+    /// The `size` x `size` matrix (row-major, 0 or 1) that swaps rows `a` and `b` when it multiplies a board from the
+    /// left: one 1 in every row and column.
+    public static func permutationMatrix(size: Int, swapping a: Int, _ b: Int) -> [Int] {
+        guard size > 0 else { return [] }
+        var m: [Int] = [Int](repeating: 0, count: size * size)
+        for r in 0..<size {
+            var source: Int = r
+            if r == a {
+                source = b
+            } else if r == b {
+                source = a
+            }
+            if source >= 0 && source < size {
+                m[r * size + source] = 1
+            }
+        }
+        return m
+    }
+
+    /// `matrix` (`size` x `size`, row-major) times `grid` (`size` x `size`, row-major).
+    public static func multiply(_ matrix: [Int], _ grid: [UInt8], size: Int) -> [Int] {
+        guard size > 0, matrix.count == size * size, grid.count == size * size else { return [] }
+        var out: [Int] = []
+        for r in 0..<size {
+            for c in 0..<size {
+                var total: Int = 0
+                for k in 0..<size {
+                    total += matrix[r * size + k] * Int(grid[k * size + c])
+                }
+                out.append(total)
+            }
+        }
+        return out
+    }
+
+    /// n!.
+    public static func factorial(_ n: Int) -> Int {
+        guard n > 1 else { return 1 }
+        var result: Int = 1
+        for k in 2...n {
+            result *= k
+        }
+        return result
+    }
+
+    /// Row orders that keep every sudoku with `box`-row bands a sudoku: rows inside each band (box!^box) times band
+    /// orders (box!): 9 x 9 (box 3) 1,296; 4 x 4 (box 2) 8.
+    public static func bandRowOrders(box: Int) -> Int {
+        var result: Int = 1
+        for _ in 0..<max(box, 0) {
+            result *= LessonMath.factorial(box)
+        }
+        return result * LessonMath.factorial(box)
+    }
+
+    /// A row order (`order[r]` = the old row moved to row r) keeps the bands of `box` rows together: the rows of every
+    /// new band come from one old band.
+    public static func keepsBands(_ order: [Int], box: Int) -> Bool {
+        guard box > 0, order.count == box * box else { return false }
+        for band in 0..<box {
+            let source: Int = order[band * box] / box
+            for k in 0..<box where order[band * box + k] / box != source {
+                return false
+            }
+        }
+        return Set(order).count == order.count
+    }
+
+    // MARK: 更大的数独
+
+    /// Box sides of the four boards: 4 x 4, 9 x 9, 16 x 16, 25 x 25.
+    public static let growthBoxes: [Int] = [2, 3, 4, 5]
+
+    /// Side of the board with `box` x `box` boxes (n²): 4, 9, 16, 25.
+    public static func growthSide(_ box: Int) -> Int {
+        return box * box
+    }
+
+    /// Cells n⁴: 16, 81, 256, 625.
+    public static func growthCells(_ box: Int) -> Int {
+        let side: Int = LessonMath.growthSide(box)
+        return side * side
+    }
+
+    /// Choices n⁶ (「第几行第几列填几」): 64, 729, 4,096, 15,625.
+    public static func growthChoices(_ box: Int) -> Int {
+        return LessonMath.coverChoices(LessonMath.growthSide(box))
+    }
+
+    /// Filled 4 x 4 grids (VF-6), pinned by an exhaustive count in `LessonMathTests`.
+    public static let filledGrids4: Int = 288
+
+    /// log10 of the filled grids of the board with `box` x `box` boxes; nil when not known exactly (16 x 16, 25 x 25).
+    public static func growthGridsLog10(_ box: Int) -> Double? {
+        switch box {
+        case 2:
+            return log10(Double(LessonMath.filledGrids4))
+        case 3:
+            return log10(LessonMath.filledGrids)
+        default:
+            return nil
+        }
+    }
+}
