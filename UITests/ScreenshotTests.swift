@@ -1524,16 +1524,23 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// A short, slow drag from the left edge (15 % of the width, held before release): the interactive swipe-back
-    /// starts and is cancelled, so nothing is popped.
+    /// A short, slow drag from the left edge (15 % of the width, at most `cancelledSwipeMaxTravel` points, held before
+    /// release): the interactive swipe-back starts and is cancelled, so nothing is popped. On the iPad (1032 pt wide)
+    /// 15 % is 155 pt, more than 2.5 times what an iPhone drags; there the held drag was committed as a pop on both CI
+    /// attempts (run 47538413657: home instead of the level list). The travel is therefore capped at the largest
+    /// iPhone value (66 pt = 15 % of 440 pt), so no iPhone drag changes.
     @MainActor
     private func cancelledEdgeSwipe(_ app: XCUIApplication) {
-        let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
-            .withOffset(CGVector(dx: 2, dy: 0))
-        let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        let travel: CGFloat = min(app.frame.width * 0.15, Self.cancelledSwipeMaxTravel)
+        let middle: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        let start: XCUICoordinate = middle.withOffset(CGVector(dx: 2, dy: 0))
+        let end: XCUICoordinate = middle.withOffset(CGVector(dx: 2 + travel, dy: 0))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
                     thenHoldForDuration: 0.3)
     }
+
+    /// The longest drag (points) of `cancelledEdgeSwipe`: 15 % of the widest iPhone, 440 pt.
+    private static let cancelledSwipeMaxTravel: CGFloat = 66
 
     /// After a pop to the root: waits (5 s) until the probe `identifier` reports the first empty path (`n=1`) with the
     /// bar-visible height `barHeight` again, then checks the probe's own record (`NavProbeRecord.popProblem`): the pop
