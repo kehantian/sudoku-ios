@@ -2,12 +2,12 @@
   "sourceLanguage" : "zh-Hans",
   "strings" : {
     "CFBundleDisplayName" : {
-      "comment" : "App name under the home-screen icon (KT Q1). zh-Hant and en pending KT review.",
+      "comment" : "App name under the home-screen icon (KT Q1). zh-Hant and en reviewed by KT (final).",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sudoku"
           }
         },
@@ -19,7 +19,7 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "數獨"
           }
         }
