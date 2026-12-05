@@ -173,7 +173,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The tabs through real tab-bar taps: 「更多」 (settings rows, version), 「记录」 (empty state), 「教学」
+    /// The tabs through real tab-bar taps: 「更多」 (settings rows, 自动提示 on by default since APP-18, version), 「记录」 (empty state), 「教学」
     /// (the lesson list since teach E4b: first and last row), back to 「游戏」.
     @MainActor
     func test11_Settings() throws {
@@ -181,6 +181,8 @@ final class ScreenshotTests: XCTestCase {
             let app = launchApp(appearance: appearance)
             tapTab(app, identifier: "tab_more", title: UITestSupport.tabMoreTitle)
             waitFor(app, "settings_errors")
+            waitFor(app, "settings_idle_hint")
+            waitForValue(app, "settings_idle_hint", equalTo: "1", timeout: 5)
             waitFor(app, "settings_timer")
             revealSettingsLinks(app)
             snap("13-more", appearance: appearance)
@@ -1004,6 +1006,120 @@ final class ScreenshotTests: XCTestCase {
         }
         snap("34-lesson-killer", appearance: "dark")
         app.terminate()
+    }
+
+    // MARK: - APP-18: the idle hint
+
+    /// The idle hint (APP-18, PLAN-idle-hint §9.2 as amended by PLAN-explain-flow-v2 §7.3), three launches with
+    /// `-uitest-idle-hint 3` (the hint after 3 s of quiet instead of 120 s; without the argument it is off in UI tests).
+    /// 1. Light, `classic-idle`: the capsule 「试试第 2 行第 2 列」 appears; iPhone: in the board → action row gap; iPad:
+    ///    inside the board → `light-35-idle-hint`. iPad: landscape, the capsule beside the board and clear of the keys
+    ///    → `light-35-idle-hint-landscape`. A cell tap hides it and it comes back; a tap on it opens 讲解 on card 0, the
+    ///    one card of r2c2 (no counter); while 讲解 is open it stays away; ✕ and it comes back.
+    /// 2. Dark, `classic-idle`: → `dark-35-idle-hint`.
+    /// 3. Light, `classic-progress` + 错误提示 off: the capsule says 「还有错误」; its tap opens the mistake card (r5c2).
+    @MainActor
+    func test23_IdleHint() throws {
+        var args: [String] = UITestSupport.fixtureArguments("classic-idle")
+        args.append(contentsOf: UITestSupport.idleHintArguments)
+        let app = launchApp(appearance: "light", extraArguments: args)
+        waitFor(app, "cell_5_4")
+        waitFor(app, "pad_9")
+        let banner: XCUIElement = waitFor(app, "idle_hint", timeout: UITestSupport.idleHintTimeout)
+        XCTAssertEqual(banner.label, UITestSupport.idleHintTryText)
+        checkIdleHintPortrait(app)
+        snap("35-idle-hint", appearance: "light")
+        if isPad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            waitFor(app, "idle_hint")
+            waitFor(app, "action_undo")
+            checkIdleHintApart(app)
+            snap("35-idle-hint-landscape", appearance: "light", landscape: .landscapeLeft)
+            XCUIDevice.shared.orientation = .portrait
+            _ = waitFor(app, "idle_hint").frame
+        }
+        tap(app, "cell_1_1")
+        waitForDisappearance(app, "idle_hint")
+        waitFor(app, "idle_hint", timeout: UITestSupport.idleHintTimeout)
+        tap(app, "idle_hint")
+        waitFor(app, "explain_panel")
+        waitFor(app, "explain_text", timeout: 30)
+        waitForLabel(app, "explain_text", containing: UITestSupport.explainClassicCell)
+        XCTAssertFalse(element(app, "explain_counter").exists, "card 0 of r2c2 shows a counter")
+        assertStaysAbsent(app, "idle_hint", seconds: 5)
+        tap(app, "explain_close")
+        waitForDisappearance(app, "explain_panel")
+        waitFor(app, "idle_hint", timeout: UITestSupport.idleHintTimeout)
+        app.terminate()
+
+        let dark = launchApp(appearance: "dark", extraArguments: args)
+        waitFor(dark, "cell_5_4")
+        waitFor(dark, "idle_hint", timeout: UITestSupport.idleHintTimeout)
+        snap("35-idle-hint", appearance: "dark")
+        dark.terminate()
+
+        var paperArgs: [String] = UITestSupport.fixtureArguments("classic-progress")
+        paperArgs.append(contentsOf: UITestSupport.errorsOffArguments)
+        paperArgs.append(contentsOf: UITestSupport.idleHintArguments)
+        let paper = launchApp(appearance: "light", extraArguments: paperArgs)
+        let wrong: XCUIElement = waitFor(paper, "idle_hint", timeout: UITestSupport.idleHintTimeout)
+        XCTAssertEqual(wrong.label, UITestSupport.idleHintStillWrong)
+        tap(paper, "idle_hint")
+        waitFor(paper, "explain_text", timeout: 30)
+        waitForLabel(paper, "explain_text", containing: UITestSupport.explainMistakeCell)
+        paper.terminate()
+    }
+
+    /// Portrait: iPhone, the capsule lies in the board → action row gap (between the board's bottom and the action
+    /// keys' top, 1 pt slack); iPad, inside the board.
+    @MainActor
+    private func checkIdleHintPortrait(_ app: XCUIApplication) {
+        let hint: CGRect = element(app, "idle_hint").frame
+        let board: CGRect = waitFor(app, "board").frame
+        let undo: CGRect = waitFor(app, "action_undo").frame
+        let shown: String = "idle_hint \(hint) board \(board) action_undo \(undo)"
+        if isPad {
+            XCTAssertTrue(board.insetBy(dx: -1, dy: -1).contains(hint), "not inside the board: " + shown)
+        } else {
+            XCTAssertGreaterThanOrEqual(hint.minY, board.maxY - 1, "over the board: " + shown)
+            XCTAssertLessThanOrEqual(hint.maxY, undo.minY + 1, "over the action row: " + shown)
+        }
+    }
+
+    /// iPad landscape: the capsule overlaps neither the board nor the action keys (orientation-agnostic: rotating both
+    /// frames keeps their overlap). Read once more after 1 s if the rotation was still settling.
+    @MainActor
+    private func checkIdleHintApart(_ app: XCUIApplication) {
+        if idleHintApart(app) == nil {
+            return
+        }
+        pauseFor(1)
+        if let problem = idleHintApart(app) {
+            XCTFail(problem)
+        }
+    }
+
+    /// nil when the capsule is clear of the board and of 撤销, else a description.
+    @MainActor
+    private func idleHintApart(_ app: XCUIApplication) -> String? {
+        let hint: CGRect = element(app, "idle_hint").frame
+        let board: CGRect = element(app, "board").frame
+        let undo: CGRect = element(app, "action_undo").frame
+        if hint.isEmpty || hint.intersects(board) || hint.intersects(undo) {
+            return "landscape idle_hint \(hint) overlaps board \(board) or action_undo \(undo)"
+        }
+        return nil
+    }
+
+    /// Fails if an element with `identifier` appears within `seconds` (an inverted expectation: waits the whole time).
+    @MainActor
+    private func assertStaysAbsent(_ app: XCUIApplication, _ identifier: String, seconds: TimeInterval) {
+        let el: XCUIElement = element(app, identifier)
+        let predicate = NSPredicate(format: "exists == true")
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        expectation.isInverted = true
+        let result = XCTWaiter().wait(for: [expectation], timeout: seconds)
+        XCTAssertEqual(result, XCTWaiter.Result.completed, identifier + " appeared within \(seconds) s")
     }
 
     // MARK: - APP-7: other languages

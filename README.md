@@ -18,7 +18,8 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
 - **「记录」**：顶部一栏显示总完成数、当前连胜与最佳连胜；下方按天分组列出已结束的游戏（今天、昨天、日期），每行显示结果图标、模式 · 难度/关卡、提示数与错误数、用时，以及新纪录星标。记录完成、跳过与放弃（玩过 60 秒以上）的游戏，后两种显示为浅色。最多保留最近 1000 局；更新后记录从空开始，不补录旧游戏。
 - **「教学」**：分「基础」「技巧」两组共五课——数独是什么、最后一个数（唯余、排除）、区块、数对与数组、X翼，每课 4–5 张卡片，用 ◀ ▶ 翻看。棋盘图示取自真实解题步骤，会按步骤动起来（开启「减弱动态效果」时直接显示最后一帧，点一下图示逐帧看），下方是讲解的那句话；技巧课的真题用棋盘下的 ‹ › 一步一步看，最后一张是练习：在真题棋盘上点出要找的格子。「数独是什么」最后一张是一个 4×4 小棋盘，可以自己填。「杀手数独」一组五课：为什么总是 45（一行、一列、一宫都是 45，笼子外只剩一格时它就是 45 减去笼子的和）、笼子：凑数（选 2–4 格和总和，看能凑出哪几组）、两格的 45、每组都有的数、两个笼子抢数（后三课讲讲解里的「45 法则（两格）」「笼子必有数」「笼间组合」），各以真题和练习收尾。另有「数学」一组十课：拉丁方与 36 军官（含一个不分宫的 4×4 小方阵）、一共有多少种数独、至少 17 个数、给点涂颜色、杀手数独里的数、1 加到 9、正好一次、开关和等式、换个样子（一个 4×4 小棋盘，点「换行」「换列」「镜像」看它变样）、更大的数独，配有画出来的图示。
 - **讲解里的「教学 ›」**：讲解到唯余、排除、区块、数对、数组或 X翼 时，标题旁的「教学 ›」会打开对应的课程；课程打开时计时暂停，关闭后继续。
-- **「更多」**：四项设置——错误提示（关闭后不标红，错误只在完成时统计）、计时、触感反馈、外观（自动 / 浅色 / 深色），以及版本号。
+- **「更多」**：五项设置——错误提示（关闭后不标红，错误只在完成时统计）、自动提示、计时、触感反馈、外观（自动 / 浅色 / 深色），以及版本号。
+- **自动提示**：游戏画面两分钟没有任何操作时，棋盘和按键之间出现一个小提示「试试第 2 行第 2 列」，对应的格子闪三下后保持高亮（有填错的数时提示「还有错误」，错误提示关闭时不闪格子）。任何操作都会让它消失；点它等于按「提示」。只出现提示不算使用提示。可在「更多」里关闭。
 - **主屏幕快捷操作**：长按 App 图标：「继续游戏」（有存档时）、「经典数独」「杀手数独」（继续该模式未完成的游戏，没有就开始新的一局；若新关卡会覆盖另一模式未完成的关卡，则打开该模式的关卡列表，绝不覆盖存档）、「教学」。安装后需先打开一次 App 才会出现。
 - **确认**：游戏菜单里的「重新开始」和「跳过」（无限模式）都会先弹出确认。
 - **辅助**：笔记、撤销、擦除、提示；选中格所在行、列、宫以及相同数字的高亮。
@@ -49,9 +50,15 @@ A SwiftUI Sudoku app for iOS 26 with native Liquid Glass, for iPhone and iPad.
   - A technique lesson then has a real puzzle, stepped with the ‹ › under the board, and ends with a practice card: tap the cells the card asks for on that puzzle's board (wrong taps are named on the status line, 「重来」 starts over).
   - 数独是什么 ends with a 4 × 4 board to fill in (tap a cell, then 1–4; repeats are shown red).
 - **「教学 ›」 in explain mode:** on a naked or hidden single, locked candidates, a pair, a triple, an X-Wing, a cage combination or enumeration, or the rule of 45, the chip next to the title opens that lesson as a sheet. The game clock pauses while the sheet is open and runs again when it closes.
-- **「更多」 (more):** the version line and four settings:
+- **「更多」 (more):** the version line and five settings:
   - error hints: when off, nothing turns red and mistakes are only counted for the completion screen;
+  - auto hints (「自动提示」, on by default);
   - timer, haptics, and appearance (auto, light or dark).
+- **Idle hint (APP-18):** after two minutes without any input on the game screen, a small glass capsule between the board
+  and the keys names where to look (「试试第 2 行第 2 列」, "Try row 2, column 2") and that cell flashes three times, then
+  keeps a soft accent ring. With wrong digits on the board it says 「还有错误」 and flashes the wrong cells only while error
+  hints are on. Any input hides it; tapping it is the same as 「提示」 (it opens the explanation on its first card). Showing
+  it counts as nothing: no hint, no assisted mark, the infinite streak is kept.
 - **Home Screen quick actions:** long-press the app icon for 「继续游戏」 (Continue Game, only while a save exists), 「经典数独」 / 「杀手数独」 (Classic / Killer Sudoku: resume that mode's unfinished game, else start a new one; if a new level would replace the other mode's unfinished level in the shared level slot, that mode's level list opens instead, so no save is ever overwritten) and 「教学」 (Learn). The items are set by the app (dynamic, in its language), so they appear after the first launch following an install.
 - **Confirmations:** 「重新开始」 (restart) and 「跳过」 (skip, infinite games) in the game's ⋯ menu ask first (「重新开始这一局？」 / 「跳过这一题？」).
 - **Help while playing:** notes, undo, erase and hints; highlights for the selected cell's row, column and box and for equal digits.
@@ -145,7 +152,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `09-completion` | Victory screen (APP-8), still final frame: level 3 first clear = a time record (gold time + trophy), stars ★☆★ (one hint), full-screen over the dimmed board |
 | `10-generated-classic-expert`, `11-generated-killer-expert` | Freshly generated expert puzzles |
 | `12-home-continue` | Home with a game to continue; iPad also `12-home-continue-landscape` |
-| `13-more` | 「更多」 tab (settings and version) |
+| `13-more` | 「更多」 tab (settings, including 「自动提示」 since APP-18, and version) |
 | `14-infinite`, `15-infinite-board` | Infinite picker, a generated infinite puzzle |
 | `16-errors-off` | Game screen with error hints off |
 | `17-infinite-completion` | Victory screen of an infinite puzzle: streak chip, 下一题, no record (754 s does not beat the seeded 141 s) |
@@ -167,6 +174,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `32-lesson-math` | 拉丁方与 36 军官 card 2 (数学 group): the 4 × 4 board without boxes, rows and columns only, back at its start text after a row conflict was made and cleared (light only; `test21_MathLessons`, taken with `-uitest-motion 1`) |
 | `33-lesson-cages` | 笼子：凑数 card 3 (杀手数独 group): the combination explorer at 2 cells / 10 with its 4 chips 19, 28, 37, 46, after the explorer on card 1 was used (dark only; `test22_KillerLessons`) |
 | `34-lesson-killer` | 两格的 45 card 5 (杀手数独 group): the practice board on the first 45 法则（两格） step of killer 专家 84 with both cells found, 「找到了。」 (dark only; `test22_KillerLessons`) |
+| `35-idle-hint` | The idle hint (APP-18) on `classic-idle` after 3 s of quiet (`-uitest-idle-hint 3`): the capsule 「试试第 2 行第 2 列」 and the static accent ring on r2c2; iPhone: in the board → keys gap; iPad: inside the board; iPad also `35-idle-hint-landscape` (light only, the capsule above the keys) (`test23_IdleHint`) |
 | `36-explain-goal` | The answer card that 提示 opens on (APP-19): 「下一个数」, 「第 4 行第 7 列填 5。下面 2 步说明为什么。」, r4c7 filled with the accent 5, no counter (`killer-progress`, light and dark; `test16_Explain`) |
 | `40-restart-confirm` | The open 「重新开始这一局？」 dialog over the `classic-progress` fixture (light only; `test13_ErrorsOff`, after `16-errors-off`; iPad: the popover at ⋯) |
 | `en-23-explain-killer`, `en-08-killer-board`, `en-01-home`, `en-24-learn`, `en-25-lesson`, `en-13-more` | English (APP-7; iPhone 17e only, light): explain on the killer fixture (a real 提示 tap; step 1 of 2, the 24-cage, cell names spelled out), the board, home, the lesson list, 最后一个数 card 1, 「更多」 (`test30_LanguageEnglish`, `-AppleLanguages (en)`) |
@@ -177,7 +185,7 @@ Logs are per device and shard in `logs-app-<device>-s<shard>` (the unit-test log
 result bundle of any failing device and shard is uploaded too (`xcresult-<device>-s<shard>`, and `xcresult-unit` for
 the unit tests).
 
-UI tests run with animations off, and lesson figures show their final frame. `test19_LessonFigures` passes `-uitest-motion 1` in its first launch so one figure really plays (time path) and replays on a tap. Only `test18_TabBarPop` passes `-uitest-animations on` (animations stay on) and
+UI tests run with animations off, and lesson figures show their final frame. The idle hint is off in UI tests unless a launch passes `-uitest-idle-hint <seconds>` (`test23_IdleHint` uses 3), so no other screenshot can show it; its flash is the static frame there. `test19_LessonFigures` passes `-uitest-motion 1` in its first launch so one figure really plays (time path) and replays on a tap. Only `test18_TabBarPop` passes `-uitest-animations on` (animations stay on) and
 `-uitest-nav-probe on`: hidden probes on the 「游戏」 and 「教学」 stack roots record, in the app, when the path became
 empty and when the root's height settled at its tab-bar value. The test asserts that this takes at most 0.4 s and that
 the root never grows to a no-bar height and shrinks back, covers a pop from the game to the level list and a cancelled

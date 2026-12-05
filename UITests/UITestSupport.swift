@@ -137,6 +137,15 @@ enum UITestSupport {
         return ["-uitest-fixture", name]
     }
 
+    /// `-uitest-idle-hint 3` (APP-18): the idle hint after 3 s of quiet (off in UI tests without it).
+    static let idleHintArguments: [String] = ["-uitest-idle-hint", "3"]
+    /// Wait for the capsule: the 3 s delay plus launch and trace time.
+    static let idleHintTimeout: TimeInterval = 20
+    /// The capsule on `classic-idle` (`S.idleHintTry(10)`): its next digit is r2c2.
+    static let idleHintTryText: String = "试试第 2 行第 2 列"
+    /// The capsule while the board has a wrong digit (`S.stillWrong`).
+    static let idleHintStillWrong: String = "还有错误"
+
     /// `-uitest-explain open|<Technique raw value>` (teach E3): open explain mode after the fixture loads.
     static func explainArguments(_ value: String) -> [String] {
         return ["-uitest-explain", value]

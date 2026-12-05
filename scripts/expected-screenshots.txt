@@ -12,7 +12,8 @@
 # (test22_KillerLessons, same launch) on every device: iPhone 17 66, iPhone 17e 72, Pro Max 63, iPad 73. APP-14 adds light-40-restart-confirm
 # (test13_ErrorsOff, the open restart dialog) on every device: iPhone 17 67, iPhone 17e 73, Pro Max 64, iPad 74. APP-19 adds light- and
 # dark-36-explain-goal (test16_Explain, the answer card of killer-progress) on every device: iPhone 17 69, iPhone 17e 75, Pro Max 66,
-# iPad 76. A new snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
+# iPad 76. APP-18 adds light- and dark-35-idle-hint (test23_IdleHint, the idle hint on classic-idle) on every device and
+# light-35-idle-hint-landscape on iPad: iPhone 17 71, iPhone 17e 77, Pro Max 68, iPad 79. A new snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
 light-01-home all
@@ -88,6 +89,9 @@ light-31-completion-killer-record all
 light-32-lesson-math all
 dark-33-lesson-cages all
 dark-34-lesson-killer all
+dark-35-idle-hint all
+light-35-idle-hint all
+light-35-idle-hint-landscape ipad
 dark-36-explain-goal all
 light-36-explain-goal all
 light-40-restart-confirm all
