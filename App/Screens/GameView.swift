@@ -183,10 +183,11 @@ struct GameContent: View {
         .task(id: model.noticeToken) {
             await showNotice(token: model.noticeToken)
         }
-        .task(id: flashSerial) {
+        .task(id: flashSerial) { [serial = self.flashSerial] in
             // The flash pulses of the shown capsule (APP-18 re-review 2 F1): keyed by its serial only, here and not
-            // in the board, so a rotation (the board rebuilt in another layout branch) does not restart them.
-            await runFlash(serial: flashSerial)
+            // in the board, so a rotation (the board rebuilt in another layout branch) does not restart them. The
+            // serial is the one captured with this task's id, never the live one (APP-18 re-review 3 R4-2).
+            await runFlash(serial: serial)
         }
         .task(id: model.explain?.loadKey) {
             // Off-main explanation (PLAN-teach §3.6). Lives here, not in the panel, so a rotation that rebuilds the
@@ -365,6 +366,8 @@ struct GameContent: View {
     /// Plays the pulses of the capsule `serial` once (`HintFlashSequence`): each half pulse animated, then the rest
     /// fill. A newer serial or the screen's disappearance cancels the task; the same serial never starts them again.
     private func runFlash(serial: Int) async {
+        // A task cancelled before it ran (a newer serial took over) must not claim the sequence (re-review 3 R4-2).
+        if Task.isCancelled { return }
         guard flashSequence.begin(serial: serial, still: flashStill) else { return }
         let half: Animation = Animation.easeInOut(duration: HintFlashSequence.halfPulse)
         while true {
