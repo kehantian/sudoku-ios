@@ -177,7 +177,8 @@ final class ExplainChapterTests: XCTestCase {
         XCTAssertEqual(t.steps[0].technique, .cageCombination)
         XCTAssertEqual(t.steps[0].cages, [6])
         XCTAssertEqual(puzzle.cages[6].sum, 24)
-        XCTAssertEqual(puzzle.cages[6].cells, [15, 16, 25, 33])
+        // Cage G of `killerMap`: r2c6, r2c7, r3c7 (8 + 9 + 2 = 19, rows 1-3 filled) and r4c7.
+        XCTAssertEqual(puzzle.cages[6].cells, [14, 15, 24, 33])
         // 「24 − 19 = 5」: the remaining sum and the placed sum of the support step.
         XCTAssertEqual(t.steps[0].sum?.target, 5)
         XCTAssertEqual(t.steps[0].sum?.known, 19)
