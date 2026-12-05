@@ -5762,7 +5762,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Two people want one chair, and only one can sit. Two cages in the same row cannot both use the same digit either."
+            "value" : "Two people want one chair—only one can sit. Two cages in the same row can't both use the same digit either."
           }
         },
         "zh-Hans" : {
@@ -5906,7 +5906,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Both set meals come with rice, so rice arrives whichever you order. A digit in every combination must be in the cage."
+            "value" : "Both combo meals include rice, so you get rice either way. A digit in every combination must be in the cage."
           }
         },
         "zh-Hans" : {
@@ -5930,7 +5930,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "3 cells making 8 can only be 1+2+5 or 1+3+4, both with 1. All 3 are in one box, so the rest of the box cannot be 1."
+            "value" : "3 cells making 8 are 1+2+5 or 1+3+4, both with 1. All 3 share a box, so no other cell in it can be 1."
           }
         },
         "zh-Hans" : {
@@ -6050,7 +6050,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Try it: change the cells and the sum, and see which combinations make it."
+            "value" : "Try it: adjust the cells and sum to see which combinations work."
           }
         },
         "zh-Hans" : {
@@ -6254,7 +6254,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Filling in is like coloring a map: 9 digits are 9 colors, and joined dots may not match. The givens are dots colored in advance."
+            "value" : "Solving is like coloring a map: 9 digits are 9 colors, and joined dots can't match. Givens start already colored."
           }
         },
         "zh-Hans" : {
@@ -6338,7 +6338,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "把 81 格填滿，一共有這麼多種填法，約 67 萬億億種。"
+            "value" : "把 81 格填滿，一共有這麼多種填法，約 67 垓種。"
           }
         }
       }
@@ -6350,7 +6350,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Each person on Earth would get about 800 billion. At one per second, that takes about 15,000 times the age of the universe."
+            "value" : "That's about 800 billion per person on Earth. At one a second, it takes about 15,000 times the universe's age."
           }
         },
         "zh-Hans" : {
@@ -6374,7 +6374,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Many are one grid in disguise: rename the digits, move rows or columns, or flip it. About 1.2 trillion such changes exist."
+            "value" : "Many are one grid in disguise: rename digits, reorder rows or columns, or flip it. About 1.2 trillion ways exist."
           }
         },
         "zh-Hans" : {
@@ -6566,7 +6566,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Computers have a fast trick: unhook the links a choice touches, and hook them back on a dead end. It is called Dancing Links."
+            "value" : "Computers use a fast trick: unhook a choice's links, and rehook them on a dead end. It's called Dancing Links."
           }
         },
         "zh-Hans" : {
@@ -6662,7 +6662,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "1 to 100: write it forwards in one row and backwards below. Each of the 100 columns makes 101. Half of that is 5,050."
+            "value" : "1 to 100: line them up forward and backward below. Each of the 100 columns makes 101. Half of that is 5,050."
           }
         },
         "zh-Hans" : {
@@ -6914,7 +6914,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "填滿的盤面，4×4 只有 288 種，9×9 約 67 萬億億種。16×16 的，至今沒人算出準數。"
+            "value" : "填滿的盤面，4×4 只有 288 種，9×9 約 67 垓種。16×16 的，至今沒人算出準數。"
           }
         }
       }
@@ -7214,7 +7214,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Numbers in Killer Sudoku"
+            "value" : "Killer Sudoku Numbers"
           }
         },
         "zh-Hans" : {
@@ -7238,7 +7238,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "A square that only cares about rows and columns, with no boxes, is a Latin square. A sudoku is a Latin square with boxes added."
+            "value" : "A square with only rows and columns, no boxes, is a Latin square. Sudoku is a Latin square with boxes added."
           }
         },
         "zh-Hans" : {
@@ -7286,7 +7286,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "36 officers: 6 ranks from 6 regiments. Line them up in 6 rows and 6 columns so no row or column repeats a rank or a regiment."
+            "value" : "36 officers: 6 ranks, 6 regiments. Arrange them in a 6×6 square so no row or column repeats a rank or regiment."
           }
         },
         "zh-Hans" : {
@@ -7334,7 +7334,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "With 6 rows and 6 columns no arrangement works, proved around 1900. In 1959 it was settled: only 2 and 6 fail."
+            "value" : "No 6×6 arrangement works, proved around 1900. In 1959 it was settled: only 2 and 6 fail."
           }
         },
         "zh-Hans" : {
@@ -7358,7 +7358,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Latin Squares, 36 Officers"
+            "value" : "Latin Squares, Officers"
           }
         },
         "zh-Hans" : {
@@ -7526,7 +7526,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "The cages lying wholly in this row make 31, and two cells are left. Together they make 45 − 31 = 14."
+            "value" : "The cages wholly inside this row make 31, leaving two cells. Together they make 45 − 31 = 14."
           }
         },
         "zh-Hans" : {
@@ -7622,7 +7622,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Try it: in which row, column or box are only two cells outside the cages lying wholly in it? Tap those two cells."
+            "value" : "Try it: which row, column or box has just two cells outside the cages wholly inside it? Tap those two cells."
           }
         },
         "zh-Hans" : {
@@ -7718,7 +7718,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Three numbers that fit only these three cells work the same way: they fill all three, so remove the other candidates."
+            "value" : "Three numbers that fit only three cells work the same way: they fill those cells, so remove other candidates."
           }
         },
         "zh-Hans" : {
@@ -7932,7 +7932,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Thick lines mark out nine boxes. Each box must also have 1 to 9 once each."
+            "value" : "Thick lines mark out nine boxes. Each box must also have 1 to 9 once."
           }
         },
         "zh-Hans" : {
@@ -8076,7 +8076,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "17 clues can be enough for one answer; 16 never are. This was only known in 2012, after a complete computer search."
+            "value" : "17 clues can give a single answer; 16 never can. This was proved in 2012 after a full computer search."
           }
         },
         "zh-Hans" : {
@@ -8316,7 +8316,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "The cages lying wholly in this row make 38, and one cell is left. That cell is 45 − 38 = 7."
+            "value" : "The cages wholly inside this row make 38, leaving one cell. That cell is 45 − 38 = 7."
           }
         },
         "zh-Hans" : {
@@ -8364,7 +8364,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Try it: in which row, column or box is only one cell outside the cages lying wholly in it? Tap that cell."
+            "value" : "Try it: which row, column or box has just one cell outside the cages wholly inside it? Tap that cell."
           }
         },
         "zh-Hans" : {
@@ -8436,7 +8436,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Swapping two rows multiplies the board by a square with one 1 in each row and column, 0 elsewhere. Mirror swaps rows and columns."
+            "value" : "To swap two rows, multiply by a square with one 1 per row and column, 0 elsewhere. Mirror swaps rows and columns."
           }
         },
         "zh-Hans" : {
@@ -9276,7 +9276,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Two %lld in the same box."
+            "value" : "Two %llds in the same box."
           }
         },
         "zh-Hans" : {
@@ -9300,7 +9300,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Two %lld in the same column."
+            "value" : "Two %llds in the same column."
           }
         },
         "zh-Hans" : {
@@ -9324,7 +9324,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Two %lld in the same row."
+            "value" : "Two %llds in the same row."
           }
         },
         "zh-Hans" : {
