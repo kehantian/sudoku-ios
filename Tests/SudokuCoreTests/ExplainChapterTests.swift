@@ -284,7 +284,6 @@ final class ExplainChapterTests: XCTestCase {
         #if os(iOS)
         print("[chapters] census: skipped on iOS (Core job only)")
         #else
-        let start: Date = Date()
         var groups: [(String, [(String, Puzzle, [UInt8]?)])] = []
         let classicFixtures: [(String, Puzzle, [UInt8]?)] = [
             ("wiki", SamplePuzzles.classic(puzzle: SamplePuzzles.wikiPuzzle, solution: SamplePuzzles.wikiSolution), nil),
@@ -315,6 +314,8 @@ final class ExplainChapterTests: XCTestCase {
                 groups.append(("\(mode.rawValue) \(preset.rawValue)", picked))
             }
         }
+        // The budget starts once the shared corpus exists (building it is not this test's time).
+        let start: Date = Date()
         var failures: Int = 0
         var traced: Int = 0
         var sliceSeconds: Double = 0
