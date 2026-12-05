@@ -171,6 +171,8 @@ enum UITestSupport {
     /// answer card 「第 4 行第 7 列填 5。下面 2 步说明为什么。」, two steps for that digit, the first being the 24-cage
     /// with one cell left 「这个笼子 4 格总和 24，已填 2、8、9，剩下 1 格就是 24 − 19 = 5。」.
     static let explainKillerGoal: String = "第 4 行第 7 列填 5"
+    /// Chapter 2's answer card, where ⏭ goes from chapter 1: 「第 8 行第 4 列填 8。下面 2 步说明为什么。」 (APP-19 re-review R2).
+    static let explainKillerSecondGoal: String = "第 8 行第 4 列填 8"
     static let explainKillerTotal: String = "共 2 步"
     static let explainKillerSentence: String = "24 − 19 = 5"
     /// r4c7 after ✓ (`S.cellLabel`: 「第4行第7列，5」; before it the label reads 「第4行第7列，空，笔记 …」).

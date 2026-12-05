@@ -551,6 +551,10 @@ final class ScreenshotTests: XCTestCase {
             waitForLabel(killer, "explain_title", containing: UITestSupport.explainNakedTitle)
             if appearance == "light" {
                 tap(killer, "explain_next_digit")
+                // ⏭ lands on chapter 2's answer card (r8c4 = 8), so a no-op ⏭ fails here (APP-19 re-review R2).
+                waitForLabel(killer, "explain_text", containing: UITestSupport.explainKillerSecondGoal)
+                waitForLabel(killer, "explain_title", containing: UITestSupport.explainNextDigitTitle)
+                XCTAssertFalse(element(killer, "explain_counter").exists, "chapter 2's answer card shows a counter")
                 waitForLabelGone(killer, "explain_text", containing: UITestSupport.explainKillerGoal)
                 tap(killer, "explain_close")
                 waitForDisappearance(killer, "explain_panel")
@@ -1026,18 +1030,20 @@ final class ScreenshotTests: XCTestCase {
         waitFor(app, "pad_9")
         let banner: XCUIElement = waitFor(app, "idle_hint", timeout: UITestSupport.idleHintTimeout)
         XCTAssertEqual(banner.label, UITestSupport.idleHintTryText)
-        checkIdleHintPortrait(app)
+        let firstSerial: String = idleHintSerial(app)
+        waitForIdleHintGeometry(app, landscape: false)
         snap("35-idle-hint", appearance: "light")
         if isPad {
+            // APP-18 review N3: wait for the expected geometry in each orientation; the same capsule (its serial)
+            // survives both rotations.
             XCUIDevice.shared.orientation = .landscapeLeft
-            waitFor(app, "idle_hint")
-            waitFor(app, "action_undo")
-            checkIdleHintApart(app)
+            waitForIdleHintGeometry(app, landscape: true)
+            assertSameIdleHint(app, serial: firstSerial, "the rotation to landscape")
             snap("35-idle-hint-landscape", appearance: "light", landscape: .landscapeLeft)
             XCUIDevice.shared.orientation = .portrait
-            _ = waitFor(app, "idle_hint").frame
+            waitForIdleHintGeometry(app, landscape: false)
+            assertSameIdleHint(app, serial: firstSerial, "the rotation back to portrait")
         }
-        let firstSerial: String = idleHintSerial(app)
         tap(app, "cell_1_1")
         waitForNewIdleHint(app, replacing: firstSerial)
         tap(app, "idle_hint")
@@ -1069,33 +1075,60 @@ final class ScreenshotTests: XCTestCase {
         paper.terminate()
     }
 
-    /// Portrait: iPhone, the capsule lies in the board → action row gap (between the board's bottom and the action
-    /// keys' top, 1 pt slack); iPad, inside the board.
+    /// Portrait: nil when the capsule, the board and 撤销 have frames and, on iPhone, the capsule lies in the board →
+    /// action row gap (between the board's bottom and the action keys' top, 1 pt slack), on iPad inside the board;
+    /// else a description.
     @MainActor
-    private func checkIdleHintPortrait(_ app: XCUIApplication) {
-        let hint: CGRect = element(app, "idle_hint").frame
-        let board: CGRect = waitFor(app, "board").frame
-        let undo: CGRect = waitFor(app, "action_undo").frame
-        let shown: String = "idle_hint \(hint) board \(board) action_undo \(undo)"
+    private func idleHintPortraitProblem(_ app: XCUIApplication) -> String? {
+        var missing: [String] = []
+        let hint: CGRect = unionFrame(app, ["idle_hint"], missing: &missing)
+        let board: CGRect = unionFrame(app, ["board"], missing: &missing)
+        let undo: CGRect = unionFrame(app, ["action_undo"], missing: &missing)
+        let shown: String = "portrait idle_hint \(hint) board \(board) action_undo \(undo)"
+        if !missing.isEmpty {
+            return "no frame for " + missing.joined(separator: ", ") + ": " + shown
+        }
         if isPad {
-            XCTAssertTrue(board.insetBy(dx: -1, dy: -1).contains(hint), "not inside the board: " + shown)
+            if !board.insetBy(dx: -1, dy: -1).contains(hint) {
+                return "not inside the board: " + shown
+            }
         } else {
-            XCTAssertGreaterThanOrEqual(hint.minY, board.maxY - 1, "over the board: " + shown)
-            XCTAssertLessThanOrEqual(hint.maxY, undo.minY + 1, "over the action row: " + shown)
+            if hint.minY < board.maxY - 1 {
+                return "over the board: " + shown
+            }
+            if hint.maxY > undo.minY + 1 {
+                return "over the action row: " + shown
+            }
+        }
+        return nil
+    }
+
+    /// Waits (bounded, `timeout` seconds, re-read every 0.5 s through `pauseFor`, an XCTWaiter wait) until the capsule
+    /// has the expected geometry of the orientation: `idleHintApart` in landscape, `idleHintPortraitProblem` in
+    /// portrait; fails with the last description otherwise (APP-18 review N3: a rotation may still be settling).
+    @MainActor
+    private func waitForIdleHintGeometry(_ app: XCUIApplication, landscape: Bool, timeout: TimeInterval = 10) {
+        let deadline: Date = Date().addingTimeInterval(timeout)
+        var problem: String? = landscape ? idleHintApart(app) : idleHintPortraitProblem(app)
+        while let current = problem {
+            if Date() >= deadline {
+                XCTFail(current)
+                return
+            }
+            pauseFor(0.5)
+            problem = landscape ? idleHintApart(app) : idleHintPortraitProblem(app)
         }
     }
 
-    /// iPad landscape: the capsule overlaps neither the board nor the number pad and lies wholly above the whole
-    /// action row (APP-18 review N3). Read once more after 1 s if the rotation was still settling.
+    /// The capsule shown now is the one with `serial` (APP-18 review N3: the same capsule survives a rotation).
     @MainActor
-    private func checkIdleHintApart(_ app: XCUIApplication) {
-        if idleHintApart(app) == nil {
-            return
-        }
-        pauseFor(1)
-        if let problem = idleHintApart(app) {
-            XCTFail(problem)
-        }
+    private func assertSameIdleHint(_ app: XCUIApplication, serial: String, _ moment: String) {
+        let predicate = NSPredicate(format: "identifier == %@ AND value == %@", "idle_hint", serial)
+        let same: XCUIElement = app.descendants(matching: .any).matching(predicate).firstMatch
+        XCTAssertTrue(same.waitForExistence(timeout: UITestSupport.defaultTimeout),
+                      "idle_hint " + serial + " did not survive " + moment)
+        let shown: String = (element(app, "idle_hint").value as? String) ?? ""
+        XCTAssertEqual(shown, serial, "idle_hint serial after " + moment)
     }
 
     /// The union of the frames of the elements with `identifiers` that exist and have a frame; the missing ones are
@@ -1119,7 +1152,7 @@ final class ScreenshotTests: XCTestCase {
         return result
     }
 
-    /// nil when the capsule, the board, every action key and the number pad have frames, the capsule is clear of the
+    /// nil when the capsule, the board, every action key and every pad key have frames, the capsule is clear of the
     /// board and the pad, and it lies wholly above the action row (all four keys); else a description. All frames
     /// come from the same query (one coordinate space). "Above" is measured along the controls column, whose pad
     /// lies below its action row, so it holds whether XCTest reports landscape frames rotated or not.
@@ -1130,12 +1163,9 @@ final class ScreenshotTests: XCTestCase {
         let board: CGRect = unionFrame(app, ["board"], missing: &missing)
         let row: CGRect = unionFrame(app, ["action_undo", "action_erase", "action_notes", "action_hint"],
                                      missing: &missing)
-        var padMissing: [String] = []
+        // Every pad key must have a frame (APP-18 re-review N3: one remaining key is not enough).
         let padIdentifiers: [String] = (1...9).map { (digit: Int) -> String in "pad_\(digit)" }
-        let pad: CGRect = unionFrame(app, padIdentifiers, missing: &padMissing)
-        if pad.isNull || pad.isEmpty {
-            missing.append("pad")
-        }
+        let pad: CGRect = unionFrame(app, padIdentifiers, missing: &missing)
         let shown: String = "landscape idle_hint \(hint) board \(board) action row \(row) pad \(pad)"
         if !missing.isEmpty {
             return "no frame for " + missing.joined(separator: ", ") + ": " + shown
@@ -1162,7 +1192,7 @@ final class ScreenshotTests: XCTestCase {
     private func idleHintSerial(_ app: XCUIApplication) -> String {
         let el: XCUIElement = waitFor(app, "idle_hint")
         let serial: String = (el.value as? String) ?? ""
-        XCTAssertFalse(serial.isEmpty, "idle_hint has no serial value")
+        XCTAssertNotNil(Int(serial), "idle_hint has no integer serial value: '" + serial + "'")
         return serial
     }
 
@@ -1180,9 +1210,14 @@ final class ScreenshotTests: XCTestCase {
         let newHint: XCUIElement = app.descendants(matching: .any).matching(newPredicate).firstMatch
         let appeared: Bool = newHint.waitForExistence(timeout: UITestSupport.idleHintTimeout)
         XCTAssertTrue(appeared, "no new idle_hint after serial " + old)
-        if appeared, let before = Int(old), let after = Int((newHint.value as? String) ?? "") {
-            XCTAssertGreaterThan(after, before, "the new idle_hint's serial")
+        guard appeared else { return }
+        // Both serials must be integers and the replacement's greater (APP-18 re-review N2).
+        let newValue: String = (newHint.value as? String) ?? ""
+        guard let before = Int(old), let after = Int(newValue) else {
+            XCTFail("idle_hint serials are not integers: '" + old + "' then '" + newValue + "'")
+            return
         }
+        XCTAssertGreaterThan(after, before, "the new idle_hint's serial")
     }
 
     /// Fails if an element with `identifier` appears within `seconds` (an inverted expectation: waits the whole time).
