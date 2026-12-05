@@ -53,6 +53,9 @@ enum S {
     static var appearanceAuto: String { L10n.string("settings.appearance.auto", "自动") }
     static var appearanceLight: String { L10n.string("settings.appearance.light", "浅色") }
     static var appearanceDark: String { L10n.string("settings.appearance.dark", "深色") }
+    /// 「更多」 rows that open the website in the system browser (`SupportLinks`).
+    static var privacyPolicy: String { L10n.string("settings.privacy", "隐私政策") }
+    static var support: String { L10n.string("settings.support", "技术支持") }
     static var fastest: String { L10n.string("stat.fastest", "最快") }
     static var totalTime: String { L10n.string("stat.totalTime", "总用时") }
     /// Tab labels (PLAN-tabbar, Tab naming); tab 4 reuses `more`. `tabHistory` and `tabLearn` are also their screens'

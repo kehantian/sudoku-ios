@@ -2,9 +2,10 @@ import SwiftUI
 import SudokuCore
 
 /// 「更多」 tab (PLAN-tabbar §2.4): the four settings of v0.2 (错误提示, 计时, 触感反馈, 外观) in one form section,
-/// and a centred version caption read from the bundle. Every control writes through `app.settings` immediately.
-/// Easter egg: seven taps on the version caption, each within `eggTapWindow` of the previous one, show a small
-/// glass card (`more_egg`) until it is tapped. Nothing is persisted.
+/// then 「隐私政策」 and 「技术支持」, which open the website in the system browser (`SupportLinks`), and a
+/// centred version caption read from the bundle under them. Every control writes through `app.settings`
+/// immediately. Easter egg: seven taps on the version caption, each within `eggTapWindow` of the previous one,
+/// show a small glass card (`more_egg`) until it is tapped. Nothing is persisted.
 struct MoreView: View {
     @Environment(AppModel.self) private var app
     /// Width of the screen, for the iPad column (`RegularColumnMargins`).
@@ -45,6 +46,12 @@ struct MoreView: View {
                 toggleRow(icon: "timer", title: S.showTimer, isOn: timerBinding, identifier: "settings_timer")
                 toggleRow(icon: "hand.tap", title: S.haptics, isOn: hapticsBinding, identifier: "settings_haptics")
                 appearanceRow
+            }
+            Section {
+                linkRow(icon: "hand.raised", title: S.privacyPolicy,
+                        destination: SupportLinks.privacyURL(language: L10n.language), identifier: "settings_privacy")
+                linkRow(icon: "questionmark.circle", title: S.support,
+                        destination: SupportLinks.supportURL(language: L10n.language), identifier: "settings_support")
             } footer: {
                 versionLine
             }
@@ -66,6 +73,20 @@ struct MoreView: View {
             HStack(spacing: 12) {
                 rowIcon(icon)
                 Text(title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .accessibilityIdentifier(identifier)
+    }
+
+    /// Title-only row that opens `destination` in the system browser (SwiftUI `Link`; no in-app web view).
+    private func linkRow(icon: String, title: String, destination: URL, identifier: String) -> some View {
+        return Link(destination: destination) {
+            HStack(spacing: 12) {
+                rowIcon(icon)
+                Text(title)
+                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
