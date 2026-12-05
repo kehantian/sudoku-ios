@@ -204,7 +204,14 @@ struct GameContent: View {
     private func closePresentations() {
         confirmsRestart = false
         confirmsSkip = false
-        model.closeExplainLesson()
+        closeLesson()
+    }
+
+    /// Closes the lesson sheet from this screen (its binding, its ✕, a quick action): the clock runs again only while
+    /// this game is the active destination and the scene is active (APP-18 re-review 3 R4-1).
+    private func closeLesson() {
+        let destination: Bool = GameModel.isActiveDestination(tab: app.selectedTab, path: app.path, launch: launch)
+        model.closeLessonSheet(isActiveDestination: destination, sceneActive: scenePhase == ScenePhase.active)
     }
 
     /// Shows the notice for 2.5 s per new token (token 0 = never). A newer token cancels this task; a cancelled
@@ -219,7 +226,8 @@ struct GameContent: View {
 
     /// Invisible host of the lesson sheet opened from explain mode (teach E4b, PLAN-e4 §8.1): a `.large` sheet on
     /// `model.explainLesson`. Every dismissal (✕, swipe down, tap outside on iPad) goes through the binding's setter,
-    /// i.e. `closeExplainLesson()`, which resumes the clock only while the scene is active. In case presenting the
+    /// i.e. `closeLesson()`, which resumes the clock only while this game is the active destination and the scene is
+    /// active (APP-18 re-review 3 R4-1). In case presenting the
     /// sheet made the game screen's `onDisappear` mark the scene inactive (PLAN-e4 R9), `onDismiss` marks it active
     /// again, but only while the scene phase really is `.active` and this game is still the active destination
     /// (idempotent: the clock never restarts twice).
@@ -237,7 +245,7 @@ struct GameContent: View {
             get: { model.explainLesson },
             set: { (value: LessonLink?) in
                 if value == nil {
-                    model.closeExplainLesson()
+                    closeLesson()
                 }
             }
         )
@@ -252,7 +260,7 @@ struct GameContent: View {
 
     private func lessonSheet(_ link: LessonLink) -> some View {
         NavigationStack {
-            LessonView(link: link, close: { model.closeExplainLesson() })
+            LessonView(link: link, close: { closeLesson() })
         }
         .overlay(alignment: .topLeading) {
             sheetClockProbe

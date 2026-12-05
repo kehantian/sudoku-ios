@@ -438,6 +438,18 @@ final class GameModel {
         save()
     }
 
+    /// The game screen closes the lesson (the sheet's binding, its ✕, a quick action; APP-18 re-review 3 R4-1): as in
+    /// `lessonSheetDismissed`, the clock may run again only while this game is the active destination and the scene
+    /// is active. Otherwise the scene flag is cleared first, so closing the lesson cannot restart the clock, not even
+    /// for the moment before the screen's `onDisappear` or the sheet's `onDismiss`; coming back runs it again
+    /// (`GameView`'s appearance and scene handling, or `lessonSheetDismissed` on this game's own route).
+    func closeLessonSheet(isActiveDestination: Bool, sceneActive: Bool) {
+        if !isActiveDestination || !sceneActive {
+            clock.setScene(active: false, at: Date())
+        }
+        closeExplainLesson()
+    }
+
     /// Every dismissal of the lesson sheet (✕, swipe down, tap outside) ends here. The clock runs again only if the
     /// scene is active; repeated calls are no-ops.
     func closeExplainLesson() {
