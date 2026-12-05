@@ -15,7 +15,9 @@ final class HomeLayoutLatchTests: XCTestCase {
     /// The state of a home that was at rest with `rest`, then had a screen pushed (bar-less `pushed` reported).
     private func pushedState(rest: HomeFrame, pushed: HomeFrame) -> HomeLatchState {
         var state = HomeLatchState()
+        state.navigate(pathIsEmpty: true)
         state.record(rest, pathIsEmpty: true)
+        state.navigate(pathIsEmpty: false)
         state.record(pushed, pathIsEmpty: false)
         return state
     }
@@ -148,35 +150,35 @@ final class HomeLayoutLatchTests: XCTestCase {
     }
 
     /// Commit, in the other order: the bar-visible frame is the first report. The page is already in it and the
-    /// latch keeps the same frame after `settle()`.
+    /// latch keeps the same frame after `settle`.
     func testBarVisibleFrameFirstAfterTheCommit() {
         var state = pushedState(rest: atRest, pushed: phonePushed)
         state.record(atRest, pathIsEmpty: true)
         XCTAssertEqual(state.viewport(live: atRest, pathIsEmpty: true),
                        HomeViewport(size: atRest.size, top: 0, bottom: 0))
-        state.settle()
+        state.settle(revision: state.revision)
         XCTAssertEqual(state.latched, atRest)
         XCTAssertFalse(state.holding)
     }
 
-    /// The settled frame replaces the latch only at `settle()`; afterwards an empty path uses the live frame again.
+    /// The settled frame replaces the latch only at `settle`; afterwards an empty path uses the live frame again.
     func testSettleAdoptsTheLastFrameAndEndsTheHold() {
         var state = pushedState(rest: atRest, pushed: phonePushed)
         let resized = HomeFrame(width: 402, height: 690, minY: 160)
         state.record(resized, pathIsEmpty: true)
         XCTAssertEqual(state.latched, atRest, "not adopted during the hold")
-        state.settle()
+        state.settle(revision: state.revision)
         XCTAssertEqual(state.latched, resized)
         XCTAssertEqual(state.viewport(live: resized, pathIsEmpty: true),
                        HomeViewport(size: resized.size, top: 0, bottom: 0))
     }
 
-    /// A bar that never comes back: after `settle()` the bar-less frame is what the home really has, so it is laid
+    /// A bar that never comes back: after `settle` the bar-less frame is what the home really has, so it is laid
     /// out without a clear strip.
     func testSettleWithoutTheBarAdoptsTheBarLessFrame() {
         var state = pushedState(rest: atRest, pushed: phonePushed)
         state.record(phonePushed, pathIsEmpty: true)
-        state.settle()
+        state.settle(revision: state.revision)
         XCTAssertEqual(state.latched, phonePushed)
         XCTAssertEqual(state.viewport(live: phonePushed, pathIsEmpty: true),
                        HomeViewport(size: phonePushed.size, top: 0, bottom: 0))
@@ -193,17 +195,164 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertEqual(viewport.bottom, 51, accuracy: 0.001)
     }
 
-    /// A fixture launch that starts pushed has no latch; the first frame after the pop becomes it at once.
+    /// A fixture launch that starts pushed has no latch; the first frame after the pop is adopted at once.
     func testLaunchPushedThenPopAdoptsTheFirstFrame() {
         var state = HomeLatchState()
+        state.navigate(pathIsEmpty: false)
         state.record(phonePushed, pathIsEmpty: false)
         XCTAssertNil(state.latched)
         XCTAssertEqual(state.viewport(live: phonePushed, pathIsEmpty: false),
                        HomeViewport(size: phonePushed.size, top: 0, bottom: 0))
+        state.navigate(pathIsEmpty: true)
         state.record(phonePushed, pathIsEmpty: true)
         XCTAssertEqual(state.latched, phonePushed)
         state.record(atRest, pathIsEmpty: true)
-        state.settle()
+        state.settle(revision: state.revision)
+        XCTAssertEqual(state.latched, atRest)
+    }
+
+    // MARK: - Hold and settle (N1, N2, N3)
+
+    /// N1: a push and a pop with no frame reported while pushed. The hold is armed by the navigation, so the first
+    /// bar-less frame after the commit is neither adopted nor laid out unlatched.
+    func testPushPopWithoutAnyPushedFrameStillHolds() {
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: true)
+        state.record(atRest, pathIsEmpty: true)
+        state.navigate(pathIsEmpty: false)
+        XCTAssertTrue(state.holding)
+        state.navigate(pathIsEmpty: true)
+        XCTAssertTrue(state.holding)
+        // The home lays out in the latch at the commit (no frame reported yet, the live frame is still the rest one).
+        XCTAssertEqual(state.viewport(live: atRest, pathIsEmpty: true),
+                       HomeViewport(size: atRest.size, top: 0, bottom: 0))
+        // The first report is the bar-less frame, after the path emptied.
+        state.record(phonePushed, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest, "the bar-less frame must not become the latch")
+        let viewport = state.viewport(live: phonePushed, pathIsEmpty: true)
+        XCTAssertEqual(viewport.size, atRest.size)
+        XCTAssertEqual(viewport.bottom, 51, accuracy: 0.001)
+    }
+
+    /// N1, iPad: the same push and pop without a pushed frame; the top bar is missing in the first frame after commit.
+    func testPadPushPopWithoutAnyPushedFrameStillHolds() {
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: true)
+        state.record(padRest, pathIsEmpty: true)
+        state.navigate(pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        state.record(padPushed, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, padRest)
+        let viewport = state.viewport(live: padPushed, pathIsEmpty: true)
+        XCTAssertEqual(viewport.size, padRest.size)
+        XCTAssertEqual(viewport.top, 50, accuracy: 0.001)
+    }
+
+    /// N1: a navigation that reports no frame at all arms nothing at rest: an empty path never holds by itself.
+    func testNavigationToEmptyAloneDoesNotHold() {
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: true)
+        state.record(atRest, pathIsEmpty: true)
+        XCTAssertFalse(state.holding)
+        XCTAssertEqual(state.latched, atRest)
+    }
+
+    /// N2: a late sample. The wait started for revision r; a frame arrives before it ends. The wait must not adopt.
+    func testSettleOfAStaleRevisionIsIgnored() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.navigate(pathIsEmpty: true)
+        let middle = HomeFrame(width: 402, height: 732, minY: 160)
+        state.record(middle, pathIsEmpty: true)
+        let waiting = state.revision
+        // A late sample arrives; the wait that started at `waiting` runs out anyway (cancelled or not).
+        state.record(atRest, pathIsEmpty: true)
+        state.settle(revision: waiting)
+        XCTAssertTrue(state.holding, "a stale wait ends nothing")
+        XCTAssertEqual(state.latched, atRest, "the 732 frame is not adopted")
+        // The wait for the current revision adopts the frame that was quiet.
+        state.settle(revision: state.revision)
+        XCTAssertFalse(state.holding)
+        XCTAssertEqual(state.latched, atRest)
+    }
+
+    /// N2: the effective height sequence 712 → 732 → 712 is not produced: a 732 frame followed by 712 inside the quiet
+    /// period never becomes the latch, and the page stays at 712 throughout.
+    func testNoHeightFlickerWhenTheLateFrameFollowsAnIntermediateOne() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.navigate(pathIsEmpty: true)
+        let middle = HomeFrame(width: 402, height: 732, minY: 160)
+        state.record(middle, pathIsEmpty: true)
+        let staleWait = state.revision
+        XCTAssertEqual(state.viewport(live: middle, pathIsEmpty: true).size.height, 712)
+        state.settle(revision: staleWait - 1)
+        state.record(atRest, pathIsEmpty: true)
+        state.settle(revision: staleWait)
+        XCTAssertEqual(state.viewport(live: atRest, pathIsEmpty: true).size.height, 712)
+        XCTAssertEqual(state.latched, atRest)
+    }
+
+    /// N2: re-push at the task boundary. The wait started after the pop; the re-push makes a new revision and a
+    /// non-empty path, so even a wait that was not cancelled adopts nothing, and the next hold has the rest frame.
+    func testSettleAfterARePushIsIgnored() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.navigate(pathIsEmpty: true)
+        state.record(phonePushed, pathIsEmpty: true)
+        let waiting = state.revision
+        state.navigate(pathIsEmpty: false)
+        state.settle(revision: waiting)
+        XCTAssertEqual(state.latched, atRest)
+        XCTAssertTrue(state.holding)
+        // Even with the current revision, a non-empty path never settles.
+        state.settle(revision: state.revision)
+        XCTAssertEqual(state.latched, atRest)
+        XCTAssertTrue(state.holding)
+    }
+
+    /// N2: the quiet wait for the current revision adopts the last frame (a bar that never returns).
+    func testSettleOfTheCurrentRevisionAdoptsTheLastFrame() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.navigate(pathIsEmpty: true)
+        state.settle(revision: state.revision)
+        XCTAssertEqual(state.latched, phonePushed, "the last frame is the bar-less one: that is what the home has")
+        XCTAssertFalse(state.holding)
+    }
+
+    /// N3: launched already pushed, popped, first frame is the bar-less 763, then the bar-visible 712 is reported, then
+    /// a rapid re-push before the settle: the latch is the 712 the home displayed, not 763.
+    func testPushedLaunchPopRePushCarriesTheDisplayedFrame() {
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: false)
+        state.record(phonePushed, pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        state.record(phonePushed, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, phonePushed)
+        state.record(atRest, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest, "a latch that was never a rest frame follows the displayed frame")
+        let waiting = state.revision
+        state.navigate(pathIsEmpty: false)
+        state.settle(revision: waiting)
+        state.record(phonePushed, pathIsEmpty: false)
+        XCTAssertEqual(state.latched, atRest)
+        let viewport = state.viewport(live: phonePushed, pathIsEmpty: false)
+        XCTAssertEqual(viewport.size, atRest.size, "the second push is laid out at 712, not 763")
+        XCTAssertEqual(viewport.bottom, 51, accuracy: 0.001)
+    }
+
+    /// N3: after the pushed-launch settle the latch is a rest frame: the following pop holds like any other.
+    func testPushedLaunchLatchBecomesARestFrameAtSettle() {
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: false)
+        state.record(phonePushed, pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        state.record(phonePushed, pathIsEmpty: true)
+        state.record(atRest, pathIsEmpty: true)
+        state.settle(revision: state.revision)
+        XCTAssertTrue(state.latchedIsRest)
+        XCTAssertFalse(state.holding)
+        state.navigate(pathIsEmpty: false)
+        state.record(phonePushed, pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        state.record(phonePushed, pathIsEmpty: true)
         XCTAssertEqual(state.latched, atRest)
     }
 

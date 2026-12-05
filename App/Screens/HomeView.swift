@@ -188,17 +188,24 @@ struct HomeView: View {
         }, action: { (frame: HomeFrame) in
             latch.record(frame, pathIsEmpty: app.path.isEmpty)
         })
-        // After the path emptied the old latch is kept for `settleSeconds`; then the last frame becomes the latch. A
-        // new push (the id changes) cancels the wait; the latch is then still the rest frame.
-        .task(id: app.path.isEmpty) {
+        // The hold is armed from the navigation state (a push), not from a frame callback: a push with no changed
+        // frame while pushed must still hold the latch through the commit (N1).
+        .onChange(of: app.path.isEmpty, initial: true) { _, isEmpty in
+            latch.navigate(pathIsEmpty: isEmpty)
+        }
+        // The settle wait belongs to one revision (every frame report and navigation change makes a new one, which
+        // cancels this task and starts another): the latch is replaced by the last frame only after
+        // `settleSeconds` of quiet, and `settle(revision:)` ignores a stale wait even if cancellation did not stop it.
+        .task(id: latch.revision) {
             guard app.path.isEmpty, latch.holding else {
                 return
             }
+            let revision: Int = latch.revision
             try? await Task.sleep(for: .seconds(HomeLayoutLatch.settleSeconds))
             if Task.isCancelled {
                 return
             }
-            latch.settle()
+            latch.settle(revision: revision)
         }
         .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.home) }
         .navigationTitle(S.appTitle)
