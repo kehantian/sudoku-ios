@@ -213,6 +213,26 @@ final class IdleHintTests: XCTestCase {
         XCTAssertEqual(game.idleHint?.serial, 2)
     }
 
+    /// APP-18 review B1: leaving the game screen (`IdleHintHost.onDisappear` reports the loss at once) drops the
+    /// running countdown, so an overdue deadline cannot fire on return; coming back starts a fresh one.
+    @MainActor
+    func testLeavingDuringCountdownDropsTheDeadline() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        let start: Date = Date()
+        game.setIdleEligible(true, at: start)
+        XCTAssertEqual(game.idleDeadline, start.addingTimeInterval(3))
+        game.setIdleEligible(false, at: start.addingTimeInterval(1))
+        XCTAssertNil(game.idleDeadline)
+        XCTAssertNil(game.idleHint)
+        await game.idleFire(now: start.addingTimeInterval(10_000))
+        XCTAssertNil(game.idleHint, "an overdue countdown of a left screen must not fire")
+        let back: Date = start.addingTimeInterval(500)
+        game.setIdleEligible(true, at: back)
+        XCTAssertEqual(game.idleDeadline, back.addingTimeInterval(3), "a fresh countdown, not the old deadline")
+        XCTAssertFalse(game.idleTimer.isDue(at: back.addingTimeInterval(1)))
+    }
+
     @MainActor
     func testDefaultDelayAndLaunchArgument() {
         XCTAssertEqual(UITestConfig(arguments: ["-uitest-idle-hint", "3"]).idleHintSeconds, 3)

@@ -246,6 +246,9 @@ struct IdleHintHost: View {
             }
             .onDisappear {
                 setVisible(false)
+                // APP-18 review B1: tell the model at once. A cancelled task never reports, so without this a game
+                // that is left (and kept alive) could come back with a stale capsule or an overdue deadline.
+                model.setIdleEligible(false, at: Date())
             }
             .task(id: key) {
                 await run(key)
@@ -258,9 +261,12 @@ struct IdleHintHost: View {
             }
     }
 
-    /// Reports the gate, then sleeps until the deadline (cancelled by any key change) and lets the model build the
-    /// hint. The small margin makes sure the deadline has passed when `idleFire` checks it.
+    /// Reports the gate, then sleeps until the deadline (cancelled by any key change or the view's disappearance) and
+    /// lets the model build the hint. The small margin makes sure the deadline has passed when `idleFire` checks it.
     private func run(_ current: IdleTaskKey) async {
+        // A cancelled task (its view went away, or a newer key took over) must not report eligibility (B1); reporting
+        // a loss is always safe.
+        if current.eligible && Task.isCancelled { return }
         model.setIdleEligible(current.eligible, at: Date())
         guard current.eligible, let deadline = model.idleDeadline else { return }
         let wait: TimeInterval = deadline.timeIntervalSinceNow + 0.05
