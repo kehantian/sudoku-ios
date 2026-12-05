@@ -31,6 +31,41 @@ final class IdleHintTests: XCTestCase {
         await game.idleFire(now: Date().addingTimeInterval(10_000))
     }
 
+    // MARK: - Countdown wake (APP-18 re-review 3 R4-3)
+
+    func testRemainingWait() {
+        let due: Date = Date(timeIntervalSinceReferenceDate: 1_000)
+        XCTAssertNil(IdleWake.remainingWait(deadline: nil, now: due), "no deadline: nothing to wait for")
+        XCTAssertEqual(IdleWake.remainingWait(deadline: due, now: due), 0)
+        XCTAssertEqual(IdleWake.remainingWait(deadline: due, now: due.addingTimeInterval(5)), 0)
+        let early: TimeInterval? = IdleWake.remainingWait(deadline: due, now: due.addingTimeInterval(-60))
+        XCTAssertEqual(early ?? -1, 60 + IdleWake.margin, accuracy: 0.000_1)
+    }
+
+    /// The task's relative sleep ended, but the wall clock was set back meanwhile, so the deadline is still ahead:
+    /// `idleFire` shows nothing, the countdown keeps its deadline, and the task sleeps the rest (`remainingWait`)
+    /// instead of ending without a wakeup; at the deadline the hint shows.
+    @MainActor
+    func testEarlyWakeReArmsTheCountdown() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        XCTAssertTrue(game.reportIdleEligibility(true, cancelled: false, at: Date()))
+        guard let due = game.idleDeadline else {
+            XCTFail("no deadline")
+            return
+        }
+        let early: Date = due.addingTimeInterval(-1)
+        await game.idleFire(now: early)
+        XCTAssertNil(game.idleHint, "not due yet by the wall clock")
+        XCTAssertEqual(game.idleDeadline, due, "the countdown keeps its deadline")
+        let again: TimeInterval? = IdleWake.remainingWait(deadline: game.idleDeadline, now: early)
+        XCTAssertEqual(again ?? -1, 1 + IdleWake.margin, accuracy: 0.000_1, "the task sleeps again")
+        let late: Date = due.addingTimeInterval(IdleWake.margin)
+        XCTAssertEqual(IdleWake.remainingWait(deadline: game.idleDeadline, now: late), 0)
+        await game.idleFire(now: late)
+        XCTAssertNotNil(game.idleHint, "at the deadline the hint shows")
+    }
+
     // MARK: - Content and accounting
 
     @MainActor

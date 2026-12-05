@@ -321,6 +321,23 @@ struct HintFlashLayer: View {
     }
 }
 
+/// The countdown task's sleeps (`IdleHintHost.run`; APP-18 re-review 3 R4-3). Pure, so it is unit-testable.
+enum IdleWake {
+    /// Margin added to every sleep of the countdown.
+    static let margin: TimeInterval = 0.05
+
+    /// Seconds still to sleep before the hint is due at `deadline`: nil without a deadline (nothing to wait for), 0
+    /// once `now` has reached it (fire now), else the rest plus `margin`, so the deadline has passed when `idleFire`
+    /// checks it (`IdleHintTimer.isDue`).
+    static func remainingWait(deadline: Date?, now: Date) -> TimeInterval? {
+        guard let due = deadline else { return nil }
+        if now >= due {
+            return 0
+        }
+        return due.timeIntervalSince(now) + IdleWake.margin
+    }
+}
+
 /// Invisible host of the idle hint's work on the game screen (in `GameContent`'s background): the countdown task, the
 /// ⋯ menu's 错误提示 toggle as activity, the VoiceOver announcement, and the game screen's visibility
 /// (`GameModel.idleScreenVisible`).
@@ -352,17 +369,21 @@ struct IdleHintHost: View {
     }
 
     /// Reports the gate, then sleeps until the deadline (cancelled by any key change or the view's disappearance) and
-    /// lets the model build the hint. The small margin makes sure the deadline has passed when `idleFire` checks it.
+    /// lets the model build the hint. The sleep is relative but the deadline is a wall-clock date: after a wake that
+    /// came early by the wall clock (it was set back meanwhile) the remaining time is measured again and the task
+    /// sleeps again, as long as it is not cancelled and the countdown has a deadline (APP-18 re-review 3 R4-3).
     private func run(_ current: IdleTaskKey) async {
         // A cancelled task (its view went away, or a newer key took over) reports nothing, neither a gain nor a loss
         // (APP-18 re-review B1): the newer task or `onDisappear` already did.
-        guard model.reportIdleEligibility(current.eligible, cancelled: Task.isCancelled, at: Date()),
-              let deadline = model.idleDeadline else { return }
-        let wait: TimeInterval = deadline.timeIntervalSinceNow + 0.05
-        if wait > 0 {
+        guard model.reportIdleEligibility(current.eligible, cancelled: Task.isCancelled, at: Date()) else { return }
+        while true {
+            guard let wait = IdleWake.remainingWait(deadline: model.idleDeadline, now: Date()) else { return }
+            if wait <= 0 {
+                break
+            }
             try? await Task.sleep(for: .seconds(wait))
+            if Task.isCancelled { return }
         }
-        if Task.isCancelled { return }
         await model.idleFire(now: Date())
     }
 
