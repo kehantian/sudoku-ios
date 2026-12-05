@@ -142,8 +142,6 @@ struct GameContent: View {
     /// The confirmation dialogs of the ⋯ menu (APP-14, KT): 「重新开始」 and 「跳过」 ask every time.
     @State private var confirmsRestart: Bool = false
     @State private var confirmsSkip: Bool = false
-    /// The game screen is on screen (APP-18 idle-hint gate; the view can stay alive in a hidden tab).
-    @State private var visible: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Height of the idle-hint capsule before the gap cap (APP-18, PLAN-idle-hint §4.2).
     @ScaledMetric(relativeTo: .subheadline) private var idleBannerBase: CGFloat = 32
@@ -233,7 +231,9 @@ struct GameContent: View {
     }
 
     private func lessonSheetDismissed() {
-        model.closeExplainLesson()
+        // APP-18 re-review B1: also marks the game screen visible again while it is still the active destination.
+        let destination: Bool = GameModel.isActiveDestination(tab: app.selectedTab, path: app.path)
+        model.lessonSheetDismissed(isActiveDestination: destination)
         if scenePhase == ScenePhase.active {
             model.resume()
         }
@@ -304,14 +304,14 @@ struct GameContent: View {
 
     /// The countdown, the 错误提示 toggle as activity, the announcement and the visibility flag.
     private var idleHintHost: some View {
-        IdleHintHost(model: model, key: idleTaskKey, highlightErrors: app.settings.highlightErrors,
-                     setVisible: { (value: Bool) in visible = value })
+        IdleHintHost(model: model, key: idleTaskKey, highlightErrors: app.settings.highlightErrors)
     }
 
     private var idleTaskKey: IdleTaskKey {
         let eligible: Bool = IdleHintGate.isEligible(
             setting: app.settings.idleHint, isUITest: app.config.isUITest, uiTestSeconds: app.config.idleHintSeconds,
-            sceneActive: scenePhase == ScenePhase.active, visible: visible, explainOpen: model.explain != nil,
+            sceneActive: scenePhase == ScenePhase.active, visible: model.idleScreenVisible,
+            explainOpen: model.explain != nil,
             lessonOpen: model.explainLesson != nil, dialogOpen: confirmsRestart || confirmsSkip,
             completed: model.isCompleted || model.showsCompletion)
         return IdleTaskKey(serial: model.idleSerial, eligible: eligible)

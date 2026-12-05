@@ -105,6 +105,9 @@ final class GameModel {
     /// The idle-hint countdown (wall clock, `IdleHintTimer`). Read only by the idle-hint task, never by a view.
     @ObservationIgnored private(set) var idleTimer: IdleHintTimer
     @ObservationIgnored private var idleShownCount: Int = 0
+    /// The game screen is on screen (APP-18 idle-hint gate; its view can stay alive in a hidden tab). Set by
+    /// `IdleHintHost`'s appearance callbacks and by the lesson sheet's dismissal (APP-18 re-review B1).
+    private(set) var idleScreenVisible: Bool = false
 
     let request: GenerationRequest
     let baseSeed: UInt64
@@ -280,6 +283,52 @@ final class GameModel {
             idleHint = nil
         }
         idleTimer.setEligible(eligible, at: date)
+    }
+
+    /// The idle-hint task (`IdleHintHost.run`) reports its key's eligibility. A cancelled task reports nothing in
+    /// either direction (APP-18 re-review B1): a newer task, or the synchronous loss on departure
+    /// (`idleScreenDisappeared`), already did, and a late report could clear or restart that newer countdown.
+    /// Returns true when the countdown runs (eligible, with a deadline).
+    func reportIdleEligibility(_ eligible: Bool, cancelled: Bool, at date: Date) -> Bool {
+        if cancelled { return false }
+        setIdleEligible(eligible, at: date)
+        return eligible && idleTimer.deadline != nil
+    }
+
+    /// The game screen appeared (`IdleHintHost.onAppear`).
+    func idleScreenAppeared() {
+        if !idleScreenVisible {
+            idleScreenVisible = true
+        }
+    }
+
+    /// The game screen went away (`IdleHintHost.onDisappear`): not visible, and the loss is reported at once, so a
+    /// game that is left (and kept alive) comes back with no stale capsule and no overdue deadline (APP-18 review B1).
+    func idleScreenDisappeared(at date: Date) {
+        if idleScreenVisible {
+            idleScreenVisible = false
+        }
+        setIdleEligible(false, at: date)
+    }
+
+    /// The lesson sheet was dismissed (`GameContent`'s `onDismiss`): closes it, and if this game is still the active
+    /// destination (`isActiveDestination`) marks the screen visible again, in case presenting the sheet made the
+    /// screen disappear without a matching appearance (APP-18 re-review B1). Explain mode, from which the sheet was
+    /// opened, is still open, so the gate stays closed until ✕.
+    func lessonSheetDismissed(isActiveDestination: Bool) {
+        closeExplainLesson()
+        if isActiveDestination {
+            idleScreenAppeared()
+        }
+    }
+
+    /// A game screen is the active destination: the 游戏 tab is selected and a game is on top of its stack.
+    static func isActiveDestination(tab: AppTab, path: [Route]) -> Bool {
+        guard tab == AppTab.play, let last = path.last else { return false }
+        if case .game(_) = last {
+            return true
+        }
+        return false
     }
 
     /// When the next hint is due (nil: not eligible, or one is showing, or nothing to show until the next activity).

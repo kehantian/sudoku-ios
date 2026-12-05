@@ -235,24 +235,23 @@ struct HintFlashLayer: View {
 }
 
 /// Invisible host of the idle hint's work on the game screen (in `GameContent`'s background): the countdown task, the
-/// ⋯ menu's 错误提示 toggle as activity, the VoiceOver announcement, and the game screen's visibility.
+/// ⋯ menu's 错误提示 toggle as activity, the VoiceOver announcement, and the game screen's visibility
+/// (`GameModel.idleScreenVisible`).
 struct IdleHintHost: View {
     let model: GameModel
     let key: IdleTaskKey
     let highlightErrors: Bool
-    let setVisible: (Bool) -> Void
 
     var body: some View {
         Color.clear
             .accessibilityHidden(true)
             .onAppear {
-                setVisible(true)
+                model.idleScreenAppeared()
             }
             .onDisappear {
-                setVisible(false)
                 // APP-18 review B1: tell the model at once. A cancelled task never reports, so without this a game
                 // that is left (and kept alive) could come back with a stale capsule or an overdue deadline.
-                model.setIdleEligible(false, at: Date())
+                model.idleScreenDisappeared(at: Date())
             }
             .task(id: key) {
                 await run(key)
@@ -268,11 +267,10 @@ struct IdleHintHost: View {
     /// Reports the gate, then sleeps until the deadline (cancelled by any key change or the view's disappearance) and
     /// lets the model build the hint. The small margin makes sure the deadline has passed when `idleFire` checks it.
     private func run(_ current: IdleTaskKey) async {
-        // A cancelled task (its view went away, or a newer key took over) must not report eligibility (B1); reporting
-        // a loss is always safe.
-        if current.eligible && Task.isCancelled { return }
-        model.setIdleEligible(current.eligible, at: Date())
-        guard current.eligible, let deadline = model.idleDeadline else { return }
+        // A cancelled task (its view went away, or a newer key took over) reports nothing, neither a gain nor a loss
+        // (APP-18 re-review B1): the newer task or `onDisappear` already did.
+        guard model.reportIdleEligibility(current.eligible, cancelled: Task.isCancelled, at: Date()),
+              let deadline = model.idleDeadline else { return }
         let wait: TimeInterval = deadline.timeIntervalSinceNow + 0.05
         if wait > 0 {
             try? await Task.sleep(for: .seconds(wait))

@@ -280,24 +280,95 @@ final class IdleHintTests: XCTestCase {
         XCTAssertEqual(game.idleHint?.serial, 2)
     }
 
-    /// APP-18 review B1: leaving the game screen (`IdleHintHost.onDisappear` reports the loss at once) drops the
-    /// running countdown, so an overdue deadline cannot fire on return; coming back starts a fresh one.
+    /// APP-18 review B1 through the entry points `IdleHintHost` calls: leaving the game screen
+    /// (`idleScreenDisappeared`, from `onDisappear`) hides a shown capsule and drops the running countdown at once, so
+    /// an overdue deadline cannot fire on return; coming back starts a fresh one. A cancelled task
+    /// (`reportIdleEligibility(_:cancelled:at:)`, from `run`) reports nothing in either direction, so a late one can
+    /// neither clear nor restart the newer countdown (re-review B1).
     @MainActor
     func testLeavingDuringCountdownDropsTheDeadline() async {
         let app: AppModel = IdleHintTests.makeApp()
         let game: GameModel = UITestFixtures.classicIdle(app: app)
+        XCTAssertFalse(game.idleScreenVisible)
+        game.idleScreenAppeared()
+        XCTAssertTrue(game.idleScreenVisible)
         let start: Date = Date()
-        game.setIdleEligible(true, at: start)
+        XCTAssertTrue(game.reportIdleEligibility(true, cancelled: false, at: start))
         XCTAssertEqual(game.idleDeadline, start.addingTimeInterval(3))
-        game.setIdleEligible(false, at: start.addingTimeInterval(1))
+        game.idleScreenDisappeared(at: start.addingTimeInterval(1))
+        XCTAssertFalse(game.idleScreenVisible)
         XCTAssertNil(game.idleDeadline)
         XCTAssertNil(game.idleHint)
         await game.idleFire(now: start.addingTimeInterval(10_000))
         XCTAssertNil(game.idleHint, "an overdue countdown of a left screen must not fire")
+
+        game.idleScreenAppeared()
         let back: Date = start.addingTimeInterval(500)
-        game.setIdleEligible(true, at: back)
+        XCTAssertTrue(game.reportIdleEligibility(true, cancelled: false, at: back))
         XCTAssertEqual(game.idleDeadline, back.addingTimeInterval(3), "a fresh countdown, not the old deadline")
         XCTAssertFalse(game.idleTimer.isDue(at: back.addingTimeInterval(1)))
+        // A cancelled task of an older key that starts late reports nothing.
+        XCTAssertFalse(game.reportIdleEligibility(false, cancelled: true, at: back.addingTimeInterval(1)))
+        XCTAssertEqual(game.idleDeadline, back.addingTimeInterval(3), "a cancelled loss cleared the newer countdown")
+        XCTAssertFalse(game.reportIdleEligibility(true, cancelled: true, at: back.addingTimeInterval(2)))
+        XCTAssertEqual(game.idleDeadline, back.addingTimeInterval(3), "a cancelled gain restarted the countdown")
+        // An uncancelled loss still stops it.
+        XCTAssertFalse(game.reportIdleEligibility(false, cancelled: false, at: back.addingTimeInterval(2)))
+        XCTAssertNil(game.idleDeadline)
+
+        // A shown capsule goes with the screen.
+        game.idleScreenAppeared()
+        await IdleHintTests.show(game)
+        XCTAssertNotNil(game.idleHint)
+        game.idleScreenDisappeared(at: Date())
+        XCTAssertNil(game.idleHint)
+        XCTAssertNil(game.idleDeadline)
+    }
+
+    /// APP-18 re-review B1: presenting the lesson sheet may make the game screen disappear without a matching
+    /// appearance on dismissal. The dismissal (`lessonSheetDismissed`, from the sheet's `onDismiss`) marks the screen
+    /// visible again only while this game is still the active destination; explain mode is still open then, so the
+    /// gate stays closed (no capsule) until ✕.
+    @MainActor
+    func testLessonDismissalRestoresVisibility() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        game.idleScreenAppeared()
+        game.openExplain()
+        guard let explain = game.explain else {
+            XCTFail("explain did not open")
+            return
+        }
+        await explain.load()
+        game.openExplainLesson()
+        game.idleScreenDisappeared(at: Date())
+        XCTAssertFalse(game.idleScreenVisible)
+
+        game.lessonSheetDismissed(isActiveDestination: false)
+        XCTAssertNil(game.explainLesson)
+        XCTAssertFalse(game.idleScreenVisible, "left for another screen: stays invisible")
+        game.lessonSheetDismissed(isActiveDestination: true)
+        XCTAssertTrue(game.idleScreenVisible, "back on this game: visible again")
+
+        let whileExplaining: Bool = IdleHintGate.isEligible(
+            setting: true, isUITest: true, uiTestSeconds: 3, sceneActive: true, visible: game.idleScreenVisible,
+            explainOpen: game.explain != nil, lessonOpen: game.explainLesson != nil, dialogOpen: false,
+            completed: game.isCompleted)
+        XCTAssertFalse(whileExplaining, "explain is still open: no capsule")
+        XCTAssertNotNil(game.explain)
+        game.closeExplain()
+        let afterClose: Bool = IdleHintGate.isEligible(
+            setting: true, isUITest: true, uiTestSeconds: 3, sceneActive: true, visible: game.idleScreenVisible,
+            explainOpen: game.explain != nil, lessonOpen: game.explainLesson != nil, dialogOpen: false,
+            completed: game.isCompleted)
+        XCTAssertTrue(afterClose, "✕ after the lesson: the countdown may run again")
+
+        let game1: Route = Route.game(GameLaunch.fixture("classic-idle"))
+        XCTAssertTrue(GameModel.isActiveDestination(tab: AppTab.play, path: [game1]))
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.learn, path: [game1]))
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play, path: []))
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play,
+                                                     path: [Route.infinite(GameMode.classic)]))
     }
 
     @MainActor
