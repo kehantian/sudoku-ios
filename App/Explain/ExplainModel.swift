@@ -272,7 +272,10 @@ final class ExplainModel {
     /// `focus` applies to the first trace only (a later 「从当前讲」 must not jump back to the givens).
     @ObservationIgnored private var pendingFocus: Technique?
 
-    init(puzzle: Puzzle, playerValues: [UInt8], focus: Technique?, loadKey: Int) {
+    /// `preloaded` (APP-18): an explanation of exactly `playerValues` that is already computed (the idle hint's), so it
+    /// opens on card 0 with no spinner and `load()` has nothing to do. Ignored with a `focus` hook. The caller must
+    /// only pass data computed from these 81 values (`GameModel.openExplain(focus:preloaded:)` checks).
+    init(puzzle: Puzzle, playerValues: [UInt8], focus: Technique?, loadKey: Int, preloaded: ExplainData? = nil) {
         self.puzzle = puzzle
         var flags: [Bool] = []
         flags.reserveCapacity(81)
@@ -290,6 +293,13 @@ final class ExplainModel {
         self.focus = focus
         self.pendingFocus = focus
         self.loadKey = loadKey
+        if let ready = preloaded, focus == nil {
+            let list: [ExplainCard] = ExplainModel.cards(chapters: ready.chapters, mistake: !wrongCells.isEmpty)
+            self.cards = list
+            self.data = ready
+            self.position = 0
+            self.loadedKey = loadKey
+        }
     }
 
     // MARK: - Cards

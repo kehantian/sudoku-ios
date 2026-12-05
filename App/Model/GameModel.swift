@@ -40,6 +40,32 @@ struct CellDisplay: Equatable {
     }
 }
 
+/// The idle hint on screen (APP-18, PLAN-idle-hint §3, §6). Never saved.
+struct IdleHintState {
+    /// +1 per shown hint within a game (the flash trigger and the VoiceOver announcement key).
+    let serial: Int
+    let hint: NextHint
+    /// Cells that flash: the named cell, or the wrong cells while 错误提示 is on; none in paper mode.
+    let flash: [Int]
+    /// The explanation the trace was computed for (placement only), opened by a tap with no spinner.
+    let preloaded: ExplainData?
+    /// The 81 digits `hint` and `preloaded` were computed from.
+    let values: [UInt8]
+
+    /// Cells to flash for `hint` (PLAN-idle-hint §5; KT): a placement flashes its cell; wrong digits flash only while
+    /// 错误提示 is on (paper mode never reveals where a mistake is); nothing otherwise.
+    static func flashCells(_ hint: NextHint, highlightErrors: Bool) -> [Int] {
+        switch hint {
+        case .placement(_, let cell, _):
+            return [cell]
+        case .mistakes(let cells):
+            return highlightErrors ? cells : []
+        case .none:
+            return []
+        }
+    }
+}
+
 /// View model of one game (wraps the Core `GameState`).
 @MainActor
 @Observable
@@ -72,6 +98,13 @@ final class GameModel {
     private(set) var explainLesson: LessonLink? = nil
     /// Serial of explain traces (`ExplainModel.loadKey`); never repeats within a game.
     @ObservationIgnored private var explainSerial: Int = 0
+    /// +1 on every input (`noteActivity`); part of `GameContent`'s idle-hint task key (APP-18).
+    private(set) var idleSerial: Int = 0
+    /// The idle hint on screen (APP-18); nil = none. Never saved.
+    private(set) var idleHint: IdleHintState? = nil
+    /// The idle-hint countdown (wall clock, `IdleHintTimer`). Read only by the idle-hint task, never by a view.
+    @ObservationIgnored private(set) var idleTimer: IdleHintTimer
+    @ObservationIgnored private var idleShownCount: Int = 0
 
     let request: GenerationRequest
     let baseSeed: UInt64
@@ -106,6 +139,8 @@ final class GameModel {
         self.persists = persists
         self.title = S.gameTitle(request)
         self.cageOf = state.puzzle.cageIndexByCell()
+        // UI tests: `-uitest-idle-hint <seconds>` (without it the hint is off there, `IdleHintGate`).
+        self.idleTimer = IdleHintTimer(delay: app?.config.idleHintSeconds ?? IdleHintTimer.defaultDelay)
         self.app = app
     }
 
@@ -141,6 +176,7 @@ final class GameModel {
     // MARK: - Input
 
     func select(_ i: Int) {
+        noteActivity()
         guard i >= 0 && i < 81 else { return }
         if selected != i {
             selected = i
@@ -150,6 +186,7 @@ final class GameModel {
     /// Number-pad tap: note toggle in note mode, otherwise set (or clear) the digit.
     /// Mistakes are always counted (silently when 错误提示 is off, PLAN-v2 §6).
     func input(digit: Int) {
+        noteActivity()
         guard !isCompleted, let i = selected, digit >= 1, digit <= 9 else { return }
         let d = UInt8(digit)
         let notes: Bool = noteMode
@@ -168,6 +205,7 @@ final class GameModel {
     }
 
     func erase() {
+        noteActivity()
         guard !isCompleted, let i = selected else { return }
         if state.erase(at: i) {
             inputTick &+= 1
@@ -176,6 +214,7 @@ final class GameModel {
     }
 
     func undo() {
+        noteActivity()
         guard !isCompleted else { return }
         if let i = state.undo() {
             selected = i
@@ -184,6 +223,7 @@ final class GameModel {
     }
 
     func hint() {
+        noteActivity()
         guard !isCompleted else { return }
         if let i = state.hint(preferred: selected) {
             selected = i
@@ -197,14 +237,105 @@ final class GameModel {
     /// 提示: opens explain mode on card 0 (APP-19, PLAN-explain-flow-v2 D4): the mistake card if the board has wrong
     /// digits, else the answer card for the next digit (or its only step card). Every open builds a new explanation
     /// of the board as it is now (no resume). Opening an unfinished game sets the sticky `assisted` flag and saves at
-    /// once (D9); `hintsUsed` grows only with 「填入」. `focus` is the `-uitest-explain` hook.
-    func openExplain(focus: Technique? = nil) {
+    /// once (D9); `hintsUsed` grows only with 「填入」. `focus` is the `-uitest-explain` hook. `preloaded` (APP-18, the
+    /// idle hint's tap) is the explanation already computed for the board; it is used only while the board still
+    /// holds exactly the 81 digits it was computed from, so it opens on card 0 with no spinner. Otherwise the
+    /// explanation is computed as for 提示.
+    func openExplain(focus: Technique? = nil, preloaded: (data: ExplainData, values: [UInt8])? = nil) {
+        noteActivity()
         guard !isCompleted, explain == nil else { return }
-        let values: [UInt8] = state.cells.map { (cell: CellState) -> UInt8 in cell.value }
+        let values: [UInt8] = currentValues
+        var ready: ExplainData? = nil
+        if let pre = preloaded, focus == nil, pre.values == values {
+            ready = pre.data
+        }
         explainSerial += 1
-        explain = ExplainModel(puzzle: state.puzzle, playerValues: values, focus: focus, loadKey: explainSerial)
+        explain = ExplainModel(puzzle: state.puzzle, playerValues: values, focus: focus, loadKey: explainSerial,
+                               preloaded: ready)
         assisted = true
         save()
+    }
+
+    /// The 81 digits on the board (0 = empty).
+    private var currentValues: [UInt8] {
+        return state.cells.map { (cell: CellState) -> UInt8 in cell.value }
+    }
+
+    // MARK: - Idle hint (APP-18, PLAN-idle-hint §2, §3, §6)
+
+    /// Any input on the game screen (D1): called first in every input method, before its guards. Hides a shown hint
+    /// and starts a new quiet stretch. Changes nothing else (nothing is saved).
+    func noteActivity() {
+        idleSerial &+= 1
+        if idleHint != nil {
+            idleHint = nil
+        }
+        idleTimer.activity(at: Date())
+    }
+
+    /// The idle-hint task reports the gate (`IdleHintGate`). Losing eligibility hides the hint and stops the
+    /// countdown; gaining it starts a fresh countdown at `date`.
+    func setIdleEligible(_ eligible: Bool, at date: Date) {
+        if !eligible && idleHint != nil {
+            idleHint = nil
+        }
+        idleTimer.setEligible(eligible, at: date)
+    }
+
+    /// When the next hint is due (nil: not eligible, or one is showing, or nothing to show until the next activity).
+    var idleDeadline: Date? {
+        return idleTimer.deadline
+    }
+
+    /// The countdown ran out (the task's sleep ended): builds the hint (D5). Wrong digits are shown at once; otherwise
+    /// the explanation of the board is computed off the main actor (`ExplainLoader`, cancelled with the calling task)
+    /// and kept for the tap. A result is dropped if anything happened meanwhile (`idleSerial`), the task was cancelled
+    /// or the game changed state. Nothing here counts as help, and nothing is saved.
+    func idleFire(now: Date) async {
+        guard idleTimer.isDue(at: now), idleHint == nil, !isCompleted, explain == nil else { return }
+        let serial: Int = idleSerial
+        let values: [UInt8] = currentValues
+        let puzzle: Puzzle = state.puzzle
+        if case .wrong(let cells) = Explainer.check(values, puzzle: puzzle) {
+            showIdleHint(NextHint.mistakes(cells), preloaded: nil, values: values)
+            return
+        }
+        let loaded: ExplainData? = await ExplainLoader.load(puzzle: puzzle, values: values)
+        guard !Task.isCancelled, serial == idleSerial, idleHint == nil, !isCompleted, explain == nil,
+              idleTimer.deadline != nil else { return }
+        guard let data = loaded else { return }
+        let hint: NextHint = NextHint.make(puzzle: puzzle, values: values, trace: data.trace)
+        switch hint {
+        case .placement:
+            showIdleHint(hint, preloaded: data, values: values)
+        case .mistakes:
+            showIdleHint(hint, preloaded: nil, values: values)
+        case .none:
+            idleTimer.suppress()
+        }
+    }
+
+    private func showIdleHint(_ hint: NextHint, preloaded: ExplainData?, values: [UInt8]) {
+        idleTimer.markShown()
+        idleShownCount &+= 1
+        let cells: [Int] = IdleHintState.flashCells(hint, highlightErrors: highlightErrors)
+        idleHint = IdleHintState(serial: idleShownCount, hint: hint, flash: cells, preloaded: preloaded,
+                                 values: values)
+    }
+
+    /// Tap on the capsule (D9, D10): exactly 提示 (sticky `assisted`, save; `hintsUsed` only with 「填入」), opening on
+    /// card 0 with the hint's explanation when it still fits the board.
+    func openIdleHint() {
+        var pre: (data: ExplainData, values: [UInt8])? = nil
+        if let shown = idleHint, let data = shown.preloaded {
+            pre = (data: data, values: shown.values)
+        }
+        openExplain(focus: nil, preloaded: pre)
+    }
+
+    /// VoiceOver escape on the capsule: counts as activity (the hint goes, a new quiet stretch starts).
+    func dismissIdleHint() {
+        noteActivity()
     }
 
     /// ✕: back to the normal controls; the player's board and notes were never touched.
@@ -271,11 +402,13 @@ final class GameModel {
     }
 
     func toggleNotes() {
+        noteActivity()
         noteMode.toggle()
         save()
     }
 
     func restart() {
+        noteActivity()
         closeExplainLesson()
         explain = nil
         state.restart()
@@ -344,6 +477,7 @@ final class GameModel {
     private func complete() {
         closeExplainLesson()
         explain = nil
+        idleHint = nil
         let now: Date = Date()
         clock.stop(at: now)
         isCompleted = true
