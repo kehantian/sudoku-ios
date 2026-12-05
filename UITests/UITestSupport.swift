@@ -90,6 +90,8 @@ enum UITestSupport {
 
     /// English counterparts of the zh-Hans texts below (`test30_LanguageEnglish`; catalog en values).
     enum English {
+        /// `S.appTitle` (`app.title`): the home's large title.
+        static let homeTitle: String = "Sudoku"
         static let tabPlayTitle: String = "Play"
         static let tabHistoryTitle: String = "History"
         static let tabLearnTitle: String = "Learn"
@@ -117,6 +119,8 @@ enum UITestSupport {
 
     /// Traditional Chinese (Taiwan, KT Q3: 列 = row, 行 = column) counterparts (`test31_LanguageTraditional`).
     enum Traditional {
+        /// `S.appTitle` (`app.title`): the home's large title.
+        static let homeTitle: String = "數獨"
         static let tabLearnTitle: String = "教學"
         /// The `classic-progress` mistake card names r5c2: 「第 5 列第 2 行填錯了，…」.
         static let explainMistakeCell: String = "第 5 列第 2 行"
@@ -125,6 +129,10 @@ enum UITestSupport {
         static let explainClassicCell: String = "第 2 列第 2 行"
         static let lessonFirstCard: String = "第 1 張，"
     }
+
+    /// `S.appTitle` (zh-Hans): the home's system large title (APP-21 F1a). It replaced the custom header whose
+    /// `home_title` identifier the tests waited on; the system title carries no identifier, only its text.
+    static let homeTitle: String = "数独"
 
     /// Tab titles, equal to `S.tabPlay`, `S.tabHistory`, `S.more` in the app (UI tests cannot import `S`).
     static let tabPlayTitle: String = "游戏"
@@ -567,6 +575,24 @@ extension XCTestCase {
         return el
     }
 
+    /// The home screen is showing: waits for its system large title (APP-21 F1a), the navigation bar titled `title`
+    /// (the app title in the launch language; `UITestSupport.homeTitle` is the zh-Hans one) or, failing that, a static
+    /// text of that title inside a navigation bar. A pushed screen has a bar of its own title, so this is only found
+    /// on the home.
+    @MainActor
+    @discardableResult
+    func waitForHomeTitle(_ app: XCUIApplication, title: String = UITestSupport.homeTitle,
+                          timeout: TimeInterval = UITestSupport.defaultTimeout) -> XCUIElement {
+        let bar: XCUIElement = app.navigationBars[title].firstMatch
+        if bar.waitForExistence(timeout: timeout) {
+            return bar
+        }
+        let text: XCUIElement = app.navigationBars.staticTexts[title].firstMatch
+        let found: Bool = text.waitForExistence(timeout: 2)
+        XCTAssertTrue(found, "Home title '\(title)' (navigation bar) did not appear within \(timeout) s")
+        return text
+    }
+
     /// Waits until no element with the identifier exists any more; fails the test otherwise.
     @MainActor
     func waitForDisappearance(_ app: XCUIApplication, _ identifier: String,
@@ -683,6 +709,17 @@ extension XCTestCase {
         snap(name, appearance: appearance, landscape: .landscapeLeft)
         XCUIDevice.shared.orientation = .portrait
         _ = waitFor(app, waitIdentifier).frame
+    }
+
+    /// `snapLandscape` for the home, whose title is the system navigation bar and has no identifier (APP-21 F1a).
+    @MainActor
+    func snapLandscapeHome(_ app: XCUIApplication, _ name: String, appearance: String) {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let title = waitForHomeTitle(app)
+        XCTAssertFalse(title.frame.isEmpty, "home title has no frame after rotation")
+        snap(name, appearance: appearance, landscape: .landscapeLeft)
+        XCUIDevice.shared.orientation = .portrait
+        _ = waitForHomeTitle(app).frame
     }
 }
 

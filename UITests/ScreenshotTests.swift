@@ -13,11 +13,11 @@ final class ScreenshotTests: XCTestCase {
     func test01_Home() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance, extraArguments: UITestSupport.progressArguments)
-            waitFor(app, "home_title")
+            waitForHomeTitle(app)
             waitFor(app, "difficulty_easy")
             snap("01-home", appearance: appearance)
             if isPad {
-                snapLandscape(app, "01-home-landscape", appearance: appearance, waitIdentifier: "home_title")
+                snapLandscapeHome(app, "01-home-landscape", appearance: appearance)
             }
             tap(app, "mode_killer")
             waitFor(app, "difficulty_expert")
@@ -117,7 +117,7 @@ final class ScreenshotTests: XCTestCase {
             snap("09-completion", appearance: appearance)
             // Back to the root: home with the tab bar again.
             tap(app, "completion_back")
-            waitFor(app, "home_title")
+            waitForHomeTitle(app)
             app.terminate()
         }
     }
@@ -194,7 +194,7 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "learn_lesson_xwing")
             snap("24-learn", appearance: appearance)
             tapTab(app, identifier: "tab_play", title: UITestSupport.tabPlayTitle)
-            waitFor(app, "home_title")
+            waitForHomeTitle(app)
             app.terminate()
         }
     }
@@ -409,7 +409,7 @@ final class ScreenshotTests: XCTestCase {
         let app = launchApp(appearance: "light", extraArguments: args)
         completeFixture(app, cell: "cell_9_1", digit: "pad_9")
         tap(app, "completion_back")
-        waitFor(app, "home_title")
+        waitForHomeTitle(app)
         tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
         waitFor(app, "history_row_0")
         let predicate = NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "history_row_0", "12:34")
@@ -829,7 +829,7 @@ final class ScreenshotTests: XCTestCase {
         checkVictoryRecord(app)
         snap("31-completion-killer-record", appearance: "light")
         tap(app, "completion_back")
-        waitFor(app, "home_title")
+        waitForHomeTitle(app)
         app.terminate()
 
         let dark = launchApp(appearance: "dark", extraArguments: args)
@@ -1279,7 +1279,7 @@ final class ScreenshotTests: XCTestCase {
         waitFor(app, "pad_9")
         snap("en-08-killer-board", appearance: "light")
         tapBack(app)
-        waitFor(app, "home_title")
+        waitForHomeTitle(app, title: En.homeTitle)
         waitFor(app, "difficulty_easy")
         checkTabTitle(app, En.tabHistoryTitle)
         snap("en-01-home", appearance: "light")
@@ -1313,7 +1313,7 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(other, "completion_stars", containing: En.starsSuffix)
         snap("en-09-completion", appearance: "light")
         tap(other, "completion_back")
-        waitFor(other, "home_title")
+        waitForHomeTitle(other, title: En.homeTitle)
         tapTab(other, identifier: "tab_history", title: En.tabHistoryTitle)
         waitFor(other, "history_row_0")
         waitFor(other, "stats_strip")
@@ -1352,7 +1352,7 @@ final class ScreenshotTests: XCTestCase {
         waitForDisappearance(app, "explain_panel")
         waitFor(app, "pad_1")
         tapBack(app)
-        waitFor(app, "home_title")
+        waitForHomeTitle(app, title: Hant.homeTitle)
         waitFor(app, "difficulty_easy")
         snap("zh-Hant-01-home", appearance: "light")
         tapTab(app, identifier: "tab_learn", title: Hant.tabLearnTitle)
@@ -1405,7 +1405,7 @@ final class ScreenshotTests: XCTestCase {
         var args: [String] = UITestSupport.animationsOnArguments
         args.append(contentsOf: UITestSupport.navProbeArguments)
         let app = launchApp(appearance: "light", extraArguments: args)
-        waitFor(app, "home_title")
+        waitForHomeTitle(app)
         waitFor(app, "difficulty_easy")
         XCTAssertTrue(tabBarShown(app), "no tab bar on home at launch")
         let playBar: String = navProbeHeight(app, UITestSupport.navProbePlayIdentifier)
