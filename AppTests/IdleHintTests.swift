@@ -66,6 +66,92 @@ final class IdleHintTests: XCTestCase {
         XCTAssertNotNil(game.idleHint, "at the deadline the hint shows")
     }
 
+    /// A scripted wall clock for `IdleWake.drive`: hands out `dates` in order (the last one again once they run out)
+    /// and records every sample and every sleep.
+    private final class WakeScript {
+        let dates: [Date]
+        var samples: Int = 0
+        var sleeps: [TimeInterval] = []
+
+        init(_ dates: [Date]) {
+            self.dates = dates
+        }
+
+        func now() -> Date {
+            let index: Int = min(samples, dates.count - 1)
+            samples += 1
+            return dates[index]
+        }
+    }
+
+    /// APP-18 re-review 4 R5-3: the due check and `idleFire` share one sampled date. The clock is due at the first
+    /// sample and set back before any second one: `drive` fires with the due sample (the hint shows) and samples once.
+    /// Sampling again for `idleFire` would pass the earlier date, `idleFire` would refuse it and the task would end with
+    /// no hint.
+    @MainActor
+    func testDriveFiresWithTheSampledDate() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        XCTAssertTrue(game.reportIdleEligibility(true, cancelled: false, at: Date()))
+        guard let due = game.idleDeadline else {
+            XCTFail("no deadline")
+            return
+        }
+        let script: WakeScript = WakeScript([due.addingTimeInterval(IdleWake.margin), due.addingTimeInterval(-1)])
+        await IdleWake.drive(game, now: { () -> Date in
+            return script.now()
+        }, sleep: { (wait: TimeInterval) async -> Void in
+            script.sleeps.append(wait)
+        })
+        XCTAssertEqual(script.samples, 1, "one sample for the due check and idleFire")
+        XCTAssertEqual(script.sleeps.count, 0)
+        XCTAssertNotNil(game.idleHint, "fired with the due sample")
+        XCTAssertNil(game.idleDeadline)
+    }
+
+    /// APP-18 re-review 3 R4-3 through the loop itself: the sleep ends early by the wall clock (set back meanwhile), so
+    /// `drive` measures the rest again and sleeps again; at the deadline it fires. Without the re-arm it would fire at
+    /// the early sample, show nothing and end.
+    @MainActor
+    func testDriveReArmsAfterAnEarlyWake() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        XCTAssertTrue(game.reportIdleEligibility(true, cancelled: false, at: Date()))
+        guard let due = game.idleDeadline else {
+            XCTFail("no deadline")
+            return
+        }
+        let script: WakeScript = WakeScript([due.addingTimeInterval(-60), due.addingTimeInterval(-1),
+                                             due.addingTimeInterval(IdleWake.margin)])
+        await IdleWake.drive(game, now: { () -> Date in
+            return script.now()
+        }, sleep: { (wait: TimeInterval) async -> Void in
+            script.sleeps.append(wait)
+        })
+        XCTAssertEqual(script.samples, 3)
+        XCTAssertEqual(script.sleeps.count, 2)
+        XCTAssertEqual(script.sleeps.first ?? -1, 60 + IdleWake.margin, accuracy: 0.000_1)
+        XCTAssertEqual(script.sleeps.last ?? -1, 1 + IdleWake.margin, accuracy: 0.000_1)
+        XCTAssertNotNil(game.idleHint, "at the deadline the hint shows")
+    }
+
+    /// No deadline (not eligible): `drive` ends at once without sleeping or firing.
+    @MainActor
+    func testDriveWithoutDeadlineEnds() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        XCTAssertNil(game.idleDeadline)
+        let script: WakeScript = WakeScript([Date().addingTimeInterval(10_000)])
+        await IdleWake.drive(game, now: { () -> Date in
+            return script.now()
+        }, sleep: { (wait: TimeInterval) async -> Void in
+            script.sleeps.append(wait)
+        })
+        XCTAssertEqual(script.samples, 1)
+        XCTAssertEqual(script.sleeps.count, 0)
+        XCTAssertNil(game.idleHint)
+    }
+
     // MARK: - Content and accounting
 
     @MainActor

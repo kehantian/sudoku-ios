@@ -314,7 +314,8 @@ struct HintFlashLayer: View {
     }
 }
 
-/// The countdown task's sleeps (`IdleHintHost.run`; APP-18 re-review 3 R4-3). Pure, so it is unit-testable.
+/// The countdown task's sleeps and loop (`IdleHintHost.run`; APP-18 re-review 3 R4-3, re-review 4 R5-3). The clock and
+/// the sleep are parameters, so both are unit-testable.
 enum IdleWake {
     /// Margin added to every sleep of the countdown.
     static let margin: TimeInterval = 0.05
@@ -328,6 +329,25 @@ enum IdleWake {
             return 0
         }
         return due.timeIntervalSince(now) + IdleWake.margin
+    }
+
+    /// The countdown loop of `IdleHintHost` (APP-18 re-review 3 R4-3, re-review 4 R5-3): each round samples the wall
+    /// clock once (`now`) and uses that one sample both for the due check (`remainingWait`) and for `idleFire`, so a
+    /// clock set back between the two cannot make `idleFire` refuse a hint the check found due and end the task with
+    /// no wakeup. Not due yet: sleeps the rest (`sleep`) and samples again, until the countdown has no deadline or the
+    /// task is cancelled. `now` and `sleep` are parameters so tests can script the clock.
+    @MainActor
+    static func drive(_ model: GameModel, now: () -> Date, sleep: (TimeInterval) async -> Void) async {
+        while true {
+            let sampled: Date = now()
+            guard let wait = IdleWake.remainingWait(deadline: model.idleDeadline, now: sampled) else { return }
+            if wait <= 0 {
+                await model.idleFire(now: sampled)
+                return
+            }
+            await sleep(wait)
+            if Task.isCancelled { return }
+        }
     }
 }
 
@@ -362,22 +382,21 @@ struct IdleHintHost: View {
     }
 
     /// Reports the gate, then sleeps until the deadline (cancelled by any key change or the view's disappearance) and
-    /// lets the model build the hint. The sleep is relative but the deadline is a wall-clock date: after a wake that
-    /// came early by the wall clock (it was set back meanwhile) the remaining time is measured again and the task
-    /// sleeps again, as long as it is not cancelled and the countdown has a deadline (APP-18 re-review 3 R4-3).
+    /// lets the model build the hint (`IdleWake.drive`). The sleep is relative but the deadline is a wall-clock date:
+    /// after a wake that came early by the wall clock (it was set back meanwhile) the remaining time is measured again
+    /// and the task sleeps again, as long as it is not cancelled and the countdown has a deadline (APP-18 re-review 3
+    /// R4-3); the due check and `idleFire` share one sampled date (re-review 4 R5-3).
     private func run(_ current: IdleTaskKey) async {
         // A cancelled task (its view went away, or a newer key took over) reports nothing, neither a gain nor a loss
         // (APP-18 re-review B1): the newer task or `onDisappear` already did.
         guard model.reportIdleEligibility(current.eligible, cancelled: Task.isCancelled, at: Date()) else { return }
-        while true {
-            guard let wait = IdleWake.remainingWait(deadline: model.idleDeadline, now: Date()) else { return }
-            if wait <= 0 {
-                break
-            }
+        // One sampled date per round for both the due check and `idleFire` (APP-18 re-review 4 R5-3).
+        await IdleWake.drive(model, now: { () -> Date in
+            return Date()
+        }, sleep: { (wait: TimeInterval) async -> Void in
             try? await Task.sleep(for: .seconds(wait))
-            if Task.isCancelled { return }
-        }
-        await model.idleFire(now: Date())
+            return
+        })
     }
 
     /// VoiceOver (PLAN-idle-hint §4.6): one announcement per shown hint; focus is not moved.
