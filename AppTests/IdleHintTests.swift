@@ -101,6 +101,70 @@ final class IdleHintTests: XCTestCase {
         XCTAssertNil(game.idleHint)
     }
 
+    /// What a relaunch reads back from disk for `slot` (a new `AppModel` on the same directory; review fixes).
+    @MainActor
+    private static func savedSlot(_ slot: String, config: UITestConfig, store: FileStore) -> SaveGame? {
+        let reopened: AppModel = AppModel(config: config, files: FileStore(directory: store.directory))
+        return reopened.loadSave(slot)
+    }
+
+    /// APP-18 review N5: the accounting on the save path. `classic-idle` as a recording fixture (`-uitest-record 1`:
+    /// it saves like a real game) in a temporary store; the slot is read back from disk. Showing and dismissing the
+    /// capsule count nothing; the tap is 提示 (sticky `assisted`, saved at once, `hintsUsed` unchanged); 「填入」 counts
+    /// one hint.
+    @MainActor
+    func testAccountingOnTheSavedSlot() async {
+        let store: FileStore = FileStore.temporary()
+        var config = UITestConfig()
+        config.isUITest = true
+        config.idleHintSeconds = 3
+        config.recordFixtures = true
+        let app: AppModel = AppModel(config: config, files: store)
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        XCTAssertTrue(game.persists)
+        let slot: String = SaveSlot.key(for: game.request)
+        game.save()
+        guard let baseline = IdleHintTests.savedSlot(slot, config: config, store: store) else {
+            XCTFail("the recording fixture did not save")
+            return
+        }
+        XCTAssertEqual(baseline.state.hintsUsed, 0)
+        XCTAssertFalse(baseline.isAssisted)
+        XCTAssertEqual(baseline.state.cells[10].value, 0)
+
+        // Show, then dismiss (VoiceOver escape); the next save writes exactly what the player did: nothing counted.
+        await IdleHintTests.show(game)
+        XCTAssertNotNil(game.idleHint)
+        let afterShow: SaveGame? = IdleHintTests.savedSlot(slot, config: config, store: store)
+        XCTAssertEqual(afterShow?.state.hintsUsed, 0)
+        XCTAssertEqual(afterShow?.isAssisted, false)
+        game.dismissIdleHint()
+        XCTAssertNil(game.idleHint)
+        game.save()
+        let afterDismiss: SaveGame? = IdleHintTests.savedSlot(slot, config: config, store: store)
+        XCTAssertEqual(afterDismiss?.state.hintsUsed, 0)
+        XCTAssertEqual(afterDismiss?.isAssisted, false)
+        XCTAssertEqual(afterDismiss?.state.cells[10].value, 0, "the hint never fills the cell")
+
+        // The tap = 提示: assisted is saved at once (no explicit save here), no hint counted.
+        await IdleHintTests.show(game)
+        XCTAssertNotNil(game.idleHint)
+        game.openIdleHint()
+        XCTAssertNotNil(game.explain)
+        let afterTap: SaveGame? = IdleHintTests.savedSlot(slot, config: config, store: store)
+        XCTAssertEqual(afterTap?.isAssisted, true)
+        XCTAssertEqual(afterTap?.state.hintsUsed, 0)
+        XCTAssertEqual(afterTap?.state.cells[10].value, 0)
+
+        // 「填入」: one hint, saved.
+        XCTAssertEqual(game.explainApplyCell, 10)
+        game.applyExplainedStep()
+        let afterApply: SaveGame? = IdleHintTests.savedSlot(slot, config: config, store: store)
+        XCTAssertEqual(afterApply?.state.hintsUsed, 1)
+        XCTAssertEqual(afterApply?.state.cells[10].value, 7)
+        XCTAssertEqual(afterApply?.isAssisted, true)
+    }
+
     @MainActor
     func testPreloadOnlyForTheSameBoard() async {
         let app: AppModel = IdleHintTests.makeApp()
