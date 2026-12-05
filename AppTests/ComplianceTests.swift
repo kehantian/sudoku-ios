@@ -1,0 +1,43 @@
+import XCTest
+@testable import Sudoku
+
+/// TestFlight compliance: the website addresses of 「隐私政策」 / 「技术支持」 per app language (`SupportLinks`), the
+/// generated Info.plist key `ITSAppUsesNonExemptEncryption = NO` (project.yml) and the privacy manifest
+/// `PrivacyInfo.xcprivacy` at the root of the built app. Hosted in Sudoku.app, so `Bundle.main` is the app.
+final class ComplianceTests: XCTestCase {
+
+    func testLinkAddressesPerLanguage() {
+        let cases: [(String, String, String)] = [
+            ("zh-Hant", "https://sudoku.shricl.com/privacy/zh-hant/", "https://sudoku.shricl.com/support/zh-hant/"),
+            ("en", "https://sudoku.shricl.com/privacy/en/", "https://sudoku.shricl.com/support/en/"),
+            ("zh-Hans", "https://sudoku.shricl.com/privacy/", "https://sudoku.shricl.com/support/"),
+            ("ja", "https://sudoku.shricl.com/privacy/", "https://sudoku.shricl.com/support/"),
+            ("", "https://sudoku.shricl.com/privacy/", "https://sudoku.shricl.com/support/"),
+        ]
+        for (language, privacy, support) in cases {
+            XCTAssertEqual(SupportLinks.privacyURL(language: language).absoluteString, privacy, language)
+            XCTAssertEqual(SupportLinks.supportURL(language: language).absoluteString, support, language)
+        }
+    }
+
+    func testNoNonExemptEncryptionKey() {
+        let value: Any? = Bundle.main.object(forInfoDictionaryKey: "ITSAppUsesNonExemptEncryption")
+        XCTAssertNotNil(value, "ITSAppUsesNonExemptEncryption is missing from the app's Info.plist")
+        XCTAssertEqual(value as? Bool, false, "ITSAppUsesNonExemptEncryption must be NO")
+    }
+
+    func testPrivacyManifestIsBundled() throws {
+        let url: URL? = Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy")
+        let found: URL = try XCTUnwrap(url, "PrivacyInfo.xcprivacy is not in Sudoku.app")
+        let data: Data = try Data(contentsOf: found)
+        let plist: Any = try PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+        let root: [String: Any] = try XCTUnwrap(plist as? [String: Any])
+        XCTAssertEqual(root["NSPrivacyTracking"] as? Bool, false)
+        XCTAssertEqual((root["NSPrivacyTrackingDomains"] as? [Any])?.count, 0)
+        XCTAssertEqual((root["NSPrivacyCollectedDataTypes"] as? [Any])?.count, 0)
+        let apis: [[String: Any]] = try XCTUnwrap(root["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
+        XCTAssertEqual(apis.count, 1)
+        XCTAssertEqual(apis.first?["NSPrivacyAccessedAPIType"] as? String, "NSPrivacyAccessedAPICategoryFileTimestamp")
+        XCTAssertEqual(apis.first?["NSPrivacyAccessedAPITypeReasons"] as? [String], ["C617.1"])
+    }
+}
