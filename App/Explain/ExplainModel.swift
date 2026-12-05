@@ -247,6 +247,12 @@ enum ExplainCard: Equatable {
     }
 }
 
+/// A card VoiceOver was told about: the load (`ExplainModel.loadKey` when it was loaded) and the card index.
+struct AnnouncedCard: Equatable {
+    let load: Int
+    let position: Int
+}
+
 /// The evidence of one position of one trace (`ExplainModel`'s cache).
 struct EvidenceCacheEntry {
     let key: Int
@@ -285,8 +291,9 @@ final class ExplainModel {
     @ObservationIgnored private var evidenceCache: EvidenceCacheEntry? = nil
     /// `focus` applies to the first trace only (a later 「从当前讲」 must not jump back to the givens).
     @ObservationIgnored private var pendingFocus: Technique?
-    /// The load whose opening card VoiceOver has been told about (-1 = none yet; APP-18 review N1).
-    @ObservationIgnored private var announcedKey: Int = -1
+    /// The card VoiceOver was last told about: (load, card index); nil = none yet (APP-18 review N1, APP-19
+    /// re-review R1).
+    @ObservationIgnored private var announced: AnnouncedCard? = nil
     /// Wrong cells the player corrected with 「填入」 in this explanation (APP-19 review B2), in order. Every card except
     /// the mistake card leaves their old wrong digit out: a snapshot from before the fill keeps the cell blank, a later
     /// one shows the placed digit. Cleared by a source switch; a new explanation starts empty.
@@ -406,12 +413,17 @@ final class ExplainModel {
         return 0
     }
 
-    /// True exactly once per load, when its data is there: the panel then announces the opening card. Covers a
-    /// panel that mounts already loaded (the idle hint's preloaded explanation) and one that sees the load finish,
-    /// without a second announcement when the panel is rebuilt (rotation) or both happen (APP-18 review N1).
-    func claimOpeningAnnouncement() -> Bool {
-        guard data != nil, announcedKey != loadedKey else { return false }
-        announcedKey = loadedKey
+    /// The one path of the panel's VoiceOver announcements: true exactly once per shown card identity (the load and
+    /// the card index), when data is there. The panel asks on appearing, on a position change and when loading
+    /// ends, so a panel that mounts already loaded (the idle hint's preloaded explanation) announces card 0 once
+    /// (APP-18 review N1), a focused load that changes both the position and the loading state announces its card
+    /// once, a rebuilt panel (rotation) announces nothing again, and every ◀ ▶ ⏭ ✓ move announces the new card once
+    /// (APP-19 re-review R1).
+    func claimAnnouncement() -> Bool {
+        guard data != nil, position >= 0, position < cards.count else { return false }
+        let card: AnnouncedCard = AnnouncedCard(load: loadedKey, position: position)
+        if announced == card { return false }
+        announced = card
         return true
     }
 

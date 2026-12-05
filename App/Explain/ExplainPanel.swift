@@ -75,19 +75,15 @@ struct ExplainPanel: View {
             .accessibilityIdentifier("explain_panel")
             .onAppear {
                 // APP-18 review N1: the idle hint's tap mounts the panel already loaded at card 0, so neither change
-                // below fires; announce that opening card here (once per load).
-                if !explain.isLoading && explain.claimOpeningAnnouncement() {
-                    announce()
-                }
+                // below fires; announce that opening card here.
+                announceIfNew()
             }
             .onChange(of: explain.position) { _, _ in
-                announce()
+                announceIfNew()
             }
-            .onChange(of: explain.isLoading) { _, loading in
+            .onChange(of: explain.isLoading) { _, _ in
                 // APP-19: the opening card is card 0, so the position may not change on load; read it when it arrives.
-                if !loading && explain.claimOpeningAnnouncement() {
-                    announce()
-                }
+                announceIfNew()
             }
     }
 
@@ -319,6 +315,14 @@ struct ExplainPanel: View {
             withAnimation(Animation.easeInOut(duration: 0.15)) {
                 change()
             }
+        }
+    }
+
+    /// Every announcement goes through the model's claim, once per card identity (APP-19 re-review R1): a focused
+    /// load that changes both the position and the loading state, or a rebuilt panel, cannot read the card twice.
+    private func announceIfNew() {
+        if explain.claimAnnouncement() {
+            announce()
         }
     }
 

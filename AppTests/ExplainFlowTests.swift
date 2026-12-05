@@ -424,17 +424,50 @@ final class ExplainFlowTests: XCTestCase {
     func testOpeningAnnouncementOncePerLoad() async {
         let model = ExplainModel(puzzle: SamplePuzzles.killerFixture,
                                  playerValues: ExplainFlowTests.killerProgressValues(), focus: nil, loadKey: 1)
-        XCTAssertFalse(model.claimOpeningAnnouncement(), "nothing to announce while loading")
+        XCTAssertFalse(model.claimAnnouncement(), "nothing to announce while loading")
         await model.load()
-        XCTAssertTrue(model.claimOpeningAnnouncement())
-        XCTAssertFalse(model.claimOpeningAnnouncement(), "a rebuilt panel must not announce again")
+        XCTAssertTrue(model.claimAnnouncement())
+        XCTAssertFalse(model.claimAnnouncement(), "a rebuilt panel must not announce again")
         await model.load()
-        XCTAssertFalse(model.claimOpeningAnnouncement(), "load() with nothing to do is no new load")
+        XCTAssertFalse(model.claimAnnouncement(), "load() with nothing to do is no new load")
         model.toggleSource(newKey: 2)
-        XCTAssertFalse(model.claimOpeningAnnouncement())
+        XCTAssertFalse(model.claimAnnouncement())
         await model.load()
-        XCTAssertTrue(model.claimOpeningAnnouncement())
-        XCTAssertFalse(model.claimOpeningAnnouncement())
+        XCTAssertTrue(model.claimAnnouncement())
+        XCTAssertFalse(model.claimAnnouncement())
+    }
+
+    /// APP-19 re-review R1: one announcement per card identity (load, card index). A focused load (the hook opens on
+    /// card 1) changes the position and the loading state: the panel asks twice and a rebuilt panel asks again, but
+    /// only the first claim succeeds. Every ◀ ▶ ⏭ move claims its new card once; a source switch's new load claims
+    /// its opening card even at the same index.
+    @MainActor
+    func testAnnouncementOncePerCard() async {
+        let model = ExplainModel(puzzle: SamplePuzzles.killerFixture,
+                                 playerValues: ExplainFlowTests.killerProgressValues(),
+                                 focus: Technique.cageCombination, loadKey: 1)
+        XCTAssertFalse(model.claimAnnouncement(), "nothing to announce while loading")
+        await model.load()
+        XCTAssertEqual(model.position, 1)
+        XCTAssertTrue(model.claimAnnouncement(), "the focused opening card")
+        XCTAssertFalse(model.claimAnnouncement(), "the second observer of the same load")
+        XCTAssertFalse(model.claimAnnouncement(), "a rebuilt panel")
+        model.goForward()
+        XCTAssertTrue(model.claimAnnouncement())
+        XCTAssertFalse(model.claimAnnouncement())
+        model.goBack()
+        XCTAssertTrue(model.claimAnnouncement(), "back on card 1: a new move")
+        XCTAssertFalse(model.claimAnnouncement())
+        model.goToNextDigit()
+        XCTAssertGreaterThan(model.position, 1)
+        XCTAssertTrue(model.claimAnnouncement())
+        XCTAssertFalse(model.claimAnnouncement())
+        model.toggleSource(newKey: 2)
+        XCTAssertFalse(model.claimAnnouncement(), "nothing while the new trace loads")
+        await model.load()
+        XCTAssertEqual(model.position, 0)
+        XCTAssertTrue(model.claimAnnouncement(), "the new load's opening card")
+        XCTAssertFalse(model.claimAnnouncement())
     }
 
     /// B2 at the scene level: only wrong cells still empty in the snapshot keep their red digit.
