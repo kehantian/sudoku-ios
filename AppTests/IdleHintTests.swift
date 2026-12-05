@@ -109,9 +109,10 @@ final class IdleHintTests: XCTestCase {
     }
 
     /// APP-18 review N5: the accounting on the save path. `classic-idle` as a recording fixture (`-uitest-record 1`:
-    /// it saves like a real game) in a temporary store; the slot is read back from disk. Showing and dismissing the
-    /// capsule count nothing; the tap is 提示 (sticky `assisted`, saved at once, `hintsUsed` unchanged); 「填入」 counts
-    /// one hint.
+    /// it saves like a real game) in a temporary store; the slot is read back from disk, and the store's write count
+    /// of the slot's file shows which action wrote it. Showing and dismissing the capsule write nothing (checked right
+    /// after each, before any explicit save) and count nothing; the tap is 提示 (sticky `assisted`, saved at once,
+    /// `hintsUsed` unchanged); 「填入」 counts one hint.
     @MainActor
     func testAccountingOnTheSavedSlot() async {
         let store: FileStore = FileStore.temporary()
@@ -123,7 +124,10 @@ final class IdleHintTests: XCTestCase {
         let game: GameModel = UITestFixtures.classicIdle(app: app)
         XCTAssertTrue(game.persists)
         let slot: String = SaveSlot.key(for: game.request)
+        let file: String = SaveSlot.fileName(slot)
         game.save()
+        let baselineWrites: Int = store.writeCounts[file] ?? 0
+        XCTAssertGreaterThan(baselineWrites, 0, "the baseline save did not write the slot")
         guard let baseline = IdleHintTests.savedSlot(slot, config: config, store: store) else {
             XCTFail("the recording fixture did not save")
             return
@@ -132,14 +136,17 @@ final class IdleHintTests: XCTestCase {
         XCTAssertFalse(baseline.isAssisted)
         XCTAssertEqual(baseline.state.cells[10].value, 0)
 
-        // Show, then dismiss (VoiceOver escape); the next save writes exactly what the player did: nothing counted.
+        // Show, then dismiss (VoiceOver escape): neither writes the slot; then an explicit save writes exactly what the
+        // player did: nothing counted.
         await IdleHintTests.show(game)
         XCTAssertNotNil(game.idleHint)
+        XCTAssertEqual(store.writeCounts[file] ?? 0, baselineWrites, "showing the capsule wrote the slot")
         let afterShow: SaveGame? = IdleHintTests.savedSlot(slot, config: config, store: store)
         XCTAssertEqual(afterShow?.state.hintsUsed, 0)
         XCTAssertEqual(afterShow?.isAssisted, false)
         game.dismissIdleHint()
         XCTAssertNil(game.idleHint)
+        XCTAssertEqual(store.writeCounts[file] ?? 0, baselineWrites, "dismissing the capsule wrote the slot")
         game.save()
         let afterDismiss: SaveGame? = IdleHintTests.savedSlot(slot, config: config, store: store)
         XCTAssertEqual(afterDismiss?.state.hintsUsed, 0)
@@ -149,7 +156,9 @@ final class IdleHintTests: XCTestCase {
         // The tap = 提示: assisted is saved at once (no explicit save here), no hint counted.
         await IdleHintTests.show(game)
         XCTAssertNotNil(game.idleHint)
+        let beforeTap: Int = store.writeCounts[file] ?? 0
         game.openIdleHint()
+        XCTAssertGreaterThan(store.writeCounts[file] ?? 0, beforeTap, "the tap (提示) must save at once")
         XCTAssertNotNil(game.explain)
         let afterTap: SaveGame? = IdleHintTests.savedSlot(slot, config: config, store: store)
         XCTAssertEqual(afterTap?.isAssisted, true)
@@ -233,8 +242,10 @@ final class IdleHintTests: XCTestCase {
     func testEveryInputIsActivity() async {
         let app: AppModel = IdleHintTests.makeApp()
         let game: GameModel = UITestFixtures.classicIdle(app: app)
+        // The fixture's selection is r5c4 (index 39): retapping it is the no-op input (APP-18 review R2).
+        XCTAssertEqual(game.selected, 39)
         let inputs: [(String, @MainActor (GameModel) -> Void)] = [
-            ("select same cell", { (g: GameModel) -> Void in g.select(40) }),
+            ("select same cell", { (g: GameModel) -> Void in g.select(39) }),
             ("select", { (g: GameModel) -> Void in g.select(10) }),
             ("note mode", { (g: GameModel) -> Void in g.toggleNotes() }),
             ("note", { (g: GameModel) -> Void in g.input(digit: 3) }),

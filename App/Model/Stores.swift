@@ -9,6 +9,8 @@ final class FileStore {
     /// File names that must not be written, deleted or renamed in this session (fix-review M3): the legacy v0.1 files
     /// while their migration backup is incomplete. Writes to them fail (return false) and are logged.
     var protectedNames: Set<String> = []
+    /// Successful writes per file name in this session (tests: which action wrote a file; APP-18 review N5).
+    private(set) var writeCounts: [String: Int] = [:]
 
     init(directory: URL) {
         self.directory = directory
@@ -44,6 +46,7 @@ final class FileStore {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         do {
             try data.write(to: url(name), options: .atomic)
+            writeCounts[name, default: 0] += 1
             return true
         } catch {
             return false
