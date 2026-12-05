@@ -30,7 +30,7 @@ struct GameView: View {
     @ViewBuilder
     private var content: some View {
         if let model = model {
-            GameContent(model: model)
+            GameContent(model: model, launch: launch)
         } else {
             GeneratingPlaceholder()
         }
@@ -130,6 +130,9 @@ struct GameView: View {
 /// (APP-8) over everything once the game is completed.
 struct GameContent: View {
     @Bindable var model: GameModel
+    /// The launch of this game screen (its route's value): tells this game from another one on top of the stack
+    /// (APP-18 re-review 2 B1).
+    let launch: GameLaunch
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
@@ -209,7 +212,8 @@ struct GameContent: View {
     /// `model.explainLesson`. Every dismissal (✕, swipe down, tap outside on iPad) goes through the binding's setter,
     /// i.e. `closeExplainLesson()`, which resumes the clock only while the scene is active. In case presenting the
     /// sheet made the game screen's `onDisappear` mark the scene inactive (PLAN-e4 R9), `onDismiss` marks it active
-    /// again, but only while the scene phase really is `.active` (idempotent: the clock never restarts twice).
+    /// again, but only while the scene phase really is `.active` and this game is still the active destination
+    /// (idempotent: the clock never restarts twice).
     private var lessonSheetHost: some View {
         Color.clear
             .sheet(item: lessonBinding, onDismiss: {
@@ -231,12 +235,10 @@ struct GameContent: View {
     }
 
     private func lessonSheetDismissed() {
-        // APP-18 re-review B1: also marks the game screen visible again while it is still the active destination.
-        let destination: Bool = GameModel.isActiveDestination(tab: app.selectedTab, path: app.path)
-        model.lessonSheetDismissed(isActiveDestination: destination)
-        if scenePhase == ScenePhase.active {
-            model.resume()
-        }
+        // APP-18 re-review B1: also marks the game screen visible again, and runs its clock again, but only while
+        // this game (its own launch, not any game) is still the active destination (re-review 2 B1).
+        let destination: Bool = GameModel.isActiveDestination(tab: app.selectedTab, path: app.path, launch: launch)
+        model.lessonSheetDismissed(isActiveDestination: destination, sceneActive: scenePhase == ScenePhase.active)
     }
 
     private func lessonSheet(_ link: LessonLink) -> some View {

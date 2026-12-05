@@ -16,10 +16,11 @@ final class IdleHintTests: XCTestCase {
     }
 
     @MainActor
-    private static func makeApp(idleSeconds: Double? = 3) -> AppModel {
+    private static func makeApp(idleSeconds: Double? = 3, runClock: Bool = false) -> AppModel {
         var config = UITestConfig()
         config.isUITest = true
         config.idleHintSeconds = idleSeconds
+        config.runClock = runClock
         return AppModel(config: config)
     }
 
@@ -413,10 +414,10 @@ final class IdleHintTests: XCTestCase {
         game.idleScreenDisappeared(at: Date())
         XCTAssertFalse(game.idleScreenVisible)
 
-        game.lessonSheetDismissed(isActiveDestination: false)
+        game.lessonSheetDismissed(isActiveDestination: false, sceneActive: true)
         XCTAssertNil(game.explainLesson)
         XCTAssertFalse(game.idleScreenVisible, "left for another screen: stays invisible")
-        game.lessonSheetDismissed(isActiveDestination: true)
+        game.lessonSheetDismissed(isActiveDestination: true, sceneActive: true)
         XCTAssertTrue(game.idleScreenVisible, "back on this game: visible again")
 
         let whileExplaining: Bool = IdleHintGate.isEligible(
@@ -432,12 +433,113 @@ final class IdleHintTests: XCTestCase {
             completed: game.isCompleted)
         XCTAssertTrue(afterClose, "✕ after the lesson: the countdown may run again")
 
-        let game1: Route = Route.game(GameLaunch.fixture("classic-idle"))
-        XCTAssertTrue(GameModel.isActiveDestination(tab: AppTab.play, path: [game1]))
-        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.learn, path: [game1]))
-        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play, path: []))
+        let launch: GameLaunch = GameLaunch.fixture("classic-idle")
+        let game1: Route = Route.game(launch)
+        XCTAssertTrue(GameModel.isActiveDestination(tab: AppTab.play, path: [game1], launch: launch))
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.learn, path: [game1], launch: launch))
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play, path: [], launch: launch))
         XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play,
-                                                     path: [Route.infinite(GameMode.classic)]))
+                                                     path: [Route.infinite(GameMode.classic)], launch: launch))
+    }
+
+    /// APP-18 re-review 2 B1: the dismissal belongs to the game screen that presented the sheet. Only that game's own
+    /// route on top (`isActiveDestination(tab:path:launch:)`) counts; any other game there does not.
+    @MainActor
+    func testActiveDestinationIsThisGame() {
+        let mine: GameLaunch = GameLaunch.resume("main")
+        let other: GameLaunch = GameLaunch.resume("inf-killer-easy")
+        let fixture: GameLaunch = GameLaunch.fixture("classic-idle")
+        let levels: Route = Route.levels(GameMode.classic, Preset.easy)
+        XCTAssertTrue(GameModel.isActiveDestination(tab: AppTab.play, path: [Route.game(mine)], launch: mine))
+        XCTAssertTrue(GameModel.isActiveDestination(tab: AppTab.play, path: [levels, Route.game(mine)], launch: mine))
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play, path: [Route.game(other)], launch: mine),
+                       "another game replaced this one")
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play, path: [Route.game(fixture)], launch: mine))
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play, path: [Route.game(mine), Route.game(other)],
+                                                     launch: mine), "another game on top of this one")
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play, path: [levels], launch: mine))
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.more, path: [Route.game(mine)], launch: mine))
+        XCTAssertFalse(GameModel.isActiveDestination(tab: AppTab.play, path: [], launch: mine))
+    }
+
+    /// Opens explain mode and its lesson sheet on a game whose clock runs (`runClock`), as `GameView` would.
+    @MainActor
+    private static func gameWithLessonOpen() async -> GameModel? {
+        let app: AppModel = IdleHintTests.makeApp(runClock: true)
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        game.idleScreenAppeared()
+        game.resume()
+        game.openExplain()
+        guard let explain = game.explain else { return nil }
+        await explain.load()
+        game.openExplainLesson()
+        return game
+    }
+
+    /// APP-18 re-review 2 B1: game A's lesson sheet is dismissing while a mode quick action replaced A's route with
+    /// game B. A's screen disappeared (`GameView.onDisappear` pauses, `IdleHintHost.onDisappear` hides); A's late
+    /// `onDismiss` must neither mark A visible nor run A's clock, though the scene is active.
+    @MainActor
+    func testLessonDismissalWithAnotherGameOnTopKeepsThisGamePaused() async {
+        guard let game = await IdleHintTests.gameWithLessonOpen() else {
+            XCTFail("explain did not open")
+            return
+        }
+        XCTAssertNotNil(game.explainLesson)
+        XCTAssertFalse(game.clock.isRunning, "the lesson sheet pauses the clock")
+        let launchA: GameLaunch = GameLaunch.fixture("classic-idle")
+        let launchB: GameLaunch = GameLaunch.resume("main")
+        // The route is replaced; A's screen goes away.
+        game.pause()
+        game.idleScreenDisappeared(at: Date())
+        let path: [Route] = [Route.game(launchB)]
+        let destination: Bool = GameModel.isActiveDestination(tab: AppTab.play, path: path, launch: launchA)
+        XCTAssertFalse(destination)
+        game.lessonSheetDismissed(isActiveDestination: destination, sceneActive: true)
+        XCTAssertNil(game.explainLesson)
+        XCTAssertFalse(game.idleScreenVisible, "another game is on top: A stays invisible")
+        XCTAssertFalse(game.clock.isRunning, "another game is on top: A's clock stays paused")
+    }
+
+    /// The same order of callbacks, but the sheet's own binding closed the lesson before the screen went away (the
+    /// clock ran again for a moment): the late `onDismiss` of a game that is no longer on top still leaves it paused.
+    @MainActor
+    func testLessonDismissalOffScreenPausesWhateverTheOrder() async {
+        guard let game = await IdleHintTests.gameWithLessonOpen() else {
+            XCTFail("explain did not open")
+            return
+        }
+        game.closeExplainLesson()
+        XCTAssertTrue(game.clock.isRunning, "closing the lesson while the scene is active runs the clock")
+        let launchA: GameLaunch = GameLaunch.fixture("classic-idle")
+        let other: [Route] = [Route.game(GameLaunch.resume("main"))]
+        let destination: Bool = GameModel.isActiveDestination(tab: AppTab.play, path: other, launch: launchA)
+        game.lessonSheetDismissed(isActiveDestination: destination, sceneActive: true)
+        XCTAssertFalse(game.clock.isRunning, "another game is on top: A's clock is paused")
+    }
+
+    /// The normal case: A's own route is still on top, so the dismissal marks A visible and runs its clock again (only
+    /// while the scene is active).
+    @MainActor
+    func testLessonDismissalWithThisGameOnTopResumes() async {
+        guard let game = await IdleHintTests.gameWithLessonOpen() else {
+            XCTFail("explain did not open")
+            return
+        }
+        let launchA: GameLaunch = GameLaunch.fixture("classic-idle")
+        // Presenting the sheet made A's screen disappear without a matching appearance (PLAN-e4 R9).
+        game.pause()
+        game.idleScreenDisappeared(at: Date())
+        let path: [Route] = [Route.game(launchA)]
+        let destination: Bool = GameModel.isActiveDestination(tab: AppTab.play, path: path, launch: launchA)
+        XCTAssertTrue(destination)
+        game.lessonSheetDismissed(isActiveDestination: destination, sceneActive: false)
+        XCTAssertNil(game.explainLesson)
+        XCTAssertTrue(game.idleScreenVisible, "this game is on top: visible again")
+        XCTAssertFalse(game.clock.isRunning, "the scene is not active: the clock waits")
+        game.lessonSheetDismissed(isActiveDestination: destination, sceneActive: true)
+        XCTAssertTrue(game.idleScreenVisible)
+        XCTAssertTrue(game.clock.isRunning, "this game is on top and the scene is active: the clock runs again")
     }
 
     @MainActor

@@ -327,24 +327,33 @@ final class GameModel {
         setIdleEligible(false, at: date)
     }
 
-    /// The lesson sheet was dismissed (`GameContent`'s `onDismiss`): closes it, and if this game is still the active
-    /// destination (`isActiveDestination`) marks the screen visible again, in case presenting the sheet made the
-    /// screen disappear without a matching appearance (APP-18 re-review B1). Explain mode, from which the sheet was
-    /// opened, is still open, so the gate stays closed until ✕.
-    func lessonSheetDismissed(isActiveDestination: Bool) {
+    /// The lesson sheet was dismissed (`GameContent`'s `onDismiss`): closes it, and only if this game is still the
+    /// active destination (`isActiveDestination`, for this game's own launch) marks the screen visible again, in case
+    /// presenting the sheet made the screen disappear without a matching appearance (APP-18 re-review B1), and runs
+    /// the clock again while the scene is active. The same result decides both, so a game whose route was replaced
+    /// (another game on top, another tab, home) stays invisible with its clock paused (APP-18 re-review 2 B1).
+    /// Explain mode, from which the sheet was opened, is still open, so the gate stays closed until ✕.
+    func lessonSheetDismissed(isActiveDestination: Bool, sceneActive: Bool) {
+        guard isActiveDestination else {
+            // Off screen: the clock stays paused whatever order the sheet's callbacks and the screen's disappearance
+            // came in (the scene flag is cleared before the lesson flag, so it cannot run for a moment).
+            clock.setScene(active: false, at: Date())
+            closeExplainLesson()
+            return
+        }
         closeExplainLesson()
-        if isActiveDestination {
-            idleScreenAppeared()
+        idleScreenAppeared()
+        if sceneActive {
+            resume()
         }
     }
 
-    /// A game screen is the active destination: the 游戏 tab is selected and a game is on top of its stack.
-    static func isActiveDestination(tab: AppTab, path: [Route]) -> Bool {
+    /// The game screen of `launch` is the active destination: the 游戏 tab is selected and the top of its stack is
+    /// this very game (`Route.game(launch)`; game screens are identified by their launch, `.id(launch)`), not merely
+    /// some game (APP-18 re-review 2 B1).
+    static func isActiveDestination(tab: AppTab, path: [Route], launch: GameLaunch) -> Bool {
         guard tab == AppTab.play, let last = path.last else { return false }
-        if case .game(_) = last {
-            return true
-        }
-        return false
+        return last == Route.game(launch)
     }
 
     /// When the next hint is due (nil: not eligible, or one is showing, or nothing to show until the next activity).
