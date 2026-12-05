@@ -54,8 +54,8 @@ struct UITestConfig {
     /// launch of `test30_LanguageEnglish` uses it (APP-7 review fixes). Never built otherwise.
     var languageProbe: Bool = false
     /// `-uitest-idle-hint <seconds>` (APP-18): the idle hint's delay in UI tests (they use 3). Without it the idle hint
-    /// is off in UI-test mode (`IdleHintGate`), so no other screenshot can show it. nil for a missing, unreadable or
-    /// negative value.
+    /// is off in UI-test mode (`IdleHintGate`), so no other screenshot can show it. nil for a missing, unreadable,
+    /// negative, non-finite or over-an-hour value (`isValidIdleHintSeconds`).
     var idleHintSeconds: Double? = nil
 
     /// The technique of `-uitest-explain`, nil for "open" or an unknown name.
@@ -121,9 +121,18 @@ struct UITestConfig {
             languageProbe = value == "on" || UITestConfig.isOn(value)
         }
         if let value = UITestConfig.value(after: "-uitest-idle-hint", in: args), let seconds = Double(value),
-           seconds >= 0 {
+           UITestConfig.isValidIdleHintSeconds(seconds) {
             idleHintSeconds = seconds
         }
+    }
+
+    /// The largest `-uitest-idle-hint` delay accepted (an hour).
+    static let maxIdleHintSeconds: Double = 3600
+
+    /// A `-uitest-idle-hint` delay the countdown's sleep can represent: finite and within 0...`maxIdleHintSeconds`
+    /// (APP-18 re-review 2 F2: `inf`, `nan` or a huge value could trap in `Duration.seconds`).
+    static func isValidIdleHintSeconds(_ seconds: Double) -> Bool {
+        return seconds.isFinite && seconds >= 0 && seconds <= UITestConfig.maxIdleHintSeconds
     }
 
     private static func isOn(_ value: String) -> Bool {
