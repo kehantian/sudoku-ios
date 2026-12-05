@@ -1571,9 +1571,9 @@ final class ScreenshotTests: XCTestCase {
         let typed: XCUIElement = app.switches.matching(identifier: identifier).firstMatch
         var toggle: XCUIElement = typed
         if !typed.waitForExistence(timeout: timeout) {
-            let any: XCUIElement = waitFor(app, identifier)
-            let inner: XCUIElement = any.switches.firstMatch
-            toggle = inner.exists ? inner : any
+            let wrapper: XCUIElement = waitFor(app, identifier)
+            let inner: XCUIElement = wrapper.switches.firstMatch
+            toggle = inner.exists ? inner : wrapper
         }
         if ScreenshotTests.isSwitchOn(toggle.value) {
             return
