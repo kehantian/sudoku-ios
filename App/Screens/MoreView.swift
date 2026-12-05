@@ -1,7 +1,7 @@
 import SwiftUI
 import SudokuCore
 
-/// 「更多」 tab (PLAN-tabbar §2.4): the four settings of v0.2 (错误提示, 计时, 触感反馈, 外观) in one form section,
+/// 「更多」 tab (PLAN-tabbar §2.4): the settings (错误提示, 自动提示 since APP-18, 计时, 触感反馈, 外观) in one form section,
 /// then 「隐私政策」 and 「技术支持」, which open the website in the system browser (`SupportLinks`), and a
 /// centred version caption read from the bundle under them. Every control writes through `app.settings`
 /// immediately. Easter egg: seven taps on the version caption, each within `eggTapWindow` of the previous one,
@@ -43,6 +43,8 @@ struct MoreView: View {
             Section {
                 toggleRow(icon: "exclamationmark.triangle", title: S.errorHighlight, isOn: errorsBinding,
                           identifier: "settings_errors")
+                toggleRow(icon: "lightbulb", title: S.idleHintSetting, isOn: idleHintBinding,
+                          identifier: "settings_idle_hint")
                 toggleRow(icon: "timer", title: S.showTimer, isOn: timerBinding, identifier: "settings_timer")
                 toggleRow(icon: "hand.tap", title: S.haptics, isOn: hapticsBinding, identifier: "settings_haptics")
                 appearanceRow
@@ -179,6 +181,13 @@ struct MoreView: View {
         return Binding<Bool>(
             get: { app.settings.highlightErrors },
             set: { value in app.settings.setHighlightErrors(value) }
+        )
+    }
+
+    private var idleHintBinding: Binding<Bool> {
+        return Binding<Bool>(
+            get: { app.settings.idleHint },
+            set: { value in app.settings.setIdleHint(value) }
         )
     }
 

@@ -97,6 +97,30 @@
         }
       }
     },
+    "a11y.idleHint" : {
+      "comment" : "App/Support/Strings.swift · idleHintA11yHint",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Opens Explain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开讲解"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "打開講解"
+          }
+        }
+      }
+    },
     "action.back" : {
       "comment" : "App/Support/Strings.swift · back",
       "extractionState" : "manual",
@@ -5371,6 +5395,30 @@
         }
       }
     },
+    "game.idleHint" : {
+      "comment" : "App/Support/Strings.swift · idleHintTry · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Try %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试试%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試試%@"
+          }
+        }
+      }
+    },
     "game.key.erase" : {
       "comment" : "App/Support/Strings.swift · erase",
       "extractionState" : "manual",
@@ -9949,6 +9997,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "觸覺回饋"
+          }
+        }
+      }
+    },
+    "settings.idleHint" : {
+      "comment" : "App/Support/Strings.swift · idleHintSetting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auto Hints"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动提示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動提示"
           }
         }
       }

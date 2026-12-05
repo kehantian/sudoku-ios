@@ -259,6 +259,8 @@ final class SettingsStore {
     var showTimer: Bool { return data.showTimer }
     var haptics: Bool { return data.haptics }
     var appearance: AppearanceSetting { return data.appearance }
+    /// 自动提示 (APP-18): the idle hint on the game screen.
+    var idleHint: Bool { return data.idleHint }
 
     /// The scheme to force, or nil to follow the system.
     var colorScheme: ColorScheme? {
@@ -299,6 +301,12 @@ final class SettingsStore {
     func setHaptics(_ value: Bool) {
         if data.haptics == value { return }
         data.haptics = value
+        save()
+    }
+
+    func setIdleHint(_ value: Bool) {
+        if data.idleHint == value { return }
+        data.idleHint = value
         save()
     }
 

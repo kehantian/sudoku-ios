@@ -49,6 +49,10 @@ enum S {
     static var bestStreak: String { L10n.string("stat.bestStreak", "最佳连胜") }
     static var showTimer: String { L10n.string("settings.timer", "计时") }
     static var haptics: String { L10n.string("settings.haptics", "触感反馈") }
+    /// 「更多」 toggle of the idle hint (APP-18).
+    static var idleHintSetting: String { L10n.string("settings.idleHint", "自动提示") }
+    /// VoiceOver hint of the idle-hint capsule (APP-18; not visible).
+    static var idleHintA11yHint: String { L10n.string("a11y.idleHint", "打开讲解") }
     static var appearance: String { L10n.string("settings.appearance", "外观") }
     static var appearanceAuto: String { L10n.string("settings.appearance.auto", "自动") }
     static var appearanceLight: String { L10n.string("settings.appearance.light", "浅色") }
@@ -569,6 +573,16 @@ extension S {
     static func explainGoal(_ cell: Int, digit: Int, steps: Int, voice: ExplainVoice) -> String {
         return L10n.string("explain.goal", "%1$@填 %2$lld。下面 %3$lld 步说明为什么。",
                            .str(explainCellName(cell, voice: voice)), .int(digit), .int(steps))
+    }
+
+    /// The idle-hint capsule (APP-18, PLAN-idle-hint §3.3): 「试试第 2 行第 2 列」. Names where to look, never the digit.
+    static func idleHintTry(_ cell: Int) -> String {
+        return idleHintTry(cell, voice: ExplainVoice.visible)
+    }
+
+    /// `idleHintTry` with the cell name shown or spoken (VoiceOver label and announcement).
+    static func idleHintTry(_ cell: Int, voice: ExplainVoice) -> String {
+        return L10n.string("game.idleHint", "试试%@", .str(explainCellName(cell, voice: voice)))
     }
 
     /// Board accessibility label: "讲解棋盘，第 2 行第 2 列，第 5 行第 6 列".

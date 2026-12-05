@@ -6,7 +6,8 @@ import SudokuCore
 /// texts that scratch/app7c/goldens.py rendered out of App/Localization/Localizable.xcstrings with the part-A/B ports
 /// of `S` (the zh-Hans column equals the pre-catalog literals, PLAN-app7 D5). Hand-built explain steps (no solver), so
 /// the Swift side feeds the very same facts. After a catalog edit, regenerate rather than hand-edit. APP-19 added the
-/// two `explainGoal` rows by hand (one new key; texts = the catalog values with r4c7, 5, 2 filled in).
+/// two `explainGoal` rows by hand (one new key; texts = the catalog values with r4c7, 5, 2 filled in). APP-18 added the
+/// four idle-hint rows by hand (three new keys; `idleHintTry` = the catalog values with r2c2 filled in).
 enum L10nGoldens {
     /// (name, zh-Hans, zh-Hant, en); `render(name)` is the `S` call.
     static func texts() -> [(String, String, String, String)] {
@@ -83,6 +84,22 @@ enum L10nGoldens {
              "第 4 行第 7 列填 5。下面 2 步说明为什么。",
              "第 4 列第 7 行填 5。下面 2 步說明原因。",
              "Fill row 4, column 7 with 5. The next 2 steps show why."),
+            ("idleHintTry.10",
+             "试试第 2 行第 2 列",
+             "試試第 2 列第 2 行",
+             "Try row 2, column 2"),
+            ("idleHintTry.10.spoken",
+             "试试第 2 行第 2 列",
+             "試試第 2 列第 2 行",
+             "Try row 2, column 2"),
+            ("idleHintSetting",
+             "自动提示",
+             "自動提示",
+             "Auto Hints"),
+            ("idleHintA11yHint",
+             "打开讲解",
+             "打開講解",
+             "Opens Explain"),
             ("lessonCounterSpoken.2.4",
              "第 2 张，共 4 张",
              "第 2 張，共 4 張",
@@ -233,6 +250,14 @@ enum L10nGoldens {
             return S.explainGoal(33, digit: 5, steps: 2, voice: S.ExplainVoice.visible)
         case "explainGoal.33.5.2.spoken":
             return S.explainGoal(33, digit: 5, steps: 2, voice: S.ExplainVoice.spoken)
+        case "idleHintTry.10":
+            return S.idleHintTry(10)
+        case "idleHintTry.10.spoken":
+            return S.idleHintTry(10, voice: S.ExplainVoice.spoken)
+        case "idleHintSetting":
+            return S.idleHintSetting
+        case "idleHintA11yHint":
+            return S.idleHintA11yHint
         case "lessonCounterSpoken.2.4":
             return S.lessonCounterSpoken(2, of: 4)
         case "lessonCardCount.1":
