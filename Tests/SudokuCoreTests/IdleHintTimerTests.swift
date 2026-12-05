@@ -71,11 +71,33 @@ final class IdleHintTimerTests: XCTestCase {
         var timer = IdleHintTimer()
         timer.setEligible(true, at: IdleHintTimerTests.at(0))
         timer.suppress()
+        XCTAssertTrue(timer.isSuppressed)
+        XCTAssertFalse(timer.isHeld)
         XCTAssertNil(timer.deadline)
         timer.setEligible(true, at: IdleHintTimerTests.at(200))
         XCTAssertNil(timer.deadline, "a repeated true is no new stretch")
+        // APP-18 review B3: background and back (false -> true) is no activity; the same board is not traced again.
+        timer.setEligible(false, at: IdleHintTimerTests.at(210))
+        XCTAssertNil(timer.deadline)
+        timer.setEligible(true, at: IdleHintTimerTests.at(220))
+        XCTAssertNil(timer.deadline, "regaining eligibility does not end a suppression")
+        XCTAssertFalse(timer.isDue(at: IdleHintTimerTests.at(10_000)))
+        XCTAssertTrue(timer.isSuppressed)
         timer.activity(at: IdleHintTimerTests.at(300))
+        XCTAssertFalse(timer.isSuppressed)
         XCTAssertEqual(timer.deadline, IdleHintTimerTests.at(420))
+    }
+
+    /// Activity while not eligible still ends a suppression: the next gain of eligibility starts a fresh countdown.
+    func testSuppressEndsWithActivityWhileIneligible() {
+        var timer = IdleHintTimer()
+        timer.setEligible(true, at: IdleHintTimerTests.at(0))
+        timer.suppress()
+        timer.setEligible(false, at: IdleHintTimerTests.at(50))
+        timer.activity(at: IdleHintTimerTests.at(60))
+        XCTAssertNil(timer.deadline)
+        timer.setEligible(true, at: IdleHintTimerTests.at(70))
+        XCTAssertEqual(timer.deadline, IdleHintTimerTests.at(190))
     }
 
     func testHoldEndsWhenEligibilityReturns() {
@@ -85,6 +107,8 @@ final class IdleHintTimerTests: XCTestCase {
         timer.setEligible(false, at: IdleHintTimerTests.at(150))
         timer.setEligible(true, at: IdleHintTimerTests.at(160))
         XCTAssertEqual(timer.deadline, IdleHintTimerTests.at(280))
+        XCTAssertFalse(timer.isHeld)
+        XCTAssertFalse(timer.isSuppressed, "a shown hint never suppresses")
     }
 
     func testCustomDelay() {
