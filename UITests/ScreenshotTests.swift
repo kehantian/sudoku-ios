@@ -182,6 +182,7 @@ final class ScreenshotTests: XCTestCase {
             tapTab(app, identifier: "tab_more", title: UITestSupport.tabMoreTitle)
             waitFor(app, "settings_errors")
             waitFor(app, "settings_timer")
+            revealSettingsLinks(app)
             snap("13-more", appearance: appearance)
             tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
             waitFor(app, "history_empty")
@@ -1016,6 +1017,7 @@ final class ScreenshotTests: XCTestCase {
         tapTab(app, identifier: "tab_more", title: En.tabMoreTitle)
         waitFor(app, "settings_errors")
         waitFor(app, "settings_timer")
+        revealSettingsLinks(app)
         snap("en-13-more", appearance: "light")
         app.terminate()
 
@@ -1381,6 +1383,28 @@ final class ScreenshotTests: XCTestCase {
         }
         XCTAssertTrue(row.waitForExistence(timeout: 5), identifier + " does not exist")
         XCTAssertTrue(row.isHittable, identifier + " is not hittable")
+    }
+
+    /// 「更多」: the 「隐私政策」 and 「技术支持」 rows (`settings_privacy`, `settings_support`) must exist and be
+    /// in view for the `13-more` shots. The form is lazy, so a row below the screen may not exist yet: while
+    /// 技术支持 is missing, not hittable or (iPhone) under the floating tab bar, at most 2 slow drags near the left
+    /// edge (clear of the segmented 外观 picker) scroll the form up. Nothing is tapped: the rows open the browser.
+    @MainActor
+    private func revealSettingsLinks(_ app: XCUIApplication) {
+        let support: XCUIElement = element(app, "settings_support")
+        for _ in 0..<2 {
+            if support.waitForExistence(timeout: 3) && support.isHittable
+                && (isPad || support.frame.maxY <= tabBarTop(app) + 1) {
+                break
+            }
+            let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.7))
+            let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
+                        thenHoldForDuration: 0.1)
+        }
+        waitFor(app, "settings_privacy")
+        waitFor(app, "settings_support")
+        XCTAssertTrue(support.isHittable, "settings_support is not hittable")
     }
 
     /// Scrolls the 「教学」 list back to its top (the first row hittable; at most 8 drags).
