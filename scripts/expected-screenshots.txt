@@ -10,8 +10,9 @@
 # iPhone 17 64, iPhone 17e 70, Pro Max 61, iPad 71. Teach E5b adds dark-33-lesson-cages (test22_KillerLessons) on
 # every device: iPhone 17 65, iPhone 17e 71, Pro Max 62, iPad 72. Teach E6 adds dark-34-lesson-killer
 # (test22_KillerLessons, same launch) on every device: iPhone 17 66, iPhone 17e 72, Pro Max 63, iPad 73. APP-14 adds light-40-restart-confirm
-# (test13_ErrorsOff, the open restart dialog) on every device: iPhone 17 67, iPhone 17e 73, Pro Max 64, iPad 74. A new snap() in the UI tests needs a line here, a
-# removed one needs its line removed, or the collect job fails.
+# (test13_ErrorsOff, the open restart dialog) on every device: iPhone 17 67, iPhone 17e 73, Pro Max 64, iPad 74. APP-19 adds light- and
+# dark-36-explain-goal (test16_Explain, the answer card of killer-progress) on every device: iPhone 17 69, iPhone 17e 75, Pro Max 66,
+# iPad 76. A new snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
 light-01-home all
@@ -87,6 +88,8 @@ light-31-completion-killer-record all
 light-32-lesson-math all
 dark-33-lesson-cages all
 dark-34-lesson-killer all
+dark-36-explain-goal all
+light-36-explain-goal all
 light-40-restart-confirm all
 light-en-01-home iPhone-17e
 light-en-04-custom-classic iPhone-17e

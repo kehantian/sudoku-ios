@@ -94,11 +94,14 @@ enum UITestSupport {
         static let tabHistoryTitle: String = "History"
         static let tabLearnTitle: String = "Learn"
         static let tabMoreTitle: String = "More"
-        /// `explain.counter.spoken` "Step %1$lld of %2$lld".
-        static let explainFirstStep: String = "Step 1 of "
-        static let explainSecondStep: String = "Step 2 of "
-        /// Step 2 of `killer-progress` (KT's cage, 3 cells left): "4-cell cage, sum 26, 7 placed: the rest make 19. …".
-        static let explainKillerSentence: String = "the rest make 19"
+        /// The answer card of `killer-progress` (APP-19, `explain.goal`): "Fill row 4, column 7 with 5. The next 2 steps
+        /// show why.".
+        static let explainKillerGoal: String = "Fill row 4, column 7 with 5"
+        /// `explain.counter.spoken` "Step %1$lld of %2$lld" on its support card.
+        static let explainKillerCounter: String = "Step 1 of 2"
+        /// Its support card, the 24-cage with one cell left (`explain.cage.oneLeft`): "4-cell cage, sum 24, … placed: the
+        /// last cell is 24 − 19 = 5.".
+        static let explainKillerSentence: String = "24 − 19 = 5"
         /// `lesson.counter.spoken` "Card %1$lld of %2$lld".
         static let lessonFirstCard: String = "Card 1 of "
         /// `completion.title`.
@@ -118,7 +121,8 @@ enum UITestSupport {
         /// The `classic-progress` mistake card names r5c2: 「第 5 列第 2 行填錯了，…」.
         static let explainMistakeCell: String = "第 5 列第 2 行"
         static let explainMistakeWord: String = "填錯了"
-        static let explainFirstStep: String = "第 1 步，"
+        /// Chapter 1 of `classic-progress` (APP-19): r2c2, 「第 2 列第 2 行：…」.
+        static let explainClassicCell: String = "第 2 列第 2 行"
         static let lessonFirstCard: String = "第 1 張，"
     }
 
@@ -138,15 +142,30 @@ enum UITestSupport {
         return ["-uitest-explain", value]
     }
 
-    /// Explain-mode texts the UI test asserts (equal to `S.explainCellName` / `S.explainCounterSpoken` in the app).
+    /// Explain-mode texts the UI test asserts (equal to `S.explainCellName` / `S.explainCounterSpoken` /
+    /// `S.techniqueName` / `S.explainGoal` in the app).
     /// The `classic-progress` fixture has one wrong digit, at r5c2; the mistake card names it.
     static let explainMistakeCell: String = "第 5 行第 2 列"
-    /// Spoken counter of the first step ("第 1 步，共 n 步").
+    /// Chapter 1 of `classic-progress` (APP-19): r2c2 = 7, one card 「第 2 行第 2 列：第 2 行已经有…，填 7。」.
+    static let explainClassicCell: String = "第 2 行第 2 列"
+    /// The start of that sentence; gone once ✓ opened the next digit.
+    static let explainClassicCellLead: String = "第 2 行第 2 列："
+    /// Technique titles (`S.techniqueName`): 唯余 and 排除.
+    static let explainNakedTitle: String = "唯余"
+    static let explainHiddenTitle: String = "排除"
+    /// Title of the answer card (`S.explainNextDigit`, the ⏭ label).
+    static let explainNextDigitTitle: String = "下一个数"
+    /// Spoken counter of a step card ("第 1 步，共 n 步"): only the current digit's steps since APP-19.
     static let explainFirstStep: String = "第 1 步，"
     static let explainSecondStep: String = "第 2 步，"
-    /// Part of the killer sentence on step 2 of `killer-progress` (teach E4a, KT's example: 「这个笼子 4 格总和 26，已填
-    /// 7，剩下 3 格要凑 19。…」), from `S.explainSentence`.
-    static let explainKillerSentence: String = "剩下 3 格要凑 19"
+    /// `killer-progress` (APP-19, PLAN-explain-flow-v2 §2.2, checked in the Python port and `ExplainChapterTests`): the
+    /// answer card 「第 4 行第 7 列填 5。下面 2 步说明为什么。」, two steps for that digit, the first being the 24-cage
+    /// with one cell left 「这个笼子 4 格总和 24，已填 2、8、9，剩下 1 格就是 24 − 19 = 5。」.
+    static let explainKillerGoal: String = "第 4 行第 7 列填 5"
+    static let explainKillerTotal: String = "共 2 步"
+    static let explainKillerSentence: String = "24 − 19 = 5"
+    /// r4c7 after ✓ (`S.cellLabel`: 「第4行第7列，5」; before it the label reads 「第4行第7列，空，笔记 …」).
+    static let explainKillerFilledCell: String = "第4行第7列，5"
 
     /// 「教学」 (teach E4b): launch on the lesson list.
     static let learnArguments: [String] = ["-uitest-tab", "learn"]

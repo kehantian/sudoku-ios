@@ -468,64 +468,100 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Teach E3: explain mode
 
-    /// Explain mode (PLAN-teach §6.2), four launches.
-    /// Light, `classic-progress`: a real tap on 提示 opens the mistake card (the wrong 5 at r5c2); ▶ goes to step 1
-    /// (the first digit); snap `22-explain` (iPad also `22-explain-landscape`); ◀ and ▶ move the counter away and back;
-    /// ✓ fills the digit and moves to step 2; ✕ brings back the number pad.
+    /// Explain mode (PLAN-teach §6.2; APP-19, PLAN-explain-flow-v2 §5.3), four launches.
+    /// Light, `classic-progress`: a real tap on 提示 opens the mistake card (the wrong 5 at r5c2, no counter); ▶ goes to
+    /// chapter 1, r2c2 = 7, one card (唯余, no counter); snap `22-explain` (iPad also `22-explain-landscape`); ◀ back to
+    /// the mistake card and ▶ again; ✓ fills the digit and opens the next chapter; ✕ brings back the number pad; a
+    /// second 提示 starts over on the mistake card.
     /// Dark, `-uitest-explain hiddenSingle`: the fixture's current board has no hidden single, so the app opens the
-    /// trace from the givens on its first hidden single; snap only.
-    /// `killer-progress` + `-uitest-explain cageCombination`, light and dark: ▶ once, to the first cage step with
-    /// several combinations (chips); its sentence contains 「剩下 3 格要凑 19」 (teach E4a); snap `23-explain-killer`.
+    /// explanation from the givens on the first card with one (排除); snap only.
+    /// `killer-progress`, light and dark, a real tap on 提示: the answer card 「第 4 行第 7 列填 5。下面 2 步说明为什么。」
+    /// (title 下一个数, no counter, ◀ off, ✓ on) → snap `36-explain-goal`; ▶ to step 1 of 2, the 24-cage
+    /// (「24 − 19 = 5」) → snap `23-explain-killer`; ▶ to step 2 of 2 (唯余). Light only: ⏭ leaves the digit; ✕ and 提示
+    /// again open the same answer card (start over); ✓ fills r4c7 with 5.
     @MainActor
     func test16_Explain() throws {
         let app = launchApp(appearance: "light", extraArguments: UITestSupport.fixtureArguments("classic-progress"))
         tap(app, "action_hint")
         waitFor(app, "explain_panel")
-        // The counter appears once the trace is there.
-        waitFor(app, "explain_counter", timeout: 30)
+        // The sentence appears once the explanation is there (no counter on the mistake card).
+        waitFor(app, "explain_text", timeout: 30)
         let mistake: String = element(app, "explain_text").label
         XCTAssertTrue(mistake.contains(UITestSupport.explainMistakeCell),
                       "mistake card does not name r5c2: '" + mistake + "'")
+        XCTAssertFalse(element(app, "explain_counter").exists, "the mistake card shows a counter")
         tap(app, "explain_next")
-        waitForLabel(app, "explain_counter", containing: UITestSupport.explainFirstStep)
-        let first: String = element(app, "explain_counter").label
+        waitForLabel(app, "explain_text", containing: UITestSupport.explainClassicCell)
+        waitForLabel(app, "explain_title", containing: UITestSupport.explainNakedTitle)
+        XCTAssertFalse(element(app, "explain_counter").exists, "a one-step digit shows a counter")
+        let first: String = element(app, "explain_text").label
         waitFor(app, "explain_board")
         snap("22-explain", appearance: "light")
         if isPad {
             snapLandscape(app, "22-explain-landscape", appearance: "light", waitIdentifier: "explain_panel")
         }
         tap(app, "explain_prev")
-        let back: String = element(app, "explain_counter").label
-        XCTAssertNotEqual(back, first, "explain_prev did not change the counter")
+        waitForLabel(app, "explain_text", containing: UITestSupport.explainMistakeCell)
         tap(app, "explain_next")
-        waitForLabel(app, "explain_counter", containing: UITestSupport.explainFirstStep)
-        XCTAssertEqual(element(app, "explain_counter").label, first, "explain_next did not return to step 1")
+        waitForLabel(app, "explain_text", containing: UITestSupport.explainClassicCell)
+        XCTAssertEqual(element(app, "explain_text").label, first, "explain_next did not return to chapter 1")
         tap(app, "explain_apply")
-        waitForLabel(app, "explain_counter", containing: UITestSupport.explainSecondStep)
+        waitForLabelGone(app, "explain_text", containing: UITestSupport.explainClassicCellLead)
         tap(app, "explain_close")
         waitForDisappearance(app, "explain_panel")
         waitFor(app, "pad_1")
+        tap(app, "action_hint")
+        waitFor(app, "explain_text", timeout: 30)
+        waitForLabel(app, "explain_text", containing: UITestSupport.explainMistakeCell)
+        tap(app, "explain_close")
+        waitForDisappearance(app, "explain_panel")
         app.terminate()
 
         var darkArgs: [String] = UITestSupport.fixtureArguments("classic-progress")
         darkArgs.append(contentsOf: UITestSupport.explainArguments("hiddenSingle"))
         let dark = launchApp(appearance: "dark", extraArguments: darkArgs)
-        waitFor(dark, "explain_counter", timeout: 30)
+        waitFor(dark, "explain_text", timeout: 30)
+        waitForLabel(dark, "explain_title", containing: UITestSupport.explainHiddenTitle)
         waitFor(dark, "explain_board")
         snap("22-explain", appearance: "dark")
         dark.terminate()
 
         for appearance in UITestSupport.appearances {
-            var args: [String] = UITestSupport.fixtureArguments("killer-progress")
-            args.append(contentsOf: UITestSupport.explainArguments("cageCombination"))
-            let killer = launchApp(appearance: appearance, extraArguments: args)
-            waitFor(killer, "explain_counter", timeout: 60)
-            waitForLabel(killer, "explain_counter", containing: UITestSupport.explainFirstStep)
+            let killer = launchApp(appearance: appearance,
+                                   extraArguments: UITestSupport.fixtureArguments("killer-progress"))
+            tap(killer, "action_hint")
+            waitFor(killer, "explain_panel")
+            waitFor(killer, "explain_text", timeout: 60)
+            waitForLabel(killer, "explain_text", containing: UITestSupport.explainKillerGoal)
+            waitForLabel(killer, "explain_title", containing: UITestSupport.explainNextDigitTitle)
+            XCTAssertFalse(element(killer, "explain_counter").exists, "the answer card shows a counter")
+            XCTAssertFalse(element(killer, "explain_prev").isEnabled, "◀ is enabled on the first card")
+            XCTAssertTrue(element(killer, "explain_apply").isEnabled, "✓ is disabled on the answer card")
+            waitFor(killer, "explain_board")
+            snap("36-explain-goal", appearance: appearance)
             tap(killer, "explain_next")
-            waitForLabel(killer, "explain_counter", containing: UITestSupport.explainSecondStep)
+            waitForLabel(killer, "explain_counter", containing: UITestSupport.explainFirstStep)
+            waitForLabel(killer, "explain_counter", containing: UITestSupport.explainKillerTotal)
             waitForLabel(killer, "explain_text", containing: UITestSupport.explainKillerSentence)
             waitFor(killer, "explain_board")
             snap("23-explain-killer", appearance: appearance)
+            tap(killer, "explain_next")
+            waitForLabel(killer, "explain_counter", containing: UITestSupport.explainSecondStep)
+            waitForLabel(killer, "explain_title", containing: UITestSupport.explainNakedTitle)
+            if appearance == "light" {
+                tap(killer, "explain_next_digit")
+                waitForLabelGone(killer, "explain_text", containing: UITestSupport.explainKillerGoal)
+                tap(killer, "explain_close")
+                waitForDisappearance(killer, "explain_panel")
+                tap(killer, "action_hint")
+                waitFor(killer, "explain_text", timeout: 60)
+                waitForLabel(killer, "explain_text", containing: UITestSupport.explainKillerGoal)
+                tap(killer, "explain_apply")
+                waitForLabelGone(killer, "explain_text", containing: UITestSupport.explainKillerGoal)
+                tap(killer, "explain_close")
+                waitForDisappearance(killer, "explain_panel")
+                waitForLabel(killer, "cell_4_7", containing: UITestSupport.explainKillerFilledCell)
+            }
             killer.terminate()
         }
     }
@@ -603,7 +639,8 @@ final class ScreenshotTests: XCTestCase {
         var lightArgs: [String] = UITestSupport.fixtureArguments("classic-progress")
         lightArgs.append(contentsOf: UITestSupport.explainArguments("hiddenSingle"))
         let light = launchApp(appearance: "light", extraArguments: lightArgs)
-        waitFor(light, "explain_counter", timeout: 30)
+        waitFor(light, "explain_text", timeout: 30)
+        waitForLabel(light, "explain_title", containing: UITestSupport.explainHiddenTitle)
         tap(light, "explain_lesson")
         waitFor(light, "lesson_card")
         waitForLabel(light, "lesson_counter", containing: UITestSupport.lessonSecondCard)
@@ -618,8 +655,9 @@ final class ScreenshotTests: XCTestCase {
         args.append(contentsOf: UITestSupport.explainArguments("hiddenSingle"))
         args.append(contentsOf: UITestSupport.clockRunArguments)
         let dark = launchApp(appearance: "dark", extraArguments: args)
-        waitFor(dark, "explain_counter", timeout: 30)
-        let step: String = element(dark, "explain_counter").label
+        waitFor(dark, "explain_text", timeout: 30)
+        waitForLabel(dark, "explain_title", containing: UITestSupport.explainHiddenTitle)
+        let step: String = element(dark, "explain_text").label
         let before: Int = timerSeconds(dark)
         pauseFor(2)
         let start: Int = timerSeconds(dark)
@@ -658,7 +696,7 @@ final class ScreenshotTests: XCTestCase {
         let wallSeconds: Int = Int(Date().timeIntervalSince(sheetWall0))
         XCTAssertLessThanOrEqual(resumed - start, wallSeconds - 4,
                                  "the clock ran while the lesson sheet was open (clock +\(resumed - start) s, wall \(wallSeconds) s)")
-        XCTAssertEqual(element(dark, "explain_counter").label, step, "the explain step changed")
+        XCTAssertEqual(element(dark, "explain_text").label, step, "the explain card changed")
         pauseFor(3)
         let running2: String = probe(dark, UITestSupport.clockProbeIdentifier, prefix: UITestSupport.probeRunning)
         XCTAssertGreaterThanOrEqual(probeValue(running2, "elapsed"), pausedBase + 2000,
@@ -971,8 +1009,9 @@ final class ScreenshotTests: XCTestCase {
     // MARK: - APP-7: other languages
 
     /// English (APP-7, PLAN-app7 §8.3; iPhone 17e only: runs when `UITEST_LANGS` lists `en`), two light launches.
-    /// A (`-AppleLanguages (en)`): `killer-progress` + `-uitest-explain cageCombination`: ▶ to step 2, whose sentence
-    ///   spells the cage out in English (KT Q4) → `en-23-explain-killer`; ✕ → the board `en-08-killer-board`; Back →
+    /// A (`-AppleLanguages (en)`): `killer-progress`, a real tap on 提示 (APP-19): the answer card "Fill row 4,
+    ///   column 7 with 5. …"; ▶ to step 1 of 2, the 24-cage spelled out in English (KT Q4, "24 − 19 = 5") →
+    ///   `en-23-explain-killer`; ✕ → the board `en-08-killer-board`; Back →
     ///   home with English tab titles `en-01-home`; 「教学」 → `en-24-learn` (rows say "4 cards"); 最后一个数 card 1
     ///   ("Card 1 of") → `en-25-lesson`; Back, 「更多」 → `en-13-more`.
     /// B (`-AppleLanguages (fr-FR)`, a language the app does not ship: KT Q5, the app must show English):
@@ -984,13 +1023,14 @@ final class ScreenshotTests: XCTestCase {
     func test30_LanguageEnglish() throws {
         try XCTSkipUnless(UITestSupport.extraLanguages.contains("en"), "English launches run on the iPhone 17e only")
         typealias En = UITestSupport.English
-        var args: [String] = UITestSupport.fixtureArguments("killer-progress")
-        args.append(contentsOf: UITestSupport.explainArguments("cageCombination"))
-        let app = launchApp(appearance: "light", language: "en", extraArguments: args)
-        waitFor(app, "explain_counter", timeout: 60)
-        waitForLabel(app, "explain_counter", containing: En.explainFirstStep)
+        let app = launchApp(appearance: "light", language: "en",
+                            extraArguments: UITestSupport.fixtureArguments("killer-progress"))
+        tap(app, "action_hint")
+        waitFor(app, "explain_panel")
+        waitFor(app, "explain_text", timeout: 60)
+        waitForLabel(app, "explain_text", containing: En.explainKillerGoal)
         tap(app, "explain_next")
-        waitForLabel(app, "explain_counter", containing: En.explainSecondStep)
+        waitForLabel(app, "explain_counter", containing: En.explainKillerCounter)
         waitForLabel(app, "explain_text", containing: En.explainKillerSentence)
         waitFor(app, "explain_board")
         snap("en-23-explain-killer", appearance: "light")
@@ -1050,7 +1090,8 @@ final class ScreenshotTests: XCTestCase {
 
     /// Traditional Chinese (APP-7, PLAN-app7 §8.3; iPhone 17 only: runs when `UITEST_LANGS` lists `zh-Hant`), one light
     /// launch with `-AppleLanguages (zh-Hant)`: `classic-progress`, 提示 opens the mistake card, which names r5c2 the
-    /// Taiwan way (KT Q3: 「第 5 列第 2 行填錯了」); ▶ to step 1 → `zh-Hant-22-explain`; ✕, Back → home
+    /// Taiwan way (KT Q3: 「第 5 列第 2 行填錯了」); ▶ to chapter 1, r2c2 (「第 2 列第 2 行」, one card, no counter,
+    /// APP-19) → `zh-Hant-22-explain`; ✕, Back → home
     /// `zh-Hant-01-home`; 「教學」 → 最后一个数 card 1 (「第 1 張，」) → `zh-Hant-25-lesson`.
     @MainActor
     func test31_LanguageTraditional() throws {
@@ -1061,11 +1102,11 @@ final class ScreenshotTests: XCTestCase {
                             extraArguments: UITestSupport.fixtureArguments("classic-progress"))
         tap(app, "action_hint")
         waitFor(app, "explain_panel")
-        waitFor(app, "explain_counter", timeout: 30)
+        waitFor(app, "explain_text", timeout: 30)
         waitForLabel(app, "explain_text", containing: Hant.explainMistakeCell)
         waitForLabel(app, "explain_text", containing: Hant.explainMistakeWord)
         tap(app, "explain_next")
-        waitForLabel(app, "explain_counter", containing: Hant.explainFirstStep)
+        waitForLabel(app, "explain_text", containing: Hant.explainClassicCell)
         waitFor(app, "explain_board")
         snap("zh-Hant-22-explain", appearance: "light")
         tap(app, "explain_close")
@@ -1367,6 +1408,19 @@ final class ScreenshotTests: XCTestCase {
         if !match.waitForExistence(timeout: UITestSupport.defaultTimeout) {
             let shown: String = element(app, identifier).label
             XCTFail(identifier + " label lacks '" + text + "': '" + shown + "'")
+        }
+    }
+
+    /// Waits until the element's label no longer contains `text` (APP-19: ⏭ or ✓ moved to the next digit's card);
+    /// fails the test otherwise.
+    @MainActor
+    private func waitForLabelGone(_ app: XCUIApplication, _ identifier: String, containing text: String) {
+        let el: XCUIElement = element(app, identifier)
+        let predicate = NSPredicate(format: "NOT (label CONTAINS %@)", text)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        let result = XCTWaiter().wait(for: [expectation], timeout: UITestSupport.defaultTimeout)
+        if result != XCTWaiter.Result.completed {
+            XCTFail(identifier + " label still contains '" + text + "': '" + el.label + "'")
         }
     }
 

@@ -153,8 +153,8 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `19-history` | 「记录」 tab with games; iPad also `19-history-landscape` (light only) |
 | `19-history-end` | iPhone only (light): the 「记录」 list scrolled to its end, above the tab bar |
 | `20-home-screen`, `21-home-icon` | Home screen of the simulator with the app icon, and a crop around the icon (light only). SpringBoard names the icon in the simulator's language: 「Sudoku」 on CI's English simulators since APP-7 (数独 / 數獨 in Chinese) |
-| `22-explain` | Explain mode (提示): light = step 1 of the `classic-progress` fixture, dark = a hidden single from the givens; iPad also `22-explain-landscape` (light only) |
-| `23-explain-killer` | Explain mode on the killer fixture: a cage-combination step with its combination chips |
+| `22-explain` | Explain mode (提示): light = the first digit of the `classic-progress` fixture after its mistake card (r2c2 = 7, one card, no counter), dark = a hidden single from the givens; iPad also `22-explain-landscape` (light only) |
+| `23-explain-killer` | Explain mode on the `killer-progress` fixture (a real 提示 tap, APP-19): step 1 of 2 for r4c7, the 24-cage with one cell left (「24 − 19 = 5」), counter 「1/2」 |
 | `24-learn` | 「教学」 tab: the lesson list |
 | `25-lesson` | A lesson card (最后一个数, card 1: the figure, the explain sentence, the card text; light and dark); iPad also `25-lesson-landscape` (light only) |
 | `26-lesson-demo` | The demo card of 最后一个数: a real puzzle stepped with ‹ › (light and dark) |
@@ -167,10 +167,11 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `32-lesson-math` | 拉丁方与 36 军官 card 2 (数学 group): the 4 × 4 board without boxes, rows and columns only, back at its start text after a row conflict was made and cleared (light only; `test21_MathLessons`, taken with `-uitest-motion 1`) |
 | `33-lesson-cages` | 笼子：凑数 card 3 (杀手数独 group): the combination explorer at 2 cells / 10 with its 4 chips 19, 28, 37, 46, after the explorer on card 1 was used (dark only; `test22_KillerLessons`) |
 | `34-lesson-killer` | 两格的 45 card 5 (杀手数独 group): the practice board on the first 45 法则（两格） step of killer 专家 84 with both cells found, 「找到了。」 (dark only; `test22_KillerLessons`) |
+| `36-explain-goal` | The answer card that 提示 opens on (APP-19): 「下一个数」, 「第 4 行第 7 列填 5。下面 2 步说明为什么。」, r4c7 filled with the accent 5, no counter (`killer-progress`, light and dark; `test16_Explain`) |
 | `40-restart-confirm` | The open 「重新开始这一局？」 dialog over the `classic-progress` fixture (light only; `test13_ErrorsOff`, after `16-errors-off`; iPad: the popover at ⋯) |
-| `en-23-explain-killer`, `en-08-killer-board`, `en-01-home`, `en-24-learn`, `en-25-lesson`, `en-13-more` | English (APP-7; iPhone 17e only, light): explain on the killer fixture (step 2, cell names spelled out), the board, home, the lesson list, 最后一个数 card 1, 「更多」 (`test30_LanguageEnglish`, `-AppleLanguages (en)`) |
+| `en-23-explain-killer`, `en-08-killer-board`, `en-01-home`, `en-24-learn`, `en-25-lesson`, `en-13-more` | English (APP-7; iPhone 17e only, light): explain on the killer fixture (a real 提示 tap; step 1 of 2, the 24-cage, cell names spelled out), the board, home, the lesson list, 最后一个数 card 1, 「更多」 (`test30_LanguageEnglish`, `-AppleLanguages (en)`) |
 | `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (fr-FR)` (an unsupported language falls back to English; the hidden probe `uitest_lang_probe` must first report `received=fr-FR shown=en`): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
-| `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain step 1 (mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |
+| `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain card for the first digit, r2c2 (after the mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |
 
 Logs are per device and shard in `logs-app-<device>-s<shard>` (the unit-test log is in `logs-app-iPhone-17-s1`). The
 result bundle of any failing device and shard is uploaded too (`xcresult-<device>-s<shard>`, and `xcresult-unit` for
