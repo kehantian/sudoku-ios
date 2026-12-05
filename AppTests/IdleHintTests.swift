@@ -553,6 +553,67 @@ final class IdleHintTests: XCTestCase {
         XCTAssertTrue(app.settings.idleHint, "自动提示 is on by default")
     }
 
+    /// APP-18 re-review 2 F1: three pulses once per shown capsule, then the static 22 % fill. The sequence lives above
+    /// the layout branches (`GameContent`), so rebuilding the board (a rotation, mid-pulse or after the pulses) reads
+    /// the same level and a second start for the same serial never replays the pulses; a new serial does.
+    func testFlashPulsesOncePerCapsule() {
+        let rest: Double = HintFlashSequence.restLevel
+        let low: Double = HintFlashSequence.lowLevel
+        let high: Double = HintFlashSequence.highLevel
+        XCTAssertEqual(rest, 0.22)
+        var sequence: HintFlashSequence = HintFlashSequence()
+        XCTAssertEqual(sequence.level(serial: 1, still: false), low, "before its sequence begins: the low frame")
+        XCTAssertTrue(sequence.begin(serial: 1, still: false))
+        XCTAssertEqual(sequence.level(serial: 1, still: false), low)
+        var levels: [Double] = []
+        var halves: Int = 0
+        while sequence.advance(serial: 1) {
+            halves += 1
+            levels.append(sequence.level(serial: 1, still: false))
+            XCTAssertLessThan(halves, 100, "the pulses never end")
+            if halves >= 100 { break }
+        }
+        XCTAssertEqual(halves, 2 * HintFlashSequence.pulses)
+        XCTAssertEqual(levels, [high, low, high, low, high, low])
+        XCTAssertEqual(sequence.level(serial: 1, still: false), rest, "then the static fill")
+        XCTAssertFalse(sequence.advance(serial: 1), "nothing repeats")
+
+        // Rotation after the pulses: the rebuilt board reads the rest fill; a restarted task does not replay them.
+        let finished: HintFlashSequence = sequence
+        XCTAssertFalse(sequence.begin(serial: 1, still: false))
+        XCTAssertEqual(sequence, finished)
+        XCTAssertEqual(sequence.level(serial: 1, still: false), rest)
+
+        // A new capsule pulses again.
+        XCTAssertTrue(sequence.begin(serial: 2, still: false))
+        XCTAssertEqual(sequence.level(serial: 2, still: false), low)
+        XCTAssertTrue(sequence.advance(serial: 2))
+        XCTAssertEqual(sequence.level(serial: 2, still: false), high)
+        // Rotation mid-pulse: reading the level again changes nothing; a second start of the same serial goes to the
+        // rest fill instead of starting over.
+        XCTAssertEqual(sequence.level(serial: 2, still: false), high)
+        XCTAssertFalse(sequence.begin(serial: 2, still: false))
+        XCTAssertEqual(sequence.level(serial: 2, still: false), rest)
+        XCTAssertFalse(sequence.advance(serial: 2))
+        // A stale task of an older serial changes nothing.
+        XCTAssertFalse(sequence.advance(serial: 1))
+        XCTAssertEqual(sequence.level(serial: 2, still: false), rest)
+
+        // Hidden (serial 0) then shown again (a new serial): pulses again.
+        XCTAssertFalse(sequence.begin(serial: 0, still: false))
+        XCTAssertTrue(sequence.begin(serial: 3, still: false))
+        XCTAssertTrue(sequence.advance(serial: 3))
+        XCTAssertEqual(sequence.level(serial: 3, still: false), high)
+
+        // Still (Reduce Motion, UI tests): the static fill from the start, no pulses.
+        var still: HintFlashSequence = HintFlashSequence()
+        XCTAssertEqual(still.level(serial: 1, still: true), rest)
+        XCTAssertFalse(still.begin(serial: 1, still: true))
+        XCTAssertFalse(still.advance(serial: 1))
+        XCTAssertEqual(still.level(serial: 1, still: true), rest)
+        XCTAssertEqual(still.level(serial: 1, still: false), rest)
+    }
+
     func testGate() {
         func gate(setting: Bool = true, isUITest: Bool = false, seconds: Double? = nil, active: Bool = true,
                   visible: Bool = true, explain: Bool = false, lesson: Bool = false, dialog: Bool = false,

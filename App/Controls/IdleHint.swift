@@ -152,33 +152,86 @@ struct IdleHintBanner: View {
     }
 }
 
-/// The flashing cells (PLAN-idle-hint §5), drawn above the board's overlay inside its clip; translucent, so digits,
-/// cage dashes and sums stay readable; never hit-tested, hidden from VoiceOver (the capsule speaks). An accent ring
-/// and fill: three fill pulses (about 2.7 s) once per hint, then a static 22 % fill. `still` (Reduce Motion, UI tests
-/// without `-uitest-motion 1`) draws the static frame from the start. Nothing repeats forever.
-struct HintFlashLayer: View {
-    let cells: [Int]
-    let side: CGFloat
-    /// The hint's serial: a new hint plays the pulses again.
-    let trigger: Int
-    let still: Bool
-
-    @State private var level: Double
-
+/// The pulse sequence of the idle hint's flash (PLAN-idle-hint §5; APP-18 re-review 2 F1): three fill pulses (about
+/// 2.7 s) once per shown capsule, then a static 22 % fill until it hides. A pure value owned by `GameContent`, above the
+/// portrait / landscape layout branches, and keyed by the capsule's serial, so a rotation (which rebuilds the board in
+/// another branch) never plays the pulses again; a new capsule (a new serial) does. Nothing repeats forever.
+struct HintFlashSequence: Equatable {
     static let restLevel: Double = 0.22
     static let lowLevel: Double = 0.10
     static let highLevel: Double = 0.40
     /// Seconds per half pulse.
     static let halfPulse: Double = 0.45
     static let pulses: Int = 3
+    /// Half pulses before the rest fill: low → high → low, `pulses` times.
+    static let halfSteps: Int = 2 * HintFlashSequence.pulses
 
-    init(cells: [Int], side: CGFloat, trigger: Int, still: Bool) {
-        self.cells = cells
-        self.side = side
-        self.trigger = trigger
-        self.still = still
-        self._level = State(initialValue: still ? HintFlashLayer.restLevel : HintFlashLayer.lowLevel)
+    /// The capsule this sequence belongs to; 0 = none yet.
+    private(set) var serial: Int = 0
+    /// Half pulses done (odd: high, even: low).
+    private(set) var step: Int = 0
+    /// The rest fill is reached (or the frame is still); no more pulses for `serial`.
+    private(set) var finished: Bool = true
+
+    init() {}
+
+    /// Starts the sequence of the capsule `newSerial` (> 0). True when pulses are to be played: a new serial and not
+    /// `still`. The same serial again (its task started once more) never restarts them; an unfinished sequence goes
+    /// straight to the rest fill.
+    mutating func begin(serial newSerial: Int, still: Bool) -> Bool {
+        if newSerial <= 0 {
+            return false
+        }
+        if newSerial == serial {
+            finished = true
+            return false
+        }
+        serial = newSerial
+        step = 0
+        finished = still
+        return !still
     }
+
+    /// The next frame of the capsule `current` (the caller animates the change). True while another half pulse
+    /// follows (the caller waits `halfPulse` and calls again); false once the rest fill is reached, or for another
+    /// serial, or when finished.
+    mutating func advance(serial current: Int) -> Bool {
+        if current != serial || finished {
+            return false
+        }
+        step += 1
+        if step > HintFlashSequence.halfSteps {
+            finished = true
+            return false
+        }
+        return true
+    }
+
+    /// The fill level to draw for the capsule `current`: the rest fill when `still` (Reduce Motion, UI tests without
+    /// `-uitest-motion 1`) or finished; the low level before the capsule's sequence has begun; else the pulse level.
+    func level(serial current: Int, still: Bool) -> Double {
+        if still {
+            return HintFlashSequence.restLevel
+        }
+        if current != serial {
+            return HintFlashSequence.lowLevel
+        }
+        if finished {
+            return HintFlashSequence.restLevel
+        }
+        return step % 2 == 1 ? HintFlashSequence.highLevel : HintFlashSequence.lowLevel
+    }
+}
+
+/// The flashing cells (PLAN-idle-hint §5), drawn above the board's overlay inside its clip; translucent, so digits,
+/// cage dashes and sums stay readable; never hit-tested, hidden from VoiceOver (the capsule speaks). An accent ring
+/// and a fill at `level`. Stateless: the pulses are `HintFlashSequence`, run by `GameContent` (APP-18 re-review 2 F1),
+/// so rebuilding this layer (a rotation) changes nothing.
+struct HintFlashLayer: View {
+    let cells: [Int]
+    let side: CGFloat
+    /// The fill's opacity (`HintFlashSequence.level`).
+    let level: Double
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -189,9 +242,6 @@ struct HintFlashLayer: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task(id: trigger) {
-            await pulse()
-        }
     }
 
     private func ring(_ cell: Int) -> some View {
@@ -207,30 +257,6 @@ struct HintFlashLayer: View {
             }
             .frame(width: size, height: size)
             .offset(x: x, y: y)
-    }
-
-    private func pulse() async {
-        if still {
-            level = HintFlashLayer.restLevel
-            return
-        }
-        let half: Animation = Animation.easeInOut(duration: HintFlashLayer.halfPulse)
-        level = HintFlashLayer.lowLevel
-        for _ in 0..<HintFlashLayer.pulses {
-            withAnimation(half) {
-                level = HintFlashLayer.highLevel
-            }
-            try? await Task.sleep(for: .seconds(HintFlashLayer.halfPulse))
-            if Task.isCancelled { return }
-            withAnimation(half) {
-                level = HintFlashLayer.lowLevel
-            }
-            try? await Task.sleep(for: .seconds(HintFlashLayer.halfPulse))
-            if Task.isCancelled { return }
-        }
-        withAnimation(half) {
-            level = HintFlashLayer.restLevel
-        }
     }
 }
 

@@ -10,10 +10,9 @@ struct BoardView: View {
     /// Cells of the idle hint that flash (APP-18, `HintFlashLayer`); [] builds no layer, so the board renders exactly
     /// as before.
     var flash: [Int] = []
-    /// The idle hint's serial (a new hint pulses again).
-    var flashTrigger: Int = 0
-    /// Static flash frame (Reduce Motion, UI tests).
-    var flashStill: Bool = true
+    /// The flash's fill level now (`HintFlashSequence.level`, run by `GameContent` so a rotation never restarts the
+    /// pulses, APP-18 re-review 2 F1); unused without `flash`.
+    var flashLevel: Double = HintFlashSequence.restLevel
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -41,7 +40,7 @@ struct BoardView: View {
                          patch: Theme.solidBoardBackground(dark: dark))
                 .frame(width: total, height: total)
             if !flash.isEmpty {
-                HintFlashLayer(cells: flash, side: side, trigger: flashTrigger, still: flashStill)
+                HintFlashLayer(cells: flash, side: side, level: flashLevel)
                     .frame(width: total, height: total)
             }
         }

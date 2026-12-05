@@ -148,6 +148,9 @@ struct GameContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Height of the idle-hint capsule before the gap cap (APP-18, PLAN-idle-hint §4.2).
     @ScaledMetric(relativeTo: .subheadline) private var idleBannerBase: CGFloat = 32
+    /// The idle hint's flash pulses (PLAN-idle-hint §5), kept here above the layout branches so a rotation never
+    /// restarts them (APP-18 re-review 2 F1).
+    @State private var flashSequence: HintFlashSequence = HintFlashSequence()
 
     var body: some View {
         GeometryReader { geo in
@@ -178,6 +181,11 @@ struct GameContent: View {
         .toolbarVisibility(model.showsCompletion ? Visibility.visible : Visibility.automatic, for: .navigationBar)
         .task(id: model.noticeToken) {
             await showNotice(token: model.noticeToken)
+        }
+        .task(id: flashSerial) {
+            // The flash pulses of the shown capsule (APP-18 re-review 2 F1): keyed by its serial only, here and not
+            // in the board, so a rotation (the board rebuilt in another layout branch) does not restart them.
+            await runFlash(serial: flashSerial)
         }
         .task(id: model.explain?.loadKey) {
             // Off-main explanation (PLAN-teach §3.6). Lives here, not in the panel, so a rotation that rebuilds the
@@ -285,8 +293,9 @@ struct GameContent: View {
         let inside: Bool = !metrics.topAligned || metrics.isWide
         let gap: CGFloat = metrics.boardToActions
         let shown: IdleHintState? = model.idleHint
+        let level: Double = flashSequence.level(serial: shown?.serial ?? 0, still: flashStill)
         return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
-                         flash: shown?.flash ?? [], flashTrigger: shown?.serial ?? 0, flashStill: flashStill)
+                         flash: shown?.flash ?? [], flashLevel: level)
             .victoryBoardSensor(enabled: VictoryHost.probe(app.config), frame: $boardFrame)
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
@@ -322,6 +331,26 @@ struct GameContent: View {
     /// Static flash (no pulses): Reduce Motion, or UI tests without `-uitest-motion 1` (the `LessonView` rule).
     private var flashStill: Bool {
         return reduceMotion || (app.config.isUITest && !app.config.motion)
+    }
+
+    /// The shown capsule's serial; 0 = none.
+    private var flashSerial: Int {
+        return model.idleHint?.serial ?? 0
+    }
+
+    /// Plays the pulses of the capsule `serial` once (`HintFlashSequence`): each half pulse animated, then the rest
+    /// fill. A newer serial or the screen's disappearance cancels the task; the same serial never starts them again.
+    private func runFlash(serial: Int) async {
+        guard flashSequence.begin(serial: serial, still: flashStill) else { return }
+        let half: Animation = Animation.easeInOut(duration: HintFlashSequence.halfPulse)
+        while true {
+            let more: Bool = withAnimation(half) { () -> Bool in
+                return flashSequence.advance(serial: serial)
+            }
+            if !more { return }
+            try? await Task.sleep(for: .seconds(HintFlashSequence.halfPulse))
+            if Task.isCancelled { return }
+        }
     }
 
     /// Capsule height: the scaled 32 pt, at most 4 pt less than the iPhone gap.
