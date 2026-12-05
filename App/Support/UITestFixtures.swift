@@ -9,7 +9,7 @@ import SudokuCore
 @MainActor
 enum UITestFixtures {
     static let names: [String] = ["classic-progress", "classic-notes", "killer-progress", "classic-almost",
-                                  "infinite-almost", "killer-almost"]
+                                  "infinite-almost", "killer-almost", "classic-idle"]
 
     static func model(named name: String, app: AppModel) -> GameModel? {
         switch name {
@@ -25,6 +25,8 @@ enum UITestFixtures {
             return infiniteAlmost(app: app)
         case "killer-almost":
             return killerAlmost(app: app)
+        case "classic-idle":
+            return classicIdle(app: app)
         default:
             return nil
         }
@@ -66,6 +68,15 @@ enum UITestFixtures {
         return state
     }
 
+    /// APP-18: `classicProgressState` without the wrong 5 (rows 1-4 filled except r2c2, no mistake). Its next digit is
+    /// the naked single r2c2 = 7 (chapter 1, no support step), the cell the idle hint names.
+    static func classicIdleState() -> GameState {
+        let puzzle = SamplePuzzles.classicFixture
+        var state = GameState(puzzle: puzzle)
+        state.fillCorrect(emptyCells(puzzle, rows: 1...4, except: [cell(2, 2)]))
+        return state
+    }
+
     /// Rows 1-2 filled; every empty cell of rows 4-6 carries its candidates as notes. Also the state of the
     /// `-uitest-infinite` classic 中等 slot.
     static func classicNotesState() -> GameState {
@@ -92,6 +103,12 @@ enum UITestFixtures {
     /// `classicProgressState`; r5c4 (given 6) selected; 312 s.
     static func classicProgress(app: AppModel) -> GameModel {
         return make(classicProgressState(), mode: GameMode.classic, level: 3, elapsed: 312, noteMode: false,
+                    selected: cell(5, 4), app: app)
+    }
+
+    /// `classicIdleState`; r5c4 (given 6) selected; 312 s (APP-18, `test23_IdleHint`).
+    static func classicIdle(app: AppModel) -> GameModel {
+        return make(classicIdleState(), mode: GameMode.classic, level: 3, elapsed: 312, noteMode: false,
                     selected: cell(5, 4), app: app)
     }
 

@@ -1,0 +1,284 @@
+import XCTest
+import SwiftUI
+import SudokuCore
+@testable import Sudoku
+
+/// APP-18 (PLAN-idle-hint §9.1, amended by PLAN-explain-flow-v2 §7.3): the idle hint. Every input is activity; showing
+/// a hint counts as nothing; a tap is 提示 (sticky `assisted`), opening card 0 of the preloaded explanation; only
+/// 「填入」 counts a hint; paper mode flashes nothing. Real traces of the UI fixtures (`classic-idle`: r2c2 7;
+/// `classic-progress`: the wrong 5 at r5c2) on a hermetic `AppModel`. Placement numbers: orch
+/// scratch/app18/placement.py (the `GameMetrics` port).
+final class IdleHintTests: XCTestCase {
+
+    override func tearDown() {
+        L10n.use(language: nil)
+        super.tearDown()
+    }
+
+    @MainActor
+    private static func makeApp(idleSeconds: Double? = 3) -> AppModel {
+        var config = UITestConfig()
+        config.isUITest = true
+        config.idleHintSeconds = idleSeconds
+        return AppModel(config: config)
+    }
+
+    /// Makes the countdown run and fires it as if its deadline had passed long ago.
+    @MainActor
+    private static func show(_ game: GameModel) async {
+        game.setIdleEligible(true, at: Date())
+        await game.idleFire(now: Date().addingTimeInterval(10_000))
+    }
+
+    // MARK: - Content and accounting
+
+    @MainActor
+    func testShowingCountsNothing() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        XCTAssertEqual(game.idleTimer.delay, 3)
+        await IdleHintTests.show(game)
+        guard let shown = game.idleHint else {
+            XCTFail("no idle hint")
+            return
+        }
+        XCTAssertEqual(shown.hint, NextHint.placement(step: 0, cell: 10, digit: 7))
+        XCTAssertEqual(shown.flash, [10])
+        XCTAssertNotNil(shown.preloaded)
+        XCTAssertEqual(shown.values, game.state.cells.map { (c: CellState) -> UInt8 in c.value })
+        XCTAssertEqual(shown.serial, 1)
+        XCTAssertNil(game.idleDeadline, "one hint per quiet stretch")
+        XCTAssertFalse(game.assisted)
+        XCTAssertEqual(game.state.hintsUsed, 0)
+        XCTAssertFalse(game.snapshot().isAssisted)
+        XCTAssertNil(game.explain)
+        XCTAssertEqual(game.state.cells[10].value, 0, "the hint never fills the cell")
+        // Firing again while one shows changes nothing.
+        await game.idleFire(now: Date().addingTimeInterval(20_000))
+        XCTAssertEqual(game.idleHint?.serial, 1)
+        // Escape: activity, nothing counted.
+        game.dismissIdleHint()
+        XCTAssertNil(game.idleHint)
+        XCTAssertFalse(game.assisted)
+        XCTAssertNotNil(game.idleDeadline)
+    }
+
+    @MainActor
+    func testTapIsHintAndOpensCardZero() async {
+        L10n.use(language: "zh-Hans")
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        await IdleHintTests.show(game)
+        XCTAssertNotNil(game.idleHint)
+        game.openIdleHint()
+        XCTAssertNil(game.idleHint)
+        XCTAssertTrue(game.assisted)
+        XCTAssertTrue(game.snapshot().isAssisted)
+        XCTAssertEqual(game.state.hintsUsed, 0)
+        guard let explain = game.explain else {
+            XCTFail("explain did not open")
+            return
+        }
+        // Preloaded: no spinner, card 0, the hint's cell.
+        XCTAssertFalse(explain.isLoading)
+        XCTAssertEqual(explain.position, 0)
+        XCTAssertEqual(explain.currentCard, ExplainCard.step(chapter: 0, step: 0, ordinal: 1, count: 1))
+        XCTAssertEqual(explain.chapterTarget, CellDigit(cell: 10, digit: 7))
+        XCTAssertNil(explain.counter)
+        XCTAssertTrue(explain.sentence.contains("第 2 行第 2 列"))
+        // load() has nothing to do.
+        await explain.load()
+        XCTAssertEqual(explain.position, 0)
+        XCTAssertEqual(game.explainApplyCell, 10)
+        game.applyExplainedStep()
+        XCTAssertEqual(game.state.hintsUsed, 1)
+        XCTAssertEqual(game.state.cells[10].value, 7)
+        // Explain open: not eligible, nothing fires.
+        await IdleHintTests.show(game)
+        XCTAssertNil(game.idleHint)
+    }
+
+    @MainActor
+    func testPreloadOnlyForTheSameBoard() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        await IdleHintTests.show(game)
+        guard let shown = game.idleHint, let data = shown.preloaded else {
+            XCTFail("no preloaded idle hint")
+            return
+        }
+        var other: [UInt8] = shown.values
+        other[10] = 7
+        game.openExplain(focus: nil, preloaded: (data: data, values: other))
+        guard let explain = game.explain else {
+            XCTFail("explain did not open")
+            return
+        }
+        XCTAssertTrue(explain.isLoading, "stale preloaded data must not be used")
+        await explain.load()
+        XCTAssertEqual(explain.chapterTarget, CellDigit(cell: 10, digit: 7))
+    }
+
+    @MainActor
+    func testMistakesFlashOnlyWithErrorHighlight() async {
+        L10n.use(language: "zh-Hans")
+        let app: AppModel = IdleHintTests.makeApp()
+        app.settings.setHighlightErrors(true)
+        let game: GameModel = UITestFixtures.classicProgress(app: app)
+        await IdleHintTests.show(game)
+        XCTAssertEqual(game.idleHint?.hint, NextHint.mistakes([37]))
+        XCTAssertEqual(game.idleHint?.flash, [37])
+        XCTAssertNil(game.idleHint?.preloaded)
+
+        let paperApp: AppModel = IdleHintTests.makeApp()
+        paperApp.settings.setHighlightErrors(false)
+        let paper: GameModel = UITestFixtures.classicProgress(app: paperApp)
+        await IdleHintTests.show(paper)
+        guard let shown = paper.idleHint else {
+            XCTFail("no idle hint in paper mode")
+            return
+        }
+        XCTAssertEqual(shown.hint, NextHint.mistakes([37]))
+        XCTAssertEqual(shown.flash, [], "paper mode never shows where the mistake is")
+        XCTAssertEqual(IdleHintCopy.text(shown.hint, voice: S.ExplainVoice.visible), "还有错误")
+        paper.openIdleHint()
+        XCTAssertTrue(paper.assisted)
+        guard let explain = paper.explain else {
+            XCTFail("explain did not open")
+            return
+        }
+        await explain.load()
+        XCTAssertTrue(explain.isMistakeCard)
+        XCTAssertEqual(explain.position, 0)
+    }
+
+    func testFlashCells() {
+        XCTAssertEqual(IdleHintState.flashCells(NextHint.placement(step: 3, cell: 33, digit: 5), highlightErrors: false),
+                       [33])
+        XCTAssertEqual(IdleHintState.flashCells(NextHint.mistakes([4, 37]), highlightErrors: true), [4, 37])
+        XCTAssertEqual(IdleHintState.flashCells(NextHint.mistakes([4, 37]), highlightErrors: false), [])
+        XCTAssertEqual(IdleHintState.flashCells(NextHint.none, highlightErrors: true), [])
+    }
+
+    // MARK: - Activity and eligibility
+
+    @MainActor
+    func testEveryInputIsActivity() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        let inputs: [(String, @MainActor (GameModel) -> Void)] = [
+            ("select same cell", { (g: GameModel) -> Void in g.select(40) }),
+            ("select", { (g: GameModel) -> Void in g.select(10) }),
+            ("note mode", { (g: GameModel) -> Void in g.toggleNotes() }),
+            ("note", { (g: GameModel) -> Void in g.input(digit: 3) }),
+            ("note mode off", { (g: GameModel) -> Void in g.toggleNotes() }),
+            ("digit", { (g: GameModel) -> Void in g.input(digit: 7) }),
+            ("erase", { (g: GameModel) -> Void in g.erase() }),
+            ("undo", { (g: GameModel) -> Void in g.undo() }),
+            ("restart", { (g: GameModel) -> Void in g.restart() }),
+        ]
+        for (name, action) in inputs {
+            await IdleHintTests.show(game)
+            XCTAssertNotNil(game.idleHint, name + ": no hint before the input")
+            let before: Int = game.idleSerial
+            action(game)
+            XCTAssertGreaterThan(game.idleSerial, before, name)
+            XCTAssertNil(game.idleHint, name + " did not hide the hint")
+            XCTAssertNotNil(game.idleDeadline, name + " did not start a new quiet stretch")
+            XCTAssertFalse(game.assisted, name)
+        }
+        // An input that its guard rejects is activity too (a digit with nothing selected after restart).
+        let before: Int = game.idleSerial
+        game.input(digit: 5)
+        XCTAssertGreaterThan(game.idleSerial, before)
+    }
+
+    @MainActor
+    func testLosingEligibilityHidesAndRegainingRestarts() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        await IdleHintTests.show(game)
+        XCTAssertNotNil(game.idleHint)
+        game.setIdleEligible(false, at: Date())
+        XCTAssertNil(game.idleHint)
+        XCTAssertNil(game.idleDeadline)
+        await game.idleFire(now: Date().addingTimeInterval(10_000))
+        XCTAssertNil(game.idleHint, "nothing fires while not eligible")
+        let back: Date = Date()
+        game.setIdleEligible(true, at: back)
+        XCTAssertEqual(game.idleDeadline, back.addingTimeInterval(3))
+        await game.idleFire(now: back.addingTimeInterval(1))
+        XCTAssertNil(game.idleHint, "not due yet")
+        await game.idleFire(now: back.addingTimeInterval(3))
+        XCTAssertEqual(game.idleHint?.serial, 2)
+    }
+
+    @MainActor
+    func testDefaultDelayAndLaunchArgument() {
+        XCTAssertEqual(UITestConfig(arguments: ["-uitest-idle-hint", "3"]).idleHintSeconds, 3)
+        XCTAssertNil(UITestConfig(arguments: ["-uitest", "1"]).idleHintSeconds)
+        XCTAssertNil(UITestConfig(arguments: ["-uitest-idle-hint", "soon"]).idleHintSeconds)
+        XCTAssertNil(UITestConfig(arguments: ["-uitest-idle-hint", "-1"]).idleHintSeconds)
+        let app: AppModel = IdleHintTests.makeApp(idleSeconds: nil)
+        XCTAssertEqual(UITestFixtures.classicIdle(app: app).idleTimer.delay, IdleHintTimer.defaultDelay)
+        XCTAssertTrue(app.settings.idleHint, "自动提示 is on by default")
+    }
+
+    func testGate() {
+        func gate(setting: Bool = true, isUITest: Bool = false, seconds: Double? = nil, active: Bool = true,
+                  visible: Bool = true, explain: Bool = false, lesson: Bool = false, dialog: Bool = false,
+                  completed: Bool = false) -> Bool {
+            return IdleHintGate.isEligible(setting: setting, isUITest: isUITest, uiTestSeconds: seconds,
+                                           sceneActive: active, visible: visible, explainOpen: explain,
+                                           lessonOpen: lesson, dialogOpen: dialog, completed: completed)
+        }
+        XCTAssertTrue(gate())
+        XCTAssertTrue(gate(isUITest: true, seconds: 3))
+        XCTAssertFalse(gate(setting: false))
+        XCTAssertFalse(gate(isUITest: true))
+        XCTAssertFalse(gate(active: false))
+        XCTAssertFalse(gate(visible: false))
+        XCTAssertFalse(gate(explain: true))
+        XCTAssertFalse(gate(lesson: true))
+        XCTAssertFalse(gate(dialog: true))
+        XCTAssertFalse(gate(completed: true))
+    }
+
+    // MARK: - Placement and copy
+
+    func testPlacementBySize() {
+        let flashed: [Int] = [10]
+        func place(_ width: CGFloat, _ height: CGFloat) -> IdleHintPlacement {
+            return IdleHintPlacement.choose(metrics: GameMetrics(size: CGSize(width: width, height: height)),
+                                            height: 32, flashed: flashed)
+        }
+        XCTAssertEqual(place(402, 724), IdleHintPlacement.gap)
+        XCTAssertEqual(place(390, 709), IdleHintPlacement.gap)
+        XCTAssertEqual(place(440, 805), IdleHintPlacement.gap)
+        XCTAssertEqual(place(1032, 1282), IdleHintPlacement.insideBoard(top: false))
+        XCTAssertEqual(place(1376, 938), IdleHintPlacement.aboveControls)
+        XCTAssertEqual(place(320, 558), IdleHintPlacement.insideBoard(top: false))
+        // iPad portrait: a flashed cell under the bottom spot moves the capsule to the top edge; both edges: bottom.
+        let pad: GameMetrics = GameMetrics(size: CGSize(width: 1032, height: 1282))
+        XCTAssertEqual(IdleHintPlacement.choose(metrics: pad, height: 32, flashed: [80]),
+                       IdleHintPlacement.insideBoard(top: true))
+        XCTAssertEqual(IdleHintPlacement.choose(metrics: pad, height: 32, flashed: [63]),
+                       IdleHintPlacement.insideBoard(top: false))
+        XCTAssertEqual(IdleHintPlacement.choose(metrics: pad, height: 32, flashed: [0, 80]),
+                       IdleHintPlacement.insideBoard(top: false))
+    }
+
+    func testCopy() {
+        let hint: NextHint = NextHint.placement(step: 0, cell: 10, digit: 7)
+        L10n.use(language: "zh-Hans")
+        XCTAssertEqual(IdleHintCopy.text(hint, voice: S.ExplainVoice.visible), "试试第 2 行第 2 列")
+        XCTAssertEqual(S.idleHintTry(10), "试试第 2 行第 2 列")
+        XCTAssertEqual(S.idleHintSetting, "自动提示")
+        L10n.use(language: "zh-Hant")
+        XCTAssertEqual(IdleHintCopy.text(hint, voice: S.ExplainVoice.visible), "試試第 2 列第 2 行")
+        L10n.use(language: "en")
+        XCTAssertEqual(IdleHintCopy.text(hint, voice: S.ExplainVoice.spoken), "Try row 2, column 2")
+        XCTAssertEqual(IdleHintCopy.text(NextHint.mistakes([37]), voice: S.ExplainVoice.visible), S.stillWrong)
+        XCTAssertEqual(IdleHintCopy.text(NextHint.none, voice: S.ExplainVoice.visible), "")
+    }
+}
