@@ -316,4 +316,172 @@ final class ExplainFlowTests: XCTestCase {
         XCTAssertEqual(placing.cells[33].fill, ExplainFill.target)
         XCTAssertEqual(placing.cells[33].placing, 5)
     }
+
+    // MARK: - APP-19 review fixes
+
+    /// B2: `killer-progress` with a wrong 1 at r4c7 (its digit is 5). The mistake card shows the 1; after ✓ on
+    /// chapter 1 (r4c7 = 5) chapter 2's answer card (r8c4 = 8) draws the 5 of its snapshot, not the old wrong 1.
+    @MainActor
+    func testAnswerCardKeepsCorrectedDigit() async {
+        let app: AppModel = ExplainFlowTests.makeApp()
+        let game: GameModel = UITestFixtures.killerProgress(app: app)
+        let puzzle: Puzzle = game.state.puzzle
+        XCTAssertEqual(puzzle.solution[33], 5)
+        game.select(33)
+        game.input(digit: 1)
+        XCTAssertEqual(game.state.cells[33].value, 1)
+        game.openExplain()
+        guard let explain = game.explain else {
+            XCTFail("explain did not open")
+            return
+        }
+        await explain.load()
+        XCTAssertEqual(explain.wrongCells, [33])
+        XCTAssertTrue(explain.isMistakeCard)
+        let mistake: ExplainScene = explain.scene(cages: puzzle.cages)
+        XCTAssertEqual(mistake.cells[33].wrongDigit, 1)
+        XCTAssertEqual(mistake.cells[33].fill, ExplainFill.wrong)
+        XCTAssertEqual(mistake.cells[33].value, 0)
+
+        explain.goForward()
+        XCTAssertEqual(explain.currentCard, ExplainCard.goal(chapter: 0))
+        XCTAssertEqual(explain.chapterTarget, CellDigit(cell: 33, digit: 5))
+        let first: ExplainScene = explain.scene(cages: puzzle.cages)
+        XCTAssertEqual(first.cells[33].placing, 5)
+        XCTAssertEqual(first.cells[33].wrongDigit, 0)
+        XCTAssertEqual(first.cells[33].fill, ExplainFill.target)
+
+        XCTAssertEqual(game.explainApplyCell, 33)
+        game.applyExplainedStep()
+        XCTAssertEqual(game.state.cells[33].value, 5)
+        XCTAssertEqual(explain.currentCard, ExplainCard.goal(chapter: 1))
+        XCTAssertEqual(explain.chapterTarget, CellDigit(cell: 66, digit: 8))
+        let answer: ExplainScene = explain.scene(cages: puzzle.cages)
+        XCTAssertEqual(answer.cells[33].value, 5, "the answer card must draw the digit of its snapshot")
+        XCTAssertEqual(answer.cells[33].wrongDigit, 0, "the corrected wrong digit is drawn again")
+        XCTAssertNotEqual(answer.cells[33].fill, ExplainFill.wrong)
+        XCTAssertEqual(answer.cells[66].placing, 8)
+        XCTAssertEqual(answer.cells[66].fill, ExplainFill.target)
+
+        // Chapter 2's placing card (its board is after r4c7 = 5) draws the 5 too. Its support step comes earlier in
+        // the trace, before r4c7 is placed, so that card's snapshot still has r4c7 empty.
+        let chapterTwo: CellDigit = CellDigit(cell: 66, digit: 8)
+        while explain.chapterIndex == 1 && explain.canGoForward {
+            if explain.currentStep?.placements.first == chapterTwo {
+                break
+            }
+            explain.goForward()
+        }
+        XCTAssertEqual(explain.currentStep?.placements.first, chapterTwo)
+        let placing: ExplainScene = explain.scene(cages: puzzle.cages)
+        XCTAssertEqual(placing.cells[33].value, 5)
+        XCTAssertEqual(placing.cells[33].wrongDigit, 0)
+        XCTAssertNotEqual(placing.cells[33].fill, ExplainFill.wrong)
+    }
+
+    /// B2 at the scene level: only wrong cells still empty in the snapshot keep their red digit.
+    func testGoalSceneDrawsWrongDigitsOnlyInEmptyCells() {
+        var values: [UInt8] = [UInt8](repeating: 0, count: 81)
+        values[33] = 5
+        let board: BoardSnapshot = BoardSnapshot(values: values, candidates: [UInt16](repeating: 0, count: 81))
+        let givens: [Bool] = [Bool](repeating: false, count: 81)
+        var wrongValues: [UInt8] = [UInt8](repeating: 0, count: 81)
+        wrongValues[33] = 1
+        wrongValues[40] = 3
+        XCTAssertEqual(ExplainScene.openWrong([33, 40], values: values), [40])
+        let scene: ExplainScene = ExplainScene.goal(board: board, cell: 66, digit: 8, givens: givens, wrong: [33, 40],
+                                                    wrongValues: wrongValues)
+        XCTAssertEqual(scene.cells[33].value, 5)
+        XCTAssertEqual(scene.cells[33].wrongDigit, 0)
+        XCTAssertEqual(scene.cells[33].fill, ExplainFill.none)
+        XCTAssertEqual(scene.cells[40].value, 0)
+        XCTAssertEqual(scene.cells[40].wrongDigit, 3)
+        XCTAssertEqual(scene.cells[40].fill, ExplainFill.wrong)
+        XCTAssertEqual(scene.cells[66].placing, 8)
+        XCTAssertEqual(scene.cells[66].fill, ExplainFill.target)
+        XCTAssertEqual(scene.spoken, [66])
+    }
+
+    /// B4 (D8): a trial whose dead cell is the chapter's cell (as support step 53 of e2/puzzles.jsonl#39 at r3c6)
+    /// draws it red on its own; on a support card of that chapter `markGoal` gives it the target fill and keeps the
+    /// trial's candidate markings.
+    func testTrialDeadCellOnChapterCellHasTargetFill() {
+        var cands: [UInt16] = [UInt16](repeating: 0x1FF, count: 81)
+        cands[23] = 0
+        let board: BoardSnapshot = BoardSnapshot(values: [UInt8](repeating: 0, count: 81), candidates: cands)
+        let trial: TrialFacts = TrialFacts(assumption: CellDigit(cell: 5, digit: 2), chain: 2, deadCell: 23,
+                                           deadHouse: nil)
+        let step: SolveStep = SolveStep(technique: Technique.trial, variant: StepVariant.plain, placements: [],
+                                        eliminations: [CellDigit(cell: 5, digit: 2)], cells: [5],
+                                        digits: Board.bit(2), houses: [], trial: trial)
+        let evidence: StepEvidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [],
+                                                  blockedEarlier: [], changed: [], cage: nil, region: nil)
+        let givens: [Bool] = [Bool](repeating: false, count: 81)
+        var scene: ExplainScene = ExplainScene.make(step: step, board: board, givens: givens, wrong: [],
+                                                    wrongValues: [], cages: [], evidence: evidence)
+        XCTAssertEqual(scene.cells[23].fill, ExplainFill.wrong, "the trial alone marks its dead cell")
+        let deadBefore: ExplainCell = scene.cells[23]
+        let assumedBefore: ExplainCell = scene.cells[5]
+        XCTAssertEqual(assumedBefore.fill, ExplainFill.target)
+        XCTAssertEqual(assumedBefore.struck, Board.bit(2))
+        scene.markGoal(23)
+        XCTAssertEqual(scene.cells[23].fill, ExplainFill.target)
+        XCTAssertFalse(scene.cells[23].dimmed)
+        XCTAssertEqual(scene.cells[23].candidates, deadBefore.candidates)
+        XCTAssertEqual(scene.cells[23].struck, deadBefore.struck)
+        XCTAssertEqual(scene.cells[5], assumedBefore, "the trial's assumption keeps its markings")
+        XCTAssertEqual(scene.spoken.first, 23)
+    }
+
+    /// e2/puzzles.jsonl#39 (killer k5, no givens; the review's B4 case): on every answer and step card the chapter's
+    /// cell has the target fill and is not dimmed, including support trials whose dead cell is that cell.
+    @MainActor
+    func testChapterCellIsTargetOnEveryCardOfE2Sample39() async {
+        let digits: String = "584319627273654189169872534418736295937425861625981743341568972892147356756293418"
+        let solution: [UInt8] = digits.compactMap { (c: Character) -> UInt8? in
+            guard let v = c.wholeNumberValue else { return nil }
+            return UInt8(v)
+        }
+        XCTAssertEqual(solution.count, 81)
+        let layout: [([Int], Int)] = [
+            ([0, 1, 2, 10, 19], 30), ([3], 3), ([4, 5, 6], 16), ([7, 8, 16], 17), ([9, 18, 27], 7),
+            ([11, 12, 20, 21], 26), ([13], 5), ([14, 22, 23], 13), ([15], 1), ([17], 9), ([24, 32, 33], 13),
+            ([25, 26, 34, 35], 21), ([28, 29], 9), ([30, 31], 10), ([36, 37, 38, 45, 46], 27),
+            ([39, 47, 48, 49, 56], 27), ([40, 41], 7), ([42, 50, 51], 16), ([43, 44, 53, 62], 12),
+            ([52, 61, 70, 71], 22), ([54, 55, 63], 15), ([57, 58, 66], 12), ([59, 60, 68, 69, 78], 31),
+            ([64, 72, 73], 21), ([65, 74], 8), ([67, 75, 76, 77], 18), ([79, 80], 9),
+        ]
+        var cages: [Cage] = []
+        for entry in layout {
+            cages.append(Cage(cells: entry.0, sum: entry.1))
+        }
+        let empty: [UInt8] = [UInt8](repeating: 0, count: 81)
+        let puzzle: Puzzle = Puzzle(mode: GameMode.killer, givens: empty, solution: solution, cages: cages)
+        let model = ExplainModel(puzzle: puzzle, playerValues: empty, focus: nil, loadKey: 1)
+        await model.load()
+        XCTAssertFalse(model.isLoading)
+        XCTAssertFalse(model.isUnavailable)
+        XCTAssertGreaterThanOrEqual(model.cards.count, 81)
+        var deadOnTarget: Int = 0
+        var checked: Int = 0
+        while true {
+            if let target = model.chapterTarget {
+                let scene: ExplainScene = model.scene(cages: puzzle.cages)
+                let place: String = "card \(model.position) \(String(describing: model.currentCard))"
+                XCTAssertEqual(scene.cells[target.cell].fill, ExplainFill.target, place)
+                XCTAssertFalse(scene.cells[target.cell].dimmed, place)
+                if model.currentStep?.trial?.deadCell == target.cell {
+                    deadOnTarget += 1
+                }
+                checked += 1
+            }
+            if !model.canGoForward {
+                break
+            }
+            model.goForward()
+        }
+        XCTAssertEqual(checked, model.cards.count)
+        // Informational: the Python port finds such trials (support step 53 of the chapter of r3c6 = 2).
+        print("e2#39: \(checked) cards, \(deadOnTarget) with a trial dead cell on the chapter's cell")
+    }
 }

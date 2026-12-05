@@ -163,11 +163,26 @@ struct ExplainScene: Equatable {
         return scene
     }
 
+    /// The player's wrong cells that are still empty on `values` (a trace snapshot). A later snapshot may already
+    /// hold the right digit in a wrong cell (an earlier chapter placed it): that cell must show it, not the old
+    /// wrong digit (APP-19 review B2).
+    static func openWrong(_ wrong: [Int], values: [UInt8]) -> [Int] {
+        var result: [Int] = []
+        for w in wrong where w >= 0 && w < 81 {
+            if w >= values.count || values[w] == 0 {
+                result.append(w)
+            }
+        }
+        return result
+    }
+
     /// The answer card (APP-19, PLAN-explain-flow-v2 §2.2, D8): the plain board before the chapter's placing step,
     /// with the chapter's cell in the target fill and its digit drawn large in the accent colour; nothing dimmed.
+    /// Wrong digits are drawn only in cells the snapshot still has empty (`openWrong`).
     static func goal(board: BoardSnapshot, cell: Int, digit: UInt8, givens: [Bool], wrong: [Int],
                      wrongValues: [UInt8]) -> ExplainScene {
-        var scene: ExplainScene = ExplainScene.plain(values: board.values, givens: givens, wrong: wrong,
+        let openCells: [Int] = ExplainScene.openWrong(wrong, values: board.values)
+        var scene: ExplainScene = ExplainScene.plain(values: board.values, givens: givens, wrong: openCells,
                                                      wrongValues: wrongValues)
         guard cell >= 0 && cell < 81 else { return scene }
         scene.cells[cell].value = 0
@@ -179,13 +194,12 @@ struct ExplainScene: Equatable {
         return scene
     }
 
-    /// Support cards of a chapter (APP-19, D8): the chapter's cell keeps the target fill (unless it is a trial's dead
-    /// cell), is never dimmed and is named first. Its candidates stay as the step draws them.
+    /// Support cards of a chapter (APP-19, D8): the chapter's cell always has the target fill (also when a trial's
+    /// dead cell is that cell: the accent fill wins on every card of the chapter, APP-19 review B4), is never dimmed
+    /// and is named first. Its candidates (and a trial's candidate markings) stay as the step draws them.
     mutating func markGoal(_ cell: Int) {
         guard cell >= 0 && cell < cells.count else { return }
-        if cells[cell].fill != ExplainFill.wrong {
-            cells[cell].fill = ExplainFill.target
-        }
+        cells[cell].fill = ExplainFill.target
         cells[cell].dimmed = false
         spoken.removeAll { (c: Int) -> Bool in c == cell }
         spoken.insert(cell, at: 0)
@@ -607,7 +621,9 @@ final class ExplainModel {
             return scene
         }
         if let board = currentBoard {
-            return ExplainScene.plain(values: board.values, givens: givens, wrong: wrong, wrongValues: playerValues)
+            let openCells: [Int] = ExplainScene.openWrong(wrong, values: board.values)
+            return ExplainScene.plain(values: board.values, givens: givens, wrong: openCells,
+                                      wrongValues: playerValues)
         }
         let preview: [UInt8] = fromGivens ? puzzle.givens : playerValues
         return ExplainScene.plain(values: preview, givens: givens, wrong: wrong, wrongValues: playerValues)
