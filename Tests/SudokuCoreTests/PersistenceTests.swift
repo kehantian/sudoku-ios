@@ -28,6 +28,7 @@ final class PersistenceTests: XCTestCase {
         XCTAssertTrue(settings.showTimer)
         XCTAssertTrue(settings.haptics)
         XCTAssertEqual(settings.appearance, .system)
+        XCTAssertTrue(settings.idleHint)
         XCTAssertEqual(settings.schemaVersion, 1)
     }
 
@@ -73,6 +74,32 @@ final class PersistenceTests: XCTestCase {
             other.appearance = appearance
             XCTAssertEqual(SettingsData.decode(try XCTUnwrap(other.encoded())), other)
         }
+    }
+
+    /// APP-18: 自动提示 is additive. Files without the key (every file written before APP-18) and files with an
+    /// unreadable value decode as on; off survives a round trip; the schema version stays 2.
+    func testSettingsIdleHintDefaultAndRoundTrip() throws {
+        XCTAssertTrue(SettingsData.defaults.idleHint)
+        XCTAssertEqual(SettingsData.currentVersion, 2)
+        let v2 = #"{"appearance":"dark","classicCustom":{"clues":30},"haptics":false,"highlightErrors":true,"killerCustom":{"givens":4,"maxCageSize":3},"lastMode":"classic","schemaVersion":2,"showTimer":true}"#
+        let old = try XCTUnwrap(SettingsData.decode(Data(v2.utf8)))
+        XCTAssertTrue(old.idleHint)
+        XCTAssertFalse(old.haptics)
+        XCTAssertEqual(old.appearance, .dark)
+        let bad = try XCTUnwrap(SettingsData.decode(Data(#"{"idleHint":"off","haptics":false}"#.utf8)))
+        XCTAssertTrue(bad.idleHint)
+        XCTAssertFalse(bad.haptics)
+
+        var off = SettingsData.defaults
+        off.idleHint = false
+        let data = try XCTUnwrap(off.encoded())
+        let decoded = try XCTUnwrap(SettingsData.decode(data))
+        XCTAssertFalse(decoded.idleHint)
+        XCTAssertEqual(decoded, off)
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(root["idleHint"] as? Bool, false)
+        XCTAssertEqual(root["schemaVersion"] as? Int, 2)
+        XCTAssertEqual(SettingsData(idleHint: false).idleHint, false)
     }
 
     // MARK: - Level progress
