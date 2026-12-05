@@ -2049,6 +2049,30 @@
         }
       }
     },
+    "explain.goal" : {
+      "comment" : "App/Support/Strings.swift · explainGoal · args 1=String, 2=Int, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fill %1$@ with %2$lld. The next %3$lld steps show why."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@填 %2$lld。下面 %3$lld 步说明为什么。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@填 %2$lld。下面 %3$lld 步說明原因。"
+          }
+        }
+      }
+    },
     "explain.hidden.blocked" : {
       "comment" : "App/Support/Strings.swift · explainHiddenSingle · args 1=String, 2=Int, 3=String, 4=String, 5=String",
       "extractionState" : "manual",
