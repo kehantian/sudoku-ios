@@ -194,8 +194,10 @@ final class GameModel {
 
     // MARK: - Explain mode (teach E3, PLAN-teach D8, D9, §3.4, §3.5)
 
-    /// 提示: opens explain mode on the next digit (D8). Opening an unfinished game sets the sticky `assisted` flag
-    /// and saves at once (D9); `hintsUsed` grows only with 「填入」. `focus` is the `-uitest-explain` hook.
+    /// 提示: opens explain mode on card 0 (APP-19, PLAN-explain-flow-v2 D4): the mistake card if the board has wrong
+    /// digits, else the answer card for the next digit (or its only step card). Every open builds a new explanation
+    /// of the board as it is now (no resume). Opening an unfinished game sets the sticky `assisted` flag and saves at
+    /// once (D9); `hintsUsed` grows only with 「填入」. `focus` is the `-uitest-explain` hook.
     func openExplain(focus: Technique? = nil) {
         guard !isCompleted, explain == nil else { return }
         let values: [UInt8] = state.cells.map { (cell: CellState) -> UInt8 in cell.value }
@@ -242,11 +244,12 @@ final class GameModel {
         }
     }
 
-    /// The cell 「填入」 would fill: the current step's placement, from the current board only, while that cell is
-    /// still editable and not yet correct (so `GameState.hint(preferred:)` fills exactly this cell).
+    /// The cell 「填入」 would fill: the current chapter's digit (APP-19: from any card of the chapter, the answer card
+    /// included), from the current board only, while that cell is still editable and not yet correct (so
+    /// `GameState.hint(preferred:)` fills exactly this cell).
     var explainApplyCell: Int? {
         guard !isCompleted, let current = explain, !current.fromGivens, !current.isMistakeCard,
-              let placement = current.currentPlacement else { return nil }
+              let placement = current.chapterTarget else { return nil }
         let i: Int = placement.cell
         guard i >= 0, i < 81, i < state.cells.count, i < state.puzzle.solution.count else { return nil }
         let cell: CellState = state.cells[i]
@@ -256,8 +259,8 @@ final class GameModel {
         return i
     }
 
-    /// 「填入」: places the explained digit as a hint (counted, not undoable), then one step on. Completing the
-    /// puzzle closes explain mode (see `complete()`).
+    /// 「填入」: places this chapter's digit as a hint (counted, not undoable), then moves to the next chapter's
+    /// first card (APP-19). Completing the puzzle closes explain mode (see `complete()`).
     func applyExplainedStep() {
         guard let target = explainApplyCell, let current = explain else { return }
         guard let i = state.hint(preferred: target) else { return }

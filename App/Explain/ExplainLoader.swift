@@ -2,10 +2,12 @@ import Foundation
 import SudokuCore
 
 /// A finished explanation: the trace and the board before every step (`boards[k]` = before `steps[k]`,
-/// `boards[steps.count]` = after the last step). Computed once per opening, off the main actor.
+/// `boards[steps.count]` = after the last step) and its chapters (APP-19: one per placed digit, with the steps that
+/// digit depends on, `SolveTrace.chapters(boards:)`). Computed once per opening, off the main actor.
 struct ExplainData: Sendable {
     let trace: SolveTrace
     let boards: [BoardSnapshot]
+    let chapters: [ExplainChapter]
 
     var stepCount: Int {
         return trace.steps.count
@@ -44,6 +46,10 @@ enum ExplainLoader {
             }
             boards.append(trace.board(before: k))
         }
-        return ExplainData(trace: trace, boards: boards)
+        if Task.isCancelled {
+            return nil
+        }
+        let chapters: [ExplainChapter] = trace.chapters(boards: boards)
+        return ExplainData(trace: trace, boards: boards, chapters: chapters)
     }
 }

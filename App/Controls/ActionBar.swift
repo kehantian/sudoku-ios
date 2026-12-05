@@ -60,7 +60,8 @@ struct ActionBar: View {
     private var hintButton: some View {
         ActionButton(icon: "lightbulb", label: S.hint, identifier: "action_hint",
                      selected: false, height: height, cornerRadius: cornerRadius) {
-            // Teach E3 (PLAN-teach D8, Q1): explain the next digit first; 「填入」 in the panel fills it.
+            // APP-19 (PLAN-explain-flow-v2 D4): the answer card for the next digit first (the mistake card if the
+            // board has wrong digits); 「填入」 in the panel fills it from any card of that digit.
             model.openExplain()
         }
         .disabled(model.isCompleted)

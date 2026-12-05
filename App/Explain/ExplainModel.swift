@@ -163,6 +163,34 @@ struct ExplainScene: Equatable {
         return scene
     }
 
+    /// The answer card (APP-19, PLAN-explain-flow-v2 §2.2, D8): the plain board before the chapter's placing step,
+    /// with the chapter's cell in the target fill and its digit drawn large in the accent colour; nothing dimmed.
+    static func goal(board: BoardSnapshot, cell: Int, digit: UInt8, givens: [Bool], wrong: [Int],
+                     wrongValues: [UInt8]) -> ExplainScene {
+        var scene: ExplainScene = ExplainScene.plain(values: board.values, givens: givens, wrong: wrong,
+                                                     wrongValues: wrongValues)
+        guard cell >= 0 && cell < 81 else { return scene }
+        scene.cells[cell].value = 0
+        scene.cells[cell].wrongDigit = 0
+        scene.cells[cell].placing = digit
+        scene.cells[cell].fill = ExplainFill.target
+        scene.cells[cell].dimmed = false
+        scene.spoken = [cell]
+        return scene
+    }
+
+    /// Support cards of a chapter (APP-19, D8): the chapter's cell keeps the target fill (unless it is a trial's dead
+    /// cell), is never dimmed and is named first. Its candidates stay as the step draws them.
+    mutating func markGoal(_ cell: Int) {
+        guard cell >= 0 && cell < cells.count else { return }
+        if cells[cell].fill != ExplainFill.wrong {
+            cells[cell].fill = ExplainFill.target
+        }
+        cells[cell].dimmed = false
+        spoken.removeAll { (c: Int) -> Bool in c == cell }
+        spoken.insert(cell, at: 0)
+    }
+
     /// 笼间组合 (`step.cages` = [changed, other]): the first cage keeps the solid outline, the others move to
     /// `secondaryOutlined` (dashed). Explain board, demo figures and the 两个笼子抢数 practice board alike.
     mutating func splitClashOutlines() {
@@ -183,6 +211,28 @@ struct ExplainScene: Equatable {
     }
 }
 
+/// One card of an explanation (APP-19, PLAN-explain-flow-v2 §2.1): the mistake card, a chapter's answer card (only
+/// when the chapter has support steps), or one of the chapter's step cards (its support steps, oldest first, then the
+/// step that places the digit). `chapter` indexes `ExplainData.chapters`, `step` the trace; `ordinal` is 1...`count`
+/// and `count` = support steps + 1.
+enum ExplainCard: Equatable {
+    case mistake
+    case goal(chapter: Int)
+    case step(chapter: Int, step: Int, ordinal: Int, count: Int)
+
+    /// The chapter of the card (nil for the mistake card).
+    var chapter: Int? {
+        switch self {
+        case .mistake:
+            return nil
+        case .goal(let chapter):
+            return chapter
+        case .step(let chapter, _, _, _):
+            return chapter
+        }
+    }
+}
+
 /// The evidence of one position of one trace (`ExplainModel`'s cache).
 struct EvidenceCacheEntry {
     let key: Int
@@ -191,7 +241,9 @@ struct EvidenceCacheEntry {
 }
 
 /// State of explain mode (PLAN-teach §3.4, §3.7). Never saved (D9); dropped on close.
-/// `position` -1 is the mistake card (only from the current board with wrong digits); 0..<stepCount are steps.
+/// Since APP-19 (PLAN-explain-flow-v2 §2, §4) the explanation is a list of `cards`: the mistake card first (only from
+/// the current board with wrong digits), then per chapter (one per placed digit) the answer card when the digit needs
+/// earlier steps, those steps and the step that places it. `position` indexes `cards`; 提示 opens on card 0.
 @MainActor
 @Observable
 final class ExplainModel {
@@ -202,7 +254,7 @@ final class ExplainModel {
     let playerValues: [UInt8]
     /// Cells whose player digit is wrong, ascending.
     let wrongCells: [Int]
-    /// UI-test hook (`-uitest-explain <Technique>`): open on the first step of this technique.
+    /// UI-test hook (`-uitest-explain <Technique>`): open on the first card whose step uses this technique.
     let focus: Technique?
 
     /// Explaining from the givens (「从头讲」) instead of the current board.
@@ -210,9 +262,10 @@ final class ExplainModel {
     /// Changes whenever a new trace is needed (opening, source switch); drives `GameContent`'s `.task(id:)`.
     private(set) var loadKey: Int
     private(set) var data: ExplainData? = nil
+    /// The cards of `data` ([] while loading).
+    private(set) var cards: [ExplainCard] = []
+    /// Index into `cards`.
     private(set) var position: Int = 0
-    /// Where ▶ goes from the mistake card: the first placement (PLAN-teach §3.7).
-    private(set) var openingIndex: Int = 0
     @ObservationIgnored private var loadedKey: Int = -1
     /// Evidence of the current step, computed once per (trace, position).
     @ObservationIgnored private var evidenceCache: EvidenceCacheEntry? = nil
@@ -239,6 +292,39 @@ final class ExplainModel {
         self.loadKey = loadKey
     }
 
+    // MARK: - Cards
+
+    /// The cards of `chapters` (PLAN-explain-flow-v2 §2.1): the mistake card first when `mistake`; per chapter the
+    /// answer card only when it has support steps, then its support steps and its target, numbered 1...N.
+    nonisolated static func cards(chapters: [ExplainChapter], mistake: Bool) -> [ExplainCard] {
+        var result: [ExplainCard] = []
+        if mistake {
+            result.append(ExplainCard.mistake)
+        }
+        for (index, chapter) in chapters.enumerated() {
+            let count: Int = chapter.support.count + 1
+            if !chapter.support.isEmpty {
+                result.append(ExplainCard.goal(chapter: index))
+            }
+            for (k, step) in chapter.support.enumerated() {
+                result.append(ExplainCard.step(chapter: index, step: step, ordinal: k + 1, count: count))
+            }
+            result.append(ExplainCard.step(chapter: index, step: chapter.target, ordinal: count, count: count))
+        }
+        return result
+    }
+
+    /// The first card whose step uses `technique` (the `-uitest-explain` hook), nil if none.
+    nonisolated static func cardIndex(of technique: Technique, in cards: [ExplainCard], trace: SolveTrace) -> Int? {
+        for (index, card) in cards.enumerated() {
+            if case .step(_, let step, _, _) = card, step >= 0, step < trace.steps.count,
+               trace.steps[step].technique == technique {
+                return index
+            }
+        }
+        return nil
+    }
+
     // MARK: - Loading
 
     var isLoading: Bool {
@@ -256,33 +342,38 @@ final class ExplainModel {
         guard var result = first, !Task.isCancelled, key == loadKey else { return }
         var useGivens: Bool = givensOnly
         let wanted: Technique? = pendingFocus
-        if let technique = wanted, !givensOnly, result.trace.firstIndex(of: technique) == nil {
-            // UI-test hook only: the current board has no such step; take the trace from the givens if it has one.
-            let alternative: ExplainData? = await ExplainLoader.load(puzzle: puzzle, values: nil)
-            guard !Task.isCancelled, key == loadKey else { return }
-            if let alt = alternative, alt.trace.firstIndex(of: technique) != nil {
-                result = alt
-                useGivens = true
+        if let technique = wanted, !givensOnly {
+            let mistake: Bool = !wrongCells.isEmpty
+            let here: [ExplainCard] = ExplainModel.cards(chapters: result.chapters, mistake: mistake)
+            if ExplainModel.cardIndex(of: technique, in: here, trace: result.trace) == nil {
+                // UI-test hook only: no card of the current board shows such a step; take the explanation from the
+                // givens if one of its cards does.
+                let alternative: ExplainData? = await ExplainLoader.load(puzzle: puzzle, values: nil)
+                guard !Task.isCancelled, key == loadKey else { return }
+                if let alt = alternative {
+                    let there: [ExplainCard] = ExplainModel.cards(chapters: alt.chapters, mistake: false)
+                    if ExplainModel.cardIndex(of: technique, in: there, trace: alt.trace) != nil {
+                        result = alt
+                        useGivens = true
+                    }
+                }
             }
         }
         fromGivens = useGivens
         loadedKey = key
         pendingFocus = nil
+        let list: [ExplainCard] = ExplainModel.cards(chapters: result.chapters, mistake: hasMistakeCard)
+        cards = list
         data = result
-        position = initialPosition(result, focus: wanted)
+        position = initialPosition(list, trace: result.trace, focus: wanted)
     }
 
-    private func initialPosition(_ result: ExplainData, focus wanted: Technique?) -> Int {
-        let trace: SolveTrace = result.trace
-        let opening: Int = fromGivens ? 0 : (trace.nextPlacement(after: -1) ?? 0)
-        openingIndex = min(max(opening, 0), max(0, trace.steps.count - 1))
-        if let technique = wanted, let index = trace.firstIndex(of: technique) {
+    /// Card 0 (the mistake card or chapter 1's first card, PLAN-explain-flow-v2 D4); the hook's card if it has one.
+    private func initialPosition(_ list: [ExplainCard], trace: SolveTrace, focus wanted: Technique?) -> Int {
+        if let technique = wanted, let index = ExplainModel.cardIndex(of: technique, in: list, trace: trace) {
             return index
         }
-        if hasMistakeCard {
-            return -1
-        }
-        return openingIndex
+        return 0
     }
 
     // MARK: - Position
@@ -291,25 +382,87 @@ final class ExplainModel {
         return !fromGivens && !wrongCells.isEmpty
     }
 
+    /// Steps of the trace (not cards).
     var stepCount: Int {
         return data?.stepCount ?? 0
     }
 
+    /// The current card (nil while loading or when there is none).
+    var currentCard: ExplainCard? {
+        guard data != nil, position >= 0, position < cards.count else { return nil }
+        return cards[position]
+    }
+
     var isMistakeCard: Bool {
-        return position < 0 && hasMistakeCard
+        return currentCard == ExplainCard.mistake
     }
 
-    /// The current step (nil on the mistake card, while loading, or for an empty trace).
+    /// The chapter of the current card (nil on the mistake card or while loading).
+    var chapterIndex: Int? {
+        return currentCard?.chapter
+    }
+
+    var currentChapter: ExplainChapter? {
+        guard let d = data, let index = chapterIndex, index >= 0, index < d.chapters.count else { return nil }
+        return d.chapters[index]
+    }
+
+    /// The digit of the current chapter: what the answer card names and what 「填入」 fills (nil on the mistake card).
+    var chapterTarget: CellDigit? {
+        guard let d = data, let chapter = currentChapter, chapter.target >= 0,
+              chapter.target < d.trace.steps.count else { return nil }
+        return d.trace.steps[chapter.target].placements.first
+    }
+
+    /// 「k/N」 of the current step card, only when its chapter has two or more steps (PLAN-explain-flow-v2 D5); nil on
+    /// the mistake card, the answer card and one-step chapters.
+    var counter: (ordinal: Int, count: Int)? {
+        guard let card = currentCard else { return nil }
+        if case .step(_, _, let ordinal, let count) = card, count >= 2 {
+            return (ordinal, count)
+        }
+        return nil
+    }
+
+    /// Where ⏭ goes: the first card of the next chapter (from the mistake card: chapter 1); nil on the last chapter.
+    var nextChapterCardIndex: Int? {
+        guard data != nil, !cards.isEmpty else { return nil }
+        let current: Int = chapterIndex ?? -1
+        var index: Int = position + 1
+        while index < cards.count {
+            if let chapter = cards[index].chapter, chapter > current {
+                return index
+            }
+            index += 1
+        }
+        return nil
+    }
+
+    /// The current step (nil on the mistake card, an answer card, while loading, or for an empty trace).
     var currentStep: SolveStep? {
-        guard let d = data, position >= 0, position < d.trace.steps.count else { return nil }
-        return d.trace.steps[position]
+        guard let d = data, let card = currentCard else { return nil }
+        if case .step(_, let step, _, _) = card, step >= 0, step < d.trace.steps.count {
+            return d.trace.steps[step]
+        }
+        return nil
     }
 
-    /// The board before the current step (or the start board).
+    /// The board the current card shows: before its step, before the chapter's placing step on an answer card, the
+    /// start board on the mistake card.
     var currentBoard: BoardSnapshot? {
         guard let d = data, !d.boards.isEmpty else { return nil }
-        let index: Int = min(max(position, 0), d.boards.count - 1)
-        return d.boards[index]
+        var index: Int = 0
+        if let card = currentCard {
+            switch card {
+            case .mistake:
+                index = 0
+            case .goal:
+                index = currentChapter?.target ?? 0
+            case .step(_, let step, _, _):
+                index = step
+            }
+        }
+        return d.boards[min(max(index, 0), d.boards.count - 1)]
     }
 
     /// The loaded trace has nothing to show (invalid start or no steps).
@@ -318,25 +471,12 @@ final class ExplainModel {
         return d.trace.steps.isEmpty
     }
 
-    private var firstPosition: Int {
-        return hasMistakeCard ? -1 : 0
-    }
-
     var canGoBack: Bool {
-        return data != nil && stepCount > 0 && position > firstPosition
+        return data != nil && position > 0 && position < cards.count
     }
 
     var canGoForward: Bool {
-        return data != nil && stepCount > 0 && position < stepCount - 1
-    }
-
-    /// The step ⏭ jumps to: the next placement after the current position (from the mistake card: the opening).
-    var nextDigitIndex: Int? {
-        guard let d = data, stepCount > 0 else { return nil }
-        if position < 0 {
-            return openingIndex
-        }
-        return d.trace.nextPlacement(after: position)
+        return data != nil && position + 1 < cards.count
     }
 
     func goBack() {
@@ -346,22 +486,19 @@ final class ExplainModel {
 
     func goForward() {
         guard canGoForward else { return }
-        if position < 0 {
-            position = openingIndex
-        } else {
-            position += 1
-        }
+        position += 1
     }
 
+    /// ⏭: the next chapter's first card.
     func goToNextDigit() {
-        guard let index = nextDigitIndex, index >= 0, index < stepCount else { return }
+        guard let index = nextChapterCardIndex else { return }
         position = index
     }
 
-    /// After 「填入」: one step on (PLAN-teach §3.7).
+    /// After 「填入」: the next chapter's first card (PLAN-explain-flow-v2 §2.6); stays on the last chapter.
     func advanceAfterApply() {
-        if position >= 0 && position < stepCount - 1 {
-            position += 1
+        if let index = nextChapterCardIndex {
+            position = index
         }
     }
 
@@ -369,16 +506,12 @@ final class ExplainModel {
     func toggleSource(newKey: Int) {
         fromGivens.toggle()
         data = nil
+        cards = []
         position = 0
         loadKey = newKey
     }
 
     // MARK: - Presentation
-
-    /// The placement of the current step, if it is a placement step.
-    var currentPlacement: CellDigit? {
-        return currentStep?.placements.first
-    }
 
     var title: String {
         if data == nil {
@@ -387,11 +520,14 @@ final class ExplainModel {
         if isMistakeCard {
             return S.explainMistakeTitle
         }
+        if case .goal? = currentCard {
+            return S.explainNextDigit
+        }
         guard let step = currentStep else { return S.explainTitle }
         return S.techniqueName(step.technique, houses: step.houses)
     }
 
-    /// Facts of the current step on the board before it (nil on the mistake card or without a step).
+    /// Facts of the current step on the board before it (nil on the mistake card, an answer card or without a step).
     var currentEvidence: StepEvidence? {
         guard !isMistakeCard, let step = currentStep, let board = currentBoard else { return nil }
         if let cached = evidenceCache, cached.key == loadedKey, cached.position == position {
@@ -402,9 +538,18 @@ final class ExplainModel {
         return evidence
     }
 
+    /// The answer card's sentence (nil on any other card).
+    private func goalSentence(voice: S.ExplainVoice) -> String? {
+        guard case .goal? = currentCard, let target = chapterTarget, let chapter = currentChapter else { return nil }
+        return S.explainGoal(target.cell, digit: Int(target.digit), steps: chapter.stepCount, voice: voice)
+    }
+
     var sentence: String {
         if isMistakeCard {
             return S.explainMistake(wrongCells)
+        }
+        if let goal = goalSentence(voice: S.ExplainVoice.visible) {
+            return goal
         }
         guard let step = currentStep, let evidence = currentEvidence else { return S.explainUnavailable }
         return S.explainSentence(step, evidence: evidence, cages: puzzle.cages)
@@ -413,6 +558,9 @@ final class ExplainModel {
     var spokenSentence: String {
         if isMistakeCard {
             return S.explainMistake(wrongCells)
+        }
+        if let goal = goalSentence(voice: S.ExplainVoice.spoken) {
+            return goal
         }
         guard let step = currentStep, let evidence = currentEvidence else { return S.explainUnavailable }
         return S.explainSpokenSentence(step, evidence: evidence, cages: puzzle.cages)
@@ -424,25 +572,29 @@ final class ExplainModel {
     }
 
     /// The lesson that teaches the current step's technique (teach E4b, PLAN-e4 §8.1): nil while loading, on the
-    /// mistake card, without a step, or when no lesson lists the technique. Drives the 「教学 ›」 chip.
+    /// mistake card, on an answer card, without a step, or when no lesson lists the technique. Drives 「教学 ›」.
     var lessonEntry: LessonEntry? {
         guard !isLoading, !isMistakeCard, let step = currentStep else { return nil }
         return LessonCatalog.entry(for: step.technique)
     }
 
-    /// 1-based counter value (0 on the mistake card).
-    var counterValue: Int {
-        return isMistakeCard ? 0 : position + 1
-    }
-
     /// What the board draws now.
     func scene(cages: [Cage]) -> ExplainScene {
         let wrong: [Int] = fromGivens ? [] : wrongCells
+        let target: CellDigit? = chapterTarget
+        if case .goal? = currentCard, let goal = target, let board = currentBoard {
+            return ExplainScene.goal(board: board, cell: goal.cell, digit: goal.digit, givens: givens, wrong: wrong,
+                                     wrongValues: playerValues)
+        }
         if let step = currentStep, let board = currentBoard {
             let evidence: StepEvidence = currentEvidence
                 ?? StepEvidence.make(step: step, board: board, cages: cages)
-            return ExplainScene.make(step: step, board: board, givens: givens, wrong: wrong,
-                                     wrongValues: playerValues, cages: cages, evidence: evidence)
+            var scene: ExplainScene = ExplainScene.make(step: step, board: board, givens: givens, wrong: wrong,
+                                                        wrongValues: playerValues, cages: cages, evidence: evidence)
+            if let goal = target, step.placements.first != goal {
+                scene.markGoal(goal.cell)
+            }
+            return scene
         }
         if let board = currentBoard {
             return ExplainScene.plain(values: board.values, givens: givens, wrong: wrong, wrongValues: playerValues)

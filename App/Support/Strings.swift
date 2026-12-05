@@ -564,6 +564,13 @@ extension S {
         return L10n.string("explain.mistake.many", "有 %lld 格填错了，讲解时当作空格。", .int(cells.count))
     }
 
+    /// Answer card (APP-19, PLAN-explain-flow-v2 §2.10): 「第 4 行第 7 列填 5。下面 2 步说明为什么。」. `steps` is the
+    /// chapter's step count (support steps + the placing step), always ≥ 2 on this card.
+    static func explainGoal(_ cell: Int, digit: Int, steps: Int, voice: ExplainVoice) -> String {
+        return L10n.string("explain.goal", "%1$@填 %2$lld。下面 %3$lld 步说明为什么。",
+                           .str(explainCellName(cell, voice: voice)), .int(digit), .int(steps))
+    }
+
     /// Board accessibility label: "讲解棋盘，第 2 行第 2 列，第 5 行第 6 列".
     static func explainBoardLabel(_ cells: [Int]) -> String {
         var parts: [String] = [explainBoard]

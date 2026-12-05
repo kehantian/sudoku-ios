@@ -4,8 +4,9 @@ import SudokuCore
 
 /// Glass panel of explain mode (PLAN-teach §3.7, D11): it takes the frame of the action bar + number pad.
 /// Title row (technique name, the 「教学 ›」 chip since teach E4b, 「从头讲」, counter), one sentence (spinner while
-/// the trace is computed), killer combination chips, then the keys ✕ ◀ ▶ ⏭ ✓. Only the existing `glassCard` /
-/// `glassKey` wrappers; chips are tinted fills. Since teach E4a the compact arrangement has a fixed height of its
+/// the trace is computed), killer combination chips, then the keys ✕ ◀ ▶ ⏭ ✓. Since APP-19 the counter counts the
+/// steps of the current digit only and shows on step cards of chapters with two or more steps. Only the existing
+/// `glassCard` / `glassKey` wrappers; chips are tinted fills. Since teach E4a the compact arrangement has a fixed height of its
 /// own (`compactHeight`, at most the slot): 3 sentence lines at scale ≥ 0.85 (4 in English, APP-7) and a chip row
 /// reserved in every game.
 struct ExplainPanel: View {
@@ -74,6 +75,12 @@ struct ExplainPanel: View {
             .accessibilityIdentifier("explain_panel")
             .onChange(of: explain.position) { _, _ in
                 announce()
+            }
+            .onChange(of: explain.isLoading) { _, loading in
+                // APP-19: the opening card is card 0, so the position may not change on load; read it when it arrives.
+                if !loading {
+                    announce()
+                }
             }
     }
 
@@ -171,13 +178,13 @@ struct ExplainPanel: View {
 
     @ViewBuilder
     private var counter: some View {
-        if !explain.isLoading && explain.stepCount > 0 {
-            Text(verbatim: S.explainCounter(explain.counterValue, of: explain.stepCount))
+        if !explain.isLoading, let value = explain.counter {
+            Text(verbatim: S.explainCounter(value.ordinal, of: value.count))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(Color.secondary)
                 .lineLimit(1)
                 .fixedSize()
-                .accessibilityLabel(S.explainCounterSpoken(explain.counterValue, of: explain.stepCount))
+                .accessibilityLabel(S.explainCounterSpoken(value.ordinal, of: value.count))
                 .accessibilityIdentifier("explain_counter")
         }
     }
@@ -283,7 +290,7 @@ struct ExplainPanel: View {
                              selected: false, height: keyHeight, cornerRadius: keyCornerRadius) {
                     perform { explain.goToNextDigit() }
                 }
-                .disabled(explain.nextDigitIndex == nil)
+                .disabled(explain.nextChapterCardIndex == nil)
                 if !explain.fromGivens {
                     ActionButton(icon: "checkmark", label: S.explainApply, identifier: "explain_apply",
                                  selected: false, height: keyHeight, cornerRadius: keyCornerRadius) {
@@ -308,7 +315,7 @@ struct ExplainPanel: View {
         }
     }
 
-    /// VoiceOver: read the new step.
+    /// VoiceOver: read the new card.
     private func announce() {
         guard UIAccessibility.isVoiceOverRunning, !explain.isLoading else { return }
         let text: String = S.explainAnnouncement(title: explain.title, sentence: explain.spokenSentence)

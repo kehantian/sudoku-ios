@@ -29,7 +29,7 @@ struct UITestConfig {
     /// history like a real game; storage is hermetic).
     var recordFixtures: Bool = false
     /// `-uitest-explain open|<Technique raw value>`: after a fixture loads, open explain mode as 提示 does
-    /// ("open"), or on the first step of that technique (`ExplainModel.focus`; else as "open").
+    /// ("open"), or on the first card whose step uses that technique (`ExplainModel.focus`, APP-19; else as "open").
     var explain: String? = nil
     /// `-uitest-clock run`: fixture games are built with `frozenClock: false`, so their clock runs, and the game
     /// screen and the lesson sheet show the hidden clock probes `uitest_clock_probe` / `uitest_clock_probe_sheet`
