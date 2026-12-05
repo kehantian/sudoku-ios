@@ -71,49 +71,27 @@ enum IdleHintPlacement: Equatable {
         return min(base, 44)
     }
 
-    /// Overlays that hold the capsule at the host's bottom edge (`.gap`, `.insideBoard(top: false)`); the others use
-    /// the host's top edge.
-    var alignsBottom: Bool {
+    /// The capsule's tappable slot inside its host, placed with edge padding only, so the button (`idle_hint`) always
+    /// lies within its host's layout bounds and nothing is moved by an `.offset` (APP-18 re-review 4 R5-1: an
+    /// interactive overlay translated outside its host is not reliably hit-tested or reported to XCTest there).
+    /// Hosts (`GameContent`):
+    /// - `.gap`: the action row with its `boardToActions` top padding (iPhone). That padding is the board → action row
+    ///   gap, so the slot is the whole gap: inset 0 from the host's top edge, height `max(gap, height)`.
+    /// - `.insideBoard`: the board; `boardInset` from its bottom (or top) edge.
+    /// - `.aboveControls`: the controls column centred in a board-high container (iPad landscape); the slot ends
+    ///   `controlsGap` above the column's top (the action keys), in the container's clearance above the column.
+    /// `height`: `bannerHeight`. The capsule is centred vertically in the slot.
+    func slot(metrics: GameMetrics, height: CGFloat) -> IdleHintSlot {
         switch self {
         case .gap:
-            return true
+            return IdleHintSlot(fromTop: true, inset: 0, height: max(metrics.boardToActions, height))
         case .insideBoard(let top):
-            return !top
+            return IdleHintSlot(fromTop: top, inset: IdleHintPlacement.boardInset, height: height)
         case .aboveControls:
-            return false
+            let clearance: CGFloat = (metrics.boardSide - metrics.controlsHeight) / 2
+            let inset: CGFloat = max(0, clearance - IdleHintPlacement.controlsGap - height)
+            return IdleHintSlot(fromTop: true, inset: inset, height: height)
         }
-    }
-
-    /// The capsule's tappable slot in its host's coordinates (y down from the host's top edge): the board for `.gap`
-    /// and `.insideBoard`, the controls column for `.aboveControls`. `.gap`: the whole board → action row gap, from
-    /// the board's bottom edge to the action keys; `.insideBoard`: `boardInset` from the bottom (or top) edge;
-    /// `.aboveControls`: its bottom `controlsGap` above the column's top (the action keys). The capsule is centred
-    /// vertically in the slot. `gap`: `GameMetrics.boardToActions`; `height`: `bannerHeight`.
-    func slot(boardSide: CGFloat, gap: CGFloat, height: CGFloat) -> IdleHintSlot {
-        switch self {
-        case .gap:
-            return IdleHintSlot(top: boardSide, height: max(gap, height))
-        case .insideBoard(let top):
-            if top {
-                return IdleHintSlot(top: IdleHintPlacement.boardInset, height: height)
-            }
-            return IdleHintSlot(top: boardSide - IdleHintPlacement.boardInset - height, height: height)
-        case .aboveControls:
-            return IdleHintSlot(top: -(height + IdleHintPlacement.controlsGap), height: height)
-        }
-    }
-
-    /// The vertical `.offset` that moves the slot from where its overlay puts it (flush with the host's bottom edge
-    /// when `alignsBottom`, else with its top edge, both centred horizontally) to `slot(...)` (APP-18 CI 47523297225:
-    /// an explicit `alignmentGuide` on the overlay content was not applied on device, so the iPhone slot stayed
-    /// flush with the board's bottom edge, one slot height too high, over the board's last row). `boardSide`: the
-    /// height of the bottom-aligned host, the board (the controls column's height does not matter for its top edge).
-    func offset(boardSide: CGFloat, gap: CGFloat, height: CGFloat) -> CGFloat {
-        let target: IdleHintSlot = slot(boardSide: boardSide, gap: gap, height: height)
-        if alignsBottom {
-            return target.top - (boardSide - target.height)
-        }
-        return target.top
     }
 
     /// Bottom unless a flashed cell's row meets the bottom band and none meets the top band.
@@ -142,11 +120,26 @@ enum IdleHintPlacement: Equatable {
     }
 }
 
-/// Where the capsule's tappable slot lies in its host (`IdleHintPlacement.slot`): `top` from the host's top edge
-/// (negative: above it), `height` the slot's height.
+/// Where the capsule's tappable slot lies in its host (`IdleHintPlacement.slot`): `inset` from the host's top edge
+/// (`fromTop`) or from its bottom edge, `height` the slot's height. `GameContent` applies it as edge padding in an
+/// overlay aligned to the same edge, so the slot never leaves the host.
 struct IdleHintSlot: Equatable {
-    let top: CGFloat
+    let fromTop: Bool
+    let inset: CGFloat
     let height: CGFloat
+
+    /// The edge `GameContent` pads (and aligns its overlay to).
+    var paddedEdge: Edge.Set {
+        return fromTop ? Edge.Set.top : Edge.Set.bottom
+    }
+
+    /// The slot's top in the coordinates of a host `hostHeight` high (y down from its top edge).
+    func top(hostHeight: CGFloat) -> CGFloat {
+        if fromTop {
+            return inset
+        }
+        return hostHeight - inset - height
+    }
 }
 
 /// The capsule's words (PLAN-idle-hint §3.3): where to look, or 「还有错误」; never a digit or a technique.

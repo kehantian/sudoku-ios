@@ -313,7 +313,8 @@ struct GameContent: View {
     /// Board (with a soft shadow) and the transient notice (drawn above the controls; never intercepts taps).
     /// iPhone (top-aligned): centred in the board → action row gap. iPad layouts, whose controls sit close
     /// under (or beside) the board: inset inside the board's bottom edge. APP-18: the idle hint's flashing cells
-    /// inside the board, and its capsule in the gap or inside the board (`IdleHintPlacement`).
+    /// inside the board, and its capsule inside the board (`IdleHintPlacement.insideBoard`; the iPhone gap capsule is an
+    /// overlay of the action row, `idleGapOverlay`).
     private func board(_ metrics: GameMetrics, highlight: Bool) -> some View {
         let inside: Bool = !metrics.topAligned || metrics.isWide
         let gap: CGFloat = metrics.boardToActions
@@ -402,25 +403,31 @@ struct GameContent: View {
             .padding(.horizontal, 8)
     }
 
-    /// The capsule in `placement`'s slot (`IdleHintPlacement.slot`): its overlay puts it flush with the host's bottom
-    /// (or top) edge, and an explicit `.offset` moves it from there (APP-18 CI 47523297225: the former explicit
-    /// `alignmentGuide` was not applied on device, so the iPhone capsule stayed over the board's last row).
+    /// The capsule in `placement`'s slot (`IdleHintPlacement.slot`), placed only with edge padding inside an overlay
+    /// aligned to the same edge of its host, so the button stays within the host's layout bounds; no `.offset`
+    /// (APP-18 re-review 4 R5-1).
     private func idleSlotBanner(_ shown: IdleHintState, placement: IdleHintPlacement,
                                 metrics: GameMetrics) -> some View {
         let height: CGFloat = idleBannerHeight(metrics)
-        let gap: CGFloat = metrics.boardToActions
-        let slot: IdleHintSlot = placement.slot(boardSide: metrics.boardSide, gap: gap, height: height)
-        let dy: CGFloat = placement.offset(boardSide: metrics.boardSide, gap: gap, height: height)
+        let slot: IdleHintSlot = placement.slot(metrics: metrics, height: height)
         return idleBanner(shown, height: height, slot: slot.height)
-            .offset(x: 0, y: dy)
+            .padding(slot.paddedEdge, slot.inset)
     }
 
-    /// iPhone: the whole board → action row gap, the capsule centred in it; or inside the board 16 pt above its
-    /// bottom edge.
+    /// iPhone: the whole board → action row gap, the capsule centred in it. An overlay of the action row whose top
+    /// padding (`boardToActions`) is that gap: the slot fills the padding, flush with the host's top edge.
+    @ViewBuilder
+    private func idleGapOverlay(_ metrics: GameMetrics) -> some View {
+        if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.gap {
+            idleSlotBanner(shown, placement: IdleHintPlacement.gap, metrics: metrics)
+        }
+    }
+
+    /// Inside the board 16 pt above its bottom edge.
     @ViewBuilder
     private func idleBottomOverlay(_ metrics: GameMetrics) -> some View {
-        if let shown = model.idleHint, let placement = idlePlacement(metrics), placement.alignsBottom {
-            idleSlotBanner(shown, placement: placement, metrics: metrics)
+        if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.insideBoard(top: false) {
+            idleSlotBanner(shown, placement: IdleHintPlacement.insideBoard(top: false), metrics: metrics)
         }
     }
 
@@ -432,12 +439,22 @@ struct GameContent: View {
         }
     }
 
-    /// Wide layout: above the controls column, its bottom `controlsGap` above the action keys.
+    /// Wide layout: in the board-high container of the controls column, its bottom `controlsGap` above the action
+    /// keys (the container's clearance above the centred column).
     @ViewBuilder
     private func idleControlsOverlay(_ metrics: GameMetrics) -> some View {
         if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.aboveControls {
             idleSlotBanner(shown, placement: IdleHintPlacement.aboveControls, metrics: metrics)
         }
+    }
+
+    /// The action row draws above the board (and its shadow) only while the gap capsule shows; otherwise 0, the
+    /// default, so every other frame is drawn as before.
+    private func actionRowLayer(_ metrics: GameMetrics) -> Double {
+        if model.idleHint != nil && idlePlacement(metrics) == IdleHintPlacement.gap {
+            return 2
+        }
+        return 0
     }
 
     /// The board slot: `BoardView`, or in explain mode the read-only `ExplainBoardView` with the same frame and shadow.
@@ -493,6 +510,9 @@ struct GameContent: View {
                                   cornerRadius: metrics.keyCornerRadius)
                     }
                     .frame(width: metrics.controlsWidth)
+                    // Board-high and centred, as the row centres the column beside the board: the same position,
+                    // and the clearance above the column is inside this container (APP-18 re-review 4 R5-1).
+                    .frame(height: metrics.boardSide, alignment: .center)
                     .overlay(alignment: .top) {
                         idleControlsOverlay(metrics)
                     }
@@ -512,6 +532,10 @@ struct GameContent: View {
                               cornerRadius: metrics.actionCornerRadius)
                         .frame(width: metrics.controlsWidth)
                         .padding(.top, metrics.boardToActions)
+                        .overlay(alignment: .top) {
+                            idleGapOverlay(metrics)
+                        }
+                        .zIndex(actionRowLayer(metrics))
                     NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
                               buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
                               cornerRadius: metrics.keyCornerRadius)
