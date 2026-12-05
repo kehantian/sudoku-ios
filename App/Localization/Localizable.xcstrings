@@ -9929,6 +9929,54 @@
         }
       }
     },
+    "settings.privacy" : {
+      "comment" : "App/Support/Strings.swift · privacyPolicy",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Privacy Policy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私政策"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隱私政策"
+          }
+        }
+      }
+    },
+    "settings.support" : {
+      "comment" : "App/Support/Strings.swift · support",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Support"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "技术支持"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "技術支援"
+          }
+        }
+      }
+    },
     "settings.timer" : {
       "comment" : "App/Support/Strings.swift · showTimer",
       "extractionState" : "manual",
