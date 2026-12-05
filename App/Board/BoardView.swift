@@ -7,6 +7,13 @@ struct BoardView: View {
     /// Side of the whole board.
     let boardSide: CGFloat
     let highlightErrors: Bool
+    /// Cells of the idle hint that flash (APP-18, `HintFlashLayer`); [] builds no layer, so the board renders exactly
+    /// as before.
+    var flash: [Int] = []
+    /// The idle hint's serial (a new hint pulses again).
+    var flashTrigger: Int = 0
+    /// Static flash frame (Reduce Motion, UI tests).
+    var flashStill: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -33,6 +40,10 @@ struct BoardView: View {
             BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, fills: fills, dark: dark,
                          patch: Theme.solidBoardBackground(dark: dark))
                 .frame(width: total, height: total)
+            if !flash.isEmpty {
+                HintFlashLayer(cells: flash, side: side, trigger: flashTrigger, still: flashStill)
+                    .frame(width: total, height: total)
+            }
         }
         .frame(width: total, height: total)
         .clipShape(RoundedRectangle(cornerRadius: Theme.boardCornerRadius, style: .continuous))

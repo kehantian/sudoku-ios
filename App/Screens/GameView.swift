@@ -142,6 +142,11 @@ struct GameContent: View {
     /// The confirmation dialogs of the ⋯ menu (APP-14, KT): 「重新开始」 and 「跳过」 ask every time.
     @State private var confirmsRestart: Bool = false
     @State private var confirmsSkip: Bool = false
+    /// The game screen is on screen (APP-18 idle-hint gate; the view can stay alive in a hidden tab).
+    @State private var visible: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Height of the idle-hint capsule before the gap cap (APP-18, PLAN-idle-hint §4.2).
+    @ScaledMetric(relativeTo: .subheadline) private var idleBannerBase: CGFloat = 32
 
     var body: some View {
         GeometryReader { geo in
@@ -156,6 +161,7 @@ struct GameContent: View {
             hapticsProbe
             lessonSheetHost
             clockProbe
+            idleHintHost
         }
         .toolbar {
             // Removed while the victory overlay shows (PLAN-app8 D2); the bar keeps its height, so the board stays.
@@ -271,18 +277,114 @@ struct GameContent: View {
 
     /// Board (with a soft shadow) and the transient notice (drawn above the controls; never intercepts taps).
     /// iPhone (top-aligned): centred in the board → action row gap. iPad layouts, whose controls sit close
-    /// under (or beside) the board: inset inside the board's bottom edge.
+    /// under (or beside) the board: inset inside the board's bottom edge. APP-18: the idle hint's flashing cells
+    /// inside the board, and its capsule in the gap or inside the board (`IdleHintPlacement`).
     private func board(_ metrics: GameMetrics, highlight: Bool) -> some View {
         let inside: Bool = !metrics.topAligned || metrics.isWide
         let gap: CGFloat = metrics.boardToActions
-        return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight)
+        let shown: IdleHintState? = model.idleHint
+        return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
+                         flash: shown?.flash ?? [], flashTrigger: shown?.serial ?? 0, flashStill: flashStill)
             .victoryBoardSensor(enabled: VictoryHost.probe(app.config), frame: $boardFrame)
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
             .overlay(alignment: .bottom) {
                 noticeOverlay(inside: inside, gap: gap)
             }
+            .overlay(alignment: .bottom) {
+                idleBottomOverlay(metrics)
+            }
+            .overlay(alignment: .top) {
+                idleTopOverlay(metrics)
+            }
             .zIndex(1)
+    }
+
+    // MARK: - Idle hint (APP-18, PLAN-idle-hint)
+
+    /// The countdown, the 错误提示 toggle as activity, the announcement and the visibility flag.
+    private var idleHintHost: some View {
+        IdleHintHost(model: model, key: idleTaskKey, highlightErrors: app.settings.highlightErrors,
+                     setVisible: { (value: Bool) in visible = value })
+    }
+
+    private var idleTaskKey: IdleTaskKey {
+        let eligible: Bool = IdleHintGate.isEligible(
+            setting: app.settings.idleHint, isUITest: app.config.isUITest, uiTestSeconds: app.config.idleHintSeconds,
+            sceneActive: scenePhase == ScenePhase.active, visible: visible, explainOpen: model.explain != nil,
+            lessonOpen: model.explainLesson != nil, dialogOpen: confirmsRestart || confirmsSkip,
+            completed: model.isCompleted || model.showsCompletion)
+        return IdleTaskKey(serial: model.idleSerial, eligible: eligible)
+    }
+
+    /// Static flash (no pulses): Reduce Motion, or UI tests without `-uitest-motion 1` (the `LessonView` rule).
+    private var flashStill: Bool {
+        return reduceMotion || (app.config.isUITest && !app.config.motion)
+    }
+
+    /// Capsule height: the scaled 32 pt, at most 4 pt less than the iPhone gap.
+    private func idleBannerHeight(_ metrics: GameMetrics) -> CGFloat {
+        if metrics.topAligned && !metrics.isWide {
+            return max(20, min(idleBannerBase, metrics.boardToActions - 4))
+        }
+        return min(idleBannerBase, 44)
+    }
+
+    /// Where the capsule goes now; nil = no capsule (none shown, or the 「还有错误」 toast wins, PLAN-idle-hint §4.4).
+    private func idlePlacement(_ metrics: GameMetrics) -> IdleHintPlacement? {
+        guard let shown = model.idleHint, !showsNotice, model.explain == nil else { return nil }
+        return IdleHintPlacement.choose(metrics: metrics, height: idleBannerHeight(metrics), flashed: shown.flash)
+    }
+
+    /// The capsule; `slot` is its tappable height.
+    private func idleBanner(_ shown: IdleHintState, height: CGFloat, slot: CGFloat) -> some View {
+        IdleHintBanner(text: IdleHintCopy.text(shown.hint, voice: S.ExplainVoice.visible),
+                       spoken: IdleHintCopy.text(shown.hint, voice: S.ExplainVoice.spoken),
+                       height: height, slot: slot,
+                       onOpen: { model.openIdleHint() },
+                       onDismiss: { model.dismissIdleHint() })
+            .padding(.horizontal, 8)
+    }
+
+    /// iPhone gap (centred in it, like the toast) or inside the board 16 pt above its bottom edge.
+    @ViewBuilder
+    private func idleBottomOverlay(_ metrics: GameMetrics) -> some View {
+        let placement: IdleHintPlacement? = idlePlacement(metrics)
+        let height: CGFloat = idleBannerHeight(metrics)
+        let gap: CGFloat = metrics.boardToActions
+        if let shown = model.idleHint, placement == IdleHintPlacement.gap {
+            idleBanner(shown, height: height, slot: gap)
+                .alignmentGuide(VerticalAlignment.bottom) { (d: ViewDimensions) -> CGFloat in
+                    return d[VerticalAlignment.top] - (gap - d.height) / 2
+                }
+        } else if let shown = model.idleHint, placement == IdleHintPlacement.insideBoard(top: false) {
+            idleBanner(shown, height: height, slot: height)
+                .alignmentGuide(VerticalAlignment.bottom) { (d: ViewDimensions) -> CGFloat in
+                    return d[VerticalAlignment.bottom] + IdleHintPlacement.boardInset
+                }
+        }
+    }
+
+    /// Inside the board 16 pt below its top edge (a flashed cell sits under the bottom spot).
+    @ViewBuilder
+    private func idleTopOverlay(_ metrics: GameMetrics) -> some View {
+        if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.insideBoard(top: true) {
+            idleBanner(shown, height: idleBannerHeight(metrics), slot: idleBannerHeight(metrics))
+                .alignmentGuide(VerticalAlignment.top) { (d: ViewDimensions) -> CGFloat in
+                    return d[VerticalAlignment.top] - IdleHintPlacement.boardInset
+                }
+        }
+    }
+
+    /// Wide layout: above the controls column, its bottom `controlsGap` above the action keys.
+    @ViewBuilder
+    private func idleControlsOverlay(_ metrics: GameMetrics) -> some View {
+        if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.aboveControls {
+            idleBanner(shown, height: idleBannerHeight(metrics), slot: idleBannerHeight(metrics))
+                .alignmentGuide(VerticalAlignment.top) { (d: ViewDimensions) -> CGFloat in
+                    return d[VerticalAlignment.bottom] + IdleHintPlacement.controlsGap
+                }
+        }
     }
 
     /// The board slot: `BoardView`, or in explain mode the read-only `ExplainBoardView` with the same frame and shadow.
@@ -338,6 +440,9 @@ struct GameContent: View {
                                   cornerRadius: metrics.keyCornerRadius)
                     }
                     .frame(width: metrics.controlsWidth)
+                    .overlay(alignment: .top) {
+                        idleControlsOverlay(metrics)
+                    }
                 }
             }
         } else if metrics.topAligned {
