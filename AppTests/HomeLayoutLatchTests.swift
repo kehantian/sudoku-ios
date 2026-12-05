@@ -2,32 +2,46 @@ import XCTest
 import CoreGraphics
 @testable import Sudoku
 
-/// The home's latched bar-visible frame (APP-21 F2a, `HomeLayoutLatch`) and the `HomeMetrics` retune for the
-/// system large title (APP-21 F1a). Pure value logic: no view is built. The frames are iPhone 17 class numbers from
-/// the nav probe records (712 pt with the bottom tab bar, 763 pt without, CI 47116911620); the iPad top bar height is
-/// an assumed 50 pt.
+/// The home's latched bar-visible frame (APP-21 F2a, `HomeLatchState`) and the `HomeMetrics` retune for the system
+/// large title (APP-21 F1a). Pure value logic: no view is built. The frames are iPhone 17 class numbers from the nav
+/// probe records (712 pt with the bottom tab bar, 763 pt without, CI 47116911620); the iPad top bar height is an
+/// assumed 50 pt. Nothing here measures the large-title bar: see `testTitleBarAllowanceIsOnlyAReferenceFactor...`.
 final class HomeLayoutLatchTests: XCTestCase {
     private let atRest = HomeFrame(width: 402, height: 712, minY: 160)
+    private let phonePushed = HomeFrame(width: 402, height: 763, minY: 160)
+    private let padRest = HomeFrame(width: 834, height: 1050, minY: 150)
+    private let padPushed = HomeFrame(width: 834, height: 1100, minY: 100)
+
+    /// The state of a home that was at rest with `rest`, then had a screen pushed (bar-less `pushed` reported).
+    private func pushedState(rest: HomeFrame, pushed: HomeFrame) -> HomeLatchState {
+        var state = HomeLatchState()
+        state.record(rest, pathIsEmpty: true)
+        state.record(pushed, pathIsEmpty: false)
+        return state
+    }
 
     // MARK: - Latch
 
-    func testAtRestUsesTheLiveFrame() {
-        let live = HomeFrame(width: 402, height: 712, minY: 160)
-        let viewport = HomeLayoutLatch.viewport(latched: atRest, live: live, pathIsEmpty: true)
-        XCTAssertEqual(viewport, HomeViewport(size: CGSize(width: 402, height: 712), top: 0, bottom: 0))
+    /// At rest the live frame is used even when the latch holds a different, valid frame (a genuine resize).
+    func testAtRestUsesTheLiveFrameNotTheLatch() {
+        var state = HomeLatchState()
+        state.record(atRest, pathIsEmpty: true)
+        let live = HomeFrame(width: 402, height: 740, minY: 160)
+        let viewport = state.viewport(live: live, pathIsEmpty: true)
+        XCTAssertEqual(viewport, HomeViewport(size: live.size, top: 0, bottom: 0))
     }
 
     func testNoLatchUsesTheLiveFrame() {
-        let live = HomeFrame(width: 402, height: 763, minY: 160)
-        let viewport = HomeLayoutLatch.viewport(latched: nil, live: live, pathIsEmpty: false)
-        XCTAssertEqual(viewport, HomeViewport(size: CGSize(width: 402, height: 763), top: 0, bottom: 0))
+        let state = HomeLatchState()
+        let viewport = state.viewport(live: phonePushed, pathIsEmpty: false)
+        XCTAssertEqual(viewport, HomeViewport(size: phonePushed.size, top: 0, bottom: 0))
     }
 
     /// iPhone: the bottom bar is gone, the frame is 51 pt taller and starts at the same y. The page keeps 712 pt and
     /// the 51 pt below it stay clear.
     func testPhonePushedKeepsTheBarVisibleSizeAndClearsTheBottom() {
-        let live = HomeFrame(width: 402, height: 763, minY: 160)
-        let viewport = HomeLayoutLatch.viewport(latched: atRest, live: live, pathIsEmpty: false)
+        let state = pushedState(rest: atRest, pushed: phonePushed)
+        let viewport = state.viewport(live: phonePushed, pathIsEmpty: false)
         XCTAssertEqual(viewport.size, CGSize(width: 402, height: 712))
         XCTAssertEqual(viewport.top, 0, accuracy: 0.001)
         XCTAssertEqual(viewport.bottom, 51, accuracy: 0.001)
@@ -36,95 +50,247 @@ final class HomeLayoutLatchTests: XCTestCase {
     /// iPad: the top bar is gone, the frame starts 50 pt higher and is 50 pt taller. The page is pushed down by the
     /// 50 pt, so its content sits at the same window y as at rest.
     func testPadPushedPadsTheTopByTheMissingBar() {
-        let rest = HomeFrame(width: 834, height: 1050, minY: 150)
-        let live = HomeFrame(width: 834, height: 1100, minY: 100)
-        let viewport = HomeLayoutLatch.viewport(latched: rest, live: live, pathIsEmpty: false)
+        let state = pushedState(rest: padRest, pushed: padPushed)
+        let viewport = state.viewport(live: padPushed, pathIsEmpty: false)
         XCTAssertEqual(viewport.size, CGSize(width: 834, height: 1050))
         XCTAssertEqual(viewport.top, 50, accuracy: 0.001)
         XCTAssertEqual(viewport.bottom, 0, accuracy: 0.001)
-        XCTAssertEqual(live.minY + viewport.top, rest.minY, accuracy: 0.001)
-        XCTAssertEqual(viewport.top + viewport.size.height + viewport.bottom, live.height, accuracy: 0.001)
+        XCTAssertEqual(padPushed.minY + viewport.top, padRest.minY, accuracy: 0.001)
+        XCTAssertEqual(viewport.top + viewport.size.height + viewport.bottom, padPushed.height, accuracy: 0.001)
+    }
+
+    /// Review blocker 1. The old view mixed the height of the current pass (1100) with the top edge of the previous
+    /// callback (150, the at-rest edge): all 50 pt of clear space went below the page and the content began 50 pt too
+    /// high. The viewport is a function of ONE live frame, so the coherent frame gives the 50 pt on top; the mixed one
+    /// is what the view must never build (it is read from `geo` in the same pass; this test pins the difference).
+    func testStaleTopEdgeWouldPadTheBottomInsteadOfTheTop() {
+        let state = pushedState(rest: padRest, pushed: padPushed)
+        let coherent = state.viewport(live: HomeFrame(size: padPushed.size, minY: padPushed.minY), pathIsEmpty: false)
+        XCTAssertEqual(coherent.top, 50, accuracy: 0.001)
+        XCTAssertEqual(coherent.bottom, 0, accuracy: 0.001)
+        let mixed = state.viewport(live: HomeFrame(size: padPushed.size, minY: padRest.minY), pathIsEmpty: false)
+        XCTAssertEqual(mixed.top, 0, accuracy: 0.001, "a one-pass-old top edge puts the slack at the bottom")
+        XCTAssertEqual(mixed.bottom, 50, accuracy: 0.001)
+        XCTAssertNotEqual(coherent, mixed)
     }
 
     func testWidthChangeFallsBackToTheLiveFrame() {
+        let state = pushedState(rest: atRest, pushed: phonePushed)
         let live = HomeFrame(width: 874, height: 402, minY: 100)
-        let viewport = HomeLayoutLatch.viewport(latched: atRest, live: live, pathIsEmpty: false)
+        let viewport = state.viewport(live: live, pathIsEmpty: false)
         XCTAssertEqual(viewport, HomeViewport(size: CGSize(width: 874, height: 402), top: 0, bottom: 0))
     }
 
     func testSubPointWidthNoiseKeepsTheLatch() {
+        let state = pushedState(rest: atRest, pushed: phonePushed)
         let live = HomeFrame(width: 402.2, height: 763, minY: 160)
-        let viewport = HomeLayoutLatch.viewport(latched: atRest, live: live, pathIsEmpty: false)
+        let viewport = state.viewport(live: live, pathIsEmpty: false)
         XCTAssertEqual(viewport.size, atRest.size)
         XCTAssertEqual(viewport.bottom, 51, accuracy: 0.001)
     }
 
     /// A live frame shorter than the latched one (Stage Manager resize while pushed) cannot hold it.
     func testShorterLiveFrameFallsBack() {
+        let state = pushedState(rest: atRest, pushed: phonePushed)
         let live = HomeFrame(width: 402, height: 600, minY: 160)
-        let viewport = HomeLayoutLatch.viewport(latched: atRest, live: live, pathIsEmpty: false)
-        XCTAssertEqual(viewport, HomeViewport(size: CGSize(width: 402, height: 600), top: 0, bottom: 0))
+        XCTAssertEqual(state.viewport(live: live, pathIsEmpty: false),
+                       HomeViewport(size: live.size, top: 0, bottom: 0))
     }
 
     /// A much taller live frame is not a tab bar: the latch is dropped instead of leaving a huge clear strip.
     func testMuchTallerLiveFrameFallsBack() {
+        let state = pushedState(rest: atRest, pushed: phonePushed)
         let live = HomeFrame(width: 402, height: 712 + HomeLayoutLatch.maxBarSlack + 1, minY: 160)
-        let viewport = HomeLayoutLatch.viewport(latched: atRest, live: live, pathIsEmpty: false)
+        let viewport = state.viewport(live: live, pathIsEmpty: false)
         XCTAssertEqual(viewport.size, live.size)
         XCTAssertEqual(viewport.bottom, 0, accuracy: 0.001)
     }
 
     func testLiveFrameStartingBelowTheLatchedOneFallsBack() {
+        let state = pushedState(rest: atRest, pushed: phonePushed)
         let live = HomeFrame(width: 402, height: 700, minY: 200)
-        let viewport = HomeLayoutLatch.viewport(latched: atRest, live: live, pathIsEmpty: false)
-        XCTAssertEqual(viewport, HomeViewport(size: live.size, top: 0, bottom: 0))
+        XCTAssertEqual(state.viewport(live: live, pathIsEmpty: false), HomeViewport(size: live.size, top: 0, bottom: 0))
     }
 
-    func testOnlyAnEmptyPathLatches() {
-        XCTAssertTrue(HomeLayoutLatch.shouldLatch(pathIsEmpty: true))
-        XCTAssertFalse(HomeLayoutLatch.shouldLatch(pathIsEmpty: false))
+    // MARK: - Latch release (review blocker 2)
+
+    /// A pushed frame never replaces the latch, however often it is reported.
+    func testPushedFramesDoNotTouchTheLatch() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.record(phonePushed, pathIsEmpty: false)
+        XCTAssertEqual(state.latched, atRest)
+    }
+
+    /// Commit, first update: the path is empty but the frame is still the bar-less one. The latch is kept and the page
+    /// is still laid out in it: no jump at commit, and the transitional frame is not adopted.
+    func testEmptyPathWithTheBarLessFrameKeepsTheLatchAndTheLayout() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.record(phonePushed, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest)
+        let viewport = state.viewport(live: phonePushed, pathIsEmpty: true)
+        XCTAssertEqual(viewport.size, atRest.size)
+        XCTAssertEqual(viewport.bottom, 51, accuracy: 0.001)
+    }
+
+    /// Commit, animated bar: an intermediate frame (here 20 pt taller than at rest) is neither adopted nor allowed to
+    /// move the page: it is laid out in the latch with the clear strip, and the strip ends at the settled frame.
+    func testAnIntermediateFrameAfterTheCommitIsNeitherAdoptedNorMovesThePage() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        let middle = HomeFrame(width: 402, height: 732, minY: 160)
+        state.record(middle, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest)
+        let viewport = state.viewport(live: middle, pathIsEmpty: true)
+        XCTAssertEqual(viewport.size, atRest.size)
+        XCTAssertEqual(viewport.bottom, 20, accuracy: 0.001)
+        state.record(atRest, pathIsEmpty: true)
+        XCTAssertEqual(state.viewport(live: atRest, pathIsEmpty: true),
+                       HomeViewport(size: atRest.size, top: 0, bottom: 0))
+    }
+
+    /// Commit, in the other order: the bar-visible frame is the first report. The page is already in it and the
+    /// latch keeps the same frame after `settle()`.
+    func testBarVisibleFrameFirstAfterTheCommit() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.record(atRest, pathIsEmpty: true)
+        XCTAssertEqual(state.viewport(live: atRest, pathIsEmpty: true),
+                       HomeViewport(size: atRest.size, top: 0, bottom: 0))
+        state.settle()
+        XCTAssertEqual(state.latched, atRest)
+        XCTAssertFalse(state.holding)
+    }
+
+    /// The settled frame replaces the latch only at `settle()`; afterwards an empty path uses the live frame again.
+    func testSettleAdoptsTheLastFrameAndEndsTheHold() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        let resized = HomeFrame(width: 402, height: 690, minY: 160)
+        state.record(resized, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest, "not adopted during the hold")
+        state.settle()
+        XCTAssertEqual(state.latched, resized)
+        XCTAssertEqual(state.viewport(live: resized, pathIsEmpty: true),
+                       HomeViewport(size: resized.size, top: 0, bottom: 0))
+    }
+
+    /// A bar that never comes back: after `settle()` the bar-less frame is what the home really has, so it is laid
+    /// out without a clear strip.
+    func testSettleWithoutTheBarAdoptsTheBarLessFrame() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.record(phonePushed, pathIsEmpty: true)
+        state.settle()
+        XCTAssertEqual(state.latched, phonePushed)
+        XCTAssertEqual(state.viewport(live: phonePushed, pathIsEmpty: true),
+                       HomeViewport(size: phonePushed.size, top: 0, bottom: 0))
+    }
+
+    /// Rapid re-push while the commit settles: the latch is still the rest frame and the new push uses it.
+    func testRePushDuringTheHoldKeepsTheRestLatch() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.record(phonePushed, pathIsEmpty: true)
+        state.record(phonePushed, pathIsEmpty: false)
+        XCTAssertEqual(state.latched, atRest)
+        let viewport = state.viewport(live: phonePushed, pathIsEmpty: false)
+        XCTAssertEqual(viewport.size, atRest.size)
+        XCTAssertEqual(viewport.bottom, 51, accuracy: 0.001)
+    }
+
+    /// A fixture launch that starts pushed has no latch; the first frame after the pop becomes it at once.
+    func testLaunchPushedThenPopAdoptsTheFirstFrame() {
+        var state = HomeLatchState()
+        state.record(phonePushed, pathIsEmpty: false)
+        XCTAssertNil(state.latched)
+        XCTAssertEqual(state.viewport(live: phonePushed, pathIsEmpty: false),
+                       HomeViewport(size: phonePushed.size, top: 0, bottom: 0))
+        state.record(phonePushed, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, phonePushed)
+        state.record(atRest, pathIsEmpty: true)
+        state.settle()
+        XCTAssertEqual(state.latched, atRest)
+    }
+
+    /// Without any pushed frame the hold never starts: an empty path takes every frame as it is (an at-rest resize).
+    func testAtRestResizeIsAdoptedAtOnce() {
+        var state = HomeLatchState()
+        state.record(atRest, pathIsEmpty: true)
+        let bigger = HomeFrame(width: 402, height: 780, minY: 160)
+        state.record(bigger, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, bigger)
+        XCTAssertFalse(state.holding)
     }
 
     /// The point of the latch: metrics from the latched size are the ones at rest, whatever the live frame.
     func testMetricsWhilePushedEqualTheMetricsAtRest() {
-        let live = HomeFrame(width: 402, height: 763, minY: 160)
+        let state = pushedState(rest: atRest, pushed: phonePushed)
         let rest = HomeMetrics(size: atRest.size, accessibilitySize: false, compactHero: false)
-        let viewport = HomeLayoutLatch.viewport(latched: atRest, live: live, pathIsEmpty: false)
+        let viewport = state.viewport(live: phonePushed, pathIsEmpty: false)
         let pushed = HomeMetrics(size: viewport.size, accessibilitySize: false, compactHero: false)
         XCTAssertEqual(pushed.heroHeight, rest.heroHeight)
         XCTAssertEqual(pushed.tileHeight, rest.tileHeight)
         XCTAssertEqual(pushed.sectionGap, rest.sectionGap)
         XCTAssertEqual(pushed.topInset, rest.topInset)
-        let unlatched = HomeMetrics(size: live.size, accessibilitySize: false, compactHero: false)
+        let unlatched = HomeMetrics(size: phonePushed.size, accessibilitySize: false, compactHero: false)
         XCTAssertNotEqual(unlatched.heroHeight, rest.heroHeight, "the bar-less frame alone would resize the hero")
     }
 
-    // MARK: - HomeMetrics after the large title (F1a)
+    // MARK: - HomeMetrics after the large title (F1a, provisional)
 
-    /// The size factors apply to `h + titleBarAllowance`: the hero of the viewport that is now 96 pt shorter is the
-    /// 0.235 × 712 pt it was on the 712 pt viewport (iPhone 17 with the tab bar and no navigation bar).
-    func testHeroKeepsItsSizeWithTheTitleBarTakenOut() {
-        let after = HomeMetrics(size: CGSize(width: 402, height: 712 - HomeMetrics.titleBarAllowance),
-                                accessibilitySize: false, compactHero: false)
-        XCTAssertEqual(after.heroHeight, 712 * 0.235, accuracy: 0.01)
+    /// What this test proves, and what it does not: for ANY allowance `a`, the viewport `712 - a` yields the hero of the
+    /// 712 pt reference viewport (0.235 × 712), because the factors apply to `h + a`. That is the freezing mechanism.
+    /// It says nothing about whether the real large-title bar is 96 pt: the allowance is substituted on both sides,
+    /// so the test passes for 80, 96 and 120 alike. The value itself needs a CI/device frame.
+    func testTitleBarAllowanceIsOnlyAReferenceFactorNotAMeasurement() {
+        for allowance: CGFloat in [80, HomeMetrics.provisionalTitleBarAllowance, 120] {
+            let m = HomeMetrics(size: CGSize(width: 402, height: 712 - allowance), accessibilitySize: false,
+                                compactHero: false, titleBarAllowance: allowance)
+            XCTAssertEqual(m.heroHeight, 712 * 0.235, accuracy: 0.01, "allowance " + String(describing: allowance))
+        }
     }
 
-    func testTallPageFitsTheViewportOnCommonSizes() {
+    /// The other side: for the SAME post-title viewport the allowance does change the sizes, so a wrong estimate is
+    /// not harmless (here 616 pt: 96 → hero 167.3, 80 → 163.6). Retune the constant when a frame is measured.
+    func testTheEstimateChangesTheSizesForTheSameViewport() {
+        let size = CGSize(width: 402, height: 616)
+        let a96 = HomeMetrics(size: size, accessibilitySize: false, compactHero: false, titleBarAllowance: 96)
+        let a80 = HomeMetrics(size: size, accessibilitySize: false, compactHero: false, titleBarAllowance: 80)
+        XCTAssertEqual(a96.heroHeight, 712 * 0.235, accuracy: 0.01)
+        XCTAssertEqual(a80.heroHeight, 696 * 0.235, accuracy: 0.01)
+        XCTAssertNotEqual(a96.heroHeight, a80.heroHeight)
+    }
+
+    /// The default of the production initialiser is the named provisional estimate, nothing else.
+    func testProductionDefaultIsTheProvisionalAllowance() {
+        let size = CGSize(width: 402, height: 616)
+        let byDefault = HomeMetrics(size: size, accessibilitySize: false, compactHero: false)
+        let explicit = HomeMetrics(size: size, accessibilitySize: false, compactHero: false,
+                                   titleBarAllowance: HomeMetrics.provisionalTitleBarAllowance)
+        XCTAssertEqual(byDefault.heroHeight, explicit.heroHeight)
+        XCTAssertEqual(byDefault.tileHeight, explicit.tileHeight)
+    }
+
+    /// The tall layout (gaps, insets) comes from the real viewport and fits it for any allowance in a plausible range:
+    /// the fit does not hinge on the 96.
+    func testTallPageFitsTheViewportForPlausibleAllowances() {
         let sizes: [CGSize] = [CGSize(width: 402, height: 616), CGSize(width: 390, height: 618),
                                CGSize(width: 440, height: 715), CGSize(width: 834, height: 1004),
                                CGSize(width: 1032, height: 1184)]
-        for size in sizes {
-            for compact in [false, true] {
-                let m = HomeMetrics(size: size, accessibilitySize: false, compactHero: compact)
-                XCTAssertFalse(m.wide, "tall variant at " + String(describing: size))
-                let used: CGFloat = m.topInset + m.heroHeight + m.switchHeight + 3 * m.tileHeight + 2 * m.rowGap
-                    + 2 * m.sectionGap + m.bottomInset
-                XCTAssertLessThanOrEqual(used, size.height + 0.001, "page fits " + String(describing: size))
-                XCTAssertGreaterThanOrEqual(m.sectionGap, 12)
+        for allowance: CGFloat in [80, HomeMetrics.provisionalTitleBarAllowance, 112] {
+            for size in sizes {
+                for compact in [false, true] {
+                    let m = HomeMetrics(size: size, accessibilitySize: false, compactHero: compact,
+                                        titleBarAllowance: allowance)
+                    XCTAssertFalse(m.wide, "tall variant at " + String(describing: size))
+                    let used: CGFloat = m.topInset + m.heroHeight + m.switchHeight + 3 * m.tileHeight + 2 * m.rowGap
+                        + 2 * m.sectionGap + m.bottomInset
+                    XCTAssertLessThanOrEqual(used, size.height + 0.001,
+                                             "page fits " + String(describing: size) + " allowance "
+                                                 + String(describing: allowance))
+                    XCTAssertGreaterThanOrEqual(m.sectionGap, 12)
+                }
             }
         }
     }
 
+    /// The wide panes come from the real viewport: equal height, fitting. The hero = pane height is a design choice
+    /// (not a measured size), so this checks the relation only.
     func testWidePanesHaveEqualHeightAndFit() {
         let m = HomeMetrics(size: CGSize(width: 1376, height: 844), accessibilitySize: false, compactHero: false)
         XCTAssertTrue(m.wide)
@@ -138,5 +304,12 @@ final class HomeLayoutLatchTests: XCTestCase {
     func testSmallLandscapeIPadKeepsTheWideVariant() {
         let m = HomeMetrics(size: CGSize(width: 1133, height: 554), accessibilitySize: false, compactHero: false)
         XCTAssertTrue(m.wide)
+    }
+
+    /// The wide decision is taken on the reference viewport, aspect ratio and minimum height alike (review nit): a
+    /// 950 × 850 post-title viewport is 950 × 946 before F1a, which was one pane, and stays one pane.
+    func testWideDecisionUsesTheReferenceViewportConsistently() {
+        let m = HomeMetrics(size: CGSize(width: 950, height: 850), accessibilitySize: false, compactHero: false)
+        XCTAssertFalse(m.wide)
     }
 }

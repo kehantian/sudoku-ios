@@ -35,47 +35,104 @@ struct HomeViewport: Equatable {
 /// swipe-back **commits**. While the finger is held the home revealed under the sliding screen therefore has the
 /// bar-less frame, which is taller (iPhone: the bottom bar is missing) and, on iPad, starts higher (the top bar is
 /// missing). Computing `HomeMetrics` from that frame moves the hero, the mode switch and the tiles, and the commit
-/// snaps them back. Instead, `HomeView` records its frame while the path is empty (`latched`, the bar-visible
-/// frame) and, while it is not, lays the page out in that frame:
+/// snaps them back. Instead, `HomeView` keeps the bar-visible frame (`HomeLatchState.latched`) and, while a screen is
+/// pushed, lays the page out in that frame:
 /// - the metrics come from the latched size, so hero, switch and tiles keep their sizes;
 /// - `top` = latched.minY − live.minY pushes the content down to where it was at rest (iPad's top bar);
 /// - `bottom` = the rest of the live height (iPhone's bottom bar), clear space.
-/// After the commit the live frame equals the latched one, so nothing relayouts.
 ///
-/// The latch is dropped (the live frame is used, one relayout at commit) when it cannot describe the live frame: the
-/// width differs (rotation, Stage Manager), the latched frame starts below the live one by a negative amount, does not
-/// fit into the live height, or the difference is larger than any tab bar (`maxBarSlack`).
+/// The live frame is always one coherent sample (size and top edge of the same `GeometryReader` pass, never a size
+/// from this pass with a top edge from a previous callback). The latch is dropped (the live frame is used, one
+/// relayout) when it cannot describe the live frame: the width differs (rotation, Stage Manager), the latched frame
+/// starts below the live one, does not fit into the live height, or the difference is larger than any tab bar
+/// (`maxBarSlack`).
 enum HomeLayoutLatch {
-    /// Width equality tolerance (points).
+    /// Width equality / sub-point noise tolerance (points).
     static let widthTolerance: CGFloat = 0.5
     /// The most clear space (top + bottom) the latch fills: larger than any tab bar (iPhone bottom bar about 83 pt
     /// with its inset, iPad top bar about 60 pt), so a Stage Manager height change falls back to the live frame.
     static let maxBarSlack: CGFloat = 150
+    /// How long after the path emptied the old latch is kept before the last reported frame replaces it (seconds).
+    /// A provisional value: the interactive-pop commit and the tab bar's reappearance are assumed to take about a
+    /// third of a second; not measured.
+    static let settleSeconds: Double = 0.6
 
-    /// Whether `HomeView` takes `frame` as the bar-visible frame: only while the path is empty.
-    static func shouldLatch(pathIsEmpty: Bool) -> Bool {
-        return pathIsEmpty
+    /// The viewport of the page that keeps `latched` inside `live`, or nil when the latch cannot describe `live`.
+    static func latchedViewport(latched: HomeFrame, live: HomeFrame) -> HomeViewport? {
+        if abs(latched.width - live.width) > widthTolerance {
+            return nil
+        }
+        let rawTop: CGFloat = latched.minY - live.minY
+        let rawBottom: CGFloat = live.height - rawTop - latched.height
+        // Sub-point noise in either direction is rounded away; anything beyond it is a different frame.
+        if rawTop < -widthTolerance || rawBottom < -widthTolerance || rawTop + rawBottom > maxBarSlack {
+            return nil
+        }
+        return HomeViewport(size: latched.size, top: max(0, rawTop), bottom: max(0, rawBottom))
+    }
+}
+
+/// The latch's memory (APP-21 F2a, review blockers 1 and 2): value type, so the rules are unit-tested without a view.
+///
+/// - `latched`: the bar-visible frame, kept through the whole push → pop-commit transition.
+/// - `holding`: a frame was reported while a screen was pushed since `latched` was taken, i.e. the bar-less frame was
+///   seen. The path empties first and the bar (and so the frame) follows; until `settle()` the home therefore is
+///   either still bar-less or animating to its bar-visible frame. Frames seen in that window neither replace `latched`
+///   (they may be transitional) nor are laid out unlatched (the hero would sit at the bar-less position for the commit
+///   and snap back): while holding, an empty path still lays the page out in the latch whenever it fits.
+/// - `last`: the last frame reported, whatever the path; `settle()` takes it.
+///
+/// `HomeView` calls `settle()` `HomeLayoutLatch.settleSeconds` after the path emptied (cancelled when a screen is
+/// pushed again first), so the latch is only ever replaced by the last frame reported after that quiet period, never
+/// by a frame seen mid-transition.
+///
+/// What is **not** known: whether UIKit reports the path change and the bar-visible frame in one update or in two, in
+/// which order on iPhone and iPad, and whether the frame animates while the bar slides in (no device or simulator
+/// trace was available). The rules hold for each: one update (the frame is already the latched one, nothing moves),
+/// two updates or an animated frame (the latch fits every intermediate frame within `maxBarSlack`, so the page does
+/// not move; the settled frame is adopted at `settle()`), a bar that never returns (`settle()` adopts the last frame).
+struct HomeLatchState: Equatable {
+    private(set) var latched: HomeFrame? = nil
+    private(set) var holding: Bool = false
+    private(set) var last: HomeFrame? = nil
+
+    init() {
     }
 
-    /// The viewport of the page for the `live` frame. `latched` is nil before the first bar-visible frame was seen
-    /// (and after a fixture launch that starts pushed).
-    static func viewport(latched: HomeFrame?, live: HomeFrame, pathIsEmpty: Bool) -> HomeViewport {
-        let liveViewport = HomeViewport(size: live.size, top: 0, bottom: 0)
-        if pathIsEmpty {
-            return liveViewport
+    /// A frame reported by `onGeometryChange`.
+    mutating func record(_ frame: HomeFrame, pathIsEmpty: Bool) {
+        last = frame
+        if !pathIsEmpty {
+            // Pushed: the latch is never touched (this frame is the bar-less one). A first frame while pushed
+            // (fixture launch into a screen) leaves `latched` nil until the pop.
+            holding = true
+            return
         }
+        if holding && latched != nil {
+            // Path emptied, the bar-visible frame is not confirmed yet: keep the latch until `settle()`.
+            return
+        }
+        latched = frame
+    }
+
+    /// The viewport for `live` (the same `GeometryReader` pass as the frame it is computed from).
+    func viewport(live: HomeFrame, pathIsEmpty: Bool) -> HomeViewport {
+        let liveViewport = HomeViewport(size: live.size, top: 0, bottom: 0)
         guard let frame = latched else {
             return liveViewport
         }
-        if abs(frame.width - live.width) > widthTolerance {
+        if pathIsEmpty && !holding {
             return liveViewport
         }
-        let rawTop: CGFloat = frame.minY - live.minY
-        let rawBottom: CGFloat = live.height - rawTop - frame.height
-        // Sub-point noise in either direction is rounded away; anything beyond it is a different frame.
-        if rawTop < -widthTolerance || rawBottom < -widthTolerance || rawTop + rawBottom > maxBarSlack {
-            return liveViewport
+        return HomeLayoutLatch.latchedViewport(latched: frame, live: live) ?? liveViewport
+    }
+
+    /// `HomeLayoutLatch.settleSeconds` passed since the path emptied: the last reported frame is the settled
+    /// bar-visible one (or, when the bar never returned, the frame the home really has).
+    mutating func settle() {
+        if holding, let frame = last {
+            latched = frame
         }
-        return HomeViewport(size: frame.size, top: max(0, rawTop), bottom: max(0, rawBottom))
+        holding = false
     }
 }

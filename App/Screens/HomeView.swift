@@ -10,12 +10,18 @@ import SudokuCore
 /// No stats strip (it lives in 「记录」 since tab T5). Tall: the leftover height goes to the tiles first (up to their
 /// clamp), the rest is centred (regular) or left below the tiles (compact). The hero factors were scaled by the
 /// measured viewport ratio with the tab bar (IMPL tab-t5, `scratch/tab-t5/home_metrics_t5.py`).
-/// APP-21 F1a retune: those factors were measured on a viewport without a navigation bar, so the size factors use
-/// `h + titleBarAllowance` (the viewport the factors were measured on) and hero / tile sizes stay what they were. The
-/// allowance is an estimate (96 pt, the iOS large-title bar: 44 + 52), to be re-measured from CI frames.
+/// APP-21 F1a retune (PROVISIONAL, review blocker 3): the size factors were measured on a viewport without a
+/// navigation bar. They are kept frozen to that **reference viewport** `ref = h + titleBarAllowance`, where `h` is the
+/// viewport now left below the large-title bar and the allowance is the height of that bar. Two kinds of numbers must
+/// not be mixed up: the factors (pre-F1a, measured, applied to `ref` only) and the post-title layout (gaps, margins,
+/// pane heights, all from the real `h`). The allowance is the one unmeasured input: `provisionalTitleBarAllowance` is
+/// an estimate (96 pt, 44 + 52 for the iOS large-title bar) and has to be re-measured from CI frames on iPhone and
+/// iPad (the frame of the post-title viewport minus the pre-F1a one, test18's probe records). Until then hero and tile
+/// sizes are only as exact as that estimate; the unit tests prove the freezing mechanism, not the 96.
 struct HomeMetrics {
-    /// Estimated height of the large-title navigation bar that now takes the top of the viewport (not measured).
-    static let titleBarAllowance: CGFloat = 96
+    /// TODO(CI retune): estimated height of the large-title navigation bar that now takes the top of the viewport.
+    /// Not measured; iPhone and iPad may differ (split per width class when measured).
+    static let provisionalTitleBarAllowance: CGFloat = 96
 
     let width: CGFloat
     let height: CGFloat
@@ -47,13 +53,19 @@ struct HomeMetrics {
     let rightPaneWidth: CGFloat
     let paneSpacing: CGFloat
 
-    init(size: CGSize, accessibilitySize: Bool, compactHero: Bool) {
+    /// `titleBarAllowance` is a parameter only so tests can show what depends on it; production uses the provisional
+    /// estimate.
+    init(size: CGSize, accessibilitySize: Bool, compactHero: Bool,
+         titleBarAllowance: CGFloat = HomeMetrics.provisionalTitleBarAllowance) {
         let w: CGFloat = max(0, size.width)
         let h: CGFloat = max(0, size.height)
+        // The pre-F1a viewport: all pre-F1a decisions (wide variant, size factors) are taken on it.
+        let ref: CGFloat = h + titleBarAllowance
         width = w
         height = h
         singleColumn = accessibilitySize
-        let isWide: Bool = !accessibilitySize && w > h * 1.1 && h + HomeMetrics.titleBarAllowance >= 600 && w >= 900
+        // Same test as before F1a, on the reference viewport (aspect and minimum height both on `ref`).
+        let isWide: Bool = !accessibilitySize && w > ref * 1.1 && ref >= 600 && w >= 900
         wide = isWide
 
         if isWide {
@@ -68,7 +80,10 @@ struct HomeMetrics {
             switchHeight = 60
             rowGap = 16
             sectionGap = gap
-            // Left pane = the hero alone: it takes the height the 66 pt header and its gap had (F1a).
+            // Left pane = the hero alone: it takes the height the 66 pt header and its gap had (F1a). This is a design
+            // choice (panes of equal height), NOT a size frozen to a measured pre-F1a value (that hero was p - 90,
+            // e.g. 670 on a 13" iPad): the taller card has not been seen on a device. TODO(CI retune): check the
+            // wide screenshots; `miniBoardSide` stays bounded by the pane width, so only the card padding grows.
             let hero: CGFloat = p
             heroHeight = hero
             // Plan: hero - 120 (card padding 2 × 24, spacing 16, 56 for the text). The text block (large title + line,
@@ -89,8 +104,7 @@ struct HomeMetrics {
         let isRegular: Bool = w >= 700
         regular = isRegular
         contentWidth = isRegular ? Theme.regularColumnWidth(w) : max(0, min(w - 40, 520))
-        // The size factors apply to the viewport they were measured on (before the large-title bar took part of it).
-        let ref: CGFloat = h + HomeMetrics.titleBarAllowance
+        // The size factors apply to the reference viewport (`ref`, see above), the layout below to the real `h`.
         let hero: CGFloat
         let tile: CGFloat
         let tileMax: CGFloat
@@ -147,18 +161,18 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showsCustom: Bool = false
-    /// The frame of the home in window coordinates as last reported (size and top edge).
-    @State private var liveFrame: HomeFrame? = nil
-    /// The last frame seen while `app.path` was empty, i.e. with the tab bar shown (APP-21 F2a, `HomeLayoutLatch`).
-    @State private var latchedFrame: HomeFrame? = nil
+    /// The latched bar-visible frame and its release rules (APP-21 F2a, `HomeLatchState`).
+    @State private var latch: HomeLatchState = HomeLatchState()
 
     var body: some View {
         GeometryReader { geo in
             // While a screen is pushed the tab bar is hidden and the frame is taller (iPhone) or starts higher
             // (iPad); the page keeps the latched bar-visible frame, so an interactive swipe-back (which only empties
             // the path at commit) shows the home exactly where it was at rest. See `HomeLayoutLatch`.
-            let live = HomeFrame(size: geo.size, minY: liveFrame?.minY ?? 0)
-            let viewport = HomeLayoutLatch.viewport(latched: latchedFrame, live: live, pathIsEmpty: app.path.isEmpty)
+            // Size and top edge are read from this one pass: the `onGeometryChange` sample below can be a pass old
+            // and must not be mixed into the layout (it would pad the top with a stale edge).
+            let live = HomeFrame(size: geo.size, minY: geo.frame(in: .global).minY)
+            let viewport = latch.viewport(live: live, pathIsEmpty: app.path.isEmpty)
             let metrics = HomeMetrics(size: viewport.size, accessibilitySize: dynamicTypeSize.isAccessibilitySize,
                                       compactHero: app.recent == nil)
             ScrollView {
@@ -168,14 +182,24 @@ struct HomeView: View {
             .padding(.top, viewport.top)
             .padding(.bottom, viewport.bottom)
         }
+        // Only feeds the latch (which frame is the bar-visible one); never the layout of the same pass.
         .onGeometryChange(for: HomeFrame.self, of: { (proxy: GeometryProxy) -> HomeFrame in
             return HomeFrame(size: proxy.size, minY: proxy.frame(in: .global).minY)
         }, action: { (frame: HomeFrame) in
-            liveFrame = frame
-            if HomeLayoutLatch.shouldLatch(pathIsEmpty: app.path.isEmpty) {
-                latchedFrame = frame
-            }
+            latch.record(frame, pathIsEmpty: app.path.isEmpty)
         })
+        // After the path emptied the old latch is kept for `settleSeconds`; then the last frame becomes the latch. A
+        // new push (the id changes) cancels the wait; the latch is then still the rest frame.
+        .task(id: app.path.isEmpty) {
+            guard app.path.isEmpty, latch.holding else {
+                return
+            }
+            try? await Task.sleep(for: .seconds(HomeLayoutLatch.settleSeconds))
+            if Task.isCancelled {
+                return
+            }
+            latch.settle()
+        }
         .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.home) }
         .navigationTitle(S.appTitle)
         .navigationBarTitleDisplayMode(.large)
