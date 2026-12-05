@@ -379,6 +379,24 @@ final class ExplainFlowTests: XCTestCase {
         XCTAssertNotEqual(placing.cells[33].fill, ExplainFill.wrong)
     }
 
+    /// APP-18 review N1: one opening announcement per load (none while loading), again after a source switch.
+    @MainActor
+    func testOpeningAnnouncementOncePerLoad() async {
+        let model = ExplainModel(puzzle: SamplePuzzles.killerFixture,
+                                 playerValues: ExplainFlowTests.killerProgressValues(), focus: nil, loadKey: 1)
+        XCTAssertFalse(model.claimOpeningAnnouncement(), "nothing to announce while loading")
+        await model.load()
+        XCTAssertTrue(model.claimOpeningAnnouncement())
+        XCTAssertFalse(model.claimOpeningAnnouncement(), "a rebuilt panel must not announce again")
+        await model.load()
+        XCTAssertFalse(model.claimOpeningAnnouncement(), "load() with nothing to do is no new load")
+        model.toggleSource(newKey: 2)
+        XCTAssertFalse(model.claimOpeningAnnouncement())
+        await model.load()
+        XCTAssertTrue(model.claimOpeningAnnouncement())
+        XCTAssertFalse(model.claimOpeningAnnouncement())
+    }
+
     /// B2 at the scene level: only wrong cells still empty in the snapshot keep their red digit.
     func testGoalSceneDrawsWrongDigitsOnlyInEmptyCells() {
         var values: [UInt8] = [UInt8](repeating: 0, count: 81)

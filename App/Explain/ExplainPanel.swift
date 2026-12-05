@@ -73,12 +73,19 @@ struct ExplainPanel: View {
             .glassCard(cornerRadius: 24)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("explain_panel")
+            .onAppear {
+                // APP-18 review N1: the idle hint's tap mounts the panel already loaded at card 0, so neither change
+                // below fires; announce that opening card here (once per load).
+                if !explain.isLoading && explain.claimOpeningAnnouncement() {
+                    announce()
+                }
+            }
             .onChange(of: explain.position) { _, _ in
                 announce()
             }
             .onChange(of: explain.isLoading) { _, loading in
                 // APP-19: the opening card is card 0, so the position may not change on load; read it when it arrives.
-                if !loading {
+                if !loading && explain.claimOpeningAnnouncement() {
                     announce()
                 }
             }

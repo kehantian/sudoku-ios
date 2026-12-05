@@ -81,6 +81,9 @@ final class IdleHintTests: XCTestCase {
         }
         // Preloaded: no spinner, card 0, the hint's cell.
         XCTAssertFalse(explain.isLoading)
+        // APP-18 review N1: the panel mounts already loaded and announces card 0 once.
+        XCTAssertTrue(explain.claimOpeningAnnouncement())
+        XCTAssertFalse(explain.claimOpeningAnnouncement())
         XCTAssertEqual(explain.position, 0)
         XCTAssertEqual(explain.currentCard, ExplainCard.step(chapter: 0, step: 0, ordinal: 1, count: 1))
         XCTAssertEqual(explain.chapterTarget, CellDigit(cell: 10, digit: 7))

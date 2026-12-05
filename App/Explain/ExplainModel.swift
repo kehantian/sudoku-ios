@@ -285,6 +285,8 @@ final class ExplainModel {
     @ObservationIgnored private var evidenceCache: EvidenceCacheEntry? = nil
     /// `focus` applies to the first trace only (a later 「从当前讲」 must not jump back to the givens).
     @ObservationIgnored private var pendingFocus: Technique?
+    /// The load whose opening card VoiceOver has been told about (-1 = none yet; APP-18 review N1).
+    @ObservationIgnored private var announcedKey: Int = -1
 
     /// `preloaded` (APP-18): an explanation of exactly `playerValues` that is already computed (the idle hint's), so it
     /// opens on card 0 with no spinner and `load()` has nothing to do. Ignored with a `focus` hook. The caller must
@@ -398,6 +400,15 @@ final class ExplainModel {
             return index
         }
         return 0
+    }
+
+    /// True exactly once per load, when its data is there: the panel then announces the opening card. Covers a
+    /// panel that mounts already loaded (the idle hint's preloaded explanation) and one that sees the load finish,
+    /// without a second announcement when the panel is rebuilt (rotation) or both happen (APP-18 review N1).
+    func claimOpeningAnnouncement() -> Bool {
+        guard data != nil, announcedKey != loadedKey else { return false }
+        announcedKey = loadedKey
+        return true
     }
 
     // MARK: - Position
