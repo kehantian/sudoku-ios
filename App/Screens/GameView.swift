@@ -369,12 +369,9 @@ struct GameContent: View {
         }
     }
 
-    /// Capsule height: the scaled 32 pt, at most 4 pt less than the iPhone gap.
+    /// Capsule height: the scaled 32 pt, at most 4 pt less than the iPhone gap (`IdleHintPlacement.bannerHeight`).
     private func idleBannerHeight(_ metrics: GameMetrics) -> CGFloat {
-        if metrics.topAligned && !metrics.isWide {
-            return max(20, min(idleBannerBase, metrics.boardToActions - 4))
-        }
-        return min(idleBannerBase, 44)
+        return IdleHintPlacement.bannerHeight(metrics: metrics, base: idleBannerBase)
     }
 
     /// Where the capsule goes now; nil = no capsule (none shown, or the 「还有错误」 toast wins, PLAN-idle-hint §4.4).
@@ -394,22 +391,25 @@ struct GameContent: View {
             .padding(.horizontal, 8)
     }
 
-    /// iPhone gap (centred in it, like the toast) or inside the board 16 pt above its bottom edge.
-    @ViewBuilder
-    private func idleBottomOverlay(_ metrics: GameMetrics) -> some View {
-        let placement: IdleHintPlacement? = idlePlacement(metrics)
+    /// The capsule in `placement`'s slot (`IdleHintPlacement.slot`): its overlay puts it flush with the host's bottom
+    /// (or top) edge, and an explicit `.offset` moves it from there (APP-18 CI 47523297225: the former explicit
+    /// `alignmentGuide` was not applied on device, so the iPhone capsule stayed over the board's last row).
+    private func idleSlotBanner(_ shown: IdleHintState, placement: IdleHintPlacement,
+                                metrics: GameMetrics) -> some View {
         let height: CGFloat = idleBannerHeight(metrics)
         let gap: CGFloat = metrics.boardToActions
-        if let shown = model.idleHint, placement == IdleHintPlacement.gap {
-            idleBanner(shown, height: height, slot: gap)
-                .alignmentGuide(VerticalAlignment.bottom) { (d: ViewDimensions) -> CGFloat in
-                    return d[VerticalAlignment.top] - (gap - d.height) / 2
-                }
-        } else if let shown = model.idleHint, placement == IdleHintPlacement.insideBoard(top: false) {
-            idleBanner(shown, height: height, slot: height)
-                .alignmentGuide(VerticalAlignment.bottom) { (d: ViewDimensions) -> CGFloat in
-                    return d[VerticalAlignment.bottom] + IdleHintPlacement.boardInset
-                }
+        let slot: IdleHintSlot = placement.slot(boardSide: metrics.boardSide, gap: gap, height: height)
+        let dy: CGFloat = placement.offset(boardSide: metrics.boardSide, gap: gap, height: height)
+        return idleBanner(shown, height: height, slot: slot.height)
+            .offset(x: 0, y: dy)
+    }
+
+    /// iPhone: the whole board → action row gap, the capsule centred in it; or inside the board 16 pt above its
+    /// bottom edge.
+    @ViewBuilder
+    private func idleBottomOverlay(_ metrics: GameMetrics) -> some View {
+        if let shown = model.idleHint, let placement = idlePlacement(metrics), placement.alignsBottom {
+            idleSlotBanner(shown, placement: placement, metrics: metrics)
         }
     }
 
@@ -417,10 +417,7 @@ struct GameContent: View {
     @ViewBuilder
     private func idleTopOverlay(_ metrics: GameMetrics) -> some View {
         if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.insideBoard(top: true) {
-            idleBanner(shown, height: idleBannerHeight(metrics), slot: idleBannerHeight(metrics))
-                .alignmentGuide(VerticalAlignment.top) { (d: ViewDimensions) -> CGFloat in
-                    return d[VerticalAlignment.top] - IdleHintPlacement.boardInset
-                }
+            idleSlotBanner(shown, placement: IdleHintPlacement.insideBoard(top: true), metrics: metrics)
         }
     }
 
@@ -428,10 +425,7 @@ struct GameContent: View {
     @ViewBuilder
     private func idleControlsOverlay(_ metrics: GameMetrics) -> some View {
         if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.aboveControls {
-            idleBanner(shown, height: idleBannerHeight(metrics), slot: idleBannerHeight(metrics))
-                .alignmentGuide(VerticalAlignment.top) { (d: ViewDimensions) -> CGFloat in
-                    return d[VerticalAlignment.bottom] + IdleHintPlacement.controlsGap
-                }
+            idleSlotBanner(shown, placement: IdleHintPlacement.aboveControls, metrics: metrics)
         }
     }
 

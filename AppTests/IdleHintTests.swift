@@ -672,6 +672,93 @@ final class IdleHintTests: XCTestCase {
                        IdleHintPlacement.insideBoard(top: false))
     }
 
+    /// APP-18 CI 47523297225: the iPhone capsule must lie in the board → action row gap. The view places the slot with
+    /// `IdleHintPlacement.slot` / `offset` (an overlay flush with the board's bottom edge, then the offset), so these
+    /// are the numbers on screen. Device numbers are the XCUI frames of that run (content size = screen − safe area −
+    /// navigation bar): board top / board bottom / 撤销 top, and where the slot was seen without an offset.
+    func testPhoneSlotLiesInTheGap() {
+        struct Device {
+            let name: String
+            let width: CGFloat
+            let height: CGFloat
+            let boardTop: CGFloat
+            let boardBottom: CGFloat
+            let undoTop: CGFloat
+            /// The slot's top as CI saw it (flush with the board's bottom edge): one slot height into the board.
+            let seenTop: CGFloat
+        }
+        let devices: [Device] = [
+            Device(name: "iPhone 17e", width: 390, height: 709, boardTop: 109, boardBottom: 473.67, undoTop: 515.67,
+                   seenTop: 431.33),
+            Device(name: "iPhone 17", width: 402, height: 724, boardTop: 124, boardBottom: 502, undoTop: 540.33,
+                   seenTop: 463.67),
+            Device(name: "iPhone 17 Pro Max", width: 440, height: 806, boardTop: 124, boardBottom: 538, undoTop: 588,
+                   seenTop: 488),
+        ]
+        for device in devices {
+            let name: String = device.name
+            let metrics: GameMetrics = GameMetrics(size: CGSize(width: device.width, height: device.height))
+            let height: CGFloat = IdleHintPlacement.bannerHeight(metrics: metrics, base: 32)
+            let gap: CGFloat = metrics.boardToActions
+            let side: CGFloat = metrics.boardSide
+            XCTAssertEqual(height, 32, name)
+            XCTAssertEqual(IdleHintPlacement.choose(metrics: metrics, height: height, flashed: [10]),
+                           IdleHintPlacement.gap, name)
+            XCTAssertTrue(IdleHintPlacement.gap.alignsBottom, name)
+            // The metrics are the device's: board side and the board → 撤销 gap (screen points are 1/3 pt rounded).
+            XCTAssertEqual(device.boardTop + side, device.boardBottom, accuracy: 0.34, name)
+            XCTAssertEqual(device.boardBottom + gap, device.undoTop, accuracy: 0.5, name)
+            let slot: IdleHintSlot = IdleHintPlacement.gap.slot(boardSide: side, gap: gap, height: height)
+            let offset: CGFloat = IdleHintPlacement.gap.offset(boardSide: side, gap: gap, height: height)
+            XCTAssertEqual(slot.height, gap, accuracy: 0.001, name)
+            // Without the offset the slot is flush with the board's bottom edge: where CI found it (over the board).
+            XCTAssertEqual(device.boardTop + side - slot.height, device.seenTop, accuracy: 0.5, name)
+            // With it: the slot is the gap, from the board's bottom edge to the action keys.
+            XCTAssertEqual(offset, slot.height, accuracy: 0.001, name)
+            let top: CGFloat = device.boardTop + side - slot.height + offset
+            XCTAssertEqual(top, device.boardTop + slot.top, accuracy: 0.001, name)
+            XCTAssertGreaterThanOrEqual(top, device.boardBottom - 1, name)
+            XCTAssertLessThanOrEqual(top + slot.height, device.undoTop + 1, name)
+            // The capsule is centred in the slot, clear of both.
+            let capsuleTop: CGFloat = top + (slot.height - height) / 2
+            XCTAssertGreaterThan(capsuleTop, device.boardBottom, name)
+            XCTAssertLessThan(capsuleTop + height, device.undoTop, name)
+        }
+    }
+
+    /// iPad rules (PLAN-idle-hint §4.3) through the same slot / offset as the view: portrait inside the board 16 pt
+    /// from its bottom edge (top edge for the flip); landscape above the controls column, 10 pt above the action keys.
+    func testPadSlots() {
+        let portrait: GameMetrics = GameMetrics(size: CGSize(width: 1032, height: 1282))
+        let side: CGFloat = portrait.boardSide
+        let gap: CGFloat = portrait.boardToActions
+        let height: CGFloat = IdleHintPlacement.bannerHeight(metrics: portrait, base: 32)
+        XCTAssertEqual(height, 32)
+        let bottom: IdleHintPlacement = IdleHintPlacement.insideBoard(top: false)
+        XCTAssertTrue(bottom.alignsBottom)
+        XCTAssertEqual(bottom.slot(boardSide: side, gap: gap, height: height),
+                       IdleHintSlot(top: side - 16 - 32, height: 32))
+        XCTAssertEqual(bottom.offset(boardSide: side, gap: gap, height: height), -16)
+        let top: IdleHintPlacement = IdleHintPlacement.insideBoard(top: true)
+        XCTAssertFalse(top.alignsBottom)
+        XCTAssertEqual(top.slot(boardSide: side, gap: gap, height: height), IdleHintSlot(top: 16, height: 32))
+        XCTAssertEqual(top.offset(boardSide: side, gap: gap, height: height), 16)
+
+        let landscape: GameMetrics = GameMetrics(size: CGSize(width: 1376, height: 938))
+        let wideHeight: CGFloat = IdleHintPlacement.bannerHeight(metrics: landscape, base: 32)
+        XCTAssertEqual(IdleHintPlacement.choose(metrics: landscape, height: wideHeight, flashed: [10]),
+                       IdleHintPlacement.aboveControls)
+        let above: IdleHintPlacement = IdleHintPlacement.aboveControls
+        XCTAssertFalse(above.alignsBottom)
+        let slot: IdleHintSlot = above.slot(boardSide: landscape.boardSide, gap: landscape.boardToActions,
+                                            height: wideHeight)
+        XCTAssertEqual(slot, IdleHintSlot(top: -42, height: 32))
+        XCTAssertEqual(above.offset(boardSide: landscape.boardSide, gap: landscape.boardToActions, height: wideHeight),
+                       -42)
+        // The column is centred beside the board: the free height above the keys holds the capsule and its 10 pt.
+        XCTAssertGreaterThanOrEqual((landscape.boardSide - landscape.controlsHeight) / 2, -slot.top)
+    }
+
     func testCopy() {
         let hint: NextHint = NextHint.placement(step: 0, cell: 10, digit: 7)
         L10n.use(language: "zh-Hans")
