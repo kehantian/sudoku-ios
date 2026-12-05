@@ -348,7 +348,9 @@ final class GameModel {
             idleScreenDisappeared(at: now)
             return
         }
-        closeExplainLesson()
+        // This game's own route: closed through the destination-and-scene check (APP-18 re-review 4 R5-2), so a scene
+        // that went inactive before its `pause()` arrived cannot run the clock for a moment either.
+        closeLessonSheet(isActiveDestination: true, sceneActive: sceneActive)
         idleScreenAppeared()
         if sceneActive {
             resume()

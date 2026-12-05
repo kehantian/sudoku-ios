@@ -611,6 +611,31 @@ final class IdleHintTests: XCTestCase {
         XCTAssertTrue(game.clock.isRunning, "this game is on top and the scene is active: the clock runs again")
     }
 
+    /// APP-18 re-review 4 R5-2: the sheet's `onDismiss` on this game's own route, after the scene went inactive but
+    /// before its `pause()` arrived (the clock's scene flag is still set): the clock must not run, not even until
+    /// `pause()`; back to active it runs again.
+    @MainActor
+    func testLessonDismissalOnThisGameWithSceneInactiveBeforePause() async {
+        let launchA: GameLaunch = GameLaunch.fixture("classic-idle")
+        let path: [Route] = [Route.game(launchA)]
+        let destination: Bool = GameModel.isActiveDestination(tab: AppTab.play, path: path, launch: launchA)
+        XCTAssertTrue(destination)
+        guard let game = await IdleHintTests.gameWithLessonOpen() else {
+            XCTFail("explain did not open")
+            return
+        }
+        XCTAssertFalse(game.clock.isRunning, "the lesson sheet pauses the clock")
+        // No pause() yet: the scene phase is already inactive, the model has not heard of it.
+        game.lessonSheetDismissed(isActiveDestination: destination, sceneActive: false)
+        XCTAssertNil(game.explainLesson)
+        XCTAssertTrue(game.idleScreenVisible, "this game is on top: visible again")
+        XCTAssertFalse(game.clock.isRunning, "the scene is inactive: the clock stays paused before pause() arrives")
+        game.pause()
+        XCTAssertFalse(game.clock.isRunning)
+        game.resume()
+        XCTAssertTrue(game.clock.isRunning, "the scene is active again: the clock runs")
+    }
+
     @MainActor
     func testDefaultDelayAndLaunchArgument() {
         XCTAssertEqual(UITestConfig(arguments: ["-uitest-idle-hint", "3"]).idleHintSeconds, 3)
