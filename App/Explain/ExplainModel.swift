@@ -287,6 +287,10 @@ final class ExplainModel {
     @ObservationIgnored private var pendingFocus: Technique?
     /// The load whose opening card VoiceOver has been told about (-1 = none yet; APP-18 review N1).
     @ObservationIgnored private var announcedKey: Int = -1
+    /// Wrong cells the player corrected with 「填入」 in this explanation (APP-19 review B2), in order. Every card except
+    /// the mistake card leaves their old wrong digit out: a snapshot from before the fill keeps the cell blank, a later
+    /// one shows the placed digit. Cleared by a source switch; a new explanation starts empty.
+    private(set) var correctedCells: [Int] = []
 
     /// `preloaded` (APP-18): an explanation of exactly `playerValues` that is already computed (the idle hint's), so it
     /// opens on card 0 with no spinner and `load()` has nothing to do. Ignored with a `focus` hook. The caller must
@@ -537,9 +541,25 @@ final class ExplainModel {
         }
     }
 
+    /// 「填入」 filled `cell` (APP-19 review B2): if the player had a wrong digit there, later cards stop drawing it.
+    func noteCorrected(_ cell: Int) {
+        guard wrongCells.contains(cell), !correctedCells.contains(cell) else { return }
+        correctedCells.append(cell)
+    }
+
+    /// The wrong cells the current card may draw in red: all of them on the mistake card (unchanged, the list at
+    /// open), else those not corrected with 「填入」 since (APP-19 review B2); none when explaining from the givens.
+    var drawnWrongCells: [Int] {
+        if fromGivens { return [] }
+        if isMistakeCard || correctedCells.isEmpty { return wrongCells }
+        let corrected: [Int] = correctedCells
+        return wrongCells.filter { (c: Int) -> Bool in !corrected.contains(c) }
+    }
+
     /// 「从头讲」 / 「从当前讲」: a new trace from the givens or from the current board.
     func toggleSource(newKey: Int) {
         fromGivens.toggle()
+        correctedCells = []
         data = nil
         cards = []
         position = 0
@@ -615,7 +635,7 @@ final class ExplainModel {
 
     /// What the board draws now.
     func scene(cages: [Cage]) -> ExplainScene {
-        let wrong: [Int] = fromGivens ? [] : wrongCells
+        let wrong: [Int] = drawnWrongCells
         let target: CellDigit? = chapterTarget
         if case .goal? = currentCard, let goal = target, let board = currentBoard {
             return ExplainScene.goal(board: board, cell: goal.cell, digit: goal.digit, givens: givens, wrong: wrong,

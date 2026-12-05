@@ -319,29 +319,38 @@ final class ExplainFlowTests: XCTestCase {
 
     // MARK: - APP-19 review fixes
 
-    /// B2: `killer-progress` with a wrong 1 at r4c7 (its digit is 5). The mistake card shows the 1; after ✓ on
-    /// chapter 1 (r4c7 = 5) chapter 2's answer card (r8c4 = 8) draws the 5 of its snapshot, not the old wrong 1.
+    /// B2: `killer-progress` with a wrong 1 at r4c7 (its digit is 5) and a wrong 9 at r9c3 (its digit is 8, placed in
+    /// chapter 7). The mistake card shows both; after ✓ on chapter 1 (r4c7 = 5) chapter 2's answer card (r8c4 = 8)
+    /// draws the 5 of its snapshot, not the old wrong 1. Chapter 2's support card (trace step 13, before r4c7 was
+    /// placed) keeps r4c7 blank: neither the 5 its snapshot predates nor the corrected 1 (APP-19 re-review B2). The
+    /// uncorrected 9 at r9c3 still draws, and the mistake card is unchanged.
     @MainActor
     func testAnswerCardKeepsCorrectedDigit() async {
         let app: AppModel = ExplainFlowTests.makeApp()
         let game: GameModel = UITestFixtures.killerProgress(app: app)
         let puzzle: Puzzle = game.state.puzzle
         XCTAssertEqual(puzzle.solution[33], 5)
+        XCTAssertEqual(puzzle.solution[74], 8)
         game.select(33)
         game.input(digit: 1)
         XCTAssertEqual(game.state.cells[33].value, 1)
+        game.select(74)
+        game.input(digit: 9)
+        XCTAssertEqual(game.state.cells[74].value, 9)
         game.openExplain()
         guard let explain = game.explain else {
             XCTFail("explain did not open")
             return
         }
         await explain.load()
-        XCTAssertEqual(explain.wrongCells, [33])
+        XCTAssertEqual(explain.wrongCells, [33, 74])
+        XCTAssertEqual(explain.correctedCells, [])
         XCTAssertTrue(explain.isMistakeCard)
         let mistake: ExplainScene = explain.scene(cages: puzzle.cages)
         XCTAssertEqual(mistake.cells[33].wrongDigit, 1)
         XCTAssertEqual(mistake.cells[33].fill, ExplainFill.wrong)
         XCTAssertEqual(mistake.cells[33].value, 0)
+        XCTAssertEqual(mistake.cells[74].wrongDigit, 9)
 
         explain.goForward()
         XCTAssertEqual(explain.currentCard, ExplainCard.goal(chapter: 0))
@@ -362,6 +371,20 @@ final class ExplainFlowTests: XCTestCase {
         XCTAssertNotEqual(answer.cells[33].fill, ExplainFill.wrong)
         XCTAssertEqual(answer.cells[66].placing, 8)
         XCTAssertEqual(answer.cells[66].fill, ExplainFill.target)
+        XCTAssertEqual(explain.correctedCells, [33])
+        XCTAssertEqual(answer.cells[74].wrongDigit, 9, "an uncorrected wrong digit must still draw")
+
+        // ▶ to chapter 2's support card: trace step 13, whose snapshot predates r4c7 = 5. The cell stays blank (the
+        // historical board), and the 1 corrected by ✓ is not drawn over it.
+        explain.goForward()
+        XCTAssertEqual(explain.currentCard, ExplainCard.step(chapter: 1, step: 13, ordinal: 1, count: 2))
+        XCTAssertEqual(explain.currentBoard?.values[33], 0)
+        let support: ExplainScene = explain.scene(cages: puzzle.cages)
+        XCTAssertEqual(support.cells[33].wrongDigit, 0, "the corrected wrong digit is drawn on a support card")
+        XCTAssertEqual(support.cells[33].value, 0, "a digit placed later is drawn into an earlier snapshot")
+        XCTAssertEqual(support.cells[33].placing, 0)
+        XCTAssertNotEqual(support.cells[33].fill, ExplainFill.wrong)
+        XCTAssertEqual(support.cells[74].wrongDigit, 9, "an uncorrected wrong digit must still draw")
 
         // Chapter 2's placing card (its board is after r4c7 = 5) draws the 5 too. Its support step comes earlier in
         // the trace, before r4c7 is placed, so that card's snapshot still has r4c7 empty.
@@ -377,6 +400,23 @@ final class ExplainFlowTests: XCTestCase {
         XCTAssertEqual(placing.cells[33].value, 5)
         XCTAssertEqual(placing.cells[33].wrongDigit, 0)
         XCTAssertNotEqual(placing.cells[33].fill, ExplainFill.wrong)
+
+        // The mistake card is the list at open: back on card 0 both red digits are there.
+        while explain.canGoBack {
+            explain.goBack()
+        }
+        XCTAssertTrue(explain.isMistakeCard)
+        let again: ExplainScene = explain.scene(cages: puzzle.cages)
+        XCTAssertEqual(again.cells[33].wrongDigit, 1)
+        XCTAssertEqual(again.cells[74].wrongDigit, 9)
+
+        // A source switch drops the corrections; reopening starts a fresh explanation of the board as it is now.
+        explain.toggleSource(newKey: 99)
+        XCTAssertEqual(explain.correctedCells, [])
+        game.closeExplain()
+        game.openExplain()
+        XCTAssertEqual(game.explain?.correctedCells, [])
+        XCTAssertEqual(game.explain?.wrongCells, [74])
     }
 
     /// APP-18 review N1: one opening announcement per load (none while loading), again after a source switch.

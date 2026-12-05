@@ -397,6 +397,7 @@ final class GameModel {
         guard let i = state.hint(preferred: target) else { return }
         selected = i
         assisted = true
+        current.noteCorrected(i)
         current.advanceAfterApply()
         afterMutation()
     }
