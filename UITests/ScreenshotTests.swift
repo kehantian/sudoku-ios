@@ -1034,15 +1034,17 @@ final class ScreenshotTests: XCTestCase {
         waitForIdleHintGeometry(app, landscape: false)
         snap("35-idle-hint", appearance: "light")
         if isPad {
-            // APP-18 review N3: wait for the expected geometry in each orientation; the same capsule (its serial)
+            // APP-18 review N3: wait for the expected geometry in each orientation; the same capsule (its serial) of
+            // the same game model (its instance id: a replaced model would also show serial 1, re-review 2 N3)
             // survives both rotations.
+            let instance: String = gameModelInstance(app)
             XCUIDevice.shared.orientation = .landscapeLeft
             waitForIdleHintGeometry(app, landscape: true)
-            assertSameIdleHint(app, serial: firstSerial, "the rotation to landscape")
+            assertSameIdleHint(app, serial: firstSerial, instance: instance, "the rotation to landscape")
             snap("35-idle-hint-landscape", appearance: "light", landscape: .landscapeLeft)
             XCUIDevice.shared.orientation = .portrait
             waitForIdleHintGeometry(app, landscape: false)
-            assertSameIdleHint(app, serial: firstSerial, "the rotation back to portrait")
+            assertSameIdleHint(app, serial: firstSerial, instance: instance, "the rotation back to portrait")
         }
         tap(app, "cell_1_1")
         waitForNewIdleHint(app, replacing: firstSerial)
@@ -1120,15 +1122,27 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The capsule shown now is the one with `serial` (APP-18 review N3: the same capsule survives a rotation).
+    /// The capsule shown now is the one with `serial`, of the game model `instance` (APP-18 review N3: the same capsule
+    /// survives a rotation; re-review 2 N3: and so does the model, which a replacement would not).
     @MainActor
-    private func assertSameIdleHint(_ app: XCUIApplication, serial: String, _ moment: String) {
+    private func assertSameIdleHint(_ app: XCUIApplication, serial: String, instance: String, _ moment: String) {
         let predicate = NSPredicate(format: "identifier == %@ AND value == %@", "idle_hint", serial)
         let same: XCUIElement = app.descendants(matching: .any).matching(predicate).firstMatch
         XCTAssertTrue(same.waitForExistence(timeout: UITestSupport.defaultTimeout),
                       "idle_hint " + serial + " did not survive " + moment)
         let shown: String = (element(app, "idle_hint").value as? String) ?? ""
         XCTAssertEqual(shown, serial, "idle_hint serial after " + moment)
+        let modelNow: String = element(app, "uitest_game_model").label
+        XCTAssertEqual(modelNow, instance, "the game model was replaced by " + moment)
+    }
+
+    /// The game model's instance id (`uitest_game_model`, UI tests with `-uitest-idle-hint` only; re-review 2 N3).
+    @MainActor
+    private func gameModelInstance(_ app: XCUIApplication) -> String {
+        let probe: XCUIElement = waitFor(app, "uitest_game_model")
+        let instance: String = probe.label
+        XCTAssertFalse(instance.isEmpty, "uitest_game_model has no instance id")
+        return instance
     }
 
     /// The union of the frames of the elements with `identifiers` that exist and have a frame; the missing ones are

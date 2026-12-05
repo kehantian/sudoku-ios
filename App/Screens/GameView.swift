@@ -166,6 +166,7 @@ struct GameContent: View {
             lessonSheetHost
             clockProbe
             idleHintHost
+            gameModelProbe
         }
         .toolbar {
             // Removed while the victory overlay shows (PLAN-app8 D2); the bar keeps its height, so the board stays.
@@ -265,6 +266,21 @@ struct GameContent: View {
     private var clockProbe: some View {
         if app.config.runClock {
             ClockProbe(model: model, identifier: "uitest_clock_probe")
+        }
+    }
+
+    /// UI-test-only identity of this screen's game model (`GameModel.testInstanceID`), built only with
+    /// `-uitest-idle-hint`: `test23` checks it next to the capsule's serial across rotations (APP-18 re-review 2 N3).
+    @ViewBuilder
+    private var gameModelProbe: some View {
+        if app.config.isUITest && app.config.idleHintSeconds != nil {
+            Text(verbatim: model.testInstanceID)
+                .font(.system(size: 1))
+                .foregroundStyle(Color.clear)
+                .frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+                .accessibilityLabel(Text(verbatim: model.testInstanceID))
+                .accessibilityIdentifier("uitest_game_model")
         }
     }
 

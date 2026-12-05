@@ -108,6 +108,10 @@ final class GameModel {
     /// The game screen is on screen (APP-18 idle-hint gate; its view can stay alive in a hidden tab). Set by
     /// `IdleHintHost`'s appearance callbacks and by the lesson sheet's dismissal (APP-18 re-review B1).
     private(set) var idleScreenVisible: Bool = false
+    /// This model instance's identity, shown only to UI tests (`GameContent`'s `uitest_game_model` probe), so `test23`
+    /// can tell that a rotation kept the same game model, not just a capsule with the same serial (APP-18 re-review 2
+    /// N3). Never saved.
+    let testInstanceID: String = UUID().uuidString
 
     let request: GenerationRequest
     let baseSeed: UInt64
