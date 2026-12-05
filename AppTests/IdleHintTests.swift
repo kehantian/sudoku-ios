@@ -260,6 +260,64 @@ final class IdleHintTests: XCTestCase {
         XCTAssertGreaterThan(game.idleSerial, before)
     }
 
+    /// APP-18 D1, re-review R3: every explain key is activity, before its guard: ◀ ▶ ⏭ (through `GameModel`), ✓ (also
+    /// when rejected on the mistake card), 「教学 ›」, 「从头讲」 and ✕.
+    @MainActor
+    func testExplainKeysAreActivity() async {
+        let app: AppModel = IdleHintTests.makeApp()
+        let game: GameModel = UITestFixtures.classicProgress(app: app)
+        game.openExplain()
+        guard let explain = game.explain else {
+            XCTFail("explain did not open")
+            return
+        }
+        await explain.load()
+        XCTAssertTrue(explain.isMistakeCard)
+        XCTAssertNil(game.explainApplyCell)
+        let wrongDigit: UInt8 = game.state.cells[37].value
+
+        var before: Int = game.idleSerial
+        game.applyExplainedStep()
+        XCTAssertGreaterThan(game.idleSerial, before, "a rejected ✓")
+        XCTAssertEqual(game.state.hintsUsed, 0)
+        XCTAssertEqual(game.state.cells[37].value, wrongDigit)
+        XCTAssertEqual(explain.position, 0)
+
+        before = game.idleSerial
+        game.explainGoForward()
+        XCTAssertGreaterThan(game.idleSerial, before, "▶")
+        XCTAssertEqual(explain.position, 1)
+
+        before = game.idleSerial
+        game.explainGoBack()
+        XCTAssertGreaterThan(game.idleSerial, before, "◀")
+        XCTAssertEqual(explain.position, 0)
+
+        before = game.idleSerial
+        game.explainNextDigit()
+        XCTAssertGreaterThan(game.idleSerial, before, "⏭")
+        XCTAssertEqual(explain.chapterIndex, 0)
+
+        before = game.idleSerial
+        game.applyExplainedStep()
+        XCTAssertGreaterThan(game.idleSerial, before, "✓")
+        XCTAssertEqual(game.state.hintsUsed, 1)
+
+        before = game.idleSerial
+        game.openExplainLesson()
+        XCTAssertGreaterThan(game.idleSerial, before, "教学")
+
+        before = game.idleSerial
+        game.toggleExplainSource()
+        XCTAssertGreaterThan(game.idleSerial, before, "从头讲")
+
+        before = game.idleSerial
+        game.closeExplain()
+        XCTAssertGreaterThan(game.idleSerial, before, "✕")
+        XCTAssertNil(game.explain)
+        XCTAssertNil(game.explainLesson)
+    }
+
     @MainActor
     func testLosingEligibilityHidesAndRegainingRestarts() async {
         let app: AppModel = IdleHintTests.makeApp()

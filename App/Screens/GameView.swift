@@ -534,6 +534,8 @@ struct GameContent: View {
     @ViewBuilder
     private var skipDialogButtons: some View {
         Button(S.skip, role: ButtonRole.destructive) {
+            // Activity before the guard, like every input (APP-18 D1, re-review R3).
+            model.noteActivity()
             if model.isInfinite && !model.isCompleted {
                 skip()
             }

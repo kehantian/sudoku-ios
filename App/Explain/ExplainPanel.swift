@@ -281,17 +281,17 @@ struct ExplainPanel: View {
                 }
                 ActionButton(icon: "chevron.left", label: S.explainPrev, identifier: "explain_prev", selected: false,
                              height: keyHeight, cornerRadius: keyCornerRadius) {
-                    perform { explain.goBack() }
+                    perform { model.explainGoBack() }
                 }
                 .disabled(!explain.canGoBack)
                 ActionButton(icon: "chevron.right", label: S.explainNext, identifier: "explain_next",
                              selected: false, height: keyHeight, cornerRadius: keyCornerRadius) {
-                    perform { explain.goForward() }
+                    perform { model.explainGoForward() }
                 }
                 .disabled(!explain.canGoForward)
                 ActionButton(icon: "forward.end", label: S.explainNextDigit, identifier: "explain_next_digit",
                              selected: false, height: keyHeight, cornerRadius: keyCornerRadius) {
-                    perform { explain.goToNextDigit() }
+                    perform { model.explainNextDigit() }
                 }
                 .disabled(explain.nextChapterCardIndex == nil)
                 if !explain.fromGivens {

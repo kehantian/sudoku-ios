@@ -259,6 +259,22 @@ final class GameModel {
         save()
     }
 
+    /// ◀ ▶ ⏭ of the explain panel: activity before anything else (APP-18 D1, re-review R3), then the move.
+    func explainGoBack() {
+        noteActivity()
+        explain?.goBack()
+    }
+
+    func explainGoForward() {
+        noteActivity()
+        explain?.goForward()
+    }
+
+    func explainNextDigit() {
+        noteActivity()
+        explain?.goToNextDigit()
+    }
+
     /// The 81 digits on the board (0 = empty).
     private var currentValues: [UInt8] {
         return state.cells.map { (cell: CellState) -> UInt8 in cell.value }
@@ -387,8 +403,10 @@ final class GameModel {
         noteActivity()
     }
 
-    /// ✕: back to the normal controls; the player's board and notes were never touched.
+    /// ✕: back to the normal controls; the player's board and notes were never touched. Activity, like every explain
+    /// key (APP-18 D1, re-review R3).
     func closeExplain() {
+        noteActivity()
         closeExplainLesson()
         explain = nil
     }
@@ -397,6 +415,7 @@ final class GameModel {
     /// clock folds and pauses, and the game is saved at once, so a force quit keeps the paused time. Explain state,
     /// the board, `assisted` and the hint count are untouched.
     func openExplainLesson() {
+        noteActivity()
         guard explainLesson == nil, !isCompleted, let current = explain, let entry = current.lessonEntry else { return }
         explainLesson = LessonLink(lesson: entry.lesson, card: entry.card)
         clock.setLesson(open: true, at: Date())
@@ -414,6 +433,7 @@ final class GameModel {
     /// 「从头讲」 / 「从当前讲」. Back to the current board starts afresh from the board as it is now (digits filled
     /// with 「填入」 since opening included, mistakes re-checked).
     func toggleExplainSource() {
+        noteActivity()
         guard let current = explain else { return }
         explainSerial += 1
         if current.fromGivens {
@@ -442,6 +462,7 @@ final class GameModel {
     /// 「填入」: places this chapter's digit as a hint (counted, not undoable), then moves to the next chapter's
     /// first card (APP-19). Completing the puzzle closes explain mode (see `complete()`).
     func applyExplainedStep() {
+        noteActivity()
         guard let target = explainApplyCell, let current = explain else { return }
         guard let i = state.hint(preferred: target) else { return }
         selected = i
