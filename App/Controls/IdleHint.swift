@@ -109,6 +109,9 @@ struct IdleHintBanner: View {
     let spoken: String
     let height: CGFloat
     let slot: CGFloat
+    /// UI tests only: the shown hint's serial as the accessibility value, so `test23` can tell one shown hint from
+    /// the next (APP-18 review N2); "" (no value) outside UI tests.
+    let testValue: String
     let onOpen: () -> Void
     let onDismiss: () -> Void
 
@@ -123,6 +126,7 @@ struct IdleHintBanner: View {
         .buttonStyle(.plain)
         .accessibilityLabel(spoken)
         .accessibilityHint(S.idleHintA11yHint)
+        .accessibilityValue(testValue)
         .accessibilityIdentifier("idle_hint")
         .accessibilityAction(.escape) {
             onDismiss()

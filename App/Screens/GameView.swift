@@ -341,6 +341,7 @@ struct GameContent: View {
         IdleHintBanner(text: IdleHintCopy.text(shown.hint, voice: S.ExplainVoice.visible),
                        spoken: IdleHintCopy.text(shown.hint, voice: S.ExplainVoice.spoken),
                        height: height, slot: slot,
+                       testValue: app.config.isUITest ? String(shown.serial) : "",
                        onOpen: { model.openIdleHint() },
                        onDismiss: { model.dismissIdleHint() })
             .padding(.horizontal, 8)

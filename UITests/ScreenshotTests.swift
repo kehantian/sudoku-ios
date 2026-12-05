@@ -181,8 +181,7 @@ final class ScreenshotTests: XCTestCase {
             let app = launchApp(appearance: appearance)
             tapTab(app, identifier: "tab_more", title: UITestSupport.tabMoreTitle)
             waitFor(app, "settings_errors")
-            waitFor(app, "settings_idle_hint")
-            waitForValue(app, "settings_idle_hint", equalTo: "1", timeout: 5)
+            waitForSwitchOn(app, "settings_idle_hint", timeout: 5)
             waitFor(app, "settings_timer")
             revealSettingsLinks(app)
             snap("13-more", appearance: appearance)
@@ -1038,9 +1037,9 @@ final class ScreenshotTests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
             _ = waitFor(app, "idle_hint").frame
         }
+        let firstSerial: String = idleHintSerial(app)
         tap(app, "cell_1_1")
-        waitForDisappearance(app, "idle_hint")
-        waitFor(app, "idle_hint", timeout: UITestSupport.idleHintTimeout)
+        waitForNewIdleHint(app, replacing: firstSerial)
         tap(app, "idle_hint")
         waitFor(app, "explain_panel")
         waitFor(app, "explain_text", timeout: 30)
@@ -1086,8 +1085,8 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// iPad landscape: the capsule overlaps neither the board nor the action keys (orientation-agnostic: rotating both
-    /// frames keeps their overlap). Read once more after 1 s if the rotation was still settling.
+    /// iPad landscape: the capsule overlaps neither the board nor the number pad and lies wholly above the whole
+    /// action row (APP-18 review N3). Read once more after 1 s if the rotation was still settling.
     @MainActor
     private func checkIdleHintApart(_ app: XCUIApplication) {
         if idleHintApart(app) == nil {
@@ -1099,16 +1098,91 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// nil when the capsule is clear of the board and of 撤销, else a description.
+    /// The union of the frames of the elements with `identifiers` that exist and have a frame; the missing ones are
+    /// appended to `missing`.
+    @MainActor
+    private func unionFrame(_ app: XCUIApplication, _ identifiers: [String], missing: inout [String]) -> CGRect {
+        var result: CGRect = CGRect.null
+        for identifier in identifiers {
+            let el: XCUIElement = element(app, identifier)
+            if !el.exists {
+                missing.append(identifier)
+                continue
+            }
+            let frame: CGRect = el.frame
+            if frame.isNull || frame.isEmpty {
+                missing.append(identifier)
+            } else {
+                result = result.union(frame)
+            }
+        }
+        return result
+    }
+
+    /// nil when the capsule, the board, every action key and the number pad have frames, the capsule is clear of the
+    /// board and the pad, and it lies wholly above the action row (all four keys); else a description. All frames
+    /// come from the same query (one coordinate space). "Above" is measured along the controls column, whose pad
+    /// lies below its action row, so it holds whether XCTest reports landscape frames rotated or not.
     @MainActor
     private func idleHintApart(_ app: XCUIApplication) -> String? {
-        let hint: CGRect = element(app, "idle_hint").frame
-        let board: CGRect = element(app, "board").frame
-        let undo: CGRect = element(app, "action_undo").frame
-        if hint.isEmpty || hint.intersects(board) || hint.intersects(undo) {
-            return "landscape idle_hint \(hint) overlaps board \(board) or action_undo \(undo)"
+        var missing: [String] = []
+        let hint: CGRect = unionFrame(app, ["idle_hint"], missing: &missing)
+        let board: CGRect = unionFrame(app, ["board"], missing: &missing)
+        let row: CGRect = unionFrame(app, ["action_undo", "action_erase", "action_notes", "action_hint"],
+                                     missing: &missing)
+        var padMissing: [String] = []
+        let padIdentifiers: [String] = (1...9).map { (digit: Int) -> String in "pad_\(digit)" }
+        let pad: CGRect = unionFrame(app, padIdentifiers, missing: &padMissing)
+        if pad.isNull || pad.isEmpty {
+            missing.append("pad")
+        }
+        let shown: String = "landscape idle_hint \(hint) board \(board) action row \(row) pad \(pad)"
+        if !missing.isEmpty {
+            return "no frame for " + missing.joined(separator: ", ") + ": " + shown
+        }
+        if hint.intersects(board) || hint.intersects(pad) || hint.intersects(row) {
+            return "overlaps: " + shown
+        }
+        let dx: CGFloat = pad.midX - row.midX
+        let dy: CGFloat = pad.midY - row.midY
+        let above: Bool
+        if abs(dy) >= abs(dx) {
+            above = dy > 0 ? hint.maxY <= row.minY + 1 : hint.minY >= row.maxY - 1
+        } else {
+            above = dx > 0 ? hint.maxX <= row.minX + 1 : hint.minX >= row.maxX - 1
+        }
+        if !above {
+            return "not above the whole action row: " + shown
         }
         return nil
+    }
+
+    /// The shown hint's serial: the capsule's accessibility value in UI tests (APP-18 review N2).
+    @MainActor
+    private func idleHintSerial(_ app: XCUIApplication) -> String {
+        let el: XCUIElement = waitFor(app, "idle_hint")
+        let serial: String = (el.value as? String) ?? ""
+        XCTAssertFalse(serial.isEmpty, "idle_hint has no serial value")
+        return serial
+    }
+
+    /// After an input: the capsule with serial `old` goes away and one with another serial appears (APP-18 review
+    /// N2). Race-free: the old instance is matched by its serial, so a replacement that shows up before XCTest looks
+    /// again cannot be mistaken for it.
+    @MainActor
+    private func waitForNewIdleHint(_ app: XCUIApplication, replacing old: String) {
+        let oldPredicate = NSPredicate(format: "identifier == %@ AND value == %@", "idle_hint", old)
+        let oldHint: XCUIElement = app.descendants(matching: .any).matching(oldPredicate).firstMatch
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: oldHint)
+        let goneResult = XCTWaiter().wait(for: [gone], timeout: UITestSupport.defaultTimeout)
+        XCTAssertEqual(goneResult, XCTWaiter.Result.completed, "idle_hint " + old + " still shows after the input")
+        let newPredicate = NSPredicate(format: "identifier == %@ AND value != %@", "idle_hint", old)
+        let newHint: XCUIElement = app.descendants(matching: .any).matching(newPredicate).firstMatch
+        let appeared: Bool = newHint.waitForExistence(timeout: UITestSupport.idleHintTimeout)
+        XCTAssertTrue(appeared, "no new idle_hint after serial " + old)
+        if appeared, let before = Int(old), let after = Int((newHint.value as? String) ?? "") {
+            XCTAssertGreaterThan(after, before, "the new idle_hint's serial")
+        }
     }
 
     /// Fails if an element with `identifier` appears within `seconds` (an inverted expectation: waits the whole time).
@@ -1487,6 +1561,38 @@ final class ScreenshotTests: XCTestCase {
     private func pauseFor(_ seconds: TimeInterval) {
         let never = XCTestExpectation(description: "pause")
         _ = XCTWaiter().wait(for: [never], timeout: seconds)
+    }
+
+    /// Waits for the switch with `identifier` and fails unless it is on (APP-18 review N4): the switch is queried
+    /// by identifier as a switch (else a switch inside the element with that identifier, else that element), and its
+    /// value may be the string "1" / "true" / "on" or a number. Read once more after 1 s if it was not on yet.
+    @MainActor
+    private func waitForSwitchOn(_ app: XCUIApplication, _ identifier: String, timeout: TimeInterval) {
+        let typed: XCUIElement = app.switches.matching(identifier: identifier).firstMatch
+        var toggle: XCUIElement = typed
+        if !typed.waitForExistence(timeout: timeout) {
+            let any: XCUIElement = waitFor(app, identifier)
+            let inner: XCUIElement = any.switches.firstMatch
+            toggle = inner.exists ? inner : any
+        }
+        if ScreenshotTests.isSwitchOn(toggle.value) {
+            return
+        }
+        pauseFor(1)
+        let value: Any? = toggle.value
+        XCTAssertTrue(ScreenshotTests.isSwitchOn(value), identifier + " is not on: " + String(describing: value))
+    }
+
+    /// A switch's accessibility value as on / off: "1", "true", "on" (any case) or a non-zero number is on.
+    private static func isSwitchOn(_ value: Any?) -> Bool {
+        if let number = value as? NSNumber {
+            return number.intValue != 0
+        }
+        if let text = value as? String {
+            let normalized: String = text.trimmingCharacters(in: CharacterSet.whitespaces).lowercased()
+            return normalized == "1" || normalized == "true" || normalized == "on"
+        }
+        return false
     }
 
     /// Waits until the element's accessibility value differs from `old`; fails the test otherwise.
