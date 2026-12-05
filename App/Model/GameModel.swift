@@ -339,10 +339,13 @@ final class GameModel {
     /// Explain mode, from which the sheet was opened, is still open, so the gate stays closed until ✕.
     func lessonSheetDismissed(isActiveDestination: Bool, sceneActive: Bool) {
         guard isActiveDestination else {
-            // Off screen: the clock stays paused whatever order the sheet's callbacks and the screen's disappearance
-            // came in (the scene flag is cleared before the lesson flag, so it cannot run for a moment).
-            clock.setScene(active: false, at: Date())
+            // Off screen: invisible, and the clock stays paused, whatever order the sheet's callbacks and the screen's
+            // disappearance came in (the scene flag is cleared before the lesson flag, so it cannot run for a moment).
+            // Coming back makes it visible and runs the clock again (`IdleHintHost.onAppear`, `GameView`'s task).
+            let now: Date = Date()
+            clock.setScene(active: false, at: now)
             closeExplainLesson()
+            idleScreenDisappeared(at: now)
             return
         }
         closeExplainLesson()

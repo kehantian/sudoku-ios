@@ -511,11 +511,13 @@ final class IdleHintTests: XCTestCase {
         }
         game.closeExplainLesson()
         XCTAssertTrue(game.clock.isRunning, "closing the lesson while the scene is active runs the clock")
+        XCTAssertTrue(game.idleScreenVisible, "A's screen has not reported its disappearance yet")
         let launchA: GameLaunch = GameLaunch.fixture("classic-idle")
         let other: [Route] = [Route.game(GameLaunch.resume("main"))]
         let destination: Bool = GameModel.isActiveDestination(tab: AppTab.play, path: other, launch: launchA)
         game.lessonSheetDismissed(isActiveDestination: destination, sceneActive: true)
         XCTAssertFalse(game.clock.isRunning, "another game is on top: A's clock is paused")
+        XCTAssertFalse(game.idleScreenVisible, "another game is on top: A is not visible")
     }
 
     /// The normal case: A's own route is still on top, so the dismissal marks A visible and runs its clock again (only
