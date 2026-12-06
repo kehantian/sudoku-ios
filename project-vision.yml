@@ -1,0 +1,120 @@
+# visionOS app (PLAN-visionos §3.2 option C): a second XcodeGen spec, generated into its own project with
+#   xcodegen generate --spec project-vision.yml        ->  SudokuVision.xcodeproj
+# `project.yml`, the generated `Sudoku.xcodeproj` and `.github/workflows/ci.yml` are not touched by it.
+#
+# No-edit invariant (§3.2, checked by scripts/vision-no-edit-check.sh in .github/workflows/vision.yml): Vision work
+# only adds files. The shared code below is compiled unedited, by target membership.
+name: SudokuVision
+options:
+  bundleIdPrefix: com.kehantian
+  deploymentTarget:
+    # KT decision D12.
+    visionOS: "26.0"
+  # Same choice as the iOS app (project.yml): English development region, zh-Hans catalog source language.
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    # The shared files are Swift 5 mode code, as in project.yml.
+    SWIFT_VERSION: "5.0"
+    # The visionOS build's own version train (plan D15 recommendation; nothing is uploaded in Phase 0).
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Stated explicitly as well as through `options.deploymentTarget`, so the value does not depend on the
+    # XcodeGen version's platform table.
+    XROS_DEPLOYMENT_TARGET: "26.0"
+    # 7 = Apple Vision.
+    TARGETED_DEVICE_FAMILY: "7"
+targets:
+  # The engine, same sources and optimisation settings as the iOS framework target (project.yml).
+  SudokuCore:
+    type: framework
+    platform: visionOS
+    sources: [Sources/SudokuCore]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kehantian.sudoku.core
+        GENERATE_INFOPLIST_FILE: "YES"
+        DEFINES_MODULE: "YES"
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
+        SWIFT_COMPILATION_MODE: wholemodule
+      configs:
+        Debug:
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
+          SWIFT_COMPILATION_MODE: wholemodule
+  SudokuVision:
+    type: application
+    platform: visionOS
+    sources:
+      # All visionOS UI.
+      - path: Vision
+      # The 13 files of App/ shared unedited (PLAN-visionos §7.2): the type-reference closure of GameModel.swift
+      # plus GameLoader.swift.
+      - path: App/Model/GameModel.swift
+      - path: App/Model/AppModel.swift
+      - path: App/Model/Stores.swift
+      - path: App/Model/Route.swift
+      - path: App/Model/GameLoader.swift
+      - path: App/Explain/ExplainModel.swift
+      - path: App/Explain/ExplainLoader.swift
+      - path: App/Support/Strings.swift
+      - path: App/Support/L10n.swift
+      - path: App/Support/TimeFormat.swift
+      - path: App/Support/UITestConfig.swift
+      - path: App/Support/UITestFixtures.swift
+      # Probe item of §7.2: every UIKit symbol it uses is listed for visionOS 1.0 in Apple's documentation, so it is
+      # compiled unedited. The Vision app never calls QuickActionCatalog.publish.
+      - path: App/Support/QuickActions.swift
+      # Shared resources (§7.2): both String Catalogs, the privacy manifest, and the asset catalog, which holds only
+      # the accent colour.
+      - path: App/Localization/Localizable.xcstrings
+      - path: App/Localization/InfoPlist.xcstrings
+      - path: App/PrivacyInfo.xcprivacy
+      - path: App/Assets.xcassets
+    dependencies:
+      - target: SudokuCore
+    settings:
+      base:
+        # KT decision D1: the same bundle ID as the iOS app (one App Store record). No team and no signing settings:
+        # CI builds for the simulator with CODE_SIGNING_ALLOWED=NO.
+        PRODUCT_BUNDLE_IDENTIFIER: com.kehantian.sudoku
+        GENERATE_INFOPLIST_FILE: "YES"
+        # Base value; App/Localization/InfoPlist.xcstrings localizes it (数独 / 數獨 / Sudoku).
+        INFOPLIST_KEY_CFBundleDisplayName: "数独"
+        # As in project.yml: the catalogs are maintained by scripts/l10n.py, not extracted by Xcode.
+        LOCALIZATION_PREFERS_STRING_CATALOGS: "YES"
+        SWIFT_EMIT_LOC_STRINGS: "NO"
+        STRING_CATALOG_GENERATE_SYMBOLS: "NO"
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # No ASSETCATALOG_COMPILER_APPICON_NAME yet: the layered visionOS icon comes later (§3.4, risk R10).
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: "NO"
+  # Hosted unit tests (they run inside SudokuVision.app, so Bundle.main is the app with its compiled tables),
+  # the same arrangement as SudokuAppTests in project.yml.
+  SudokuVisionTests:
+    type: bundle.unit-test
+    platform: visionOS
+    sources: [VisionTests]
+    dependencies:
+      - target: SudokuVision
+      - target: SudokuCore
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kehantian.sudoku.visiontests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/SudokuVision.app/SudokuVision"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  SudokuVision:
+    build:
+      targets:
+        SudokuVision: all
+        SudokuCore: all
+        SudokuVisionTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - SudokuVisionTests
