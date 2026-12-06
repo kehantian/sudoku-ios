@@ -15,10 +15,14 @@ struct SpatialBoardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     /// 「还有错误」 is on screen (§5.5).
     @State private var showsStillWrong: Bool = false
+    /// The completion card may show: set a moment after the game finished, so the winning bead's commit animation
+    /// plays first (`revealCompletion`). View state only; the shared `GameModel.showsCompletion` is not written.
+    @State private var revealsCompletion: Bool = false
 
     var body: some View {
         let game: GameModel? = session.game
-        let completed: Bool = game?.showsCompletion ?? false
+        let finished: Bool = game?.showsCompletion ?? false
+        let completed: Bool = finished && revealsCompletion
         ZStack(alignment: .topLeading) {
             // The transparent halo (§4.2). A pinch on empty space closes the ring (§5.3, V15).
             Color.clear
@@ -70,6 +74,9 @@ struct SpatialBoardView: View {
         .animation(Animation.easeInOut(duration: 0.3), value: completed)
         .task(id: game?.noticeToken ?? 0) {
             await showStillWrongNotice(token: game?.noticeToken ?? 0)
+        }
+        .task(id: finished) {
+            await revealCompletion(finished)
         }
         .accessibilityIdentifier("vision_board")
     }
@@ -144,6 +151,22 @@ struct SpatialBoardView: View {
     private func centered<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
             .frame(width: metrics.sceneSide, height: metrics.sceneSide, alignment: .center)
+    }
+
+    /// The game finished: the completion card appears after the commit animation when the winning digit came from
+    /// a bead (§5.3), and at once otherwise (a hint, Reduce Motion, which has no commit animation).
+    private func revealCompletion(_ finished: Bool) async {
+        guard finished else {
+            revealsCompletion = false
+            return
+        }
+        if session.completedByBead && !reduceMotion {
+            try? await Task.sleep(for: .seconds(metrics.commitSeconds))
+            if Task.isCancelled {
+                return
+            }
+        }
+        revealsCompletion = true
     }
 
     /// The board is full but wrong while 「错误提示」 is off (`GameModel.noticeToken`): the capsule shows for 2.5 s

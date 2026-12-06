@@ -30,7 +30,15 @@ struct SudokuVisionApp: App {
         // The board (§4.1, KT decision D3): a plain-style window, no glass panel behind its content. Only the hub
         // opens it, in place of itself (KT decision D4). Its restoration is disabled (§4.4 rule 2): launches are
         // never persisted, so a restored board would have nothing to show.
-        WindowGroup(id: VisionScenes.board) {
+        //
+        // It is a `Window` (visionOS 26.0), not a `WindowGroup`: one board exists at a time (§4.4). Opening or
+        // pushing a `Window` that is already open only orders it to the front, so a repeated open cannot create a
+        // second board. The title is never shown by a plain window; it is the app's existing name.
+        //
+        // V9 fallback: the window is a fixed square. Its content has a fixed size (`VisionBoardScene`) and
+        // `.contentSize` makes that both the minimum and the maximum, so the slab and the ornaments keep their
+        // geometry.
+        Window(S.appTitle, id: VisionScenes.board) {
             VisionBoardScene()
                 .environment(app)
                 .environment(sessions)

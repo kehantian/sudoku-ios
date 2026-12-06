@@ -17,8 +17,6 @@ struct VisionMetrics: Equatable {
     /// Gap between two 3 x 3 box plates.
     var boxGutter: CGFloat = 8
     var plateCornerRadius: CGFloat = 14
-    /// The scene may grow to this multiple of `sceneSide`, never shrink below it (§4.2).
-    var maxScale: CGFloat = 1.5
 
     // MARK: Layer depths, toward the viewer (§4.3)
 

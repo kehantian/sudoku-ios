@@ -162,14 +162,4 @@ final class VisionRingGeometryTests: XCTestCase {
         XCTAssertFalse(VisionRingGeometry.ringFitsScene(cell: 80, metrics: tight))
         XCTAssertTrue(VisionRingGeometry.ringFitsScene(cell: 40, metrics: tight))
     }
-
-    /// The board scales with the window's shorter side, between 1 and `maxScale` (§4.2).
-    @MainActor
-    func testBoardScale() {
-        XCTAssertEqual(VisionBoardScene.scale(for: CGSize(width: 1020, height: 1020), metrics: metrics), 1)
-        XCTAssertEqual(VisionBoardScene.scale(for: CGSize(width: 1530, height: 1224), metrics: metrics), 1.2,
-                       accuracy: 0.0001)
-        XCTAssertEqual(VisionBoardScene.scale(for: CGSize(width: 4000, height: 4000), metrics: metrics), 1.5)
-        XCTAssertEqual(VisionBoardScene.scale(for: CGSize(width: 500, height: 800), metrics: metrics), 1)
-    }
 }

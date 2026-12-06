@@ -5,8 +5,12 @@ import SudokuCore
 /// app-level session of that route, attaches the ornaments (§8), and turns window events into the lifecycle rules:
 /// - the game is loaded by its session, at most once (the launch replay rule);
 /// - any non-active scene phase pauses and saves;
-/// - the window going away (or 「返回」) pauses, saves, pops the route and ends the session;
+/// - the window going away (or 「返回」) pauses, saves, pops the route and ends the session, but only when this
+///   window instance owns the board (`VisionSessionStore.claimBoard`): a late close signal from a window that
+///   already closed, or from one that was replaced, changes nothing;
 /// - a board with no game route dismisses itself, which brings the hub back.
+///
+/// The window is a fixed square of `sceneSide` (V9 fallback).
 struct VisionBoardScene: View {
     @Environment(AppModel.self) private var app: AppModel
     @Environment(VisionSessionStore.self) private var sessions: VisionSessionStore
@@ -15,6 +19,8 @@ struct VisionBoardScene: View {
     @Environment(\.openWindow) private var openWindow: OpenWindowAction
     @Environment(\.dismissWindow) private var dismissWindow: DismissWindowAction
 
+    /// This window instance's ownership of the board, nil before it shows a game and after it closed.
+    @State private var token: UUID? = nil
     /// This window already handed control back to the hub (so two close signals do not open two hubs).
     @State private var didClose: Bool = false
     @State private var confirmsRestart: Bool = false
@@ -23,23 +29,20 @@ struct VisionBoardScene: View {
         let metrics: VisionMetrics = tuning.metrics
         let launch: GameLaunch? = VisionNavigation.boardLaunch(app.path)
         let session: VisionGameSession? = currentSession(launch)
-        return GeometryReader { (proxy: GeometryProxy) in
-            let scale: CGFloat = VisionBoardScene.scale(for: proxy.size, metrics: metrics)
-            ZStack {
-                if let live = session {
-                    SpatialBoardView(session: live, metrics: metrics,
-                                     highlightErrors: app.settings.highlightErrors,
-                                     onNext: { playNext(live) }, onBack: { close(dismiss: true) })
-                }
+        return ZStack {
+            if let live = session {
+                // One view identity per session: the board's own state (the delayed completion card, the
+                // 「还有错误」 notice) never carries over to the next game.
+                SpatialBoardView(session: live, metrics: metrics,
+                                 highlightErrors: app.settings.highlightErrors,
+                                 onNext: { playNext(live) }, onBack: { close(dismiss: true) })
+                    .id(ObjectIdentifier(live))
             }
-            .frame(width: metrics.sceneSide, height: metrics.sceneSide)
-            .scaleEffect(scale)
-            .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        // §4.2: the scene may grow to about 1.5x and never shrinks below the default. The square aspect is not
-        // locked (V9); the board scales with the shorter side.
-        .frame(minWidth: metrics.sceneSide, maxWidth: metrics.sceneSide * metrics.maxScale,
-               minHeight: metrics.sceneSide, maxHeight: metrics.sceneSide * metrics.maxScale)
+        // V9 fallback: a fixed square. With `.windowResizability(.contentSize)` on the scene the window is exactly
+        // this size and cannot be resized, so the scene stays square and the ornaments stay where the plan puts
+        // them relative to the slab.
+        .frame(width: metrics.sceneSide, height: metrics.sceneSide)
         .ornament(attachmentAnchor: .scene(UnitPoint.top)) {
             VisionTopBar(app: app, session: session, tuning: tuning,
                          onBack: { close(dismiss: true) }, onRestart: { confirmsRestart = true })
@@ -60,37 +63,42 @@ struct VisionBoardScene: View {
             sync()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            sessions.current?.setSceneActive(phase == ScenePhase.active)
+            // Only the owning window drives the game's clock.
+            if sessions.ownsBoard(token) {
+                sessions.current?.setSceneActive(phase == ScenePhase.active)
+            }
         }
         .onDisappear {
             close(dismiss: false)
         }
     }
 
-    /// The store's current session, only while it is the session of the route on top.
+    /// The store's current session, only while it is the session of the route on top and this window owns the
+    /// board.
     private func currentSession(_ launch: GameLaunch?) -> VisionGameSession? {
+        guard sessions.ownsBoard(token) else { return nil }
         guard let top = launch, let current = sessions.current, current.launch == top, !current.isEnded else {
             return nil
         }
         return current
     }
 
-    /// Scale of the board for the window's size: 1 at the default size, up to `maxScale`.
-    static func scale(for size: CGSize, metrics: VisionMetrics) -> CGFloat {
-        guard metrics.sceneSide > 0 else { return 1 }
-        let raw: CGFloat = min(size.width, size.height) / metrics.sceneSide
-        return min(metrics.maxScale, max(1, raw))
-    }
-
-    /// The path changed (or the window appeared): attach to the session of the game route on top. No game route:
-    /// the board has nothing to show and hands back to the hub (§4.4 rule 2; also 「下一关」 after the last level).
+    /// The path changed (or the window appeared): attach to the session of the game route on top and take the
+    /// board. No game route: the board has nothing to show and hands back to the hub (§4.4 rule 2; also 「下一关」
+    /// after the last level).
     private func sync() {
-        if let session = sessions.attach(app: app) {
-            didClose = false
-            session.setSceneActive(scenePhase == ScenePhase.active)
-        } else {
+        guard let session = sessions.attach(app: app) else {
             close(dismiss: true)
+            return
         }
+        if !sessions.ownsBoard(token) {
+            // A window that never owned the board, or whose ownership ended, takes it. One that lost it to
+            // another live window stays out: it shows nothing and none of its signals reach the game.
+            guard token == nil || sessions.boardOwner == nil else { return }
+            token = sessions.claimBoard()
+        }
+        didClose = false
+        session.setSceneActive(scenePhase == ScenePhase.active)
     }
 
     /// 「下一关」 on the completion card: the shared model replaces the top route, the board stays open (§4.4).
@@ -99,19 +107,28 @@ struct VisionBoardScene: View {
         app.playNext(after: game.request)
     }
 
-    /// The board is closing (§4.4 rule 3). Idempotent: `VisionSessionStore.boardClosed` does nothing twice, and in
-    /// the fallback flow the hub is reopened once per window.
+    /// The board is closing (§4.4 rule 3): 「返回」, the completion card's 「返回」, no game route (`dismiss` true),
+    /// or the window went away (`onDisappear`, `dismiss` false).
+    ///
+    /// Only the owning window closes the game (`VisionSessionStore.boardClosed(app:owner:)`). A signal from a
+    /// window that does not own the board never touches the path or a session; it may still dismiss the board
+    /// window and bring the hub back when no window owns the board (a board that appeared with no game route).
+    /// In the fallback flow the hub is reopened once per window.
     private func close(dismiss: Bool) {
-        sessions.boardClosed(app: app)
-        if !didClose {
+        let closedGame: Bool = sessions.boardClosed(app: app, owner: token)
+        if closedGame {
+            token = nil
+        }
+        let boardIsFree: Bool = sessions.boardOwner == nil
+        let handsBack: Bool = closedGame || (dismiss && boardIsFree)
+        if handsBack && !didClose {
             didClose = true
             if sessions.options.opensBoardWithOpenWindow {
                 // Fallback flow (V4): the hub was dismissed when the board opened.
                 openWindow(id: VisionScenes.hub)
             }
         }
-        // Always dismissed when asked, so a window that outlived an earlier close signal cannot stay behind.
-        if dismiss {
+        if dismiss && boardIsFree {
             dismissWindow(id: VisionScenes.board)
         }
     }
