@@ -180,8 +180,15 @@ jobs:
               echo "::error::$PNG is not a PNG (first bytes: ${SIGNATURE:-none})"
               FAIL=1
             fi
-            SIPS=$(sips -g pixelWidth -g pixelHeight "$PNG" 2>&1 || true)
+            # The exit status of sips counts as well as the two numbers it prints. It is captured this way so
+            # that a failure does not end the step under `bash -e` before the second language.
+            SIPS_STATUS=0
+            SIPS=$(sips -g pixelWidth -g pixelHeight "$PNG" 2>&1) || SIPS_STATUS=$?
             printf '%s\n' "$SIPS" | tee -a logs/screenshot.log
+            if [ "$SIPS_STATUS" -ne 0 ]; then
+              echo "::error::sips exited $SIPS_STATUS on $PNG"
+              FAIL=1
+            fi
             WIDTH=$(printf '%s\n' "$SIPS" | awk '$1 == "pixelWidth:" { print $2; exit }')
             HEIGHT=$(printf '%s\n' "$SIPS" | awk '$1 == "pixelHeight:" { print $2; exit }')
             if printf '%s\n' "$WIDTH" | grep -qE '^[1-9][0-9]*$' \
