@@ -80,6 +80,13 @@ jobs:
                    UITestConfig UITestFixtures QuickActions SudokuVisionApp VisionProbeTests; do
             grep -q "$S.swift in Sources" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
           done
+          # No target may name an app icon: the Vision target has none yet, and project-vision.yml overrides the
+          # AppIcon of XcodeGen's visionOS application preset with an empty value.
+          grep -E "ASSETCATALOG_COMPILER_(APPICON|GLOBAL_ACCENT_COLOR)_NAME" "$P" | sort | uniq -c || true
+          if grep -qE "ASSETCATALOG_COMPILER_APPICON_NAME = \"?AppIcon\"?;" "$P"; then
+            echo "::error::ASSETCATALOG_COMPILER_APPICON_NAME is AppIcon, but the asset catalog has no AppIcon"
+            FAIL=1
+          fi
           grep -E "SDKROOT|XROS_DEPLOYMENT_TARGET|TARGETED_DEVICE_FAMILY|SUPPORTED_PLATFORMS" "$P" | sort | uniq -c || true
           exit $FAIL
       - name: Pick the Apple Vision Pro simulator
