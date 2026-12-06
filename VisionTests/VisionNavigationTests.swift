@@ -5,8 +5,11 @@ import SudokuCore
 /// Navigation projection and the launch replay rule (PLAN-visionos §4.4): the hub and the board read one
 /// `AppModel.path`, and a launch is applied at most once, whatever the board window does.
 final class VisionNavigationTests: XCTestCase {
-    private let levelOne: GenerationRequest = AppModel.levelRequest(mode: GameMode.classic, preset: Preset.easy,
-                                                                    level: 1)
+    /// Classic 简单 level 1, what `AppModel.levelRequest` builds (spelled out here: that method is main-actor
+    /// isolated and this is a stored property of a nonisolated test case).
+    private let levelOne: GenerationRequest = GenerationRequest(mode: GameMode.classic,
+                                                                difficulty: Difficulty.preset(Preset.easy),
+                                                                source: SeedSource.level(1))
 
     // MARK: - Projection
 
