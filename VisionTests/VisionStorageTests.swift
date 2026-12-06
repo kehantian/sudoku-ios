@@ -4,7 +4,8 @@ import SudokuCore
 
 /// The classic-only rules of PLAN-visionos §7.4 against the shared model: a killer save in the level slot is parked
 /// by rename before `AppModel` opens the store (never deleted, never replaced, never resumed, never recorded as
-/// abandoned), and `lastMode` is forced to classic.
+/// abandoned), the infinite slot files are shielded from the shared launch scan, a directory that cannot be made
+/// safe is not opened, and `lastMode` is forced to classic.
 final class VisionStorageTests: XCTestCase {
 
     // MARK: - Parking
@@ -151,7 +152,213 @@ final class VisionStorageTests: XCTestCase {
         XCTAssertTrue(VisionStorage.launchConfig().isUITest)
     }
 
+    // MARK: - Infinite slots and the shared launch scan
+
+    /// Inherited infinite saves (the slice has no infinite play): a stale killer slot, which the shared launch scan
+    /// deletes, and an unreadable killer slot, which it renames, keep their names and bytes under the Vision
+    /// model, through launch, a classic level played beside them, and a relaunch.
+    @MainActor
+    func testInfiniteSlotsSurviveTheSharedLaunchScan() async throws {
+        // What the shared model alone does to this directory.
+        let probe: URL = VisionTestSupport.temporaryDirectory()
+        let probeFiles: [String: Data] = try VisionStorageTests.seedInfiniteSlots(in: probe)
+        XCTAssertEqual(probeFiles.count, 2)
+        _ = AppModel(config: UITestConfig(), files: FileStore(directory: probe))
+        for name in probeFiles.keys {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: probe.appendingPathComponent(name).path),
+                           "control: the shared scan deletes or renames " + name)
+        }
+
+        let directory: URL = VisionTestSupport.temporaryDirectory()
+        let files: [String: Data] = try VisionStorageTests.seedInfiniteSlots(in: directory)
+        let prepared: VisionPreparedStore = VisionStorage.prepareStore(FileStore(directory: directory))
+        XCTAssertFalse(prepared.isFallback)
+        XCTAssertEqual(prepared.protectedSlots, files.keys.sorted())
+        XCTAssertTrue(prepared.parkedSlots.isEmpty, "a complete migration protects in place")
+        XCTAssertEqual(prepared.store.directory, directory)
+        let app: AppModel = AppModel(config: UITestConfig(), files: prepared.store)
+        VisionStorage.pinClassic(app)
+        VisionStorageTests.assertFiles(files, in: directory)
+
+        // A classic level is played and closed beside them.
+        let levelOne: VisionLevelRef = VisionLevelRef(preset: Preset.easy, level: 1)
+        XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.start(levelOne))
+        let store: VisionSessionStore = VisionSessionStore()
+        let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        _ = await session.loadTask?.value
+        XCTAssertNotNil(session.game)
+        store.boardClosed(app: app)
+        VisionStorageTests.assertFiles(files, in: directory)
+
+        // The next launch protects them again.
+        let relaunched: AppModel = VisionStorage.makeAppModel(config: UITestConfig(),
+                                                              files: FileStore(directory: directory))
+        XCTAssertEqual(VisionPlayPolicy.action(for: relaunched), VisionPlayAction.resume)
+        VisionStorageTests.assertFiles(files, in: directory)
+        XCTAssertTrue(VisionStorage.parkedSlotFiles(in: directory).isEmpty)
+    }
+
+    /// While the v0.1 migration is incomplete the shared model replaces `FileStore.protectedNames` with the legacy
+    /// file names, so the infinite slots cannot be protected in place: they are parked by rename, bytes untouched.
+    @MainActor
+    func testInfiniteSlotsAreParkedWhileTheMigrationIsIncomplete() throws {
+        let probe: URL = VisionTestSupport.temporaryDirectory()
+        let probeFiles: [String: Data] = try VisionStorageTests.seedInfiniteSlots(in: probe)
+        try VisionStorageTests.makeMigrationIncomplete(in: probe)
+        XCTAssertTrue(StoreMigration.migrate(directory: probe).isIncomplete)
+        _ = AppModel(config: UITestConfig(), files: FileStore(directory: probe))
+        for name in probeFiles.keys {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: probe.appendingPathComponent(name).path),
+                           "control: the shared scan deletes or renames " + name)
+        }
+
+        let directory: URL = VisionTestSupport.temporaryDirectory()
+        let files: [String: Data] = try VisionStorageTests.seedInfiniteSlots(in: directory)
+        try VisionStorageTests.makeMigrationIncomplete(in: directory)
+        let levelSave: Data = try Data(contentsOf: directory.appendingPathComponent(SaveSlot.mainFileName))
+        let now: Date = Date(timeIntervalSince1970: 1_800_000_000)
+        let prepared: VisionPreparedStore = VisionStorage.prepareStore(FileStore(directory: directory), now: now)
+        XCTAssertFalse(prepared.isFallback)
+        XCTAssertTrue(prepared.protectedSlots.isEmpty)
+        XCTAssertEqual(prepared.parkedSlots.count, files.count)
+        XCTAssertEqual(VisionStorage.parkedSlotFiles(in: directory), prepared.parkedSlots.sorted())
+        XCTAssertTrue(VisionStorage.infiniteSlotFiles(in: directory).isEmpty)
+
+        let app: AppModel = AppModel(config: UITestConfig(), files: prepared.store)
+        VisionStorage.pinClassic(app)
+        for (name, data) in files {
+            let parkedName: String = "parked-slot-1800000000-" + name
+            XCTAssertTrue(prepared.parkedSlots.contains(parkedName))
+            XCTAssertNil(SaveSlot.key(fromFileName: parkedName), "the slot scan ignores a parked file")
+            XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(parkedName)), data)
+            XCTAssertFalse(FileManager.default.fileExists(
+                atPath: directory.appendingPathComponent(name + StoreMigration.unreadableSuffix).path))
+        }
+        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(SaveSlot.mainFileName)), levelSave,
+                       "the legacy level save is untouched too")
+    }
+
+    /// An infinite slot that cannot be parked while the migration is incomplete: the directory is not opened.
+    @MainActor
+    func testFailedSlotParkNeverOpensTheDirectory() throws {
+        struct Refused: Error {}
+        let directory: URL = VisionTestSupport.temporaryDirectory()
+        let files: [String: Data] = try VisionStorageTests.seedInfiniteSlots(in: directory)
+        try VisionStorageTests.makeMigrationIncomplete(in: directory)
+        let prepared: VisionPreparedStore = VisionStorage.prepareStore(
+            FileStore(directory: directory), move: { (_: URL, _: URL) throws -> Void in throw Refused() })
+        XCTAssertTrue(prepared.isFallback)
+        XCTAssertNotEqual(prepared.store.directory, directory)
+        let app: AppModel = AppModel(config: UITestConfig(), files: prepared.store)
+        VisionStorage.pinClassic(app)
+        VisionStorageTests.assertFiles(files, in: directory)
+    }
+
+    // MARK: - A killer level save that cannot be parked
+
+    /// The move of a killer `current.json` fails: nothing is deleted, and the shared model is not opened on the
+    /// directory (it would read the killer game as the current one; a classic level would then overwrite it and
+    /// record it as abandoned). The session runs on a temporary store and the directory stays byte for byte.
+    @MainActor
+    func testFailedParkOfKillerLevelSaveNeverOpensTheDirectory() async throws {
+        struct Refused: Error {}
+        let refuse: (URL, URL) throws -> Void = { (_: URL, _: URL) throws -> Void in throw Refused() }
+        let directory: URL = VisionTestSupport.temporaryDirectory()
+        let data: Data = try VisionStorageTests.killerLevelSaveData()
+        let slotFile: URL = directory.appendingPathComponent(SaveSlot.mainFileName)
+        try data.write(to: slotFile)
+
+        XCTAssertEqual(VisionStorage.parkKillerLevelSlot(in: directory, move: refuse), VisionParkOutcome.failed)
+        XCTAssertEqual(try Data(contentsOf: slotFile), data)
+
+        let prepared: VisionPreparedStore = VisionStorage.prepareStore(FileStore(directory: directory),
+                                                                       move: refuse)
+        XCTAssertTrue(prepared.isFallback)
+        XCTAssertNil(prepared.parkedLevelSave)
+        XCTAssertNotEqual(prepared.store.directory, directory)
+
+        // A whole classic game on the fallback store: started, played, closed.
+        let app: AppModel = AppModel(config: UITestConfig(), files: prepared.store)
+        VisionStorage.pinClassic(app)
+        XCTAssertNil(app.mainRequest, "the killer game is not the current game of this session")
+        let levelOne: VisionLevelRef = VisionLevelRef(preset: Preset.easy, level: 1)
+        XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.start(levelOne))
+        let store: VisionSessionStore = VisionSessionStore()
+        let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        _ = await session.loadTask?.value
+        XCTAssertNotNil(session.game)
+        store.boardClosed(app: app)
+        XCTAssertTrue(app.history.log.records.isEmpty)
+
+        XCTAssertEqual(try Data(contentsOf: slotFile), data, "the killer save is byte for byte where it was")
+        let names: [String] = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(names, [SaveSlot.mainFileName], "nothing was added, renamed or removed")
+
+        // Once the move works again the save is parked as usual.
+        let later: VisionPreparedStore = VisionStorage.prepareStore(FileStore(directory: directory))
+        XCTAssertFalse(later.isFallback)
+        let parkedName: String = try XCTUnwrap(later.parkedLevelSave)
+        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(parkedName)), data)
+    }
+
     // MARK: - Helpers
+
+    /// A store directory as the iPad build could leave it (migration complete): killer 简单 infinite puzzle 1 was
+    /// skipped while its slot file is still on disk (a stale save), and a second killer slot file is unreadable.
+    /// Returns the two slot files' names and bytes.
+    @MainActor
+    private static func seedInfiniteSlots(in directory: URL) throws -> [String: Data] {
+        let ios: AppModel = AppModel(config: UITestConfig(), files: FileStore(directory: directory))
+        let easy: Difficulty = Difficulty.preset(Preset.easy)
+        let stream: GenerationRequest = GenerationRequest(mode: GameMode.killer, difficulty: easy,
+                                                          source: SeedSource.infinite(1))
+        ios.infinite.recordSkipped(mode: GameMode.killer, difficulty: easy, index: 1)
+        XCTAssertTrue(ios.infinite.lastWriteSucceeded)
+        XCTAssertTrue(ios.infinite.isStale(stream))
+        let game: GameModel = UITestFixtures.killerProgress(app: ios)
+        let save: SaveGame = SaveGame(request: stream, baseSeed: 0, state: game.state, elapsedSeconds: 421,
+                                      noteMode: false, selectedCell: nil, assisted: false)
+        let staleData: Data = try SaveCodec.encode(save)
+        XCTAssertNotNil(SaveCodec.decode(staleData))
+        let staleName: String = SaveSlot.fileName(SaveSlot.key(for: stream))
+        let brokenName: String = "save-inf-killer-broken.json"
+        XCTAssertNotNil(SaveSlot.key(fromFileName: brokenName))
+        let brokenData: Data = Data("not a save".utf8)
+        try staleData.write(to: directory.appendingPathComponent(staleName))
+        try brokenData.write(to: directory.appendingPathComponent(brokenName))
+        return [staleName: staleData, brokenName: brokenData]
+    }
+
+    /// Turns `directory` into a store whose v0.1 migration cannot complete: no `store.json`, a legacy level save
+    /// (classic, older than every other file), and `backup-v1` as an ordinary file.
+    @MainActor
+    private static func makeMigrationIncomplete(in directory: URL) throws {
+        let marker: URL = directory.appendingPathComponent(StoreMigration.infoFileName)
+        if FileManager.default.fileExists(atPath: marker.path) {
+            try FileManager.default.removeItem(at: marker)
+        }
+        let backup: URL = directory.appendingPathComponent(StoreMigration.backupDirectoryName)
+        try Data("not a directory".utf8).write(to: backup)
+        let level: Data = try classicLevelSaveData()
+        let levelFile: URL = directory.appendingPathComponent(SaveSlot.mainFileName)
+        try level.write(to: levelFile)
+        // Older than the infinite slots: the shared scan reads slot files newest first and stops at the first
+        // valid one, so it reaches the infinite slots only when they are newer than the level save.
+        let old: Date = Date(timeIntervalSince1970: 1_500_000_000)
+        try FileManager.default.setAttributes([FileAttributeKey.modificationDate: old], ofItemAtPath: levelFile.path)
+    }
+
+    /// Every file of `files` is in `directory` under its name with its bytes, and none was quarantined.
+    private static func assertFiles(_ files: [String: Data], in directory: URL,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        for (name, data) in files {
+            let found: Data? = try? Data(contentsOf: directory.appendingPathComponent(name))
+            XCTAssertEqual(found, data, name, file: file, line: line)
+            let quarantined: URL = directory.appendingPathComponent(name + StoreMigration.unreadableSuffix)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: quarantined.path), name, file: file, line: line)
+        }
+    }
+
 
     /// An encoded killer level save (killer 简单 level 2, the `killer-progress` fixture's state).
     @MainActor

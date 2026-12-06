@@ -9,38 +9,102 @@ enum VisionStorage {
     /// the slot scan of `AppModel` ignores these files.
     nonisolated static let parkedPrefix: String = "parked-killer-"
 
+    /// Prefix of a parked infinite slot file (`parked-slot-<unix time>[-n]-<original name>`), ignored by the slot scan
+    /// for the same reason.
+    nonisolated static let parkedSlotPrefix: String = "parked-slot-"
+
+    /// `FileManager.moveItem`: fails when the target exists, never replaces a file. The parking functions take the
+    /// move as a parameter so that tests can make it fail.
+    nonisolated static func moveItem(_ source: URL, _ target: URL) throws {
+        try FileManager.default.moveItem(at: source, to: target)
+    }
+
     /// §7.4 rule 2: a killer game found in the level slot (`current.json`, shared by both modes) is renamed to a
     /// parked file name before `AppModel` exists, so classic play can neither resume it, overwrite it, nor record
-    /// it as abandoned. Nothing is deleted and no existing parked file is ever replaced. Returns the parked file's
-    /// name, nil when nothing was parked (no file, a classic save, an unreadable file, or the move failed).
+    /// it as abandoned. Nothing is deleted and no existing parked file is ever replaced.
     ///
     /// The mode is read leniently (`request.mode` of the JSON), so a killer save this build cannot fully decode (a
     /// newer schema, say) is parked too instead of being quarantined as unreadable by the slot scan.
+    ///
+    /// `.failed` means a killer save is still in the level slot: the shared model must not open this directory
+    /// (`prepareStore`).
+    nonisolated static func parkKillerLevelSlot(in directory: URL, now: Date = Date(),
+                                                move: (URL, URL) throws -> Void = VisionStorage.moveItem)
+        -> VisionParkOutcome {
+        let source: URL = directory.appendingPathComponent(SaveSlot.mainFileName, isDirectory: false)
+        guard let data = try? Data(contentsOf: source), !data.isEmpty else { return VisionParkOutcome.nothingToPark }
+        guard savedMode(data) == GameMode.killer.rawValue else { return VisionParkOutcome.nothingToPark }
+        let stem: String = parkedPrefix + "current-" + String(Int(now.timeIntervalSince1970))
+        if let name = park(source, in: directory, stem: stem, tail: ".json", move: move) {
+            return VisionParkOutcome.parked(name)
+        }
+        return VisionParkOutcome.failed
+    }
+
+    /// `parkKillerLevelSlot` as the parked file's name: nil when nothing was parked (no file, a classic save, an
+    /// unreadable file, or the move failed).
     @discardableResult
     nonisolated static func parkKillerLevelSave(in directory: URL, now: Date = Date()) -> String? {
+        let outcome: VisionParkOutcome = parkKillerLevelSlot(in: directory, now: now, move: VisionStorage.moveItem)
+        if case .parked(let name) = outcome {
+            return name
+        }
+        return nil
+    }
+
+    /// Moves `source` to the first free name `<stem>[-n]<tail>` in `directory`. nil when the move failed or no
+    /// name was free; the source is then where it was.
+    nonisolated private static func park(_ source: URL, in directory: URL, stem: String, tail: String,
+                                         move: (URL, URL) throws -> Void) -> String? {
         let fm: FileManager = FileManager.default
-        let source: URL = directory.appendingPathComponent(SaveSlot.mainFileName, isDirectory: false)
-        guard let data = try? Data(contentsOf: source), !data.isEmpty else { return nil }
-        guard savedMode(data) == GameMode.killer.rawValue else { return nil }
-        let stamp: Int = Int(now.timeIntervalSince1970)
         var attempt: Int = 0
         while attempt < 1000 {
             let suffix: String = attempt == 0 ? "" : "-" + String(attempt)
-            let name: String = parkedPrefix + "current-" + String(stamp) + suffix + ".json"
+            let name: String = stem + suffix + tail
             let target: URL = directory.appendingPathComponent(name, isDirectory: false)
             if !fm.fileExists(atPath: target.path) {
                 do {
-                    // `moveItem` fails when the target exists; it never replaces a file.
-                    try fm.moveItem(at: source, to: target)
+                    try move(source, target)
                     return name
                 } catch {
-                    NSLog("VisionStorage: could not park the killer save: %@", error.localizedDescription)
+                    NSLog("VisionStorage: could not park %@: %@", source.lastPathComponent,
+                          error.localizedDescription)
                     return nil
                 }
             }
             attempt += 1
         }
         return nil
+    }
+
+    /// The infinite slot files in `directory` (`save-<key>.json`, both modes), sorted. The first slice has no
+    /// infinite play (§11), so every one of them is an excluded save: never resumed, written, deleted or renamed.
+    nonisolated static func infiniteSlotFiles(in directory: URL) -> [String] {
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        var list: [String] = []
+        for name in names {
+            if let key = SaveSlot.key(fromFileName: name), key != SaveSlot.main {
+                list.append(name)
+            }
+        }
+        return list.sorted()
+    }
+
+    /// Parks every infinite slot file by rename (used only when `FileStore.protectedNames` cannot protect them,
+    /// see `prepareStore`). Returns the parked names, nil as soon as one move fails (files parked before it stay
+    /// parked; the others are where they were).
+    nonisolated static func parkInfiniteSlots(in directory: URL, now: Date = Date(),
+                                              move: (URL, URL) throws -> Void = VisionStorage.moveItem) -> [String]? {
+        var parked: [String] = []
+        let stem: String = parkedSlotPrefix + String(Int(now.timeIntervalSince1970))
+        for name in infiniteSlotFiles(in: directory) {
+            let source: URL = directory.appendingPathComponent(name, isDirectory: false)
+            guard let target = park(source, in: directory, stem: stem, tail: "-" + name, move: move) else {
+                return nil
+            }
+            parked.append(target)
+        }
+        return parked
     }
 
     /// The raw `request.mode` of a save file, nil when the JSON has none.
@@ -54,10 +118,73 @@ enum VisionStorage {
         return (try? JSONDecoder().decode(Peek.self, from: data))?.request.mode
     }
 
-    /// Names of the parked killer saves in `directory`, sorted.
+    /// Names of the parked killer level saves in `directory`, sorted.
     nonisolated static func parkedFiles(in directory: URL) -> [String] {
         let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         return names.filter { (name: String) -> Bool in name.hasPrefix(parkedPrefix) }.sorted()
+    }
+
+    /// Names of the parked infinite slot files in `directory`, sorted.
+    nonisolated static func parkedSlotFiles(in directory: URL) -> [String] {
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.filter { (name: String) -> Bool in name.hasPrefix(parkedSlotPrefix) }.sorted()
+    }
+
+    /// Everything that must happen to a store before the shared `AppModel` opens it (§7.4 rule 2), in this order:
+    ///
+    /// 1. A killer game in the level slot is parked by rename. If it cannot be parked, the directory is not opened
+    ///    at all: the shared model would read the killer game as the current one and classic play would overwrite
+    ///    it and record it as abandoned.
+    /// 2. The shared v0.1 migration runs here first (`StoreMigration.migrate`, idempotent; `AppModel.init` runs it
+    ///    again and then finds it done).
+    /// 3. The infinite slot files of both modes are shielded from the shared launch scan, which deletes a stale
+    ///    one and renames an unreadable one before any mode filter runs:
+    ///    - migration complete: their names go into `FileStore.protectedNames`, which makes the shared store's
+    ///      write, delete, rename and quarantine of them no-ops. The files keep their names.
+    ///    - migration incomplete: `AppModel.init` replaces `protectedNames` with the legacy file names, so the
+    ///      protection would be lost. The files are parked by rename instead. If one cannot be parked, the
+    ///      directory is not opened.
+    ///
+    /// "Not opened" means the session runs on a fresh temporary store (`isFallback`): the game is playable, nothing
+    /// in the real directory is read, written, renamed or deleted by the shared model, and nothing of the session
+    /// is kept. The next launch tries again.
+    static func prepareStore(_ store: FileStore, now: Date = Date(),
+                             move: (URL, URL) throws -> Void = VisionStorage.moveItem) -> VisionPreparedStore {
+        let directory: URL = store.directory
+        var prepared: VisionPreparedStore = VisionPreparedStore(store: store)
+        let level: VisionParkOutcome = parkKillerLevelSlot(in: directory, now: now, move: move)
+        switch level {
+        case .nothingToPark:
+            break
+        case .parked(let name):
+            prepared.parkedLevelSave = name
+        case .failed:
+            return fallback(prepared, reason: "the killer game in the level slot could not be parked")
+        }
+        let migration: StoreMigrationResult = StoreMigration.migrate(directory: directory)
+        let slots: [String] = infiniteSlotFiles(in: directory)
+        if slots.isEmpty {
+            return prepared
+        }
+        if !migration.isIncomplete {
+            store.protectedNames.formUnion(slots)
+            prepared.protectedSlots = slots
+            return prepared
+        }
+        guard let parked = parkInfiniteSlots(in: directory, now: now, move: move) else {
+            prepared.parkedSlots = parkedSlotFiles(in: directory)
+            return fallback(prepared, reason: "an infinite slot could not be parked while the migration is incomplete")
+        }
+        prepared.parkedSlots = parked
+        return prepared
+    }
+
+    private static func fallback(_ prepared: VisionPreparedStore, reason: String) -> VisionPreparedStore {
+        NSLog("VisionStorage: %@; this session uses a temporary store and leaves the saved games untouched", reason)
+        var result: VisionPreparedStore = prepared
+        result.store = FileStore.temporary()
+        result.isFallback = true
+        return result
     }
 
     /// §7.4 rule 1: the Vision cut has no mode switch; a stored `lastMode` other than classic (data inherited from
@@ -68,11 +195,11 @@ enum VisionStorage {
         }
     }
 
-    /// The app's model on `store`: the killer save is parked first, then the shared `AppModel` opens the store, then
-    /// the mode is pinned to classic.
+    /// The app's model on `store`: the store is prepared first (`prepareStore`), then the shared `AppModel` opens
+    /// the prepared store, then the mode is pinned to classic.
     static func makeAppModel(config: UITestConfig, files store: FileStore) -> AppModel {
-        parkKillerLevelSave(in: store.directory)
-        let app: AppModel = AppModel(config: config, files: store)
+        let prepared: VisionPreparedStore = prepareStore(store)
+        let app: AppModel = AppModel(config: config, files: prepared.store)
         pinClassic(app)
         return app
     }
@@ -99,6 +226,34 @@ enum VisionStorage {
             return true
         }
         return NSClassFromString("XCTestCase") != nil
+    }
+}
+
+/// What `VisionStorage.parkKillerLevelSlot` did.
+enum VisionParkOutcome: Equatable {
+    /// No file, a classic save, or a file whose mode cannot be read.
+    case nothingToPark
+    /// The killer save now has this file name.
+    case parked(String)
+    /// A killer save is still in the level slot.
+    case failed
+}
+
+/// The outcome of `VisionStorage.prepareStore`: the store the shared model may open, and what was done.
+struct VisionPreparedStore {
+    /// The store to open: the one given, or a temporary one when `isFallback`.
+    var store: FileStore
+    /// The given directory could not be made safe and is not opened in this session.
+    var isFallback: Bool = false
+    /// Name of the parked killer level save, if one was parked.
+    var parkedLevelSave: String? = nil
+    /// Infinite slot files protected in place through `FileStore.protectedNames`.
+    var protectedSlots: [String] = []
+    /// Infinite slot files parked by rename (their new names).
+    var parkedSlots: [String] = []
+
+    init(store: FileStore) {
+        self.store = store
     }
 }
 
