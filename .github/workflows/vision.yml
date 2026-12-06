@@ -129,8 +129,9 @@ jobs:
             | tee logs/unit-test.log | grep -E "Test Case .*(passed|failed)|error:|Executed |\*\* " || true
           grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/unit-test.log
       # The app as a user would see it at launch: installed, launched, one fixed wait, one screenshot per language.
-      # A missing or empty PNG fails the step. Whether the picture shows the window is for the reviewer to see: the
-      # launch gate is the hosted unit-test run above (the tests run inside the launched app).
+      # The step fails if `simctl io screenshot` exits non-zero, or if the file is not a PNG that decodes: the eight
+      # signature bytes, and a non-zero pixelWidth and pixelHeight from sips. Whether the picture shows the window is
+      # for the reviewer to see: the launch gate is the hosted unit-test run above (the tests run inside the app).
       - name: Launch and screenshot
         id: shot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -153,12 +154,34 @@ jobs:
             fi
             sleep 20
             PNG="shots/vision-phase0-$LANG_CODE.png"
-            xcrun simctl io "$UDID" screenshot "$PNG" 2>&1 | tee -a logs/screenshot.log || true
-            if [ -s "$PNG" ]; then
-              ls -l "$PNG"
-              sips -g pixelWidth -g pixelHeight "$PNG" || true
+            # No `rm` of an older file is needed: shots/ is new in every run.
+            if xcrun simctl io "$UDID" screenshot "$PNG" >> logs/screenshot.log 2>&1; then
+              tail -2 logs/screenshot.log || true
             else
+              echo "::error::simctl io screenshot failed ($LANG_CODE)"
+              tail -5 logs/screenshot.log || true
+              FAIL=1
+            fi
+            if [ ! -s "$PNG" ]; then
               echo "::error::no screenshot $PNG"
+              FAIL=1
+              continue
+            fi
+            ls -l "$PNG"
+            SIGNATURE=$(head -c 8 "$PNG" | od -An -tx1 | tr -d ' \n')
+            if [ "$SIGNATURE" != "89504e470d0a1a0a" ]; then
+              echo "::error::$PNG is not a PNG (first bytes: ${SIGNATURE:-none})"
+              FAIL=1
+            fi
+            SIPS=$(sips -g pixelWidth -g pixelHeight "$PNG" 2>&1 || true)
+            printf '%s\n' "$SIPS" | tee -a logs/screenshot.log
+            WIDTH=$(printf '%s\n' "$SIPS" | awk '$1 == "pixelWidth:" { print $2; exit }')
+            HEIGHT=$(printf '%s\n' "$SIPS" | awk '$1 == "pixelHeight:" { print $2; exit }')
+            if printf '%s\n' "$WIDTH" | grep -qE '^[1-9][0-9]*$' \
+                 && printf '%s\n' "$HEIGHT" | grep -qE '^[1-9][0-9]*$'; then
+              echo "$PNG: ${WIDTH} x ${HEIGHT} pixels"
+            else
+              echo "::error::$PNG does not decode (pixelWidth '${WIDTH}', pixelHeight '${HEIGHT}')"
               FAIL=1
             fi
           done
