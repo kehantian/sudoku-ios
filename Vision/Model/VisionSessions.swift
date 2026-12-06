@@ -306,6 +306,16 @@ final class VisionGameSession {
     }
 }
 
+/// What a board window does after a close signal (`VisionSessionStore.closeBoard`).
+struct VisionBoardClose: Equatable {
+    /// The signal came from the owner: the game was paused, saved and its route popped.
+    var closedGame: Bool = false
+    /// Control goes back to the hub (the fallback flow reopens it).
+    var handsBack: Bool = false
+    /// The board window is dismissed, and the board stays closed to the hub until it is gone.
+    var dismisses: Bool = false
+}
+
 /// A digit a bead just placed: the bead travels from its slot into `cell` (§5.3).
 struct VisionCommit: Equatable {
     let serial: Int
@@ -327,13 +337,26 @@ final class VisionSessionStore {
     /// The token of the board window instance that owns the board (`claimBoard`); nil when no board owns it.
     private(set) var boardOwner: UUID? = nil
 
+    /// The token of the board presentation whose window was asked to go away and has not gone yet
+    /// (`closeBoard`); nil when no dismissal is pending. While it is set the board cannot be opened or taken.
+    private(set) var closingBoard: UUID? = nil
+
     @ObservationIgnored private var sessions: [GameLaunch: VisionGameSession] = [:]
+    /// The one-shot release of `closingBoard` (`boardDismissalRequested`).
+    @ObservationIgnored private var closingTask: Task<Void, Never>? = nil
     private let checkpointSeconds: Double
+    private let closingSeconds: Double
+
+    /// Seconds after which a requested dismissal counts as done even if the window never reported that it went
+    /// away (whether a dismissed window fires `onDisappear` is unverified, plan V7).
+    nonisolated static let defaultClosingSeconds: Double = 1
 
     init(options: VisionLaunchOptions = VisionLaunchOptions(),
-         checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds) {
+         checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds,
+         closingSeconds: Double = VisionSessionStore.defaultClosingSeconds) {
         self.options = options
         self.checkpointSeconds = checkpointSeconds
+        self.closingSeconds = max(0.05, closingSeconds)
     }
 
     /// The session of `launch`: the existing one while its route is on the path, else a new one. Never starts it.
@@ -388,6 +411,84 @@ final class VisionSessionStore {
         let token: UUID = UUID()
         boardOwner = token
         return token
+    }
+
+    // MARK: - Closing and reopening, one after the other
+
+    /// The hub may open the board: no dismissal of an earlier presentation is pending. While one is, the board
+    /// window is still on its way out; opening it then would only bring that same window forward, and the game
+    /// shown in it would be lost when the window finally goes.
+    var canOpenBoard: Bool {
+        return closingBoard == nil
+    }
+
+    /// The hub's 「继续」 / 「开始」 (`VisionPlayPolicy.play`), refused (nil, nothing changes) while the previous
+    /// board window is still going away.
+    @discardableResult
+    func playFromHub(_ app: AppModel) -> VisionPlayAction? {
+        guard canOpenBoard else { return nil }
+        return VisionPlayPolicy.play(app)
+    }
+
+    /// The board window that held `previous` (nil: it never held a token) wants to show the game on top. It gets
+    /// a fresh token unless a dismissal is pending (its window is going away), or another live window owns the
+    /// board. nil: it does not take the board.
+    func claimBoard(after previous: UUID?) -> UUID? {
+        guard closingBoard == nil else { return nil }
+        guard previous == nil || boardOwner == nil else { return nil }
+        return claimBoard()
+    }
+
+    /// A close signal from the board presentation `token`, as the store's decision of what the window does next.
+    /// `dismiss` true: 「返回」 or a board with nothing to show; false: the presentation went away.
+    ///
+    /// The game is closed only by its owner (`boardClosed(app:owner:)`). A dismissal is requested only while no
+    /// window owns the board, and from then until that presentation reports gone (or `closingSeconds` passed) the
+    /// board can be neither opened nor taken. A presentation that went away ends the dismissal pending for its own
+    /// token, and no other.
+    @discardableResult
+    func closeBoard(app: AppModel, presentation token: UUID?, dismiss: Bool) -> VisionBoardClose {
+        let closedGame: Bool = boardClosed(app: app, owner: token)
+        let boardIsFree: Bool = boardOwner == nil
+        var result: VisionBoardClose = VisionBoardClose()
+        result.closedGame = closedGame
+        result.handsBack = closedGame || (dismiss && boardIsFree)
+        result.dismisses = dismiss && boardIsFree
+        if !dismiss {
+            if let gone = token {
+                boardDismissalEnded(presentation: gone)
+            }
+        } else if result.dismisses, let mine = token {
+            boardDismissalRequested(presentation: mine)
+        }
+        return result
+    }
+
+    /// The window of presentation `token` was asked to go away. The pending state ends when that presentation
+    /// reports gone, or after `closingSeconds`, whichever comes first (one delayed release, not a loop).
+    func boardDismissalRequested(presentation token: UUID) {
+        closingTask?.cancel()
+        closingBoard = token
+        let seconds: Double = closingSeconds
+        closingTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(seconds))
+            } catch {
+                return
+            }
+            if Task.isCancelled {
+                return
+            }
+            self?.boardDismissalEnded(presentation: token)
+        }
+    }
+
+    /// The dismissal pending for `token` is over. Any other token changes nothing.
+    func boardDismissalEnded(presentation token: UUID) {
+        guard closingBoard == token else { return }
+        closingBoard = nil
+        closingTask?.cancel()
+        closingTask = nil
     }
 
     /// `token` is the current owner's.

@@ -208,6 +208,140 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertFalse(second.isCheckpointing)
     }
 
+    // MARK: - Close, then 「继续」 at once
+
+    /// A store with the seeded classic level open on the board: the hub's button, the board's `sync` (attach, then
+    /// take the board), in the calls the views make.
+    @MainActor
+    private func openSeededBoard(closingSeconds: Double) throws -> (AppModel, VisionSessionStore, VisionGameSession,
+                                                                     UUID) {
+        var config: UITestConfig = UITestConfig()
+        config.isUITest = true
+        config.seedSave = true  // main slot: classic 简单 level 12, 312 s
+        let app: AppModel = AppModel(config: config)
+        let store: VisionSessionStore = VisionSessionStore(closingSeconds: closingSeconds)
+        XCTAssertTrue(store.canOpenBoard)
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let token: UUID = try XCTUnwrap(store.claimBoard(after: nil))
+        session.setSceneActive(true)
+        return (app, store, session, token)
+    }
+
+    /// 「返回」, then 「继续」 before the board window is gone (the fallback flow shows the hub first). The hub is
+    /// refused until the old presentation reports gone; the game resumed after that is untouched by a late second
+    /// report of the old presentation.
+    @MainActor
+    func testContinueWaitsUntilTheClosedBoardIsGone() throws {
+        let (app, store, first, old) = try openSeededBoard(closingSeconds: 60)
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+        let nothing: VisionBoardClose = VisionBoardClose()
+
+        let back: VisionBoardClose = store.closeBoard(app: app, presentation: old, dismiss: true)
+        XCTAssertEqual(back, VisionBoardClose(closedGame: true, handsBack: true, dismisses: true))
+        XCTAssertTrue(first.isEnded)
+        XCTAssertTrue(app.path.isEmpty)
+        XCTAssertEqual(store.closingBoard, old)
+        XCTAssertFalse(store.canOpenBoard)
+
+        // The tap that used to bring the dismissed window forward: nothing happens.
+        XCTAssertNil(store.playFromHub(app))
+        XCTAssertTrue(app.path.isEmpty)
+        XCTAssertNil(store.claimBoard(after: old), "the window on its way out takes no game")
+        XCTAssertNil(store.claimBoard(after: nil))
+        XCTAssertNil(store.boardOwner)
+        // Another presentation's report does not end this dismissal.
+        XCTAssertEqual(store.closeBoard(app: app, presentation: UUID(), dismiss: false), nothing)
+        XCTAssertFalse(store.canOpenBoard)
+
+        // The old presentation is gone: the close has completed.
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), nothing)
+        XCTAssertNil(store.closingBoard)
+        XCTAssertTrue(store.canOpenBoard)
+
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        XCTAssertEqual(app.path, resume)
+        let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        XCTAssertFalse(second === first)
+        let fresh: UUID = try XCTUnwrap(store.claimBoard(after: nil))
+        XCTAssertNotEqual(fresh, old)
+        second.setSceneActive(true)
+
+        // A late second report of the old presentation: it names the old token and changes nothing.
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), nothing)
+        XCTAssertEqual(app.path, resume)
+        XCTAssertFalse(second.isEnded)
+        XCTAssertTrue(store.current === second)
+        XCTAssertTrue(second.isCheckpointing, "the game was not paused")
+        XCTAssertTrue(store.ownsBoard(fresh))
+        XCTAssertTrue(store.canOpenBoard)
+        XCTAssertTrue(app.history.log.records.isEmpty)
+
+        // The new presentation going away closes its own game; nothing is left pending.
+        let gone: VisionBoardClose = store.closeBoard(app: app, presentation: fresh, dismiss: false)
+        XCTAssertEqual(gone, VisionBoardClose(closedGame: true, handsBack: true, dismisses: false))
+        XCTAssertTrue(second.isEnded)
+        XCTAssertTrue(app.path.isEmpty)
+        XCTAssertTrue(store.canOpenBoard)
+    }
+
+    /// The review's interleaving, with the hub's gate bypassed: the path gets the resumed route while the board
+    /// window is still going away. The window takes no token, so its pending disappearance (which names the old
+    /// token in any case) leaves the path and the game alone.
+    @MainActor
+    func testPendingDisappearanceNeverClosesTheResumedGame() throws {
+        let (app, store, _, old) = try openSeededBoard(closingSeconds: 60)
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: true).dismisses)
+
+        XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.resume)
+        XCTAssertEqual(app.path, resume)
+        XCTAssertNil(store.claimBoard(after: old))
+        XCTAssertNil(store.boardOwner)
+
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
+        XCTAssertEqual(app.path, resume, "the resumed route is still on the path")
+        XCTAssertTrue(store.canOpenBoard)
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.keepOpen)
+        let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let fresh: UUID = try XCTUnwrap(store.claimBoard(after: nil))
+        XCTAssertNotNil(second.game)
+        XCTAssertFalse(second.isEnded)
+        XCTAssertTrue(store.ownsBoard(fresh))
+        XCTAssertTrue(app.history.log.records.isEmpty)
+    }
+
+    /// A window that never reports gone does not leave the hub's button dead: the dismissal ends by itself after
+    /// `closingSeconds`. 「继续」 then works, and the old token still closes nothing.
+    @MainActor
+    func testClosingEndsByItselfWhenTheWindowNeverReports() async throws {
+        let (app, store, _, old) = try openSeededBoard(closingSeconds: 0.1)
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: true).dismisses)
+        XCTAssertFalse(store.canOpenBoard)
+        XCTAssertNil(store.playFromHub(app))
+
+        var waits: Int = 0
+        while !store.canOpenBoard && waits < 100 {
+            try await Task.sleep(for: .milliseconds(100))
+            waits += 1
+        }
+        XCTAssertTrue(store.canOpenBoard)
+        XCTAssertNil(store.closingBoard)
+
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        // The same window, still there, takes the board again with a new token.
+        let fresh: UUID = try XCTUnwrap(store.claimBoard(after: old))
+        second.setSceneActive(true)
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
+        XCTAssertEqual(app.path, resume)
+        XCTAssertFalse(second.isEnded)
+        XCTAssertTrue(second.isCheckpointing)
+        XCTAssertTrue(store.ownsBoard(fresh))
+        store.boardClosed(app: app)
+    }
+
     // MARK: - Elapsed-time checkpoint
 
     /// The player looks at the board and makes no move; the process then ends with no pause and no close signal

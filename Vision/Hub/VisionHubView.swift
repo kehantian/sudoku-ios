@@ -17,8 +17,7 @@ struct VisionHubView: View {
     @State private var hasClassicSave: Bool = false
     /// 「经典 · 简单 · 1」: the game the button continues or starts; empty when there is none.
     @State private var line: String = ""
-    /// The button has something to continue or start. False when every classic level is done, or when the level
-    /// slot holds a save the slice excludes (it is then left untouched).
+    /// The button has something to continue or start. False when every classic level is done.
     @State private var canPlay: Bool = true
 
     var body: some View {
@@ -39,7 +38,8 @@ struct VisionHubView: View {
                     .padding(.vertical, 10)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(!canPlay)
+            // Also off while the board window of the last game is still going away (`canOpenBoard`).
+            .disabled(!canPlay || !sessions.canOpenBoard)
             .accessibilityIdentifier("vision_hub_play")
         }
         .padding(48)
@@ -65,8 +65,11 @@ struct VisionHubView: View {
     /// (`VisionPlayPolicy.play`), then open the board for the game route on top. The policy leaves the path alone
     /// when a game route is already on top, so the board is opened from the resulting state, not from a path
     /// change. If no game route results, nothing opens.
+    ///
+    /// Not while the previous board window is still going away: the tap would bring that window forward with the
+    /// resumed game, and the game would be closed when the window goes.
     private func play() {
-        VisionPlayPolicy.play(app)
+        guard sessions.playFromHub(app) != nil else { return }
         openBoard()
         refresh()
     }
@@ -75,7 +78,7 @@ struct VisionHubView: View {
     /// board is a single `Window`: opening it while it is open only brings it to the front, so repeated calls
     /// (a double tap, the launch task and a tap) present one board.
     private func openBoard() {
-        guard VisionNavigation.boardLaunch(app.path) != nil else { return }
+        guard sessions.canOpenBoard, VisionNavigation.boardLaunch(app.path) != nil else { return }
         if sessions.options.opensBoardWithOpenWindow {
             // The plan's fallback for `pushWindow` (V4), behind the debug argument `-vision-window open`.
             openWindow(id: VisionScenes.board)

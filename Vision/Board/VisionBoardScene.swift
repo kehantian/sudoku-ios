@@ -8,7 +8,11 @@ import SudokuCore
 /// - the window going away (or 「返回」) pauses, saves, pops the route and ends the session, but only when this
 ///   window instance owns the board (`VisionSessionStore.claimBoard`): a late close signal from a window that
 ///   already closed, or from one that was replaced, changes nothing;
-/// - a board with no game route dismisses itself, which brings the hub back.
+/// - a board with no game route dismisses itself, which brings the hub back;
+/// - closing and reopening happen one after the other: from the moment this window is asked to go away until it
+///   is gone, the hub cannot open the board and this window takes no game (`VisionSessionStore.closeBoard`). The
+///   signal that it is gone comes from `VisionBoardPresence`, which carries the token of the presentation it was
+///   installed for, never the token the window holds by then.
 ///
 /// The window is a fixed square of `sceneSide` (V9 fallback).
 struct VisionBoardScene: View {
@@ -19,7 +23,8 @@ struct VisionBoardScene: View {
     @Environment(\.openWindow) private var openWindow: OpenWindowAction
     @Environment(\.dismissWindow) private var dismissWindow: DismissWindowAction
 
-    /// This window instance's ownership of the board, nil before it shows a game and after it closed.
+    /// The token of this window's current presentation: its ownership of the board while it shows a game, and its
+    /// identity for the store until the window is gone. nil before the window shows a game or is dismissed.
     @State private var token: UUID? = nil
     /// This window already handed control back to the hub (so two close signals do not open two hubs).
     @State private var didClose: Bool = false
@@ -35,7 +40,8 @@ struct VisionBoardScene: View {
                 // 「还有错误」 notice) never carries over to the next game.
                 SpatialBoardView(session: live, metrics: metrics,
                                  highlightErrors: app.settings.highlightErrors,
-                                 onNext: { playNext(live) }, onBack: { close(dismiss: true) })
+                                 onNext: { playNext(live) },
+                                 onBack: { close(dismiss: true, presentation: token) })
                     .id(ObjectIdentifier(live))
             }
         }
@@ -43,9 +49,20 @@ struct VisionBoardScene: View {
         // this size and cannot be resized, so the scene stays square and the ornaments stay where the plan puts
         // them relative to the slab.
         .frame(width: metrics.sceneSide, height: metrics.sceneSide)
+        .background {
+            // One per presentation: when the window goes away, or the window takes a new token, the view of the
+            // old token reports that token.
+            if let installed = token {
+                VisionBoardPresence(token: installed, onGone: { (gone: UUID) in
+                    close(dismiss: false, presentation: gone)
+                })
+                .id(installed)
+            }
+        }
         .ornament(attachmentAnchor: .scene(UnitPoint.top)) {
             VisionTopBar(app: app, session: session, tuning: tuning,
-                         onBack: { close(dismiss: true) }, onRestart: { confirmsRestart = true })
+                         onBack: { close(dismiss: true, presentation: token) },
+                         onRestart: { confirmsRestart = true })
         }
         .ornament(attachmentAnchor: .scene(UnitPoint.bottom)) {
             VisionBottomBar(session: session)
@@ -68,8 +85,9 @@ struct VisionBoardScene: View {
                 sessions.current?.setSceneActive(phase == ScenePhase.active)
             }
         }
-        .onDisappear {
-            close(dismiss: false)
+        .onAppear {
+            // A window that comes back with its state may have seen the launch change while it was going away.
+            sync()
         }
     }
 
@@ -85,17 +103,18 @@ struct VisionBoardScene: View {
 
     /// The path changed (or the window appeared): attach to the session of the game route on top and take the
     /// board. No game route: the board has nothing to show and hands back to the hub (§4.4 rule 2; also 「下一关」
-    /// after the last level).
+    /// after the last level). While this window is being dismissed it does neither.
     private func sync() {
+        guard sessions.canOpenBoard else { return }
         guard let session = sessions.attach(app: app) else {
-            close(dismiss: true)
+            close(dismiss: true, presentation: token)
             return
         }
         if !sessions.ownsBoard(token) {
             // A window that never owned the board, or whose ownership ended, takes it. One that lost it to
             // another live window stays out: it shows nothing and none of its signals reach the game.
-            guard token == nil || sessions.boardOwner == nil else { return }
-            token = sessions.claimBoard()
+            guard let fresh = sessions.claimBoard(after: token) else { return }
+            token = fresh
         }
         didClose = false
         session.setSceneActive(scenePhase == ScenePhase.active)
@@ -108,29 +127,49 @@ struct VisionBoardScene: View {
     }
 
     /// The board is closing (§4.4 rule 3): 「返回」, the completion card's 「返回」, no game route (`dismiss` true),
-    /// or the window went away (`onDisappear`, `dismiss` false).
+    /// or the presentation `presentation` went away (`VisionBoardPresence`, `dismiss` false).
     ///
-    /// Only the owning window closes the game (`VisionSessionStore.boardClosed(app:owner:)`). A signal from a
-    /// window that does not own the board never touches the path or a session; it may still dismiss the board
-    /// window and bring the hub back when no window owns the board (a board that appeared with no game route).
-    /// In the fallback flow the hub is reopened once per window.
-    private func close(dismiss: Bool) {
-        let closedGame: Bool = sessions.boardClosed(app: app, owner: token)
-        if closedGame {
-            token = nil
+    /// The store decides (`VisionSessionStore.closeBoard`): only the owning presentation closes the game; a signal
+    /// from any other never touches the path or a session. It may still dismiss the board window and bring the
+    /// hub back when no window owns the board (a board that appeared with no game route). In the fallback flow
+    /// the hub is reopened once per window; it cannot open the board again before this window is gone.
+    private func close(dismiss: Bool, presentation: UUID?) {
+        var mine: UUID? = presentation
+        if dismiss && mine == nil {
+            // A window that never showed a game still needs an identity for its dismissal.
+            let minted: UUID = UUID()
+            token = minted
+            mine = minted
         }
-        let boardIsFree: Bool = sessions.boardOwner == nil
-        let handsBack: Bool = closedGame || (dismiss && boardIsFree)
-        if handsBack && !didClose {
+        let result: VisionBoardClose = sessions.closeBoard(app: app, presentation: mine, dismiss: dismiss)
+        if result.handsBack && !didClose {
             didClose = true
             if sessions.options.opensBoardWithOpenWindow {
                 // Fallback flow (V4): the hub was dismissed when the board opened.
                 openWindow(id: VisionScenes.hub)
             }
         }
-        if dismiss && boardIsFree {
+        if result.dismisses {
             dismissWindow(id: VisionScenes.board)
         }
+    }
+}
+
+/// Reports that one board presentation went away. The token is a constant of the view and the view's identity is
+/// the token (`.id`), so the report always names the presentation it was installed for, whatever token the window
+/// holds by then.
+struct VisionBoardPresence: View {
+    let token: UUID
+    let onGone: (UUID) -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onDisappear {
+                onGone(token)
+            }
     }
 }
 
