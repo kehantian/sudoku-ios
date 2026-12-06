@@ -15,7 +15,8 @@ enum VisionPlayAction: Equatable {
     case resume
     /// A classic level is started.
     case start(VisionLevelRef)
-    /// Nothing the slice can play: every classic level is done, or the level slot holds a save the slice excludes.
+    /// Nothing the slice can play: every classic level is done. (Also the answer for a level slot holding a save
+    /// that is not a classic level, which `VisionStorage.prepareStore` rules out before the model exists.)
     case nothing
 }
 
@@ -24,7 +25,15 @@ enum VisionPlayAction: Equatable {
 /// classic save of any slot, an infinite one included, and starts the 简单 infinite stream once every level is done.
 ///
 /// The policy only ever reads the level slot (`current.json`) and writes nothing itself. Saves the slice excludes
-/// (infinite saves, a legacy random game in the level slot) are never resumed, overwritten or deleted by it.
+/// are never resumed, overwritten or deleted by it.
+///
+/// **A classic level is always on offer while one is unfinished.** That holds because of what the level slot can
+/// hold once `VisionStorage.prepareStore` has run and the shared model has opened the store: a killer game and a
+/// legacy random game were parked by rename, every other file that is not a save of the level slot was renamed to
+/// `.unreadable` by the shared scan, and a store whose save could not be parked is not opened at all. What is
+/// left is a classic level (resumed) or a free slot (the next level starts). During the session only the slice's
+/// own classic levels are written to the slot. `decide` still refuses to start over a save it does not know: that
+/// start would overwrite the save and record it as abandoned.
 @MainActor
 enum VisionPlayPolicy {
     /// The only kind of game the slice shows: a classic level.

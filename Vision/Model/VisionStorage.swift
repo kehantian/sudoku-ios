@@ -13,6 +13,10 @@ enum VisionStorage {
     /// for the same reason.
     nonisolated static let parkedSlotPrefix: String = "parked-slot-"
 
+    /// Prefix of a parked legacy random save (`parked-legacy-current-<unix time>[-n].json`), ignored by the slot scan
+    /// for the same reason. It shares no prefix with the other two kinds of parked file.
+    nonisolated static let parkedLegacyPrefix: String = "parked-legacy-"
+
     /// `FileManager.moveItem`: fails when the target exists, never replaces a file. The parking functions take the
     /// move as a parameter so that tests can make it fail.
     nonisolated static func moveItem(_ source: URL, _ target: URL) throws {
@@ -40,6 +44,34 @@ enum VisionStorage {
         }
         return VisionParkOutcome.failed
     }
+
+    /// §11 (classic levels only): a legacy v0.1 random game found in the level slot is renamed to a parked file name
+    /// before `AppModel` exists. The shared codec still reads such a save and keeps it in the level slot
+    /// (`SaveSlot.key(for:)` maps `.random` to the main slot), where the slice can neither show it (it is not a
+    /// level) nor start a level (that would overwrite it and record it as abandoned): the hub would have nothing to
+    /// play. Parked, it keeps its bytes under a distinct name and the level slot is free.
+    ///
+    /// The source is read leniently (`request.source.kind` of the JSON), like the killer mode above. A killer save is
+    /// never parked here: `prepareStore` parks it first, under its own prefix.
+    ///
+    /// `.failed` means the random save is still in the level slot: the shared model must not open this directory
+    /// (`prepareStore`).
+    nonisolated static func parkLegacyRandomLevelSlot(in directory: URL, now: Date = Date(),
+                                                      move: (URL, URL) throws -> Void = VisionStorage.moveItem)
+        -> VisionParkOutcome {
+        let source: URL = directory.appendingPathComponent(SaveSlot.mainFileName, isDirectory: false)
+        guard let data = try? Data(contentsOf: source), !data.isEmpty else { return VisionParkOutcome.nothingToPark }
+        guard savedMode(data) != GameMode.killer.rawValue else { return VisionParkOutcome.nothingToPark }
+        guard savedSourceKind(data) == legacyRandomKind else { return VisionParkOutcome.nothingToPark }
+        let stem: String = parkedLegacyPrefix + "current-" + String(Int(now.timeIntervalSince1970))
+        if let name = park(source, in: directory, stem: stem, tail: ".json", move: move) {
+            return VisionParkOutcome.parked(name)
+        }
+        return VisionParkOutcome.failed
+    }
+
+    /// The JSON `request.source.kind` of a legacy random game (`SeedSource.random`).
+    nonisolated static let legacyRandomKind: String = "random"
 
     /// `parkKillerLevelSlot` as the parked file's name: nil when nothing was parked (no file, a classic save, an
     /// unreadable file, or the move failed).
@@ -118,6 +150,26 @@ enum VisionStorage {
         return (try? JSONDecoder().decode(Peek.self, from: data))?.request.mode
     }
 
+    /// The raw `request.source.kind` of a save file ("level", "random", "infinite"), nil when the JSON has none.
+    nonisolated private static func savedSourceKind(_ data: Data) -> String? {
+        struct Peek: Decodable {
+            struct Source: Decodable {
+                let kind: String
+            }
+            struct Request: Decodable {
+                let source: Source
+            }
+            let request: Request
+        }
+        return (try? JSONDecoder().decode(Peek.self, from: data))?.request.source.kind
+    }
+
+    /// Names of the parked legacy random saves in `directory`, sorted.
+    nonisolated static func parkedLegacyFiles(in directory: URL) -> [String] {
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.filter { (name: String) -> Bool in name.hasPrefix(parkedLegacyPrefix) }.sorted()
+    }
+
     /// Names of the parked killer level saves in `directory`, sorted.
     nonisolated static func parkedFiles(in directory: URL) -> [String] {
         let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
@@ -135,6 +187,14 @@ enum VisionStorage {
     /// 1. A killer game in the level slot is parked by rename. If it cannot be parked, the directory is not opened
     ///    at all: the shared model would read the killer game as the current one and classic play would overwrite
     ///    it and record it as abandoned.
+    ///    A legacy v0.1 random game in the level slot is parked by rename in the same way and with the same failure
+    ///    rule (`parkLegacyRandomLevelSlot`): left in the slot it would leave the hub with nothing to play. It is
+    ///    parked before the migration, so a failed park leaves the directory byte for byte; the parked file is the
+    ///    untouched original, which is what the migration's backup copy would have been.
+    ///
+    ///    After this step the level slot holds a classic level or nothing the shared model keeps: every other file
+    ///    there (unreadable, or a save whose slot is not the level slot) is renamed to `.unreadable` by the shared
+    ///    scan and the slot is free. So a classic level can always be started or resumed.
     /// 2. The shared v0.1 migration runs here first (`StoreMigration.migrate`, idempotent; `AppModel.init` runs it
     ///    again and then finds it done).
     /// 3. The infinite slot files of both modes are shielded from the shared launch scan, which deletes a stale
@@ -160,6 +220,15 @@ enum VisionStorage {
             prepared.parkedLevelSave = name
         case .failed:
             return fallback(prepared, reason: "the killer game in the level slot could not be parked")
+        }
+        let legacy: VisionParkOutcome = parkLegacyRandomLevelSlot(in: directory, now: now, move: move)
+        switch legacy {
+        case .nothingToPark:
+            break
+        case .parked(let name):
+            prepared.parkedLegacySave = name
+        case .failed:
+            return fallback(prepared, reason: "the legacy random game in the level slot could not be parked")
         }
         let migration: StoreMigrationResult = StoreMigration.migrate(directory: directory)
         let slots: [String] = infiniteSlotFiles(in: directory)
@@ -229,13 +298,14 @@ enum VisionStorage {
     }
 }
 
-/// What `VisionStorage.parkKillerLevelSlot` did.
+/// What `VisionStorage.parkKillerLevelSlot` or `VisionStorage.parkLegacyRandomLevelSlot` did.
 enum VisionParkOutcome: Equatable {
-    /// No file, a classic save, or a file whose mode cannot be read.
+    /// No file, or a file the function does not park (for the killer step: a classic save or a file whose mode
+    /// cannot be read).
     case nothingToPark
-    /// The killer save now has this file name.
+    /// The save now has this file name.
     case parked(String)
-    /// A killer save is still in the level slot.
+    /// The save that had to be parked is still in the level slot.
     case failed
 }
 
@@ -247,6 +317,8 @@ struct VisionPreparedStore {
     var isFallback: Bool = false
     /// Name of the parked killer level save, if one was parked.
     var parkedLevelSave: String? = nil
+    /// Name of the parked legacy random save, if one was parked.
+    var parkedLegacySave: String? = nil
     /// Infinite slot files protected in place through `FileStore.protectedNames`.
     var protectedSlots: [String] = []
     /// Infinite slot files parked by rename (their new names).

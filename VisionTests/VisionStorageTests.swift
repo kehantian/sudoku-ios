@@ -301,7 +301,210 @@ final class VisionStorageTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(parkedName)), data)
     }
 
+    // MARK: - Legacy random save in the level slot
+
+    /// An inherited v0.1 store: only `current.json`, a classic random game (schema 1). The shared model alone keeps
+    /// it in the level slot, where the slice can neither show it nor start a level. Parked before the model opens,
+    /// it keeps its bytes, the hub starts classic level 1, and no `abandoned` record is written for it although
+    /// it was played for more than the 60 s such a record needs.
+    @MainActor
+    func testLegacyRandomSaveIsParkedAndALevelStarts() async throws {
+        let directory: URL = VisionTestSupport.temporaryDirectory()
+        let data: Data = try VisionStorageTests.legacyRandomSaveData()
+        let slotFile: URL = directory.appendingPathComponent(SaveSlot.mainFileName)
+        try data.write(to: slotFile)
+
+        // Control: what the shared model alone leaves the hub with.
+        let probe: URL = VisionTestSupport.temporaryDirectory()
+        try data.write(to: probe.appendingPathComponent(SaveSlot.mainFileName))
+        let unprotected: AppModel = AppModel(config: UITestConfig(), files: FileStore(directory: probe))
+        XCTAssertTrue(unprotected.slotKeys.contains(SaveSlot.main))
+        XCTAssertEqual(VisionPlayPolicy.action(for: unprotected), VisionPlayAction.nothing)
+
+        let app: AppModel = VisionStorage.makeAppModel(config: UITestConfig(),
+                                                       files: FileStore(directory: directory))
+        let parked: [String] = VisionStorage.parkedLegacyFiles(in: directory)
+        XCTAssertEqual(parked.count, 1)
+        let parkedName: String = try XCTUnwrap(parked.first)
+        XCTAssertNil(SaveSlot.key(fromFileName: parkedName), "the slot scan ignores a parked file")
+        XCTAssertTrue(VisionStorage.parkedFiles(in: directory).isEmpty, "a distinct name, not the killer one")
+        XCTAssertTrue(VisionStorage.parkedSlotFiles(in: directory).isEmpty)
+        let parkedFile: URL = directory.appendingPathComponent(parkedName)
+        XCTAssertEqual(try Data(contentsOf: parkedFile), data, "the bytes are untouched")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: slotFile.path))
+        XCTAssertFalse(app.slotKeys.contains(SaveSlot.main))
+        XCTAssertNil(app.mainRequest)
+        XCTAssertNil(app.recent)
+
+        let levelOne: VisionLevelRef = VisionLevelRef(preset: Preset.easy, level: 1)
+        let request: GenerationRequest = AppModel.levelRequest(mode: GameMode.classic, preset: Preset.easy,
+                                                               level: 1)
+        XCTAssertEqual(VisionPlayPolicy.action(for: app), VisionPlayAction.start(levelOne))
+        XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.start(levelOne))
+        let store: VisionSessionStore = VisionSessionStore()
+        let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        _ = await session.loadTask?.value
+        XCTAssertEqual(session.game?.request, request)
+        XCTAssertEqual(app.mainRequest, request)
+        XCTAssertTrue(app.history.log.records.isEmpty, "no abandoned record for the parked game")
+        XCTAssertEqual(try Data(contentsOf: parkedFile), data)
+
+        // The next launch resumes the level and parks nothing more.
+        store.boardClosed(app: app)
+        let relaunched: AppModel = VisionStorage.makeAppModel(config: UITestConfig(),
+                                                              files: FileStore(directory: directory))
+        XCTAssertEqual(relaunched.mainRequest, request)
+        XCTAssertEqual(VisionPlayPolicy.action(for: relaunched), VisionPlayAction.resume)
+        XCTAssertEqual(VisionStorage.parkedLegacyFiles(in: directory), parked)
+        XCTAssertEqual(try Data(contentsOf: parkedFile), data)
+        XCTAssertTrue(relaunched.history.log.records.isEmpty)
+    }
+
+    /// Only a random save is parked by this step, and never over an existing parked file.
+    @MainActor
+    func testLegacyParkLeavesOtherSavesAndNeverReplaces() throws {
+        let directory: URL = VisionTestSupport.temporaryDirectory()
+        let slotFile: URL = directory.appendingPathComponent(SaveSlot.mainFileName)
+        let nothing: VisionParkOutcome = VisionParkOutcome.nothingToPark
+        XCTAssertEqual(VisionStorage.parkLegacyRandomLevelSlot(in: directory), nothing, "no file")
+        let classic: Data = try VisionStorageTests.classicLevelSaveData()
+        let killer: Data = try VisionStorageTests.killerLevelSaveData()
+        let others: [Data] = [classic, killer, Data("not json".utf8)]
+        for other in others {
+            try other.write(to: slotFile)
+            XCTAssertEqual(VisionStorage.parkLegacyRandomLevelSlot(in: directory), nothing)
+            XCTAssertEqual(try Data(contentsOf: slotFile), other)
+        }
+        XCTAssertTrue(VisionStorage.parkedLegacyFiles(in: directory).isEmpty)
+
+        let now: Date = Date(timeIntervalSince1970: 1_800_000_000)
+        let first: Data = try VisionStorageTests.legacyRandomSaveData()
+        try first.write(to: slotFile)
+        XCTAssertEqual(VisionStorage.parkLegacyRandomLevelSlot(in: directory, now: now),
+                       VisionParkOutcome.parked("parked-legacy-current-1800000000.json"))
+        let second: Data = try VisionStorageTests.legacyRandomSaveData(elapsed: 999)
+        XCTAssertNotEqual(first, second)
+        try second.write(to: slotFile)
+        XCTAssertEqual(VisionStorage.parkLegacyRandomLevelSlot(in: directory, now: now),
+                       VisionParkOutcome.parked("parked-legacy-current-1800000000-1.json"))
+        let names: [String] = VisionStorage.parkedLegacyFiles(in: directory)
+        XCTAssertEqual(names.count, 2)
+        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(names[0])), second)
+        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(names[1])), first)
+    }
+
+    /// The move fails: the directory is not opened (the existing rule for a killer save). The random save stays
+    /// byte for byte where it was, and the session on the temporary store still offers classic level 1.
+    @MainActor
+    func testFailedParkOfLegacyRandomSaveNeverOpensTheDirectory() throws {
+        struct Refused: Error {}
+        let refuse: (URL, URL) throws -> Void = { (_: URL, _: URL) throws -> Void in throw Refused() }
+        let directory: URL = VisionTestSupport.temporaryDirectory()
+        let data: Data = try VisionStorageTests.legacyRandomSaveData()
+        let slotFile: URL = directory.appendingPathComponent(SaveSlot.mainFileName)
+        try data.write(to: slotFile)
+
+        XCTAssertEqual(VisionStorage.parkLegacyRandomLevelSlot(in: directory, move: refuse),
+                       VisionParkOutcome.failed)
+        let prepared: VisionPreparedStore = VisionStorage.prepareStore(FileStore(directory: directory),
+                                                                       move: refuse)
+        XCTAssertTrue(prepared.isFallback)
+        XCTAssertNil(prepared.parkedLegacySave)
+        XCTAssertNotEqual(prepared.store.directory, directory)
+        let app: AppModel = AppModel(config: UITestConfig(), files: prepared.store)
+        VisionStorage.pinClassic(app)
+        let levelOne: VisionLevelRef = VisionLevelRef(preset: Preset.easy, level: 1)
+        XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.start(levelOne))
+        XCTAssertTrue(app.history.log.records.isEmpty)
+
+        XCTAssertEqual(try Data(contentsOf: slotFile), data)
+        let names: [String] = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(names, [SaveSlot.mainFileName], "nothing was added, renamed or removed")
+
+        let later: VisionPreparedStore = VisionStorage.prepareStore(FileStore(directory: directory))
+        XCTAssertFalse(later.isFallback)
+        let parkedName: String = try XCTUnwrap(later.parkedLegacySave)
+        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(parkedName)), data)
+    }
+
+    /// Whatever sits in the level slot that is not a classic level, the hub offers classic level 1 after the store
+    /// was prepared and opened, and the file's bytes are still in the directory under some name.
+    @MainActor
+    func testHubOffersALevelWhateverIsInTheLevelSlot() throws {
+        let easy: Difficulty = Difficulty.preset(Preset.easy)
+        let stream: GenerationRequest = GenerationRequest(mode: GameMode.classic, difficulty: easy,
+                                                          source: SeedSource.infinite(2))
+        let misplaced: SaveGame = SaveGame(request: stream, baseSeed: 0,
+                                           state: UITestFixtures.classicProgressState(), elapsedSeconds: 312,
+                                           noteMode: false, selectedCell: nil, assisted: false)
+        let newerLevel: String = #"{"schemaVersion":99,"request":{"mode":"classic","source":{"kind":"level","level":3}}}"#
+        let newerRandom: String = #"{"schemaVersion":99,"request":{"mode":"classic","source":{"kind":"random","seed":"1f"}}}"#
+        var cases: [(String, Data)] = []
+        cases.append(("killer level", try VisionStorageTests.killerLevelSaveData()))
+        cases.append(("legacy random", try VisionStorageTests.legacyRandomSaveData()))
+        cases.append(("infinite save in the level slot", try SaveCodec.encode(misplaced)))
+        cases.append(("not json", Data("not a save".utf8)))
+        cases.append(("newer classic level", Data(newerLevel.utf8)))
+        cases.append(("newer random", Data(newerRandom.utf8)))
+        cases.append(("empty file", Data()))
+        let levelOne: VisionLevelRef = VisionLevelRef(preset: Preset.easy, level: 1)
+
+        for (label, data) in cases {
+            let directory: URL = VisionTestSupport.temporaryDirectory()
+            try data.write(to: directory.appendingPathComponent(SaveSlot.mainFileName))
+            let app: AppModel = VisionStorage.makeAppModel(config: UITestConfig(),
+                                                           files: FileStore(directory: directory))
+            XCTAssertEqual(VisionPlayPolicy.action(for: app), VisionPlayAction.start(levelOne), label)
+            XCTAssertFalse(app.slotKeys.contains(SaveSlot.main), label)
+            if !data.isEmpty {
+                XCTAssertTrue(VisionStorageTests.holds(data, in: directory), label)
+            }
+        }
+
+        // And a classic level there is resumed.
+        let directory: URL = VisionTestSupport.temporaryDirectory()
+        let level: Data = try VisionStorageTests.classicLevelSaveData()
+        try level.write(to: directory.appendingPathComponent(SaveSlot.mainFileName))
+        let app: AppModel = VisionStorage.makeAppModel(config: UITestConfig(),
+                                                       files: FileStore(directory: directory))
+        XCTAssertEqual(VisionPlayPolicy.action(for: app), VisionPlayAction.resume)
+        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(SaveSlot.mainFileName)), level)
+    }
+
     // MARK: - Helpers
+
+    /// Some file directly in `directory` has exactly the bytes `data`.
+    private static func holds(_ data: Data, in directory: URL) -> Bool {
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        for name in names {
+            let found: Data? = try? Data(contentsOf: directory.appendingPathComponent(name))
+            if found == data {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// A classic random game as v0.1 wrote it: schema 1, no `assisted` flag, played for longer than an `abandoned`
+    /// record needs. The shared codec reads it and its slot is the level slot.
+    @MainActor
+    private static func legacyRandomSaveData(elapsed: Int = 312) throws -> Data {
+        let request: GenerationRequest = GenerationRequest(mode: GameMode.classic,
+                                                           difficulty: Difficulty.preset(Preset.easy),
+                                                           source: SeedSource.random(0x1F2E_3D4C))
+        var save: SaveGame = SaveGame(request: request, baseSeed: 0x1F2E_3D4C,
+                                      state: UITestFixtures.classicProgressState(), elapsedSeconds: elapsed,
+                                      noteMode: false, selectedCell: nil, assisted: false, startedAt: nil,
+                                      schemaVersion: 1)
+        save.assisted = nil
+        let data: Data = try SaveCodec.encode(save)
+        let decoded: SaveGame = try XCTUnwrap(SaveCodec.decode(data), "the fixture must be a valid save")
+        XCTAssertEqual(decoded.request, request)
+        XCTAssertNil(decoded.assisted)
+        XCTAssertEqual(SaveSlot.key(for: decoded.request), SaveSlot.main)
+        XCTAssertGreaterThanOrEqual(decoded.elapsedSeconds, HistoryLog.abandonMinimumSeconds)
+        return data
+    }
 
     /// A store directory as the iPad build could leave it (migration complete): killer 简单 infinite puzzle 1 was
     /// skipped while its slot file is still on disk (a stale save), and a second killer slot file is unreadable.
