@@ -89,8 +89,8 @@ enum HomeLayoutLatch {
 /// - `latched`: the bar-visible frame, kept through the whole push → pop-commit transition.
 /// - `latchedIsRest`: `latched` was taken from an at-rest report (empty path, no hold) or confirmed by `settle`. A
 ///   latch that is not rest (a pushed launch had no rest frame: the first frame after the pop may still be the bar-less
-///   one) follows every frame reported with an empty path until `settle`, so it is never older than what the home
-///   displays (N3).
+///   one) follows an empty-path frame it cannot fit, and recovers its first frame (see the last bullet), until
+///   `settle`, so it is never older than what the home displays (N3).
 /// - `holding`: armed **by navigation** (`navigate(pathIsEmpty: false)`, N1), not only by a geometry callback: a push
 ///   with no changed frame while pushed, or a first bar-less frame after the path emptied, no longer skips the hold.
 ///   The path empties first and the bar (and so the frame) follows; until `settle` the home therefore is either still
@@ -101,7 +101,8 @@ enum HomeLayoutLatch {
 /// - `revision`: bumped by every report and every navigation change. `HomeView` starts the settle wait for the current
 ///   revision (`.task(id: revision)`) and `settle(revision:)` ignores any other: promotion happens only after
 ///   `HomeLayoutLatch.settleSeconds` without a new frame or navigation change (N2), also when a cancelled wait still
-///   gets to run (a stale task can never adopt a frame, with or without cancellation).
+///   gets to run (a stale task can never adopt a frame, with or without cancellation); the cap below can end the hold
+///   earlier.
 /// - `commitGeneration`: bumped when a hold's path empties (the commit), **not** by frame reports.
 /// - `capToken`: what the upper-bound wait is keyed on. Bumped by the commit and by every empty-path report during the
 ///   hold that is the latch frame again (within `widthTolerance`), so the cap means "`HomeLayoutLatch.maxHoldSeconds`
@@ -119,7 +120,9 @@ enum HomeLayoutLatch {
 ///   (B4-3): the first frame that became the provisional latch (`origin`, not the bar-less frame seen while pushed) is
 ///   restored when it is reported again after a smaller frame replaced it (1050 → 1010 → 1050), so a brief smaller
 ///   frame is not carried into the next push. Geometry cannot tell these cases apart; only that history can, and the
-///   tie-break is not measured. Later descents (1100 → 1050 → 1010 → 1050) are not recovered.
+///   tie-break is not measured. The same rule also restores a mid-animation first frame (732 → 712 → 732 grows back
+///   to 732; B3-2 holds for the 712-first order only), and the origin survives a re-push until `settle`/`expire`.
+///   Later descents (1100 → 1050 → 1010 → 1050) are not recovered.
 ///
 /// What is **not** known: whether UIKit reports the path change and the bar-visible frame in one update or in two, in
 /// which order on iPhone and iPad, and whether the frame animates while the bar slides in (no device or simulator

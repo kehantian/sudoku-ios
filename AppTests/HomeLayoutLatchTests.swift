@@ -604,6 +604,35 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertEqual(barLess.latched, atRest, "the frame seen while pushed is the bar-less one")
     }
 
+    /// B4-3, pinned limit: an unchanged frame is never re-delivered, so after a pushed launch the first empty-path
+    /// report can be a mid-animation 732. It becomes the origin, and 732 → 712 → 732 grows back to 732 (the same
+    /// A → B → A shape as 1050 → 1010 → 1050: no rule separates them). B3-2 holds for the 712-first order only.
+    /// The origin survives a re-push: a second pop reporting 732 before any settle grows the latch again.
+    func testRecoveryAlsoRestoresAMidAnimationFirstFrame() {
+        let middle = HomeFrame(width: 402, height: 732, minY: 160)
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: false)
+        state.record(phonePushed, pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        state.record(middle, pathIsEmpty: true)
+        state.record(atRest, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest)
+        state.record(middle, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, middle)
+        var again = HomeLatchState()
+        again.navigate(pathIsEmpty: false)
+        again.record(phonePushed, pathIsEmpty: false)
+        again.navigate(pathIsEmpty: true)
+        again.record(middle, pathIsEmpty: true)
+        again.record(atRest, pathIsEmpty: true)
+        again.navigate(pathIsEmpty: false)
+        again.record(phonePushed, pathIsEmpty: false)
+        again.navigate(pathIsEmpty: true)
+        XCTAssertEqual(again.latched, atRest)
+        again.record(middle, pathIsEmpty: true)
+        XCTAssertEqual(again.latched, middle)
+    }
+
     /// B4-3, still open: a later descent is not recovered (1100 → 1050 → 1010 → 1050 keeps 1010): only the first
     /// provisional frame of the hold comes back. Pinned, not hidden.
     func testLaterDescentIsNotRecovered() {
