@@ -86,6 +86,9 @@ final class VisionGameSession {
         guard let current = game, !isEnded else { return }
         if active {
             current.resume()
+            // A `-vision-ring` debug launch: the window may report a non-active phase first, which closes the ring;
+            // it is opened again once the scene is active, so the CI board screenshots show it.
+            applyRingRequest(current)
         } else {
             ringCell = nil
             current.pause()
@@ -191,12 +194,17 @@ final class VisionGameSession {
         if sceneActive {
             loaded.resume()
         }
-        if let request = ringRequest {
-            let facts: [VisionCellFacts] = VisionGameSession.facts(of: loaded.state)
-            if let cell = VisionRingRules.debugRingCell(request, selected: loaded.selected, facts: facts) {
-                loaded.select(cell)
-                ringCell = cell
-            }
+        applyRingRequest(loaded)
+    }
+
+    /// The `-vision-ring` debug argument (UI-test launches only): select an empty editable cell and open the ring on
+    /// it. Does nothing without the argument, on a finished game, or while the ring is open.
+    private func applyRingRequest(_ loaded: GameModel) {
+        guard let request = ringRequest, ringCell == nil, !loaded.isCompleted else { return }
+        let facts: [VisionCellFacts] = VisionGameSession.facts(of: loaded.state)
+        if let cell = VisionRingRules.debugRingCell(request, selected: loaded.selected, facts: facts) {
+            loaded.select(cell)
+            ringCell = cell
         }
     }
 

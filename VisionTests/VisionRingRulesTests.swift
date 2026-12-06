@@ -255,6 +255,20 @@ final class VisionRingRulesTests: XCTestCase {
         XCTAssertEqual(loaded.selected, cell)
         XCTAssertEqual(loaded.state.cells[cell].value, 0)
         XCTAssertTrue(loaded.state.isEditable(cell))
+        // The board window may report a non-active phase before it is active: the ring is open again afterwards.
+        session.setSceneActive(false)
+        XCTAssertNil(session.ringCell)
+        session.setSceneActive(true)
+        let reopened: Int = try XCTUnwrap(session.ringCell)
+        XCTAssertEqual(loaded.selected, reopened)
+        XCTAssertEqual(loaded.state.cells[reopened].value, 0)
+        XCTAssertTrue(loaded.state.isEditable(reopened))
+        // Without the argument nothing reopens it.
+        let (plainApp, plainStore) = VisionTestSupport.fixtureApp("classic-notes")
+        let plain: VisionGameSession = try XCTUnwrap(plainStore.attach(app: plainApp))
+        XCTAssertNil(plain.ringCell)
+        plain.setSceneActive(true)
+        XCTAssertNil(plain.ringCell)
     }
 }
 

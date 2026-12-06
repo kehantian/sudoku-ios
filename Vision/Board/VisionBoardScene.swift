@@ -99,16 +99,18 @@ struct VisionBoardScene: View {
         app.playNext(after: game.request)
     }
 
-    /// The board is closing (§4.4 rule 3). Idempotent: `VisionSessionStore.boardClosed` does nothing twice, and the
-    /// hub is brought back once per window.
+    /// The board is closing (§4.4 rule 3). Idempotent: `VisionSessionStore.boardClosed` does nothing twice, and in
+    /// the fallback flow the hub is reopened once per window.
     private func close(dismiss: Bool) {
         sessions.boardClosed(app: app)
-        if didClose { return }
-        didClose = true
-        if sessions.options.opensBoardWithOpenWindow {
-            // Fallback flow (V4): the hub was dismissed when the board opened.
-            openWindow(id: VisionScenes.hub)
+        if !didClose {
+            didClose = true
+            if sessions.options.opensBoardWithOpenWindow {
+                // Fallback flow (V4): the hub was dismissed when the board opened.
+                openWindow(id: VisionScenes.hub)
+            }
         }
+        // Always dismissed when asked, so a window that outlived an earlier close signal cannot stay behind.
         if dismiss {
             dismissWindow(id: VisionScenes.board)
         }
