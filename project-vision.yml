@@ -67,8 +67,9 @@ targets:
       - path: App/Support/QuickActions.swift
       # Shared resources (§7.2): both String Catalogs, the privacy manifest, and the asset catalog, which holds only
       # the accent colour.
-      - path: App/Localization/Localizable.xcstrings
-      - path: App/Localization/InfoPlist.xcstrings
+      # The folder holds exactly the two catalogs (Localizable.xcstrings, InfoPlist.xcstrings); as a folder source
+      # they are found the way the iOS spec finds them under `App`.
+      - path: App/Localization
       - path: App/PrivacyInfo.xcprivacy
       - path: App/Assets.xcassets
     dependencies:

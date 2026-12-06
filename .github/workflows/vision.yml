@@ -59,7 +59,11 @@ jobs:
           mkdir -p logs shots
           xcodegen generate --spec project-vision.yml 2>&1 | tee logs/xcodegen.log
           test -d SudokuVision.xcodeproj
+      # A grep of the generated project, not the compiler: it never stops the build and test steps, and counts in
+      # the result gate.
       - name: Generated project has the shared sources, catalogs and regions
+        id: project
+        continue-on-error: true
         run: |
           P=SudokuVision.xcodeproj/project.pbxproj
           awk '/knownRegions = \(/,/\);/' "$P"
@@ -132,12 +136,20 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: |
-          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl install "$UDID" "$APP" 2>&1 | tee logs/install.log
+          test "${PIPESTATUS[0]}" -eq 0
           FAIL=0
           for LANG_CODE in zh-Hans en; do
             xcrun simctl terminate "$UDID" com.kehantian.sudoku 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.kehantian.sudoku -AppleLanguages "($LANG_CODE)" \
-              2>&1 | tee -a logs/launch.log
+            # A failed launch fails the step; the screenshot is still taken, for diagnosis.
+            if xcrun simctl launch "$UDID" com.kehantian.sudoku -AppleLanguages "($LANG_CODE)" \
+                 >> logs/launch.log 2>&1; then
+              tail -1 logs/launch.log
+            else
+              echo "::error::simctl launch failed ($LANG_CODE)"
+              tail -5 logs/launch.log || true
+              FAIL=1
+            fi
             sleep 20
             PNG="shots/vision-phase0-$LANG_CODE.png"
             xcrun simctl io "$UDID" screenshot "$PNG" 2>&1 | tee -a logs/screenshot.log || true
@@ -175,15 +187,16 @@ jobs:
       - name: Result gate
         if: ${{ always() }}
         env:
+          PROJECT: ${{ steps.project.outcome }}
           BUILD: ${{ steps.build.outcome }}
           UNIT: ${{ steps.unit.outcome }}
           SHOT: ${{ steps.shot.outcome }}
         run: |
-          echo "build=$BUILD unit=$UNIT screenshot=$SHOT"
+          echo "project=$PROJECT build=$BUILD unit=$UNIT screenshot=$SHOT"
           # Full diagnostics in the job log (the artifacts hold the complete logs).
           grep -hn -E "error:|error :|failed|XCTAssert|BUILD FAILED|TEST EXECUTE FAILED" logs/*.log 2>/dev/null | head -300 || true
           FAIL=0
-          for o in "$BUILD" "$UNIT" "$SHOT"; do
+          for o in "$PROJECT" "$BUILD" "$UNIT" "$SHOT"; do
             if [ "$o" != "success" ]; then FAIL=1; fi
           done
           exit $FAIL
