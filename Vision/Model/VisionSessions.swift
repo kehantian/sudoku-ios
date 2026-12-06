@@ -24,21 +24,33 @@ final class VisionGameSession {
     @ObservationIgnored private var sceneActive: Bool = false
     /// The off-main generation, owned here so that a window that goes away does not cancel or restart it.
     @ObservationIgnored private var task: Task<Void, Never>? = nil
+    /// The elapsed-time checkpoint loop (`updateCheckpointing`); nil while the game is not being played.
+    @ObservationIgnored private var checkpointTask: Task<Void, Never>? = nil
+    /// The winning digit came from a bead (the completion card waits for the commit animation). Presentation only.
+    private(set) var completedByBead: Bool = false
     private let ringRequest: VisionRingRequest?
+    private let checkpointSeconds: Double
 
-    init(launch: GameLaunch, ringRequest: VisionRingRequest? = nil) {
+    /// Seconds between two elapsed-time checkpoints while the board is active.
+    nonisolated static let defaultCheckpointSeconds: Double = 5
+
+    init(launch: GameLaunch, ringRequest: VisionRingRequest? = nil,
+         checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds) {
         self.launch = launch
         self.ringRequest = ringRequest
+        self.checkpointSeconds = max(0.05, checkpointSeconds)
     }
 
     /// Applies the launch, once. Every later call is a no-op, whatever the window did in between. The logic is the
-    /// iOS game screen's (`GameView.load`), with the classic-only rule of §7.4 on top: no launch shows a killer game.
+    /// iOS game screen's (`GameView.load`), with the slice's boundary on top (§7.4, §11): only a classic level is
+    /// shown. A killer or infinite request is refused; a resume is accepted for the level slot only, and no other
+    /// slot's file is even read.
     func start(app: AppModel) {
         guard applyCount == 0, !isEnded else { return }
         applyCount = 1
         switch launch {
         case .generate(let request):
-            guard request.mode == GameMode.classic else {
+            guard VisionPlayPolicy.isClassicLevel(request) else {
                 leave(app)
                 return
             }
@@ -56,7 +68,8 @@ final class VisionGameSession {
                 session.didLoad(loaded)
             }
         case .resume(let slot):
-            guard let save = app.loadSave(slot), save.request.mode == GameMode.classic else {
+            guard slot == SaveSlot.main, let save = app.loadSave(slot),
+                  VisionPlayPolicy.isClassicLevel(save.request) else {
                 leave(app)
                 return
             }
@@ -66,7 +79,7 @@ final class VisionGameSession {
         case .fixture(let name):
             var loaded: GameModel = UITestFixtures.model(named: name, app: app)
                 ?? UITestFixtures.classicProgress(app: app)
-            if loaded.isKiller {
+            if loaded.isKiller || loaded.isInfinite {
                 loaded = UITestFixtures.classicProgress(app: app)
             }
             game = loaded
@@ -83,7 +96,10 @@ final class VisionGameSession {
     /// screen's scene-phase rule). The ring closes when the window is not active (§5.3).
     func setSceneActive(_ active: Bool) {
         sceneActive = active
-        guard let current = game, !isEnded else { return }
+        guard let current = game, !isEnded else {
+            updateCheckpointing()
+            return
+        }
         if active {
             current.resume()
             // A `-vision-ring` debug launch: the window may report a non-active phase first, which closes the ring;
@@ -93,6 +109,57 @@ final class VisionGameSession {
             ringCell = nil
             current.pause()
         }
+        updateCheckpointing()
+    }
+
+    // MARK: - Elapsed-time checkpoint
+
+    /// The shared model saves on every move and when the scene pauses or the window goes away. If the process ends
+    /// between those (the app is quit, the device restarts), the time since the last save would be lost: a player
+    /// who studies the board for a minute before the first move would resume at zero. So while the board is active
+    /// and the game is being played, the session saves it every `checkpointSeconds` through the shared
+    /// `GameModel.save()`. The loop exists only then: a paused, finished or ended game has no task and no timer.
+    private func updateCheckpointing() {
+        var wanted: Bool = false
+        if sceneActive && !isEnded, let current = game {
+            wanted = !current.isCompleted
+        }
+        if !wanted {
+            checkpointTask?.cancel()
+            checkpointTask = nil
+            return
+        }
+        if checkpointTask != nil {
+            return
+        }
+        let seconds: Double = checkpointSeconds
+        checkpointTask = Task { [weak self] in
+            while true {
+                do {
+                    try await Task.sleep(for: .seconds(seconds))
+                } catch {
+                    return
+                }
+                if Task.isCancelled {
+                    return
+                }
+                guard let session = self, session.checkpoint() else { return }
+            }
+        }
+    }
+
+    /// One checkpoint: saves the game with its elapsed time as of now. False (and nothing is written) when the
+    /// game is not being played: the board is not active, or the game is missing, finished or ended.
+    @discardableResult
+    func checkpoint() -> Bool {
+        guard sceneActive, !isEnded, let current = game, !current.isCompleted else { return false }
+        current.save()
+        return true
+    }
+
+    /// The checkpoint loop is running (tests).
+    var isCheckpointing: Bool {
+        return checkpointTask != nil
     }
 
     /// The route left the path: the generation is cancelled and nothing more happens. Idempotent. The caller pauses
@@ -103,6 +170,7 @@ final class VisionGameSession {
         ringCell = nil
         task?.cancel()
         task = nil
+        updateCheckpointing()
     }
 
     // MARK: - Input (the ring rules of `VisionRingRules`, then the shared `GameModel`)
@@ -135,7 +203,14 @@ final class VisionGameSession {
         let tick: Int = current.inputTick
         current.input(digit: digit)
         if current.isCompleted {
+            // The winning bead travels into its cell like any other; the completion card waits for it
+            // (`SpatialBoardView`).
+            if !noteMode {
+                lastCommit = VisionCommit(serial: (lastCommit?.serial ?? 0) + 1, digit: digit, cell: cell)
+                completedByBead = true
+            }
             ringCell = nil
+            updateCheckpointing()
             return
         }
         let after: VisionCellFacts = facts(current, cell)
@@ -178,6 +253,7 @@ final class VisionGameSession {
     func hint() {
         ringCell = VisionRingRules.ringAfterAction()
         game?.hint()
+        updateCheckpointing()
     }
 
     func restart() {
@@ -195,6 +271,8 @@ final class VisionGameSession {
             loaded.resume()
         }
         applyRingRequest(loaded)
+        // A generated game arrives after the scene reported active: the checkpoint loop starts here.
+        updateCheckpointing()
     }
 
     /// The `-vision-ring` debug argument (UI-test launches only): select an empty editable cell and open the ring on
@@ -208,8 +286,9 @@ final class VisionGameSession {
         }
     }
 
-    /// The launch cannot be shown (a missing or killer save, a killer request): its route is popped if it is still
-    /// on top, as the iOS game screen does for an unreadable slot. The save itself is left untouched.
+    /// The launch cannot be shown (a missing save, or a request or save that is not a classic level): its route is
+    /// popped if it is still on top, as the iOS game screen does for an unreadable slot. The save itself is left
+    /// untouched.
     private func leave(_ app: AppModel) {
         if app.path.last == Route.game(launch) {
             app.leaveGame()
@@ -245,10 +324,16 @@ final class VisionSessionStore {
     /// The hub already opened the board for a route that existed at launch (fixture launches).
     var didOpenBoardAtLaunch: Bool = false
 
-    @ObservationIgnored private var sessions: [GameLaunch: VisionGameSession] = [:]
+    /// The token of the board window instance that owns the board (`claimBoard`); nil when no board owns it.
+    private(set) var boardOwner: UUID? = nil
 
-    init(options: VisionLaunchOptions = VisionLaunchOptions()) {
+    @ObservationIgnored private var sessions: [GameLaunch: VisionGameSession] = [:]
+    private let checkpointSeconds: Double
+
+    init(options: VisionLaunchOptions = VisionLaunchOptions(),
+         checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds) {
         self.options = options
+        self.checkpointSeconds = checkpointSeconds
     }
 
     /// The session of `launch`: the existing one while its route is on the path, else a new one. Never starts it.
@@ -257,7 +342,8 @@ final class VisionSessionStore {
             return existing
         }
         let created: VisionGameSession = VisionGameSession(launch: launch,
-                                                           ringRequest: isUITest ? options.ring : nil)
+                                                           ringRequest: isUITest ? options.ring : nil,
+                                                           checkpointSeconds: checkpointSeconds)
         sessions[launch] = created
         return created
     }
@@ -292,9 +378,40 @@ final class VisionSessionStore {
         }
     }
 
-    /// The board window closed, or 「返回」 (§4.4 rule 3): the game is paused and saved, its route is popped and its
-    /// session ends, in that order. Coming back goes through 「继续」, which resumes the save, so no launch is
-    /// replayed and no `abandoned` record is written. Idempotent: with no game route on top it only prunes.
+    // MARK: - Board ownership
+
+    /// A board window instance that shows a game takes the board: it gets a fresh token, and any earlier owner
+    /// stops being one. Ownership is an identity, not a launch: closing a game and continuing it gives an equal
+    /// `GameLaunch.resume("main")`, so a launch cannot tell the old window's late close signal from the new
+    /// window's own.
+    func claimBoard() -> UUID {
+        let token: UUID = UUID()
+        boardOwner = token
+        return token
+    }
+
+    /// `token` is the current owner's.
+    func ownsBoard(_ token: UUID?) -> Bool {
+        guard let mine = token, let owner = boardOwner else { return false }
+        return mine == owner
+    }
+
+    /// A close signal from the board window instance holding `token` (its 「返回」, its `onDisappear`). Only the
+    /// owner closes the board: its ownership ends and `boardClosed(app:)` runs. From any other instance (a window
+    /// that already closed, or one that was replaced) nothing happens: the path, the session and its clock are
+    /// left alone. Returns whether the board was closed.
+    @discardableResult
+    func boardClosed(app: AppModel, owner token: UUID?) -> Bool {
+        guard ownsBoard(token) else { return false }
+        boardOwner = nil
+        boardClosed(app: app)
+        return true
+    }
+
+    /// The board closed (§4.4 rule 3): the game is paused and saved, its route is popped and its session ends, in
+    /// that order. Coming back goes through 「继续」, which resumes the save, so no launch is replayed and no
+    /// `abandoned` record is written. Idempotent: with no game route on top it only prunes. Window code calls
+    /// `boardClosed(app:owner:)`, which checks ownership first.
     func boardClosed(app: AppModel) {
         guard let launch = VisionNavigation.boardLaunch(app.path) else {
             prune(path: app.path)

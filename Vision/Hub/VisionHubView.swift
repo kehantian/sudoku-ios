@@ -1,8 +1,9 @@
 import SwiftUI
 import SudokuCore
 
-/// The slice's minimal hub (PLAN-visionos §11): one glass window with a single 「继续」 / 「开始」 button that calls
-/// the shared `AppModel.playMode(.classic)` (§7.2). No tabs yet. Existing strings only.
+/// The slice's minimal hub (PLAN-visionos §11): one glass window with a single 「继续」 / 「开始」 button. What it
+/// continues or starts is decided by `VisionPlayPolicy` (classic levels only; the shared `playMode(.classic)` would
+/// also reach infinite play, which the slice excludes). No tabs yet. Existing strings only.
 struct VisionHubView: View {
     @Environment(AppModel.self) private var app: AppModel
     @Environment(VisionSessionStore.self) private var sessions: VisionSessionStore
@@ -11,11 +12,14 @@ struct VisionHubView: View {
     @Environment(\.openWindow) private var openWindow: OpenWindowAction
     @Environment(\.dismissWindow) private var dismissWindow: DismissWindowAction
 
-    /// A classic game is in progress (the button reads 「继续」). Computed in actions, never in the body: finding
-    /// the newest classic save reads slot files.
+    /// A classic level is in progress (the button reads 「继续」). Computed in actions, never in the body: the
+    /// policy reads the level slot's file.
     @State private var hasClassicSave: Bool = false
-    /// 「经典 · 简单 · 1」: the game the button continues or starts.
+    /// 「经典 · 简单 · 1」: the game the button continues or starts; empty when there is none.
     @State private var line: String = ""
+    /// The button has something to continue or start. False when every classic level is done, or when the level
+    /// slot holds a save the slice excludes (it is then left untouched).
+    @State private var canPlay: Bool = true
 
     var body: some View {
         VStack(spacing: 28) {
@@ -35,6 +39,7 @@ struct VisionHubView: View {
                     .padding(.vertical, 10)
             }
             .buttonStyle(.borderedProminent)
+            .disabled(!canPlay)
             .accessibilityIdentifier("vision_hub_play")
         }
         .padding(48)
@@ -56,17 +61,19 @@ struct VisionHubView: View {
         }
     }
 
-    /// 「继续」 / 「开始」: resume the newest classic game, else start the next classic level (`playMode`), then open
-    /// the board for whatever game route is on top. `playMode` leaves the path alone when its game is already the
-    /// open one, so the board is opened from the resulting state, not from a path change. If no game route results,
-    /// nothing opens.
+    /// 「继续」 / 「开始」: resume the classic level in the level slot, else start the next classic level
+    /// (`VisionPlayPolicy.play`), then open the board for the game route on top. The policy leaves the path alone
+    /// when a game route is already on top, so the board is opened from the resulting state, not from a path
+    /// change. If no game route results, nothing opens.
     private func play() {
-        app.playMode(GameMode.classic)
+        VisionPlayPolicy.play(app)
         openBoard()
         refresh()
     }
 
-    /// Opens the board window in place of the hub (KT decision D4) when a game route is on top of the path.
+    /// Opens the board window in place of the hub (KT decision D4) when a game route is on top of the path. The
+    /// board is a single `Window`: opening it while it is open only brings it to the front, so repeated calls
+    /// (a double tap, the launch task and a tap) present one board.
     private func openBoard() {
         guard VisionNavigation.boardLaunch(app.path) != nil else { return }
         if sessions.options.opensBoardWithOpenWindow {
@@ -88,14 +95,19 @@ struct VisionHubView: View {
     }
 
     private func refresh() {
-        var request: GenerationRequest? = nil
-        if let slot = app.newestSlot(mode: GameMode.classic) {
-            request = app.loadSave(slot)?.request
+        let action: VisionPlayAction = VisionPlayPolicy.action(for: app)
+        let request: GenerationRequest? = VisionPlayPolicy.request(of: action, app: app)
+        let saved: Bool = action == VisionPlayAction.resume || action == VisionPlayAction.keepOpen
+        let playable: Bool = action != VisionPlayAction.nothing
+        var text: String = ""
+        if let shown = request {
+            text = S.heroLine(shown)
         }
-        let saved: Bool = request != nil
-        let text: String = S.heroLine(request ?? app.heroStartRequest())
         if hasClassicSave != saved {
             hasClassicSave = saved
+        }
+        if canPlay != playable {
+            canPlay = playable
         }
         if line != text {
             line = text
