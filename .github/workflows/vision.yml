@@ -1,6 +1,7 @@
 name: Vision
 
-# visionOS app (PLAN-visionos): the no-edit check, then build, unit tests and a screenshot on the visionOS simulator.
+# visionOS app (PLAN-visionos): the no-edit check, then build, unit tests and hub and board screenshots on the
+# visionOS simulator.
 # Runs on pushes to the `vision` branch only (ci.yml runs on `main` and pull requests, so the two never overlap).
 # Uses no secrets, signs nothing and uploads nothing but run artifacts.
 
@@ -39,8 +40,8 @@ jobs:
     needs: no-edit
     runs-on: macos-26
     # Step timeouts: simulator 30 (a platform download, only if the image has no visionOS runtime) + build 20 +
-    # tests 10 + screenshot 6 = 66, plus setup.
-    timeout-minutes: 75
+    # tests 15 + screenshot 10 = 75, plus setup.
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -77,7 +78,11 @@ jobs:
             grep -q "$R in Resources" "$P" || { echo "::error::$R is not in a Resources phase"; FAIL=1; }
           done
           for S in GameModel AppModel Stores Route GameLoader ExplainModel ExplainLoader Strings L10n TimeFormat \
-                   UITestConfig UITestFixtures QuickActions SudokuVisionApp VisionProbeTests; do
+                   UITestConfig UITestFixtures QuickActions SudokuVisionApp VisionProbeTests \
+                   VisionMetrics VisionRingGeometry VisionRingRules VisionRingView VisionNavigation \
+                   VisionSessions VisionStorage VisionHubView VisionBoardScene SpatialBoardView VisionCellView \
+                   VisionTuningPanel VisionRingGeometryTests VisionRingRulesTests VisionNavigationTests \
+                   VisionStorageTests VisionRuleSpotCheckTests; do
             grep -q "$S.swift in Sources" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
           done
           # No target may name an app icon: the Vision target has none yet, and project-vision.yml overrides the
@@ -103,16 +108,29 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcodebuild -showdestinations -project SudokuVision.xcodeproj -scheme SudokuVision 2>&1 \
             | tee logs/destinations.log || true
+      # The gate is xcodebuild's own exit status and the success banner, both. The log goes to a file first, so no
+      # pipeline can replace the status; the filtered lines are printed afterwards.
       - name: Build for testing
         id: build
         timeout-minutes: 20
         run: |
-          set -o pipefail
+          STATUS=0
           xcodebuild build-for-testing -project SudokuVision.xcodeproj -scheme SudokuVision \
             -destination "platform=visionOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ENABLE_ONLY_ACTIVE_RESOURCES=NO 2>&1 \
-            | tee logs/build.log | grep -E "error:|warning: unre|\*\* " || true
-          grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ENABLE_ONLY_ACTIVE_RESOURCES=NO \
+            > logs/build.log 2>&1 || STATUS=$?
+          grep -E "error:|warning: unre|\*\* " logs/build.log || true
+          echo "xcodebuild build-for-testing exit status: $STATUS" | tee -a logs/build.log
+          FAIL=0
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::xcodebuild build-for-testing exited $STATUS"
+            FAIL=1
+          fi
+          if ! grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log; then
+            echo "::error::no TEST BUILD SUCCEEDED banner in logs/build.log"
+            FAIL=1
+          fi
+          exit $FAIL
       - name: Built app
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -126,53 +144,77 @@ jobs:
         id: unit
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
-          set -o pipefail
+          STATUS=0
           xcodebuild test-without-building -project SudokuVision.xcodeproj -scheme SudokuVision \
             -destination "platform=visionOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
             -only-testing:SudokuVisionTests -parallel-testing-enabled NO \
-            -resultBundlePath build/vision-unit.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 \
-            | tee logs/unit-test.log | grep -E "Test Case .*(passed|failed)|error:|Executed |\*\* " || true
-          grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/unit-test.log
-      # The app as a user would see it at launch: installed, launched, one fixed wait, one screenshot per language.
-      # The step fails if `simctl io screenshot` exits non-zero, or if the file is not a PNG that decodes: the eight
-      # signature bytes, and a non-zero pixelWidth and pixelHeight from sips. Whether the picture shows the window is
-      # for the reviewer to see: the launch gate is the hosted unit-test run above (the tests run inside the app).
+            -resultBundlePath build/vision-unit.xcresult CODE_SIGNING_ALLOWED=NO \
+            > logs/unit-test.log 2>&1 || STATUS=$?
+          grep -E "Test Case .*(passed|failed)|error:|Executed |\*\* " logs/unit-test.log || true
+          echo "xcodebuild test-without-building exit status: $STATUS" | tee -a logs/unit-test.log
+          FAIL=0
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::xcodebuild test-without-building exited $STATUS"
+            FAIL=1
+          fi
+          if ! grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/unit-test.log; then
+            echo "::error::no TEST EXECUTE SUCCEEDED banner in logs/unit-test.log"
+            FAIL=1
+          fi
+          exit $FAIL
+      # The app as a user would see it: installed, launched, one fixed wait, one screenshot per launch.
+      #   vision-hub-<lang>.png          the hub window (hermetic store, `-uitest 1`), both languages
+      #   vision-board-entry-*.png       the board on the `classic-progress` fixture, a cell selected, the ring open
+      #   vision-board-notes-*.png       the board on the `classic-notes` fixture (note mode), the ring open
+      #   vision-board-corner-*.png      the ring of the empty cell nearest a corner, reaching into the halo
+      #   vision-board-openwindow-*.png  the same board opened with openWindow + dismissWindow (plan V4 fallback),
+      #                                  so one run shows which way of opening the board works in the simulator
+      # Board launches use the shared `-uitest-fixture` argument plus the Vision-only `-vision-ring` (and
+      # `-vision-window open`). The step fails if a launch or `simctl io screenshot` exits non-zero, or if a file is
+      # not a PNG that decodes: the eight signature bytes, a zero exit of sips, and a non-zero pixelWidth and
+      # pixelHeight. Whether a picture shows the board and the ring is for the reviewer to see: the launch gate is the
+      # hosted unit-test run above (the tests run inside the app).
       - name: Launch and screenshot
         id: shot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 10
         run: |
           xcrun simctl install "$UDID" "$APP" 2>&1 | tee logs/install.log
           test "${PIPESTATUS[0]}" -eq 0
           FAIL=0
-          for LANG_CODE in zh-Hans en; do
+          # shoot <file name without .png> <language> [launch arguments...]
+          shoot() {
+            NAME="$1"
+            LANG_CODE="$2"
+            shift 2
             xcrun simctl terminate "$UDID" com.kehantian.sudoku 2>/dev/null || true
+            echo "== $NAME: -AppleLanguages ($LANG_CODE) $*" >> logs/launch.log
             # A failed launch fails the step; the screenshot is still taken, for diagnosis.
-            if xcrun simctl launch "$UDID" com.kehantian.sudoku -AppleLanguages "($LANG_CODE)" \
+            if xcrun simctl launch "$UDID" com.kehantian.sudoku -AppleLanguages "($LANG_CODE)" "$@" \
                  >> logs/launch.log 2>&1; then
               tail -1 logs/launch.log
             else
-              echo "::error::simctl launch failed ($LANG_CODE)"
+              echo "::error::simctl launch failed ($NAME)"
               tail -5 logs/launch.log || true
               FAIL=1
             fi
             sleep 20
-            PNG="shots/vision-phase0-$LANG_CODE.png"
+            PNG="shots/$NAME.png"
             # No `rm` of an older file is needed: shots/ is new in every run.
             if xcrun simctl io "$UDID" screenshot "$PNG" >> logs/screenshot.log 2>&1; then
               tail -2 logs/screenshot.log || true
             else
-              echo "::error::simctl io screenshot failed ($LANG_CODE)"
+              echo "::error::simctl io screenshot failed ($NAME)"
               tail -5 logs/screenshot.log || true
               FAIL=1
             fi
             if [ ! -s "$PNG" ]; then
               echo "::error::no screenshot $PNG"
               FAIL=1
-              continue
+              return 0
             fi
             ls -l "$PNG"
             SIGNATURE=$(head -c 8 "$PNG" | od -An -tx1 | tr -d ' \n')
@@ -181,7 +223,7 @@ jobs:
               FAIL=1
             fi
             # The exit status of sips counts as well as the two numbers it prints. It is captured this way so
-            # that a failure does not end the step under `bash -e` before the second language.
+            # that a failure does not end the step under `bash -e` before the next launch.
             SIPS_STATUS=0
             SIPS=$(sips -g pixelWidth -g pixelHeight "$PNG" 2>&1) || SIPS_STATUS=$?
             printf '%s\n' "$SIPS" | tee -a logs/screenshot.log
@@ -198,8 +240,18 @@ jobs:
               echo "::error::$PNG does not decode (pixelWidth '${WIDTH}', pixelHeight '${HEIGHT}')"
               FAIL=1
             fi
-          done
+            return 0
+          }
+          shoot vision-hub-zh-Hans zh-Hans -uitest 1
+          shoot vision-hub-en en -uitest 1
+          shoot vision-board-entry-zh-Hans zh-Hans -uitest-fixture classic-progress -vision-ring auto
+          shoot vision-board-notes-zh-Hans zh-Hans -uitest-fixture classic-notes -vision-ring auto
+          shoot vision-board-corner-en en -uitest-fixture classic-progress -vision-ring corner
+          shoot vision-board-openwindow-zh-Hans zh-Hans -uitest-fixture classic-progress -vision-ring auto \
+            -vision-window open
           xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i sudoku | tee -a logs/launch.log || true
+          # The slice's board screenshots must exist by name (acceptance S1).
+          ls shots/*board*.png > /dev/null 2>&1 || { echo "::error::no board screenshot in shots/"; FAIL=1; }
           exit $FAIL
       - name: Upload screenshots
         if: ${{ always() }}
