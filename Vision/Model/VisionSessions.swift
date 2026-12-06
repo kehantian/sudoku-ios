@@ -1,0 +1,314 @@
+import Foundation
+import Observation
+import SudokuCore
+
+/// The loaded game of one launch, owned by the app and not by the board window's view state (PLAN-visionos §4.4,
+/// the launch replay rule: **a launch is applied at most once**). The session lives exactly as long as its route is
+/// on `AppModel.path`; a board view that appears again for the same route re-attaches to it and loads nothing.
+@MainActor
+@Observable
+final class VisionGameSession {
+    let launch: GameLaunch
+    /// nil while the game is generating (or when the launch could not produce a game).
+    private(set) var game: GameModel? = nil
+    /// The cell the digit ring is open on; nil = closed. Presentation state, never saved.
+    var ringCell: Int? = nil
+    /// The last digit a bead placed (entry mode), for the commit animation (§5.3). Presentation only.
+    private(set) var lastCommit: VisionCommit? = nil
+    /// How many times the launch was applied: 0 before `start`, 1 ever after.
+    private(set) var applyCount: Int = 0
+    /// The session's route left the path (or the board closed); it never loads, saves or shows anything again.
+    private(set) var isEnded: Bool = false
+
+    /// The board scene is active (its clock may run).
+    @ObservationIgnored private var sceneActive: Bool = false
+    /// The off-main generation, owned here so that a window that goes away does not cancel or restart it.
+    @ObservationIgnored private var task: Task<Void, Never>? = nil
+    private let ringRequest: VisionRingRequest?
+
+    init(launch: GameLaunch, ringRequest: VisionRingRequest? = nil) {
+        self.launch = launch
+        self.ringRequest = ringRequest
+    }
+
+    /// Applies the launch, once. Every later call is a no-op, whatever the window did in between. The logic is the
+    /// iOS game screen's (`GameView.load`), with the classic-only rule of §7.4 on top: no launch shows a killer game.
+    func start(app: AppModel) {
+        guard applyCount == 0, !isEnded else { return }
+        applyCount = 1
+        switch launch {
+        case .generate(let request):
+            guard request.mode == GameMode.classic else {
+                leave(app)
+                return
+            }
+            let ticket: GameLoadGate.Ticket = app.beginGameLoad()
+            let ownLaunch: GameLaunch = launch
+            task = Task { [weak self] in
+                let generated: GeneratedPuzzle? = await GameLoader.generate(request)
+                // As on iOS (fix-review H1): a load that was cancelled, superseded, or whose game route is no longer
+                // on top changes nothing: no abandoned record, no save, no model.
+                guard let session = self, !session.isEnded, session.game == nil, let result = generated,
+                      app.mayApplyGameLoad(ticket, launch: ownLaunch, isCancelled: Task.isCancelled) else { return }
+                let loaded: GameModel = GameModel.fromGenerated(result, app: app)
+                session.game = loaded
+                loaded.didStart()
+                session.didLoad(loaded)
+            }
+        case .resume(let slot):
+            guard let save = app.loadSave(slot), save.request.mode == GameMode.classic else {
+                leave(app)
+                return
+            }
+            let loaded: GameModel = GameModel.fromSave(save, app: app)
+            game = loaded
+            didLoad(loaded)
+        case .fixture(let name):
+            var loaded: GameModel = UITestFixtures.model(named: name, app: app)
+                ?? UITestFixtures.classicProgress(app: app)
+            if loaded.isKiller {
+                loaded = UITestFixtures.classicProgress(app: app)
+            }
+            game = loaded
+            didLoad(loaded)
+        }
+    }
+
+    /// The generation started by `start`, for tests to await. nil for resume and fixture launches (they load at once).
+    var loadTask: Task<Void, Never>? {
+        return task
+    }
+
+    /// The board scene became active or stopped being active: the clock follows, and a pause saves (the iOS game
+    /// screen's scene-phase rule). The ring closes when the window is not active (§5.3).
+    func setSceneActive(_ active: Bool) {
+        sceneActive = active
+        guard let current = game, !isEnded else { return }
+        if active {
+            current.resume()
+        } else {
+            ringCell = nil
+            current.pause()
+        }
+    }
+
+    /// The route left the path: the generation is cancelled and nothing more happens. Idempotent. The caller pauses
+    /// (and so saves) the game first; see `VisionSessionStore.boardClosed`.
+    func end() {
+        guard !isEnded else { return }
+        isEnded = true
+        ringCell = nil
+        task?.cancel()
+        task = nil
+    }
+
+    // MARK: - Input (the ring rules of `VisionRingRules`, then the shared `GameModel`)
+
+    /// A pinch on a cell (§5.1, §5.3).
+    func tapCell(_ cell: Int) {
+        guard let current = game, !isEnded, !current.isCompleted, cell >= 0, cell < current.state.cells.count else {
+            return
+        }
+        let result: VisionCellTapResult = VisionRingRules.tapCell(cell, facts: facts(current, cell),
+                                                                  selected: current.selected, ringCell: ringCell,
+                                                                  noteMode: current.noteMode)
+        if let target = result.select {
+            current.select(target)
+        } else {
+            current.noteActivity()
+        }
+        ringCell = result.ringCell
+    }
+
+    /// A pinch on the bead of `digit` (§5.3, §5.4). The model changes at once; animations never block input.
+    func tapBead(_ digit: Int) {
+        guard let current = game, !isEnded, let cell = ringCell, current.selected == cell else {
+            ringCell = nil
+            return
+        }
+        let noteMode: Bool = current.noteMode
+        let remaining: Int = current.state.remaining(of: UInt8(clamping: digit))
+        guard VisionRingRules.beadEnabled(remaining: remaining, noteMode: noteMode) else { return }
+        let tick: Int = current.inputTick
+        current.input(digit: digit)
+        if current.isCompleted {
+            ringCell = nil
+            return
+        }
+        let after: VisionCellFacts = facts(current, cell)
+        if !noteMode && current.inputTick != tick && after.value == digit {
+            lastCommit = VisionCommit(serial: (lastCommit?.serial ?? 0) + 1, digit: digit, cell: cell)
+        }
+        ringCell = VisionRingRules.ringAfterBead(ringCell: cell, facts: after, noteMode: noteMode)
+    }
+
+    /// A pinch on empty space, or the VoiceOver escape gesture: the ring closes, the selection stays (§5.3).
+    func closeRing() {
+        if ringCell != nil {
+            ringCell = nil
+        }
+    }
+
+    /// 「笔记」 in the bottom ornament and the clasp on the ring: the same shared state (§5.4, §6).
+    func toggleNotes() {
+        guard let current = game, !isEnded, !current.isCompleted else { return }
+        current.toggleNotes()
+        var cellFacts: VisionCellFacts? = nil
+        if let cell = ringCell {
+            cellFacts = facts(current, cell)
+        }
+        ringCell = VisionRingRules.ringAfterModeChange(ringCell: ringCell, facts: cellFacts,
+                                                       noteMode: current.noteMode)
+    }
+
+    func undo() {
+        ringCell = VisionRingRules.ringAfterAction()
+        game?.undo()
+    }
+
+    func erase() {
+        ringCell = VisionRingRules.ringAfterAction()
+        game?.erase()
+    }
+
+    /// 「提示」 as a simple fill (KT decision D9): the shared `GameModel.hint()`.
+    func hint() {
+        ringCell = VisionRingRules.ringAfterAction()
+        game?.hint()
+    }
+
+    func restart() {
+        ringCell = VisionRingRules.ringAfterAction()
+        game?.restart()
+    }
+
+    private func facts(_ current: GameModel, _ cell: Int) -> VisionCellFacts {
+        return VisionCellFacts(isEditable: current.state.isEditable(cell),
+                               value: Int(current.state.cells[cell].value))
+    }
+
+    private func didLoad(_ loaded: GameModel) {
+        if sceneActive {
+            loaded.resume()
+        }
+        if let request = ringRequest {
+            let facts: [VisionCellFacts] = VisionGameSession.facts(of: loaded.state)
+            if let cell = VisionRingRules.debugRingCell(request, selected: loaded.selected, facts: facts) {
+                loaded.select(cell)
+                ringCell = cell
+            }
+        }
+    }
+
+    /// The launch cannot be shown (a missing or killer save, a killer request): its route is popped if it is still
+    /// on top, as the iOS game screen does for an unreadable slot. The save itself is left untouched.
+    private func leave(_ app: AppModel) {
+        if app.path.last == Route.game(launch) {
+            app.leaveGame()
+        }
+    }
+
+    /// The ring's facts for every cell of `state`.
+    static func facts(of state: GameState) -> [VisionCellFacts] {
+        var list: [VisionCellFacts] = []
+        list.reserveCapacity(81)
+        for i in 0..<min(81, state.cells.count) {
+            list.append(VisionCellFacts(isEditable: state.isEditable(i), value: Int(state.cells[i].value)))
+        }
+        return list
+    }
+}
+
+/// A digit a bead just placed: the bead travels from its slot into `cell` (§5.3).
+struct VisionCommit: Equatable {
+    let serial: Int
+    let digit: Int
+    let cell: Int
+}
+
+/// The app-level owner of game sessions, keyed by launch (§4.4 rule 1). One per app, shared by the hub and the
+/// board scene through the environment.
+@MainActor
+@Observable
+final class VisionSessionStore {
+    let options: VisionLaunchOptions
+    /// The session of the game route on top of the path, as last attached by the board scene.
+    private(set) var current: VisionGameSession? = nil
+    /// The hub already opened the board for a route that existed at launch (fixture launches).
+    var didOpenBoardAtLaunch: Bool = false
+
+    @ObservationIgnored private var sessions: [GameLaunch: VisionGameSession] = [:]
+
+    init(options: VisionLaunchOptions = VisionLaunchOptions()) {
+        self.options = options
+    }
+
+    /// The session of `launch`: the existing one while its route is on the path, else a new one. Never starts it.
+    func session(for launch: GameLaunch, isUITest: Bool) -> VisionGameSession {
+        if let existing = sessions[launch], !existing.isEnded {
+            return existing
+        }
+        let created: VisionGameSession = VisionGameSession(launch: launch,
+                                                           ringRequest: isUITest ? options.ring : nil)
+        sessions[launch] = created
+        return created
+    }
+
+    /// The board scene shows `app.path`: sessions whose route left the path end, and the game route on top (if
+    /// any) gets its session, started at most once. Safe to call any number of times.
+    @discardableResult
+    func attach(app: AppModel) -> VisionGameSession? {
+        prune(path: app.path)
+        guard let launch = VisionNavigation.boardLaunch(app.path) else {
+            setCurrent(nil)
+            return nil
+        }
+        let session: VisionGameSession = self.session(for: launch, isUITest: app.config.isUITest)
+        setCurrent(session)
+        session.start(app: app)
+        // `start` may have popped the route (a launch that cannot be shown).
+        if VisionNavigation.boardLaunch(app.path) != launch {
+            prune(path: app.path)
+            setCurrent(nil)
+            return nil
+        }
+        return session
+    }
+
+    /// Ends every session whose launch is no longer on `path`.
+    func prune(path: [Route]) {
+        let live: Set<GameLaunch> = Set(VisionNavigation.gameLaunches(path))
+        for (launch, session) in sessions where !live.contains(launch) {
+            session.end()
+            sessions[launch] = nil
+        }
+    }
+
+    /// The board window closed, or 「返回」 (§4.4 rule 3): the game is paused and saved, its route is popped and its
+    /// session ends, in that order. Coming back goes through 「继续」, which resumes the save, so no launch is
+    /// replayed and no `abandoned` record is written. Idempotent: with no game route on top it only prunes.
+    func boardClosed(app: AppModel) {
+        guard let launch = VisionNavigation.boardLaunch(app.path) else {
+            prune(path: app.path)
+            setCurrent(nil)
+            return
+        }
+        if let session = sessions[launch] {
+            session.setSceneActive(false)
+        }
+        app.path = VisionNavigation.pathAfterBoardClosed(app.path)
+        prune(path: app.path)
+        setCurrent(nil)
+    }
+
+    /// Number of live sessions (tests).
+    var sessionCount: Int {
+        return sessions.count
+    }
+
+    private func setCurrent(_ session: VisionGameSession?) {
+        if current !== session {
+            current = session
+        }
+    }
+}
