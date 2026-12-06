@@ -499,34 +499,65 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertEqual(other.latched, padRest)
     }
 
-    // MARK: - Round 4 (B4-1 cap restarts on the latch frame, B4-2 live path, B4-3 first provisional frame recovers)
+    // MARK: - Rounds 4 and 5 (bounded cap restart, live path, provisional recovery)
 
     /// B4-1: rest 712 held, the commit, then 712 → 732 → 712 with the cap firing in the middle. The cap that was
-    /// started before the latch frame was seen again is stale; the one for the newest sighting is not due yet. The
-    /// latch and the viewport stay 712 throughout and the quiet wait adopts 712.
-    func testCapRestartsWhenTheLatchFrameIsSeenAgainSoABriefTallerFrameDoesNotEndTheHold() {
+    /// started before the first latch sighting is stale. The latch and viewport stay 712 through that expiry and
+    /// the quiet wait adopts 712 if the stream settles during the extension.
+    func testFirstLatchSightingExtendsTheCapThroughABriefTallerFrame() {
         var state = pushedState(rest: atRest, pushed: phonePushed)
         state.navigate(pathIsEmpty: true)
         let commitCap = state.capToken
         state.record(atRest, pathIsEmpty: true)
-        XCTAssertGreaterThan(state.capToken, commitCap, "the latch frame seen again restarts the cap")
+        XCTAssertEqual(state.capToken, commitCap + 1)
         let middle = HomeFrame(width: 402, height: 732, minY: 160)
         state.record(middle, pathIsEmpty: true)
         state.expire(capToken: commitCap, pathIsEmpty: true)
         XCTAssertTrue(state.holding, "the wait started at the commit is stale")
         XCTAssertEqual(state.latched, atRest)
-        state.record(atRest, pathIsEmpty: true)
-        let current = state.capToken
-        state.record(middle, pathIsEmpty: true)
-        XCTAssertEqual(state.capToken, current, "a frame that is not the latch frame does not restart it")
-        state.expire(capToken: current - 1, pathIsEmpty: true)
-        XCTAssertTrue(state.holding)
         XCTAssertEqual(state.viewport(live: middle, pathIsEmpty: true).size.height, 712)
         state.record(atRest, pathIsEmpty: true)
         XCTAssertEqual(state.viewport(live: atRest, pathIsEmpty: true).size.height, 712)
         state.settle(revision: state.revision, pathIsEmpty: true)
         XCTAssertFalse(state.holding)
         XCTAssertEqual(state.latched, atRest)
+    }
+
+    /// B5-1: 1050 / 1120 reports every 200 ms keep the debounce busy. The first match extends the cap, and the
+    /// extended expiry remains valid through the rest of the stream.
+    func testAlternatingResizeAndLatchReportsCanExtendTheCapOnlyOnce() {
+        var state = pushedState(rest: padRest, pushed: padPushed)
+        state.navigate(pathIsEmpty: true)
+        let commitCap = state.capToken
+        let resized = HomeFrame(width: 834, height: 1120, minY: 150)
+        state.record(padRest, pathIsEmpty: true) // 0.2 s
+        let extendedCap = state.capToken
+        XCTAssertEqual(extendedCap, commitCap + 1)
+        for report in 2...8 { // 0.4 s through 1.6 s
+            let previousRevision = state.revision
+            state.record(report.isMultiple(of: 2) ? resized : padRest, pathIsEmpty: true)
+            state.settle(revision: previousRevision, pathIsEmpty: true)
+            XCTAssertEqual(state.capToken, extendedCap)
+        }
+        state.expire(capToken: commitCap, pathIsEmpty: true)
+        XCTAssertTrue(state.holding)
+        XCTAssertEqual(state.viewport(live: resized, pathIsEmpty: true).bottom, 70, accuracy: 0.001)
+        state.expire(capToken: extendedCap, pathIsEmpty: true) // 1.7 s
+        XCTAssertFalse(state.holding)
+        XCTAssertEqual(state.latched, resized)
+        XCTAssertEqual(state.viewport(live: resized, pathIsEmpty: true),
+                       HomeViewport(size: resized.size, top: 0, bottom: 0))
+        state.record(padRest, pathIsEmpty: true)
+        state.record(resized, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, resized)
+        XCTAssertFalse(state.holding)
+
+        state.navigate(pathIsEmpty: false)
+        state.record(padPushed, pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        let nextCommitCap = state.capToken
+        state.record(resized, pathIsEmpty: true)
+        XCTAssertEqual(state.capToken, nextCommitCap + 1, "a new pop has its own extension")
     }
 
     /// B4-1, still open: when nothing equal to the latch is reported for the whole window, the transient reported
@@ -572,8 +603,10 @@ final class HomeLayoutLatchTests: XCTestCase {
         state.record(first, pathIsEmpty: true)
         state.record(smaller, pathIsEmpty: true)
         XCTAssertEqual(state.latched, smaller, "a frame the latch cannot fit still replaces it")
+        let capBeforeRecovery = state.capToken
         state.record(first, pathIsEmpty: true)
         XCTAssertEqual(state.latched, first)
+        XCTAssertEqual(state.capToken, capBeforeRecovery)
         state.navigate(pathIsEmpty: false)
         state.record(padPushed, pathIsEmpty: false)
         let viewport = state.viewport(live: padPushed, pathIsEmpty: false)
@@ -604,11 +637,9 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertEqual(barLess.latched, atRest, "the frame seen while pushed is the bar-less one")
     }
 
-    /// B4-3, pinned limit: an unchanged frame is never re-delivered, so after a pushed launch the first empty-path
-    /// report can be a mid-animation 732. It becomes the origin, and 732 → 712 → 732 grows back to 732 (the same
-    /// A → B → A shape as 1050 → 1010 → 1050: no rule separates them). B3-2 holds for the 712-first order only.
-    /// The origin survives a re-push: a second pop reporting 732 before any settle grows the latch again.
-    func testRecoveryAlsoRestoresAMidAnimationFirstFrame() {
+    /// B5-2: after the 732 pt first report descends to 712 pt, a same-top 732 pt origin leaves 712 pt displayed.
+    /// A re-push discards the origin and the second pop keeps displaying 712 pt.
+    func testRecoveryKeepsTheSmallerLatchWhenTheTallerOriginReturnsOnEitherPop() {
         let middle = HomeFrame(width: 402, height: 732, minY: 160)
         var state = HomeLatchState()
         state.navigate(pathIsEmpty: false)
@@ -618,19 +649,19 @@ final class HomeLayoutLatchTests: XCTestCase {
         state.record(atRest, pathIsEmpty: true)
         XCTAssertEqual(state.latched, atRest)
         state.record(middle, pathIsEmpty: true)
-        XCTAssertEqual(state.latched, middle)
-        var again = HomeLatchState()
-        again.navigate(pathIsEmpty: false)
-        again.record(phonePushed, pathIsEmpty: false)
-        again.navigate(pathIsEmpty: true)
-        again.record(middle, pathIsEmpty: true)
-        again.record(atRest, pathIsEmpty: true)
-        again.navigate(pathIsEmpty: false)
-        again.record(phonePushed, pathIsEmpty: false)
-        again.navigate(pathIsEmpty: true)
-        XCTAssertEqual(again.latched, atRest)
-        again.record(middle, pathIsEmpty: true)
-        XCTAssertEqual(again.latched, middle)
+        let heldViewport = HomeViewport(size: atRest.size, top: 0, bottom: 20)
+        XCTAssertTrue(state.holding)
+        XCTAssertEqual(state.latched, atRest)
+        XCTAssertEqual(state.viewport(live: middle, pathIsEmpty: true), heldViewport)
+
+        state.navigate(pathIsEmpty: false)
+        XCTAssertNil(state.origin)
+        state.record(phonePushed, pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        state.record(middle, pathIsEmpty: true)
+        XCTAssertTrue(state.holding)
+        XCTAssertEqual(state.latched, atRest)
+        XCTAssertEqual(state.viewport(live: middle, pathIsEmpty: true), heldViewport)
     }
 
     /// B4-3, still open: a later descent is not recovered (1100 → 1050 → 1010 → 1050 keeps 1010): only the first

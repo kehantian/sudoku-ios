@@ -208,10 +208,8 @@ struct HomeView: View {
             // The live path, read after the sleep: the model may have re-pushed before any observer saw it (B4-2).
             latch.settle(revision: revision, pathIsEmpty: app.path.isEmpty)
         }
-        // Upper bound for the hold (B3-1): frame reports keep restarting the quiet wait above (a continuous resize
-        // never stays quiet), so the commit also starts one wait of `maxHoldSeconds` that ends the hold regardless.
-        // Keyed by the cap token, not by the frame revision: ordinary reports do not restart it; only the commit and a
-        // re-sighting of the latch frame do (B4-1).
+        // The commit starts a cap wait so continuous frame reports cannot keep the quiet wait pending indefinitely.
+        // The cap token allows one restart per commit when the latch frame is seen again (B5-1).
         .task(id: latch.capToken) {
             guard app.path.isEmpty, latch.holding else {
                 return
