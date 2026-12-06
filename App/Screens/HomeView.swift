@@ -207,6 +207,20 @@ struct HomeView: View {
             }
             latch.settle(revision: revision)
         }
+        // Upper bound for the hold (B3-1): frame reports keep restarting the quiet wait above (a continuous resize
+        // never stays quiet), so the commit also starts one wait of `maxHoldSeconds` that ends the hold regardless.
+        // Keyed by the commit generation, not by the frame revision: reports do not restart it.
+        .task(id: latch.commitGeneration) {
+            guard app.path.isEmpty, latch.holding else {
+                return
+            }
+            let generation: Int = latch.commitGeneration
+            try? await Task.sleep(for: .seconds(HomeLayoutLatch.maxHoldSeconds))
+            if Task.isCancelled {
+                return
+            }
+            latch.expire(generation: generation)
+        }
         .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.home) }
         .navigationTitle(S.appTitle)
         .navigationBarTitleDisplayMode(.large)

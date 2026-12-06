@@ -356,6 +356,149 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertEqual(state.latched, atRest)
     }
 
+    // MARK: - Round 3 (B3-1 resize cannot stay stuck, B3-2 provisional latch does not jitter)
+
+    /// B3-1: a same-width iPad resize 1050 → 1120 while the hold is on: reports alternate 1120 / 1120.25 every 200 ms,
+    /// so the quiet wait (revision) never ends and the page stays at 1050 with a growing strip. That is what the
+    /// debounce alone does (pinned here); the hold's upper bound releases it.
+    func testContinuousResizeReportsKeepTheDebounceBusyButTheHoldExpires() {
+        var state = pushedState(rest: padRest, pushed: padPushed)
+        state.navigate(pathIsEmpty: true)
+        let generation = state.commitGeneration
+        let a = HomeFrame(width: 834, height: 1120, minY: 150)
+        let b = HomeFrame(width: 834, height: 1120.25, minY: 150)
+        var waits: [Int] = []
+        for i in 0..<10 {
+            state.record(i % 2 == 0 ? a : b, pathIsEmpty: true)
+            waits.append(state.revision)
+        }
+        for stale in waits.dropLast() {
+            state.settle(revision: stale)
+        }
+        XCTAssertTrue(state.holding, "every report restarted the quiet wait: none of the earlier ones may adopt")
+        XCTAssertEqual(state.commitGeneration, generation, "reports do not start a new commit generation")
+        let during = state.viewport(live: b, pathIsEmpty: true)
+        XCTAssertEqual(during.size.height, 1050)
+        XCTAssertEqual(during.bottom, 70.25, accuracy: 0.001, "the old viewport with a clear strip")
+        state.expire(generation: generation)
+        XCTAssertFalse(state.holding)
+        XCTAssertEqual(state.latched, b)
+        XCTAssertTrue(state.latchedIsRest)
+        XCTAssertEqual(state.viewport(live: b, pathIsEmpty: true), HomeViewport(size: b.size, top: 0, bottom: 0))
+    }
+
+    /// B3-1: frames that keep coming after the expiry are at-rest frames and are adopted at once.
+    func testFramesAfterTheExpiryAreAdoptedAtOnce() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.navigate(pathIsEmpty: true)
+        state.record(phonePushed, pathIsEmpty: true)
+        state.expire(generation: state.commitGeneration)
+        let next = HomeFrame(width: 402, height: 740, minY: 160)
+        state.record(next, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, next)
+        XCTAssertFalse(state.holding)
+    }
+
+    /// B3-1: the expiry of an older commit, or after a re-push, or without a hold, changes nothing.
+    func testExpireOfAStaleCommitOrAfterARePushIsIgnored() {
+        var state = pushedState(rest: atRest, pushed: phonePushed)
+        state.navigate(pathIsEmpty: true)
+        let first = state.commitGeneration
+        state.record(phonePushed, pathIsEmpty: true)
+        state.navigate(pathIsEmpty: false)
+        state.expire(generation: first)
+        XCTAssertTrue(state.holding, "path is non-empty: the re-push is still pushed")
+        XCTAssertEqual(state.latched, atRest)
+        state.navigate(pathIsEmpty: true)
+        XCTAssertEqual(state.commitGeneration, first + 1)
+        state.expire(generation: first)
+        XCTAssertTrue(state.holding, "the first commit's wait must not end the second hold")
+        XCTAssertEqual(state.latched, atRest)
+        state.expire(generation: state.commitGeneration)
+        XCTAssertFalse(state.holding)
+        let ended = state
+        state.expire(generation: state.commitGeneration)
+        XCTAssertEqual(state, ended, "an ended hold ignores a second expiry")
+    }
+
+    /// B3-1: at rest nothing ever starts a commit generation.
+    func testNoCommitGenerationAtRest() {
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: true)
+        state.record(atRest, pathIsEmpty: true)
+        state.record(HomeFrame(width: 402, height: 740, minY: 160), pathIsEmpty: true)
+        XCTAssertEqual(state.commitGeneration, 0)
+    }
+
+    /// B3-1: the commit is counted once whether the navigation callback or the frame report sees it first.
+    func testCommitGenerationIsCountedOnceWhicheverEdgeComesFirst() {
+        var navigationFirst = pushedState(rest: atRest, pushed: phonePushed)
+        navigationFirst.navigate(pathIsEmpty: true)
+        navigationFirst.record(phonePushed, pathIsEmpty: true)
+        var frameFirst = pushedState(rest: atRest, pushed: phonePushed)
+        frameFirst.record(phonePushed, pathIsEmpty: true)
+        frameFirst.navigate(pathIsEmpty: true)
+        XCTAssertEqual(navigationFirst.commitGeneration, 1)
+        XCTAssertEqual(frameFirst.commitGeneration, 1)
+    }
+
+    /// B3-2: pushed launch → pop → the first report is the bar-visible 712 → a transient 732 → 712 again, all before the
+    /// settle. The provisional latch stays 712 and the page never goes through 732.
+    func testPushedLaunchPopFirstBarVisibleThenTransientLargerFrameKeepsTheFirstLatch() {
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: false)
+        state.record(phonePushed, pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        state.record(atRest, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest)
+        let middle = HomeFrame(width: 402, height: 732, minY: 160)
+        state.record(middle, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest, "a taller transient that the latch fits is not adopted")
+        XCTAssertEqual(state.viewport(live: middle, pathIsEmpty: true).size.height, 712)
+        state.record(atRest, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest)
+        XCTAssertEqual(state.viewport(live: atRest, pathIsEmpty: true).size.height, 712)
+        state.settle(revision: state.revision)
+        XCTAssertEqual(state.latched, atRest)
+        XCTAssertTrue(state.latchedIsRest)
+    }
+
+    /// B3-2: the bar-less frame first, then the animated 732, then 712: each frame the provisional latch cannot fit
+    /// replaces it, so the latch ends at 712 (it follows the displayed frame down, as in N3).
+    func testPushedLaunchPopBarLessThenAnimatedFramesFollowsDownToTheBarVisibleOne() {
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: false)
+        state.record(phonePushed, pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        state.record(phonePushed, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, phonePushed)
+        let middle = HomeFrame(width: 402, height: 732, minY: 160)
+        state.record(middle, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, middle)
+        state.record(atRest, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest)
+        state.record(middle, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, atRest, "and then a transient taller frame does not move it back up")
+    }
+
+    /// B3-2, iPad: the same rule with the top edge: the bar-visible frame starts lower; the bar-less one (starts higher,
+    /// taller) after it is not adopted, and a bar-less frame before it is replaced.
+    func testPadPushedLaunchProvisionalLatchPrefersTheBarVisibleFrame() {
+        var state = HomeLatchState()
+        state.navigate(pathIsEmpty: false)
+        state.record(padPushed, pathIsEmpty: false)
+        state.navigate(pathIsEmpty: true)
+        state.record(padRest, pathIsEmpty: true)
+        state.record(padPushed, pathIsEmpty: true)
+        XCTAssertEqual(state.latched, padRest)
+        var other = HomeLatchState()
+        other.navigate(pathIsEmpty: false)
+        other.navigate(pathIsEmpty: true)
+        other.record(padPushed, pathIsEmpty: true)
+        other.record(padRest, pathIsEmpty: true)
+        XCTAssertEqual(other.latched, padRest)
+    }
+
     /// Without any pushed frame the hold never starts: an empty path takes every frame as it is (an at-rest resize).
     func testAtRestResizeIsAdoptedAtOnce() {
         var state = HomeLatchState()

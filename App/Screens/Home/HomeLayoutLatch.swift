@@ -52,10 +52,15 @@ enum HomeLayoutLatch {
     /// The most clear space (top + bottom) the latch fills: larger than any tab bar (iPhone bottom bar about 83 pt
     /// with its inset, iPad top bar about 60 pt), so a Stage Manager height change falls back to the live frame.
     static let maxBarSlack: CGFloat = 150
-    /// How long after the path emptied the old latch is kept before the last reported frame replaces it (seconds).
-    /// A provisional value: the interactive-pop commit and the tab bar's reappearance are assumed to take about a
-    /// third of a second; not measured.
+    /// The quiet period (seconds) after the last frame report or navigation change before the last reported frame
+    /// replaces the latch (debounce, restarted by every report). A provisional value: the interactive-pop commit and
+    /// the tab bar's reappearance are assumed to take about a third of a second; not measured.
     static let settleSeconds: Double = 0.6
+    /// The longest the old latch is kept after the path emptied, however many frames keep coming in (seconds, B3-1).
+    /// Without it a continuous same-width resize (reports that never stay quiet for `settleSeconds`) would keep the
+    /// page at the old height with a growing clear strip for as long as the reports last. A provisional value (2.5 ×
+    /// the quiet period), not measured.
+    static let maxHoldSeconds: Double = 1.5
 
     /// The viewport of the page that keeps `latched` inside `live`, or nil when the latch cannot describe `live`.
     static func latchedViewport(latched: HomeFrame, live: HomeFrame) -> HomeViewport? {
@@ -91,6 +96,13 @@ enum HomeLayoutLatch {
 ///   revision (`.task(id: revision)`) and `settle(revision:)` ignores any other: promotion happens only after
 ///   `HomeLayoutLatch.settleSeconds` without a new frame or navigation change (N2), also when a cancelled wait still
 ///   gets to run (a stale task can never adopt a frame, with or without cancellation).
+/// - `commitGeneration`: bumped when a hold's path empties (the commit), **not** by frame reports. `HomeView` starts a
+///   second wait of `HomeLayoutLatch.maxHoldSeconds` for it and `expire(generation:)` ends the hold with the last
+///   reported frame even though reports kept restarting the debounce (B3-1: a continuous resize releases the old
+///   viewport). A re-push or a newer commit makes an older generation a no-op.
+/// - A latch that is not rest (pushed launch) follows an empty-path frame only when it no longer fits inside that frame
+///   (`HomeLayoutLatch.latchedViewport`): the bar-less 763 is replaced by the bar-visible 712, but a taller transient
+///   (732) after 712 does not displace it, so 712 → 732 → 712 is not produced (B3-2).
 ///
 /// What is **not** known: whether UIKit reports the path change and the bar-visible frame in one update or in two, in
 /// which order on iPhone and iPad, and whether the frame animates while the bar slides in (no device or simulator
@@ -106,6 +118,7 @@ struct HomeLatchState: Equatable {
     private(set) var last: HomeFrame? = nil
     private(set) var pathIsEmpty: Bool = true
     private(set) var revision: Int = 0
+    private(set) var commitGeneration: Int = 0
 
     init() {
     }
@@ -114,17 +127,26 @@ struct HomeLatchState: Equatable {
     /// path arms the hold at once, whether or not a frame is ever reported while pushed (N1); an empty path only
     /// restarts the settle wait.
     mutating func navigate(pathIsEmpty empty: Bool) {
-        pathIsEmpty = empty
+        setPath(empty: empty)
         revision += 1
         if !empty {
             holding = true
         }
     }
 
+    /// Records the path state; the edge "was pushed, now empty" while holding is the commit and starts a new
+    /// `commitGeneration` (whichever of the navigation callback and the frame report sees it first).
+    private mutating func setPath(empty: Bool) {
+        if empty && !pathIsEmpty && holding {
+            commitGeneration += 1
+        }
+        pathIsEmpty = empty
+    }
+
     /// A frame reported by `onGeometryChange`.
     mutating func record(_ frame: HomeFrame, pathIsEmpty empty: Bool) {
         last = frame
-        pathIsEmpty = empty
+        setPath(empty: empty)
         revision += 1
         if !empty {
             // Pushed: a rest latch is never touched (this frame is the bar-less one). A first frame while pushed
@@ -132,11 +154,19 @@ struct HomeLatchState: Equatable {
             holding = true
             return
         }
-        if holding && latched != nil && latchedIsRest {
-            // Path emptied, the bar-visible frame is not confirmed yet: keep the latch until `settle`.
-            return
+        if holding, let current = latched {
+            if latchedIsRest {
+                // Path emptied, the bar-visible frame is not confirmed yet: keep the latch until `settle`.
+                return
+            }
+            if HomeLayoutLatch.latchedViewport(latched: current, live: frame) != nil {
+                // A provisional latch (pushed launch) that still fits this frame is the smaller, bar-visible one and
+                // this frame is a taller transient: keep it (B3-2). A frame it cannot fit (712 after a bar-less 763
+                // latch: the latch is taller) replaces it below.
+                return
+            }
         }
-        // At rest, or a latch that is not a confirmed rest frame (pushed launch): the latch follows what is displayed.
+        // At rest, or a provisional latch that cannot fit the frame: the latch follows what is displayed.
         latched = frame
         latchedIsRest = !holding
     }
@@ -160,6 +190,20 @@ struct HomeLatchState: Equatable {
         guard expected == revision, pathIsEmpty, holding else {
             return
         }
+        endHold()
+    }
+
+    /// `HomeLayoutLatch.maxHoldSeconds` passed since the commit that was `commitGeneration`: the hold ends with the
+    /// last reported frame whether or not reports are still coming in (B3-1). A newer commit, a re-push (non-empty
+    /// path) or an already ended hold changes nothing.
+    mutating func expire(generation expected: Int) {
+        guard expected == commitGeneration, pathIsEmpty, holding else {
+            return
+        }
+        endHold()
+    }
+
+    private mutating func endHold() {
         if let frame = last {
             latched = frame
             latchedIsRest = true
