@@ -25,8 +25,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # PLAN-visionos §3.2, acceptance S2: nothing under App/, Sources/, Tests/, AppTests/, UITests/, no existing
-      # file under scripts/, and none of project.yml, Package.swift, .github/workflows/ci.yml differs from main.
+      # PLAN-visionos §3.2, acceptance S2: every path that differs from main is an added file (status A), and none
+      # of them is under App/, Sources/, Tests/, AppTests/, UITests/ or is project.yml, Package.swift or
+      # .github/workflows/ci.yml.
       - name: No-edit check (git diff origin/main...HEAD)
         run: |
           git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"

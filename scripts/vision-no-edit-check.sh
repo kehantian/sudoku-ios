@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# No-edit invariant of the visionOS work (PLAN-visionos §3.2, acceptance S2): the branch only adds files outside the
-# iOS app's tree. Fails if the diff against the base
-#   - touches, with any status, a path under App/, Sources/, Tests/, AppTests/ or UITests/, or one of project.yml,
-#     Package.swift, .github/workflows/ci.yml;
-#   - modifies, deletes, renames or retypes an existing file under scripts/ (new files there are allowed).
+# No-edit invariant of the visionOS work (PLAN-visionos §3.2, acceptance S2): the branch only adds files, and none of
+# them inside the iOS app's tree. Fails if the diff against the base
+#   - touches, with any status (an addition too), a path under App/, Sources/, Tests/, AppTests/ or UITests/, or one
+#     of project.yml, Package.swift, .github/workflows/ci.yml;
+#   - has any status other than A (added) on any other path of the repository: no existing file may be modified,
+#     deleted, renamed or retyped. A line the script cannot read fails as well.
 #
 # Usage: scripts/vision-no-edit-check.sh [<base ref>]     base defaults to origin/main; diff = <base>...HEAD
 #        scripts/vision-no-edit-check.sh --stdin          classify `git diff --name-status --no-renames` lines
@@ -37,9 +38,9 @@ while IFS="$TAB" read -r STATUS FILE; do
       echo "::error::no-edit invariant: $STATUS $FILE (this path must not change at all)"
       FAIL=1
       ;;
-    scripts/*)
+    *)
       if [ "$STATUS" != "A" ]; then
-        echo "::error::no-edit invariant: $STATUS $FILE (existing files under scripts/ must not change)"
+        echo "::error::no-edit invariant: $STATUS $FILE (only additions are allowed; existing files must not change)"
         FAIL=1
       fi
       ;;
