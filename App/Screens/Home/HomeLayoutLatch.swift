@@ -62,6 +62,12 @@ enum HomeLayoutLatch {
     /// the quiet period), not measured.
     static let maxHoldSeconds: Double = 1.5
 
+    /// Two frames are the same frame: equal size and top edge within the sub-point tolerance.
+    static func isSame(_ a: HomeFrame, _ b: HomeFrame) -> Bool {
+        return abs(a.width - b.width) <= widthTolerance && abs(a.height - b.height) <= widthTolerance
+            && abs(a.minY - b.minY) <= widthTolerance
+    }
+
     /// The viewport of the page that keeps `latched` inside `live`, or nil when the latch cannot describe `live`.
     static func latchedViewport(latched: HomeFrame, live: HomeFrame) -> HomeViewport? {
         if abs(latched.width - live.width) > widthTolerance {
@@ -96,13 +102,24 @@ enum HomeLayoutLatch {
 ///   revision (`.task(id: revision)`) and `settle(revision:)` ignores any other: promotion happens only after
 ///   `HomeLayoutLatch.settleSeconds` without a new frame or navigation change (N2), also when a cancelled wait still
 ///   gets to run (a stale task can never adopt a frame, with or without cancellation).
-/// - `commitGeneration`: bumped when a hold's path empties (the commit), **not** by frame reports. `HomeView` starts a
-///   second wait of `HomeLayoutLatch.maxHoldSeconds` for it and `expire(generation:)` ends the hold with the last
-///   reported frame even though reports kept restarting the debounce (B3-1: a continuous resize releases the old
-///   viewport). A re-push or a newer commit makes an older generation a no-op.
+/// - `commitGeneration`: bumped when a hold's path empties (the commit), **not** by frame reports.
+/// - `capToken`: what the upper-bound wait is keyed on. Bumped by the commit and by every empty-path report during the
+///   hold that is the latch frame again (within `widthTolerance`), so the cap means "`HomeLayoutLatch.maxHoldSeconds`
+///   without the latch frame being seen". `HomeView` starts that wait for the token and `expire(capToken:pathIsEmpty:)`
+///   ends the hold with the last reported frame even though reports kept restarting the debounce (B3-1: a continuous
+///   resize releases the old viewport). A re-push, a newer token or an ended hold makes an older wait a no-op (B4-1: a
+///   brief 732 between 712 reports does not end a hold whose 712 latch is still being re-observed). When nothing
+///   matching the latch is reported for the whole window, a transient reported just before the cap is still adopted:
+///   a transient cannot be told from a resize by any finite bound.
+/// - `settle` and `expire` both take the **live** `app.path.isEmpty` read at wake-up and do nothing unless it and the
+///   stored path are empty: the model can re-push before any observer delivered the change (B4-2).
 /// - A latch that is not rest (pushed launch) follows an empty-path frame only when it no longer fits inside that frame
 ///   (`HomeLayoutLatch.latchedViewport`): the bar-less 763 is replaced by the bar-visible 712, but a taller transient
-///   (732) after 712 does not displace it, so 712 → 732 → 712 is not produced (B3-2).
+///   (732) after 712 does not displace it, so 712 → 732 → 712 is not produced (B3-2). One exception recovers upward
+///   (B4-3): the first frame that became the provisional latch (`origin`, not the bar-less frame seen while pushed) is
+///   restored when it is reported again after a smaller frame replaced it (1050 → 1010 → 1050), so a brief smaller
+///   frame is not carried into the next push. Geometry cannot tell these cases apart; only that history can, and the
+///   tie-break is not measured. Later descents (1100 → 1050 → 1010 → 1050) are not recovered.
 ///
 /// What is **not** known: whether UIKit reports the path change and the bar-visible frame in one update or in two, in
 /// which order on iPhone and iPad, and whether the frame animates while the bar slides in (no device or simulator
@@ -119,6 +136,11 @@ struct HomeLatchState: Equatable {
     private(set) var pathIsEmpty: Bool = true
     private(set) var revision: Int = 0
     private(set) var commitGeneration: Int = 0
+    private(set) var capToken: Int = 0
+    /// The last frame reported while the path was non-empty (the bar-less one), never recovered to.
+    private(set) var pushedFrame: HomeFrame? = nil
+    /// The first frame of a provisional latch (a pushed launch), restored if a smaller frame replaced it (B4-3).
+    private(set) var origin: HomeFrame? = nil
 
     init() {
     }
@@ -139,6 +161,7 @@ struct HomeLatchState: Equatable {
     private mutating func setPath(empty: Bool) {
         if empty && !pathIsEmpty && holding {
             commitGeneration += 1
+            capToken += 1
         }
         pathIsEmpty = empty
     }
@@ -152,18 +175,36 @@ struct HomeLatchState: Equatable {
             // Pushed: a rest latch is never touched (this frame is the bar-less one). A first frame while pushed
             // (fixture launch into a screen) leaves `latched` nil until the pop.
             holding = true
+            pushedFrame = frame
             return
         }
         if holding, let current = latched {
+            if HomeLayoutLatch.isSame(current, frame) {
+                // The latch frame again: the hold is still waiting for something else, restart the cap (B4-1).
+                capToken += 1
+                return
+            }
             if latchedIsRest {
                 // Path emptied, the bar-visible frame is not confirmed yet: keep the latch until `settle`.
                 return
             }
             if HomeLayoutLatch.latchedViewport(latched: current, live: frame) != nil {
                 // A provisional latch (pushed launch) that still fits this frame is the smaller, bar-visible one and
-                // this frame is a taller transient: keep it (B3-2). A frame it cannot fit (712 after a bar-less 763
-                // latch: the latch is taller) replaces it below.
+                // this frame is a taller transient: keep it (B3-2) ... unless it is the first frame of the latch
+                // coming back after a smaller one replaced it (B4-3). A frame it cannot fit (712 after a bar-less
+                // 763 latch: the latch is taller) replaces it below.
+                if let first = origin, HomeLayoutLatch.isSame(first, frame) {
+                    latched = frame
+                    capToken += 1
+                }
                 return
+            }
+        } else if holding {
+            // First frame of a provisional latch; the bar-less frame seen while pushed is not worth recovering to.
+            if let pushed = pushedFrame, HomeLayoutLatch.isSame(pushed, frame) {
+                origin = nil
+            } else {
+                origin = frame
             }
         }
         // At rest, or a provisional latch that cannot fit the frame: the latch follows what is displayed.
@@ -186,18 +227,19 @@ struct HomeLatchState: Equatable {
     /// `HomeLayoutLatch.settleSeconds` passed since the report / navigation change that was `revision`: when nothing
     /// came in since and the path is empty, the last reported frame is the settled bar-visible one (or, when the bar
     /// never returned, the frame the home really has). Any other revision, or a non-empty path, changes nothing.
-    mutating func settle(revision expected: Int) {
-        guard expected == revision, pathIsEmpty, holding else {
+    mutating func settle(revision expected: Int, pathIsEmpty live: Bool) {
+        guard expected == revision, live, pathIsEmpty, holding else {
             return
         }
         endHold()
     }
 
-    /// `HomeLayoutLatch.maxHoldSeconds` passed since the commit that was `commitGeneration`: the hold ends with the
-    /// last reported frame whether or not reports are still coming in (B3-1). A newer commit, a re-push (non-empty
-    /// path) or an already ended hold changes nothing.
-    mutating func expire(generation expected: Int) {
-        guard expected == commitGeneration, pathIsEmpty, holding else {
+    /// `HomeLayoutLatch.maxHoldSeconds` passed since the commit or the last sight of the latch frame that was `capToken`:
+    /// the hold ends with the last reported frame whether or not reports are still coming in (B3-1). `live` is the
+    /// path read at wake-up (B4-2). A newer token, a re-push (live or stored path non-empty) or an already ended hold
+    /// changes nothing.
+    mutating func expire(capToken expected: Int, pathIsEmpty live: Bool) {
+        guard expected == capToken, live, pathIsEmpty, holding else {
             return
         }
         endHold()
@@ -209,5 +251,6 @@ struct HomeLatchState: Equatable {
             latchedIsRest = true
         }
         holding = false
+        origin = nil
     }
 }

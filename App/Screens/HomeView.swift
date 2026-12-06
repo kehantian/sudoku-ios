@@ -205,21 +205,23 @@ struct HomeView: View {
             if Task.isCancelled {
                 return
             }
-            latch.settle(revision: revision)
+            // The live path, read after the sleep: the model may have re-pushed before any observer saw it (B4-2).
+            latch.settle(revision: revision, pathIsEmpty: app.path.isEmpty)
         }
         // Upper bound for the hold (B3-1): frame reports keep restarting the quiet wait above (a continuous resize
         // never stays quiet), so the commit also starts one wait of `maxHoldSeconds` that ends the hold regardless.
-        // Keyed by the commit generation, not by the frame revision: reports do not restart it.
-        .task(id: latch.commitGeneration) {
+        // Keyed by the cap token, not by the frame revision: ordinary reports do not restart it; only the commit and a
+        // re-sighting of the latch frame do (B4-1).
+        .task(id: latch.capToken) {
             guard app.path.isEmpty, latch.holding else {
                 return
             }
-            let generation: Int = latch.commitGeneration
+            let token: Int = latch.capToken
             try? await Task.sleep(for: .seconds(HomeLayoutLatch.maxHoldSeconds))
             if Task.isCancelled {
                 return
             }
-            latch.expire(generation: generation)
+            latch.expire(capToken: token, pathIsEmpty: app.path.isEmpty)
         }
         .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.home) }
         .navigationTitle(S.appTitle)
