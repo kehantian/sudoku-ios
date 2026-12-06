@@ -62,8 +62,8 @@ final class VisionProbeTests: XCTestCase {
 
     // MARK: - Shared models
 
-    /// 「继续」 / 「开始」 of the Vision home (§7.2): on an empty store `playMode(.classic)` sets the route of classic
-    /// 简单 level 1.
+    /// The shared model on an empty store: `playMode(.classic)` sets the route of classic 简单 level 1. (The Vision
+    /// hub decides through `VisionPlayPolicy`, which starts the same level here; see `VisionPlayPolicyTests`.)
     @MainActor
     func testPlayModeClassicStartsLevelOne() {
         L10n.use(language: "zh-Hans")

@@ -82,7 +82,7 @@ jobs:
                    VisionMetrics VisionRingGeometry VisionRingRules VisionRingView VisionNavigation \
                    VisionSessions VisionStorage VisionHubView VisionBoardScene SpatialBoardView VisionCellView \
                    VisionTuningPanel VisionRingGeometryTests VisionRingRulesTests VisionNavigationTests \
-                   VisionStorageTests VisionRuleSpotCheckTests; do
+                   VisionStorageTests VisionRuleSpotCheckTests VisionPlayPolicy VisionPlayPolicyTests; do
             grep -q "$S.swift in Sources" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
           done
           # No target may name an app icon: the Vision target has none yet, and project-vision.yml overrides the
