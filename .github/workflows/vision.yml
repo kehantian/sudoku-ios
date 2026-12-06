@@ -1,0 +1,189 @@
+name: Vision
+
+# visionOS app (PLAN-visionos): the no-edit check, then build, unit tests and a screenshot on the visionOS simulator.
+# Runs on pushes to the `vision` branch only (ci.yml runs on `main` and pull requests, so the two never overlap).
+# Uses no secrets, signs nothing and uploads nothing but run artifacts.
+
+on:
+  push:
+    branches: [vision]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vision-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  no-edit:
+    name: No-edit invariant
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # PLAN-visionos §3.2, acceptance S2: nothing under App/, Sources/, Tests/, AppTests/, UITests/, no existing
+      # file under scripts/, and none of project.yml, Package.swift, .github/workflows/ci.yml differs from main.
+      - name: No-edit check (git diff origin/main...HEAD)
+        run: |
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          echo "HEAD $(git rev-parse HEAD), origin/main $(git rev-parse origin/main)"
+          ./scripts/vision-no-edit-check.sh origin/main
+
+  vision:
+    name: visionOS simulator (build, unit tests, screenshot)
+    needs: no-edit
+    runs-on: macos-26
+    # Step timeouts: simulator 30 (a platform download, only if the image has no visionOS runtime) + build 20 +
+    # tests 10 + screenshot 6 = 66, plus setup.
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: ./scripts/select-xcode.sh
+      - name: Install XcodeGen
+        run: |
+          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          xcodegen --version || true
+      - name: XcodeGen supports String Catalogs (>= 2.39.0)
+        run: |
+          V=$(xcodegen --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          echo "XcodeGen $V"
+          python3 -c "import sys; v=tuple(int(x) for x in sys.argv[1].split('.')); sys.exit(0 if v >= (2, 39, 0) else 1)" "$V" \
+            || { echo "::error::XcodeGen $V is older than 2.39.0 (no .xcstrings regions)"; exit 1; }
+      - name: Generate project
+        run: |
+          mkdir -p logs shots
+          xcodegen generate --spec project-vision.yml 2>&1 | tee logs/xcodegen.log
+          test -d SudokuVision.xcodeproj
+      - name: Generated project has the shared sources, catalogs and regions
+        run: |
+          P=SudokuVision.xcodeproj/project.pbxproj
+          awk '/knownRegions = \(/,/\);/' "$P"
+          FAIL=0
+          for L in en zh-Hans zh-Hant; do
+            awk '/knownRegions = \(/,/\);/' "$P" | grep -qE "^[[:space:]]*\"?$L\"?,?[[:space:]]*$" \
+              || { echo "::error::knownRegions lacks $L"; FAIL=1; }
+          done
+          for R in Localizable.xcstrings InfoPlist.xcstrings PrivacyInfo.xcprivacy Assets.xcassets; do
+            grep -q "$R in Resources" "$P" || { echo "::error::$R is not in a Resources phase"; FAIL=1; }
+          done
+          for S in GameModel AppModel Stores Route GameLoader ExplainModel ExplainLoader Strings L10n TimeFormat \
+                   UITestConfig UITestFixtures QuickActions SudokuVisionApp VisionProbeTests; do
+            grep -q "$S.swift in Sources" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
+          done
+          grep -E "SDKROOT|XROS_DEPLOYMENT_TARGET|TARGETED_DEVICE_FAMILY|SUPPORTED_PLATFORMS" "$P" | sort | uniq -c || true
+          exit $FAIL
+      - name: Pick the Apple Vision Pro simulator
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          xcodebuild -showsdks 2>&1 | tee logs/sdks.log || true
+          xcrun simctl list runtimes 2>&1 | tee logs/simctl-runtimes.log || true
+          xcrun simctl list devicetypes 2>&1 | grep -i -E "vision|== " || true
+          UDID=$(./scripts/vision-simulator.sh)
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl list devices available 2>&1 | tee logs/simctl-devices.log | grep -i -E "vision|-- " || true
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild -showdestinations -project SudokuVision.xcodeproj -scheme SudokuVision 2>&1 \
+            | tee logs/destinations.log || true
+      - name: Build for testing
+        id: build
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project SudokuVision.xcodeproj -scheme SudokuVision \
+            -destination "platform=visionOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ENABLE_ONLY_ACTIVE_RESOURCES=NO 2>&1 \
+            | tee logs/build.log | grep -E "error:|warning: unre|\*\* " || true
+          grep -q "\*\* TEST BUILD SUCCEEDED \*\*" logs/build.log
+      - name: Built app
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          APP=$(find build/DerivedData/Build/Products -maxdepth 2 -type d -name SudokuVision.app 2>/dev/null | head -1)
+          echo "Built app: ${APP:-not found}"
+          test -n "$APP"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          ls "$APP" | tee logs/app-contents.log
+          plutil -p "$APP/Info.plist" | tee logs/app-info-plist.log
+      - name: Unit tests (SudokuVisionTests)
+        id: unit
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project SudokuVision.xcodeproj -scheme SudokuVision \
+            -destination "platform=visionOS Simulator,id=$UDID" -derivedDataPath build/DerivedData \
+            -only-testing:SudokuVisionTests -parallel-testing-enabled NO \
+            -resultBundlePath build/vision-unit.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee logs/unit-test.log | grep -E "Test Case .*(passed|failed)|error:|Executed |\*\* " || true
+          grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" logs/unit-test.log
+      # The app as a user would see it at launch: installed, launched, one fixed wait, one screenshot per language.
+      # A missing or empty PNG fails the step. Whether the picture shows the window is for the reviewer to see: the
+      # launch gate is the hosted unit-test run above (the tests run inside the launched app).
+      - name: Launch and screenshot
+        id: shot
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          xcrun simctl install "$UDID" "$APP"
+          FAIL=0
+          for LANG_CODE in zh-Hans en; do
+            xcrun simctl terminate "$UDID" com.kehantian.sudoku 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.kehantian.sudoku -AppleLanguages "($LANG_CODE)" \
+              2>&1 | tee -a logs/launch.log
+            sleep 20
+            PNG="shots/vision-phase0-$LANG_CODE.png"
+            xcrun simctl io "$UDID" screenshot "$PNG" 2>&1 | tee -a logs/screenshot.log || true
+            if [ -s "$PNG" ]; then
+              ls -l "$PNG"
+              sips -g pixelWidth -g pixelHeight "$PNG" || true
+            else
+              echo "::error::no screenshot $PNG"
+              FAIL=1
+            fi
+          done
+          xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i sudoku | tee -a logs/launch.log || true
+          exit $FAIL
+      - name: Upload screenshots
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-screenshots
+          path: shots
+          if-no-files-found: warn
+      - name: Upload logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-logs
+          path: logs
+          if-no-files-found: warn
+      - name: Upload unit-test xcresult
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-xcresult-unit
+          path: build/vision-unit.xcresult
+          if-no-files-found: ignore
+      - name: Result gate
+        if: ${{ always() }}
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          UNIT: ${{ steps.unit.outcome }}
+          SHOT: ${{ steps.shot.outcome }}
+        run: |
+          echo "build=$BUILD unit=$UNIT screenshot=$SHOT"
+          # Full diagnostics in the job log (the artifacts hold the complete logs).
+          grep -hn -E "error:|error :|failed|XCTAssert|BUILD FAILED|TEST EXECUTE FAILED" logs/*.log 2>/dev/null | head -300 || true
+          FAIL=0
+          for o in "$BUILD" "$UNIT" "$SHOT"; do
+            if [ "$o" != "success" ]; then FAIL=1; fi
+          done
+          exit $FAIL
