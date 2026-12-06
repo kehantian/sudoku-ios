@@ -29,8 +29,8 @@ enum VisionPlayAction: Equatable {
 ///
 /// **A classic level is always on offer while one is unfinished.** That holds because of what the level slot can
 /// hold once `VisionStorage.prepareStore` has run and the shared model has opened the store: a killer game and a
-/// legacy random game were parked by rename, every other file that is not a save of the level slot was renamed to
-/// `.unreadable` by the shared scan, and a store whose save could not be parked is not opened at all. What is
+/// legacy random game were parked by rename, every other file that is not a save of the level slot was dropped
+/// from the slot by the shared scan (renamed to `.unreadable` where the shared rule renames), and a store whose save could not be parked is not opened at all. What is
 /// left is a classic level (resumed) or a free slot (the next level starts). During the session only the slice's
 /// own classic levels are written to the slot. `decide` still refuses to start over a save it does not know: that
 /// start would overwrite the save and record it as abandoned.

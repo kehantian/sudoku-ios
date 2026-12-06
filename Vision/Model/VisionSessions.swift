@@ -497,7 +497,8 @@ final class VisionSessionStore {
         return mine == owner
     }
 
-    /// A close signal from the board window instance holding `token` (its 「返回」, its `onDisappear`). Only the
+    /// A close signal from the board presentation holding `token` (its 「返回」, or `VisionBoardPresence` reporting
+    /// it gone), as passed on by `closeBoard`. Only the
     /// owner closes the board: its ownership ends and `boardClosed(app:)` runs. From any other instance (a window
     /// that already closed, or one that was replaced) nothing happens: the path, the session and its clock are
     /// left alone. Returns whether the board was closed.
@@ -512,7 +513,7 @@ final class VisionSessionStore {
     /// The board closed (§4.4 rule 3): the game is paused and saved, its route is popped and its session ends, in
     /// that order. Coming back goes through 「继续」, which resumes the save, so no launch is replayed and no
     /// `abandoned` record is written. Idempotent: with no game route on top it only prunes. Window code calls
-    /// `boardClosed(app:owner:)`, which checks ownership first.
+    /// `closeBoard`, which checks ownership first (`boardClosed(app:owner:)`).
     func boardClosed(app: AppModel) {
         guard let launch = VisionNavigation.boardLaunch(app.path) else {
             prune(path: app.path)

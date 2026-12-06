@@ -193,8 +193,9 @@ enum VisionStorage {
     ///    untouched original, which is what the migration's backup copy would have been.
     ///
     ///    After this step the level slot holds a classic level or nothing the shared model keeps: every other file
-    ///    there (unreadable, or a save whose slot is not the level slot) is renamed to `.unreadable` by the shared
-    ///    scan and the slot is free. So a classic level can always be started or resumed.
+    ///    there (unreadable, or a save whose slot is not the level slot) is dropped from the slot by the shared
+    ///    scan (renamed to `.unreadable` where the shared rule renames; an empty or protected file only leaves
+    ///    memory) and the slot is free. So a classic level can always be started or resumed.
     /// 2. The shared v0.1 migration runs here first (`StoreMigration.migrate`, idempotent; `AppModel.init` runs it
     ///    again and then finds it done).
     /// 3. The infinite slot files of both modes are shielded from the shared launch scan, which deletes a stale
