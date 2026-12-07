@@ -55,8 +55,8 @@ public struct SyncSnapshot: Hashable, Sendable {
 
     /// The `saves` of a snapshot from the saves on disk (`live`) and the remembered tombstones
     /// (`SyncState.tombstones`). A slot with a save on disk is never a tombstone: if the remembered tombstone is
-    /// not older than that save (the clock was set back), the save is stamped one second after the tombstone, so
-    /// the game the player sees is not deleted by this device's own earlier tombstone.
+    /// not older than that save (the clock was set back), advance the save past it. At the timestamp limit a live
+    /// save wins a tie with a tombstone. If the remembered stamp is invalid, keep the live save as given.
     public static func saves(live: [String: SyncedSave], tombstones: [String: Int]) -> [String: SyncedSave] {
         var result: [String: SyncedSave] = [:]
         for (slot, stamp) in tombstones {
@@ -71,7 +71,11 @@ public struct SyncSnapshot: Hashable, Sendable {
             }
             var stamp: Int = entry.updatedAt
             if let emptied = tombstones[slot], emptied >= stamp {
-                stamp = emptied + 1
+                guard SyncedSave.isValidStamp(emptied) else {
+                    result[slot] = entry
+                    continue
+                }
+                stamp = SyncedSave.nextStamp(at: stamp, after: emptied) ?? emptied
             }
             save.updatedAt = stamp
             result[slot] = SyncedSave(updatedAt: stamp, save: save)
@@ -226,19 +230,23 @@ public enum SyncDocuments {
 
         result.merge(historyPayloads(snapshot.history)) { _, history in history }
 
-        for (slot, save) in snapshot.saves where supportedSlots.contains(slot) {
+        for (slot, save) in snapshot.saves where supportedSlots.contains(slot) && SyncedSave.isValidStamp(save.updatedAt) {
             result[saveKey(slot: slot)] = encode(.save(slot: slot, save))
         }
         return result
     }
 
-    /// The global retention cap is only for the local view. Uploads keep each month's full union.
-    static func historyPayloads(_ history: [HistoryRecord]) -> [String: Data] {
+    /// Each month keeps its newest records as ordered by `SyncMerge.history`. The local view caps all months together.
+    static func retainedHistoryMonths(_ history: [HistoryRecord]) -> [String: [HistoryRecord]] {
         var months: [String: [HistoryRecord]] = [:]
         for record in history {
             months[historyKey(endedAt: record.endedAt), default: []].append(record)
         }
-        return months.mapValues { encode(.history($0)) }
+        return months.mapValues { canonicalHistory($0, limit: HistoryLog.maxRecords) }
+    }
+
+    static func historyPayloads(_ history: [HistoryRecord]) -> [String: Data] {
+        return retainedHistoryMonths(history).mapValues(encodeHistory)
     }
 
     /// Fingerprint of a payload this build encoded (16 hex digits of FNV-1a 64). The engine only ever compares
@@ -248,8 +256,8 @@ public enum SyncDocuments {
     }
 
     /// Unique ids, oldest first, `seq` 0.
-    static func canonicalHistory(_ records: [HistoryRecord]) -> [HistoryRecord] {
-        var result: [HistoryRecord] = SyncMerge.history(records, [], limit: Int.max)
+    static func canonicalHistory(_ records: [HistoryRecord], limit: Int = Int.max) -> [HistoryRecord] {
+        var result: [HistoryRecord] = SyncMerge.history(records, [], limit: limit)
         for i in result.indices {
             result[i].seq = 0
         }
@@ -291,12 +299,16 @@ public enum SyncDocuments {
         case .infinite(let progress):
             return progress.encoded() ?? Data()
         case .history(let records):
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            return (try? encoder.encode(canonicalHistory(records))) ?? Data()
+            return encodeHistory(canonicalHistory(records))
         case .save(_, let save):
             return save.encoded() ?? Data()
         }
+    }
+
+    private static func encodeHistory(_ records: [HistoryRecord]) -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return (try? encoder.encode(records)) ?? Data()
     }
 }
 

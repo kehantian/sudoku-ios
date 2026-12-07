@@ -22,8 +22,9 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
     /// Key → change counter of its deletion.
     private var deletions: [String: Int] = [:]
     private var counter: Int = 0
-    /// Bumped when tokens expire or the zone is deleted; a token of another epoch is expired.
+    /// Bumped when tokens expire; a token of another epoch is expired.
     private var epoch: Int = 0
+    private var zoneIdentity = UUID()
     private var zoneExists: Bool = false
     private var account: SyncAvailability = SyncAvailability.available(userHash: "user-1")
     private var offline: Bool = false
@@ -78,7 +79,7 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
             entries = [:]
             deletions = [:]
             zoneExists = false
-            epoch += 1
+            zoneIdentity = UUID()
         }
     }
 
@@ -126,12 +127,12 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
     }
 
     public func changes(since token: Data?, allowZoneCreation: Bool) async throws
-        -> (changed: [SyncDocument], deleted: [String], token: Data?) {
+        -> (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data) {
         return try locked { try changesLocked(since: token, allowZoneCreation: allowZoneCreation) }
     }
 
-    public func save(_ document: SyncDocument) async throws -> SyncSaveResult {
-        return try locked { try saveLocked(document) }
+    public func save(_ document: SyncDocument, zoneIdentity: Data) async throws -> SyncSaveResult {
+        return try locked { try saveLocked(document, zoneIdentity: zoneIdentity) }
     }
 
     public func delete(key: String, tag: Data?) async throws {
@@ -166,19 +167,22 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
     }
 
     private func tokenData() -> Data {
-        return Data((String(epoch) + ":" + String(counter)).utf8)
+        return Data("\(zoneIdentity.uuidString):\(epoch):\(counter)".utf8)
     }
 
-    /// The counter of a token of the current epoch; nil for any other token.
-    private func position(of token: Data) -> Int? {
+    private func position(of token: Data) throws -> Int {
         let parts = String(decoding: token, as: UTF8.self).split(separator: ":")
-        guard parts.count == 2, let tokenEpoch = Int(parts[0]), let value = Int(parts[1]) else { return nil }
-        if tokenEpoch != epoch { return nil }
+        guard parts.count == 3, let identity = UUID(uuidString: String(parts[0])),
+              let tokenEpoch = Int(parts[1]), let value = Int(parts[2]) else {
+            throw SyncStoreError.tokenExpired
+        }
+        guard identity == zoneIdentity else { throw SyncStoreError.zoneReplaced }
+        guard tokenEpoch == epoch else { throw SyncStoreError.tokenExpired }
         return value
     }
 
     private func changesLocked(since token: Data?, allowZoneCreation: Bool) throws
-        -> (changed: [SyncDocument], deleted: [String], token: Data?) {
+        -> (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data) {
         try count(.changes)
         if offline { throw SyncStoreError.offline(retryAfter: offlineRetryAfter) }
         if !zoneExists {
@@ -190,9 +194,9 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
             for key in entries.keys.sorted() {
                 if let document = current(key) { all.append(document) }
             }
-            return (changed: all, deleted: [], token: tokenData())
+            return (changed: all, deleted: [], token: tokenData(), zoneIdentity: Data(zoneIdentity.uuidString.utf8))
         }
-        guard let since = position(of: token) else { throw SyncStoreError.tokenExpired }
+        let since = try position(of: token)
         var changed: [SyncDocument] = []
         for key in entries.keys.sorted() {
             if let entry = entries[key], entry.version > since, let document = current(key) {
@@ -203,14 +207,15 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
         for key in deletions.keys.sorted() {
             if let at = deletions[key], at > since { deleted.append(key) }
         }
-        return (changed: changed, deleted: deleted, token: tokenData())
+        return (changed: changed, deleted: deleted, token: tokenData(), zoneIdentity: Data(zoneIdentity.uuidString.utf8))
     }
 
-    private func saveLocked(_ document: SyncDocument) throws -> SyncSaveResult {
+    private func saveLocked(_ document: SyncDocument, zoneIdentity expected: Data) throws -> SyncSaveResult {
         savedKeyLog.append(document.key)
         try count(.save)
         if offline { throw SyncStoreError.offline(retryAfter: offlineRetryAfter) }
         if !zoneExists { throw SyncStoreError.zoneMissing }
+        guard expected == Data(zoneIdentity.uuidString.utf8) else { throw SyncStoreError.zoneReplaced }
         if quotaFull { throw SyncStoreError.quotaExceeded }
         if var queue = interleaved[document.key], !queue.isEmpty {
             let other: SyncDocument = queue.removeFirst()

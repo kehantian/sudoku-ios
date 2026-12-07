@@ -57,17 +57,26 @@ public struct SyncPassResult: Hashable, Sendable {
         self.fullFetch = fullFetch
     }
 
-    /// Save this bookkeeping while serializing access to local state. The current tombstones are authoritative
-    /// because gameplay can empty a slot during upload.
+    /// Save this bookkeeping while serializing access to local state. Keep tombstones and recovery requests
+    /// made after the last checkpoint.
     public func stateForPersistence(current: SyncState) -> SyncState {
         if outcome == .busy || outcome == .disabled || outcome == .unavailable { return current }
         var result = state
         result.tombstones = current.tombstones
-        if outcome == .applyFailed {
+        let recoveryRequested = state.recoveryRequest != current.recoveryRequest
+        if recoveryRequested {
+            result.preserveRecoveryRequest(from: current)
+        }
+        if recoveryRequested || outcome == .applyFailed {
             result.historyBacklog = SyncDocuments.canonicalHistory(result.historyBacklog + current.historyBacklog)
         }
         return result
     }
+}
+
+private struct SyncRecoveryRequired: Error {
+    let snapshot: SyncSnapshot
+    let state: SyncState
 }
 
 /// A local apply checkpoint before upload, including conflict retries. Call `apply` on the isolation domain
@@ -77,14 +86,20 @@ public struct SyncApplyCheckpoint: Sendable {
     fileprivate let remote: SyncSnapshot
     fileprivate let historyBacklog: [HistoryRecord]
     fileprivate let userHash: String?
+    fileprivate let zoneIdentity: Data
+    fileprivate let recoveryRequest: UUID?
 
     /// The synchronous commit must confirm backups of the listed slots before replacing them. Persist the
     /// supplied state before applying. It records the fetched zone and displaced history while keeping the
     /// previous change token. Update local tombstones when applying the snapshot. Throw on failure and return
-    /// the actual snapshot on success, including any slot retirements and their tombstones.
+    /// the actual snapshot on success, including any slot retirements and their tombstones. Propagate errors
+    /// from this checkpoint so a recovery request can restart the fetch.
     public func apply(current: SyncSnapshot, state: SyncState, pinnedSlots: Set<String>,
                       commit: (SyncSnapshot, [String], SyncState) throws -> SyncSnapshot)
-        rethrows -> SyncAppliedCheckpoint {
+        throws -> SyncAppliedCheckpoint {
+        if state.recoveryRequest != recoveryRequest {
+            throw SyncRecoveryRequired(snapshot: current, state: state)
+        }
         var before = current
         before.saves = SyncSnapshot.saves(live: current.saves, tombstones: state.tombstones)
         let local = before.normalized()
@@ -104,7 +119,7 @@ public struct SyncApplyCheckpoint: Sendable {
         let retained = Set(proposed.history.map(\.syncID))
         let backlog = SyncDocuments.canonicalHistory(before.history.filter { !retained.contains($0.syncID) })
         var staged = state
-        staged.recordZoneFetch()
+        staged.recordZoneFetch(identity: zoneIdentity)
         staged.userHash = userHash
         staged.historyBacklog = backlog
         let actual = try commit(proposed, replaced, staged).normalized()
@@ -130,8 +145,7 @@ public struct SyncAppliedCheckpoint: Sendable {
 /// Guarantees:
 /// - A document with an unsupported `schema`, or one that does not decode completely, is not merged and never
 ///   overwritten; its key is remembered in `SyncState.blocked`.
-/// - Nothing is ever deleted on the server, and the merged data is a join of local and remote (except a save
-///   slot, where the later save or tombstone wins).
+/// - The merged data is a join of local and remote, with bounded history and the later save or tombstone per slot.
 /// - A remote save that would replace the game on screen at a checkpoint is kept in `SyncState.held`.
 /// - No timers and no triggers here: the caller decides when to run (and throttles).
 public actor SyncEngine {
@@ -178,6 +192,7 @@ public actor SyncEngine {
     // MARK: - The pass
 
     private func pass(local: SyncSnapshot, state initial: SyncState, now: Int,
+                      canRestartForRecovery: Bool = true,
                       apply: @Sendable (SyncApplyCheckpoint) async throws -> SyncAppliedCheckpoint) async
         -> SyncPassResult {
         var state: SyncState = initial
@@ -201,25 +216,31 @@ public actor SyncEngine {
         state.retryNotBefore = nil
 
         // A newer build may read what an older one had to block: look at everything again.
-        if state.documentSchema < SyncDocuments.currentSchema {
-            if !state.blocked.isEmpty {
-                state.requireFullFetch()
-                state.blocked = [:]
-            }
+        if state.documentSchema < SyncDocuments.currentSchema && !state.blocked.isEmpty {
+            state.token = nil
         }
         state.documentSchema = max(state.documentSchema, SyncDocuments.currentSchema)
 
+        // Older bookkeeping can show a previous sync without identifying its zone. Re-enable is required
+        // before merging into a zone whose continuity this device cannot verify.
+        if state.hasSynced && state.zoneIdentity == nil {
+            return fetchFailed(SyncStoreError.zoneReplaced, local: local, state: state, now: now)
+        }
+
         // Fetch.
-        let fetched: (changed: [SyncDocument], deleted: [String], token: Data?)
+        let fetched: (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data)
         let fullFetch: Bool
         do {
             let answer = try await fetch(token: state.token, allowZoneCreation: !state.hasSynced)
             fetched = answer.changes
             fullFetch = answer.full
+            if let knownZone = state.zoneIdentity, knownZone != fetched.zoneIdentity {
+                throw SyncStoreError.zoneReplaced
+            }
         } catch {
             return fetchFailed(error, local: local, state: state, now: now)
         }
-        state.recordZoneFetch()
+        state.recordZoneFetch(identity: fetched.zoneIdentity)
         let beforeFetch = state
 
         if fullFetch {
@@ -265,7 +286,27 @@ public actor SyncEngine {
             let applied: SyncAppliedCheckpoint
             do {
                 applied = try await apply(SyncApplyCheckpoint(remote: remote, historyBacklog: state.historyBacklog,
-                                                              userHash: state.userHash))
+                                                              userHash: state.userHash,
+                                                              zoneIdentity: fetched.zoneIdentity,
+                                                              recoveryRequest: state.recoveryRequest))
+            } catch let recovery as SyncRecoveryRequired {
+                var restart = recovery.state
+                if restart.zoneIdentity == nil {
+                    restart.recordZoneFetch(identity: fetched.zoneIdentity)
+                    restart.userHash = state.userHash
+                }
+                guard canRestartForRecovery else {
+                    return SyncPassResult(outcome: .applyFailed, snapshot: recovery.snapshot, state: restart,
+                                          changedLocally: changedLocally, replacedSlots: replaced.sorted(),
+                                          uploaded: uploaded, fullFetch: fullFetch)
+                }
+                var result = await pass(local: recovery.snapshot, state: restart, now: now,
+                                        canRestartForRecovery: false, apply: apply)
+                result.changedLocally = changedLocally || result.changedLocally
+                result.replacedSlots = replaced.union(result.replacedSlots).sorted()
+                result.uploaded = uploaded + result.uploaded
+                result.fullFetch = fullFetch || result.fullFetch
+                return result
             } catch {
                 // Keep the fetch unacknowledged so unapplied changes are delivered again.
                 var retryState = beforeFetch
@@ -289,8 +330,10 @@ public actor SyncEngine {
             changedLocally = changedLocally || applied.changedLocally
             replaced.formUnion(applied.replacedSlots)
 
-            // Keep each full month union through retries, including rows that fell out of the local view.
-            history = SyncMerge.history(history, remote.history + work.history + state.historyBacklog, limit: Int.max)
+            // Carry each retained month through retries, including rows outside the global local cap.
+            let months = SyncDocuments.retainedHistoryMonths(history + remote.history + work.history
+                                                            + state.historyBacklog)
+            history = months.values.flatMap { $0 }
             var upload = work
             upload.history = history
             payloads = SyncDocuments.payloads(of: upload)
@@ -318,7 +361,7 @@ public actor SyncEngine {
                 let tag = isHistory && !serverHistory.contains(key) ? nil : state.known[key]?.tag
                 let document = SyncDocument(key: key, payload: payload, schema: SyncDocuments.currentSchema, tag: tag)
                 do {
-                    switch try await store.save(document) {
+                    switch try await store.save(document, zoneIdentity: fetched.zoneIdentity) {
                     case .saved(let tag):
                         state.known[key] = SyncKnownDocument(tag: tag, hash: hash)
                         if isHistory {
@@ -333,7 +376,7 @@ public actor SyncEngine {
                     uploadsBlockedByQuota = true
                     reason = .quotaExceeded
                     break rounds
-                } catch SyncStoreError.zoneMissing {
+                } catch SyncStoreError.zoneMissing, SyncStoreError.zoneReplaced {
                     state.halt = .zoneDeleted
                     break rounds
                 } catch SyncStoreError.offline(let retryAfter) {
@@ -348,9 +391,10 @@ public actor SyncEngine {
             if incoming.isEmpty { break }
         }
 
-        let confirmedMonths = Set(SyncDocuments.historyPayloads(state.historyBacklog).keys.filter { key in
-            guard let payload = payloads[key] else { return false }
-            return state.known[key]?.hash == SyncDocuments.fingerprint(payload)
+        // Confirm the exact capped payload used for upload, including the month cutoff.
+        let confirmedMonths: Set<String> = Set(payloads.compactMap { key, payload in
+            key.hasPrefix(SyncDocuments.historyPrefix) && state.known[key]?.hash == SyncDocuments.fingerprint(payload)
+                ? key : nil
         })
         state.historyBacklog.removeAll { record in
             confirmedMonths.contains(SyncDocuments.historyKey(endedAt: record.endedAt))
@@ -372,7 +416,7 @@ public actor SyncEngine {
     /// Changes since `token`; an expired token is answered by fetching everything, in the same pass.
     /// `full`: the answer is the whole zone.
     private func fetch(token: Data?, allowZoneCreation: Bool) async throws
-        -> (changes: (changed: [SyncDocument], deleted: [String], token: Data?), full: Bool) {
+        -> (changes: (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data), full: Bool) {
         do {
             let changes = try await store.changes(since: token, allowZoneCreation: allowZoneCreation)
             return (changes: changes, full: token == nil)
@@ -387,7 +431,7 @@ public actor SyncEngine {
         var state: SyncState = current
         if let known = error as? SyncStoreError {
             switch known {
-            case .zoneMissing:
+            case .zoneMissing, .zoneReplaced:
                 // Gone after this device had synced: the user deleted the data. No automatic re-upload.
                 // (On a device that never synced, the store creates the zone; a failure there is just a failure.)
                 if state.hasSynced {

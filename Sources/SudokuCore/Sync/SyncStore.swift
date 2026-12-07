@@ -40,6 +40,8 @@ public enum SyncStoreError: Error, Hashable, Sendable {
     case quotaExceeded
     /// The zone does not exist (see the contract on `SyncStore`).
     case zoneMissing
+    /// The zone has been deleted and recreated since the device last fetched it.
+    case zoneReplaced
     /// The change token is no longer valid; the engine fetches everything again.
     case tokenExpired
     /// Anything else.
@@ -50,19 +52,20 @@ public enum SyncStoreError: Error, Hashable, Sendable {
 /// it; `InMemorySyncStore` is the test fake. An implementation holds no merge logic.
 ///
 /// Contract the engine relies on:
-/// - A nil token returns every document. The store handles paging and returns one complete answer.
+/// - A nil token returns every document. The store handles paging and returns one complete answer with
+///   the opaque identity of the zone fetched. This identity changes on recreation and survives token expiry.
 /// - A missing zone throws `.zoneMissing` unless the token is nil and `allowZoneCreation` is true. The engine
-///   grants that permission on first sync or explicit re-enable. A token that can no longer be used throws
-///   `.tokenExpired`.
+///   grants that permission on first sync or explicit re-enable. A token from a replaced zone throws
+///   `.zoneReplaced` if detectable from the token. A token that otherwise can't be used throws `.tokenExpired`.
 /// - `save` writes only if the server's copy still has `document.tag` (nil: only if there is no copy);
-///   otherwise it returns `.conflict` with the server's copy. It throws `.zoneMissing` when the zone is gone and
-///   never creates the zone.
+///   otherwise it returns `.conflict` with the server's copy. The write also requires a matching zone identity.
+///   It throws `.zoneMissing` when the zone is gone or `.zoneReplaced` when the identity differs.
 /// - `delete` is part of the seam for maintenance; the engine never calls it (an emptied save slot is a tombstone
 ///   document, not a deletion).
 public protocol SyncStore: Sendable {
     func availability() async -> SyncAvailability
     func changes(since token: Data?, allowZoneCreation: Bool) async throws
-        -> (changed: [SyncDocument], deleted: [String], token: Data?)
-    func save(_ document: SyncDocument) async throws -> SyncSaveResult
+        -> (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data)
+    func save(_ document: SyncDocument, zoneIdentity: Data) async throws -> SyncSaveResult
     func delete(key: String, tag: Data?) async throws
 }

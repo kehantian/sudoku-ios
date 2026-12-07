@@ -54,6 +54,17 @@ public struct SyncedSave: Codable, Hashable, Sendable {
         return save == nil
     }
 
+    /// Sync slot stamps are Unix seconds through the end of year 9999.
+    static func isValidStamp(_ stamp: Int) -> Bool {
+        return (0...253_402_300_799).contains(stamp)
+    }
+
+    static func nextStamp(at now: Int, after previous: Int) -> Int? {
+        if now > previous { return isValidStamp(now) ? now : nil }
+        let (next, overflow) = previous.addingReportingOverflow(1)
+        return !overflow && isValidStamp(next) ? next : nil
+    }
+
     // MARK: - Coding
 
     private enum CodingKeys: String, CodingKey {
@@ -63,6 +74,10 @@ public struct SyncedSave: Codable, Hashable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         updatedAt = try container.decode(Int.self, forKey: .updatedAt)
+        guard SyncedSave.isValidStamp(updatedAt) else {
+            throw DecodingError.dataCorruptedError(forKey: .updatedAt, in: container,
+                                                   debugDescription: "Invalid sync slot timestamp")
+        }
         // `decodeNil` throws for an absent key, so only an explicit null represents an empty slot.
         if try container.decodeNil(forKey: .save) {
             save = nil

@@ -5,7 +5,7 @@ import Foundation
 public enum SyncHalt: String, Codable, Hashable, Sendable {
     /// The iCloud account is not the one this device last synced with.
     case accountChanged
-    /// The zone is gone: the user deleted the app's iCloud data.
+    /// The zone is gone or was replaced: the user deleted the app's iCloud data.
     case zoneDeleted
 }
 
@@ -52,6 +52,10 @@ public struct SyncState: Codable, Hashable, Sendable {
     public var documentSchema: Int
     /// Server change token of the last fetch; nil = fetch everything.
     public var token: Data?
+    /// Identity of the server zone last fetched, independent of the change token.
+    public private(set) var zoneIdentity: Data?
+    /// Identifies the last local recovery request, even after its full fetch completes.
+    private(set) var recoveryRequest: UUID?
     /// By document key.
     public var known: [String: SyncKnownDocument]
     /// Document keys whose local value still has to be uploaded, sorted (informational: every pass recomputes it).
@@ -77,6 +81,8 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.schemaVersion = SyncState.currentVersion
         self.documentSchema = SyncDocuments.currentSchema
         self.token = nil
+        self.zoneIdentity = nil
+        self.recoveryRequest = nil
         self.known = [:]
         self.pending = []
         self.blocked = [:]
@@ -91,7 +97,7 @@ public struct SyncState: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, documentSchema, token, known, pending, blocked, held, tombstones, userHash, halt
-        case retryNotBefore, hasFetchedZone, historyBacklog
+        case retryNotBefore, hasFetchedZone, historyBacklog, zoneIdentity, recoveryRequest
     }
 
     /// Missing keys default; a wrong type or an unknown `halt` fails the whole file.
@@ -100,6 +106,8 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? SyncState.currentVersion
         self.documentSchema = try c.decodeIfPresent(Int.self, forKey: .documentSchema) ?? SyncDocuments.currentSchema
         self.token = try c.decodeIfPresent(Data.self, forKey: .token)
+        self.zoneIdentity = try c.decodeIfPresent(Data.self, forKey: .zoneIdentity)
+        self.recoveryRequest = try c.decodeIfPresent(UUID.self, forKey: .recoveryRequest)
         self.known = try c.decodeIfPresent([String: SyncKnownDocument].self, forKey: .known) ?? [:]
         self.pending = try c.decodeIfPresent([String].self, forKey: .pending) ?? []
         self.blocked = try c.decodeIfPresent([String: Int].self, forKey: .blocked) ?? [:]
@@ -128,11 +136,13 @@ public struct SyncState: Codable, Hashable, Sendable {
 
     /// True once this device has fetched the zone. Older states may only have token or document evidence.
     public var hasSynced: Bool {
-        return hasFetchedZone || token != nil || !known.isEmpty || !blocked.isEmpty || !held.isEmpty
+        return hasFetchedZone || zoneIdentity != nil || token != nil || !known.isEmpty
+            || !blocked.isEmpty || !held.isEmpty
     }
 
-    mutating func recordZoneFetch() {
+    mutating func recordZoneFetch(identity: Data) {
         hasFetchedZone = true
+        zoneIdentity = identity
     }
 
     /// The user turned sync on (again): forget the account, the token and everything known about the server, and
@@ -141,6 +151,7 @@ public struct SyncState: Codable, Hashable, Sendable {
     public mutating func resetForEnable() {
         hasFetchedZone = false
         token = nil
+        zoneIdentity = nil
         known = [:]
         pending = []
         blocked = [:]
@@ -157,20 +168,24 @@ public struct SyncState: Codable, Hashable, Sendable {
     /// copy. The app (Y3) calls it whenever a synced file was quarantined or could not be loaded.
     public mutating func requireFullFetch() {
         hasFetchedZone = hasSynced
+        recoveryRequest = UUID()
         token = nil
     }
 
-    /// The app emptied a save slot (game finished or abandoned) at `now`. `lastSaveStamp` is the `updatedAt` of
-    /// the save that was in the slot. The tombstone is stamped after both that save and any earlier tombstone,
-    /// whatever the clock says, so it wins against the game it ends.
-    public mutating func recordSlotEmptied(_ slot: String, at now: Int, lastSaveStamp: Int? = nil) {
-        var stamp: Int = now
-        if let last = lastSaveStamp, last >= stamp {
-            stamp = last + 1
-        }
-        if let existing = tombstones[slot], existing >= stamp {
-            stamp = existing + 1
-        }
+    mutating func preserveRecoveryRequest(from current: SyncState) {
+        hasFetchedZone = hasSynced || current.hasSynced
+        zoneIdentity = current.zoneIdentity ?? zoneIdentity
+        recoveryRequest = current.recoveryRequest
+        token = nil
+    }
+
+    /// Record the tombstone before emptying a slot. `lastSaveStamp` is the local save's `updatedAt`. The tombstone
+    /// is stamped after both that save and any earlier tombstone. If this returns false, keep the local save.
+    @discardableResult
+    public mutating func recordSlotEmptied(_ slot: String, at now: Int, lastSaveStamp: Int? = nil) -> Bool {
+        let previous = max(lastSaveStamp ?? Int.min, tombstones[slot] ?? Int.min)
+        guard let stamp = SyncedSave.nextStamp(at: now, after: previous) else { return false }
         tombstones[slot] = stamp
+        return true
     }
 }

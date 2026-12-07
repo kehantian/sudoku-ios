@@ -42,8 +42,15 @@ final class SyncEngineTests: XCTestCase {
         }
 
         func emptyMainSlot(at now: Int) {
-            state.recordSlotEmptied(SaveSlot.main, at: now, lastSaveStamp: data.saves[SaveSlot.main]?.updatedAt)
-            data.saves[SaveSlot.main] = nil
+            let lastStamp = data.saves[SaveSlot.main]?.updatedAt
+            if state.recordSlotEmptied(SaveSlot.main, at: now, lastSaveStamp: lastStamp) {
+                data.saves[SaveSlot.main] = nil
+            }
+        }
+
+        func recover(with snapshot: SyncSnapshot) {
+            data = snapshot
+            state.requireFullFetch()
         }
     }
 
@@ -506,6 +513,71 @@ final class SyncEngineTests: XCTestCase {
         }
     }
 
+    func testRecreatedZoneHaltsIncrementalFetchAndTokenlessRecovery() async {
+        for fetchMode in ["incremental", "tokenless", "expired"] {
+            let store = InMemorySyncStore()
+            var a = Device(store)
+            complete(&a, level: 1)
+            await a.sync()
+            let originalZone = a.state.zoneIdentity
+            XCTAssertNotNil(originalZone)
+
+            store.deleteZone()
+            var b = Device(store)
+            complete(&b, level: 2)
+            await b.sync()
+            XCTAssertNotEqual(b.state.zoneIdentity, originalZone)
+
+            if fetchMode == "tokenless" { a.state.requireFullFetch() }
+            if fetchMode == "expired" { store.failNext(.changes, with: .tokenExpired) }
+            let saves = store.callCount(.save)
+            let result = await a.sync()
+            XCTAssertEqual(result.outcome, .halted(.zoneDeleted), fetchMode)
+            XCTAssertEqual(a.state.zoneIdentity, originalZone, fetchMode)
+            XCTAssertEqual(store.callCount(.save), saves, fetchMode)
+            XCTAssertEqual(serverLevels(store), ["classic/easy/2"], fetchMode)
+            XCTAssertEqual(levels(a), ["classic/easy/1"], fetchMode)
+
+            a.state.resetForEnable()
+            let enabled = await a.sync()
+            XCTAssertEqual(enabled.outcome, .synced, fetchMode)
+            XCTAssertEqual(a.state.zoneIdentity, b.state.zoneIdentity, fetchMode)
+            XCTAssertEqual(serverLevels(store), ["classic/easy/1", "classic/easy/2"], fetchMode)
+        }
+    }
+
+    func testRecreatedZoneBetweenFetchAndUploadRejectsTheWrite() async {
+        let store = InMemorySyncStore()
+        let engine = SyncEngine(store: store)
+        var local = SyncSnapshot()
+        local.progress.markCompleted(mode: .classic, preset: .easy, level: 1, seconds: 100, hints: 0)
+        let remote = progressDocument(levels: [2])
+        let state = SyncState()
+        let files = LocalFiles(data: local, state: state)
+        let result = await engine.run(local: local, state: state, now: 1_000) { checkpoint in
+            store.deleteZone()
+            store.put(key: remote.key, payload: remote.payload, schema: remote.schema)
+            return try await files.apply(checkpoint)
+        }
+
+        XCTAssertEqual(result.outcome, .halted(.zoneDeleted))
+        XCTAssertEqual(result.uploaded, [])
+        XCTAssertEqual(serverLevels(store), ["classic/easy/2"])
+    }
+
+    func testPreviouslySyncedStateWithoutZoneIdentityRequiresReenable() async throws {
+        let store = InMemorySyncStore()
+        var a = Device(store)
+        a.state = try XCTUnwrap(SyncState.decode(Data(#"{"hasFetchedZone":true}"#.utf8)))
+        complete(&a, level: 1)
+
+        let result = await a.sync()
+        XCTAssertEqual(result.outcome, .halted(.zoneDeleted))
+        XCTAssertEqual(store.callCount(.changes), 0)
+        XCTAssertEqual(store.callCount(.save), 0)
+        XCTAssertEqual(levels(a), ["classic/easy/1"])
+    }
+
     /// Row "Toggle turned off": passes stop, both copies stay as they are.
     func testToggleOffStopsPasses() async {
         let store = InMemorySyncStore()
@@ -839,6 +911,41 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(state.tombstones["inf-classic-easy"], 11)
     }
 
+    func testExtremeRemoteSlotStampsAreBlocked() async throws {
+        for invalid in [SyncedSave.tombstone(at: Int.max), save(elapsed: 60, updatedAt: Int.max)] {
+            let store = InMemorySyncStore()
+            let payload = try XCTUnwrap(invalid.encoded())
+            store.put(key: "save-main", payload: payload, schema: SyncDocuments.currentSchema)
+
+            var a = Device(store)
+            let local = save(elapsed: 50, updatedAt: 500)
+            a.data.saves["main"] = local
+            let result = await a.sync()
+            XCTAssertEqual(a.data.saves["main"], local)
+            XCTAssertEqual(a.state.blocked["save-main"], SyncDocuments.currentSchema)
+            XCTAssertEqual(result.replacedSlots, [])
+            XCTAssertEqual(store.callCount(.save), 0)
+            XCTAssertEqual(store.document("save-main")?.payload, payload)
+        }
+    }
+
+    func testUnrepresentableSlotSuccessorKeepsTheLocalSave() {
+        let live = save(elapsed: 50, updatedAt: 500)
+        var state = SyncState()
+        state.tombstones["main"] = Int.max
+        XCTAssertEqual(SyncSnapshot.saves(live: ["main": live], tombstones: state.tombstones), ["main": live])
+        XCTAssertFalse(state.recordSlotEmptied("main", at: 600))
+        XCTAssertEqual(state.tombstones["main"], Int.max)
+        XCTAssertFalse(state.recordSlotEmptied("inf-classic-easy", at: 600, lastSaveStamp: Int.max))
+        XCTAssertNil(state.tombstones["inf-classic-easy"])
+
+        let timestampLimit = 253_402_300_799
+        let lastTombstone = SyncedSave.tombstone(at: timestampLimit)
+        let revived = SyncSnapshot.saves(live: ["main": live], tombstones: ["main": timestampLimit])
+        XCTAssertEqual(revived["main"]?.updatedAt, timestampLimit)
+        XCTAssertEqual(revived["main"].map { SyncMerge.saveSlot($0, lastTombstone) }, revived["main"])
+    }
+
     // MARK: - Local apply checkpoints
 
     func testApplyBacksUpTheSaveThatAppearedDuringFetchAndStopsOnBackupFailure() async {
@@ -914,6 +1021,44 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(persisted.tombstones, ["main": 800])
     }
 
+    func testRecoveryAfterIncrementalFetchRestartsBeforeUploading() async {
+        let store = InMemorySyncStore()
+        var a = Device(store)
+        for level in 1...3 { complete(&a, level: level) }
+        await a.sync()
+        await a.sync()
+
+        var reduced = Device(store)
+        complete(&reduced, level: 9)
+        let recovered = reduced.data
+        let files = LocalFiles(data: a.data, state: a.state)
+        let changes = store.callCount(.changes)
+        let saves = store.callCount(.save)
+        let result = await a.engine.run(local: a.data, state: a.state, now: 1_000) { checkpoint in
+            if store.callCount(.changes) == changes + 1 { await files.recover(with: recovered) }
+            return try await files.apply(checkpoint)
+        }
+
+        XCTAssertEqual(result.outcome, .synced)
+        XCTAssertTrue(result.fullFetch)
+        XCTAssertEqual(store.callCount(.changes), changes + 2)
+        XCTAssertEqual(store.callCount(.save), saves + 1)
+        XCTAssertEqual(serverLevels(store), ["classic/easy/1", "classic/easy/2", "classic/easy/3", "classic/easy/9"])
+        let restartedState = await files.finish(result)
+        XCTAssertNotNil(restartedState.token)
+
+        // Quarantine can also happen after the last checkpoint while the result is being returned.
+        await files.recover(with: recovered)
+        let lateState = await files.finish(result)
+        XCTAssertNil(lateState.token)
+        a.state = lateState
+        a.data = recovered
+        let retried = await a.sync()
+        XCTAssertTrue(retried.fullFetch)
+        XCTAssertEqual(retried.uploaded, [])
+        XCTAssertEqual(retried.snapshot.progress.records.keys.sorted(), serverLevels(store))
+    }
+
     // MARK: - History documents
 
     func testHistoryMonthKeysAreUTC() {
@@ -970,12 +1115,14 @@ final class SyncEngineTests: XCTestCase {
         await assertQuiet(&b, store)
     }
 
-    func testCappedHistoryConvergesWithinOneMonthAndPreservesOlderServerRows() async {
+    func testCappedHistoryConvergesWithinOneMonthAndKeepsNewestRows() async {
         let store = InMemorySyncStore()
         let key = "history-202311"
         var a = Device(store)
         var b = Device(store)
-        a.data.history = (0..<HistoryLog.maxRecords).map { record(level: 1, endedAt: november + $0) }
+        let tied = [record(level: 1, endedAt: november), record(level: 2, endedAt: november)]
+        let orderedTies = tied.sorted { $0.syncID < $1.syncID }
+        a.data.history = tied + (1..<(HistoryLog.maxRecords - 1)).map { record(level: 1, endedAt: november + $0) }
         let first = await a.sync()
         XCTAssertEqual(first.uploaded, [key])
         await b.sync()
@@ -988,8 +1135,8 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(update.outcome, .synced)
         XCTAssertEqual(update.uploaded, [key])
         let server = try? JSONDecoder().decode([HistoryRecord].self, from: store.document(key)?.payload ?? Data())
-        XCTAssertEqual(server?.count, HistoryLog.maxRecords + 1)
-        XCTAssertEqual(server?.first?.endedAt, november)
+        XCTAssertEqual(server?.count, HistoryLog.maxRecords)
+        XCTAssertEqual(server?.first?.syncID, orderedTies.last?.syncID)
         XCTAssertEqual(a.data.history.count, HistoryLog.maxRecords)
         XCTAssertEqual(a.data.history.last?.syncID, newest.syncID)
 
@@ -997,6 +1144,15 @@ final class SyncEngineTests: XCTestCase {
         await b.sync()
         assertConverged(a, b)
         await assertQuiet(&b, store)
+
+        var c = Device(store)
+        c.data.history = Array(orderedTies.prefix(1))
+        let saves = store.callCount(.save)
+        let alreadyCapped = await c.sync()
+        XCTAssertEqual(alreadyCapped.outcome, .synced)
+        XCTAssertEqual(store.callCount(.save), saves)
+        XCTAssertTrue(c.state.historyBacklog.isEmpty)
+        assertConverged(a, c)
     }
 
     func testHistoryDisplacedBeforeAnUploadFailureIsRetriedAfterRelaunch() async {
@@ -1006,7 +1162,7 @@ final class SyncEngineTests: XCTestCase {
         var b = Device(store)
         let oldest = record(level: 1, endedAt: november - 1)
         a.data.history = [oldest]
-        b.data.history = (0..<HistoryLog.maxRecords).map { record(level: 2, endedAt: november + $0) }
+        b.data.history = (0..<HistoryLog.maxRecords).map { record(level: 2, endedAt: december + $0) }
         await b.sync()
         store.failNext(.save, with: .offline(retryAfter: nil))
 
@@ -1022,7 +1178,7 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(retried.uploaded, [key])
         XCTAssertTrue(a.state.historyBacklog.isEmpty)
         let server = try? JSONDecoder().decode([HistoryRecord].self, from: store.document(key)?.payload ?? Data())
-        XCTAssertEqual(server?.count, HistoryLog.maxRecords + 1)
+        XCTAssertEqual(server?.count, 1)
         XCTAssertEqual(server?.first?.syncID, oldest.syncID)
         await assertQuiet(&a, store)
     }
