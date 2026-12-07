@@ -662,6 +662,204 @@ final class VisionPlayPolicyTests: XCTestCase {
         store.boardClosed(app: app)
     }
 
+    // MARK: - A board backgrounded with no disappearance report (fallback flow)
+
+    /// The seeded classic level open on the board of a store in the given flow, attached and taken as
+    /// `VisionBoardScene.sync` does, not yet active.
+    @MainActor
+    private func openSeededBoard(fallback: Bool, files: FileStore) throws -> (AppModel, VisionSessionStore,
+                                                                              VisionGameSession, UUID) {
+        var config: UITestConfig = UITestConfig()
+        config.seedSave = true  // main slot: classic 简单 level 12, 312 s
+        let app: AppModel = AppModel(config: config, files: files)
+        var options: VisionLaunchOptions = VisionLaunchOptions()
+        options.opensBoardWithOpenWindow = fallback
+        let store: VisionSessionStore = VisionSessionStore(options: options)
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let token: UUID = try XCTUnwrap(store.claimBoard(after: nil))
+        return (app, store, session, token)
+    }
+
+    /// The system closes the board while it is the app's only window: the scene goes to the background and no
+    /// disappearance is reported. The hub the next launch presents retires that presentation through the owner's
+    /// close path, once; the game is saved, not abandoned, and 「继续」 resumes it, whether the system brings the
+    /// old window back or opens a new one.
+    @MainActor
+    func testHubRetiresABoardBackgroundedWithNoDisappearanceReport() throws {
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+        for revivesOldWindow in [false, true] {
+            let files: FileStore = FileStore(directory: VisionTestSupport.temporaryDirectory())
+            let (app, store, session, token) = try openSeededBoard(fallback: true, files: files)
+            session.setSceneActive(true)
+            store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.active)
+            XCTAssertNil(store.backgroundedBoard)
+            XCTAssertFalse(store.retireBackgroundedBoard(app: app), "an active board is not retired")
+
+            // The window is closed by the system: what the board's scene-phase handler does.
+            store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.inactive)
+            XCTAssertNil(store.backgroundedBoard)
+            session.setSceneActive(false)
+            store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.background)
+            XCTAssertEqual(store.backgroundedBoard, token)
+            XCTAssertEqual(app.path, resume, "no disappearance report: the route is still there")
+            XCTAssertFalse(session.isEnded)
+
+            // The hub appears.
+            XCTAssertTrue(store.retireBackgroundedBoard(app: app))
+            XCTAssertTrue(app.path.isEmpty)
+            XCTAssertTrue(session.isEnded)
+            XCTAssertFalse(session.isCheckpointing)
+            XCTAssertNil(store.boardOwner)
+            XCTAssertNil(store.backgroundedBoard)
+            XCTAssertNil(store.current)
+            XCTAssertEqual(store.sessionCount, 0)
+            XCTAssertTrue(store.canOpenBoard, "nothing was dismissed: the gate stays open")
+            XCTAssertTrue(store.dismissedBoards.isEmpty)
+            XCTAssertFalse(store.boardIsRequested)
+            XCTAssertNotNil(app.loadSave(SaveSlot.main), "the game is saved")
+            XCTAssertTrue(app.history.log.records.isEmpty, "no abandoned record")
+
+            // Exactly once: the hub's second signal (appearance, then the phase change) changes and writes nothing.
+            let writes: Int = files.writeCounts[SaveSlot.mainFileName] ?? 0
+            let bytes: Data = try XCTUnwrap(files.read(SaveSlot.mainFileName))
+            XCTAssertFalse(store.retireBackgroundedBoard(app: app))
+            XCTAssertTrue(app.path.isEmpty)
+            XCTAssertEqual(files.writeCounts[SaveSlot.mainFileName] ?? 0, writes)
+            XCTAssertEqual(files.read(SaveSlot.mainFileName), bytes)
+
+            // 「继续」 resumes the same game, in the old window brought back or in a new one.
+            XCTAssertEqual(VisionPlayPolicy.action(for: app), VisionPlayAction.resume)
+            XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+            XCTAssertEqual(app.path, resume)
+            XCTAssertTrue(store.canAttachBoard(presentation: token))
+            let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+            let held: UUID? = revivesOldWindow ? token : nil
+            let fresh: UUID = try XCTUnwrap(store.claimBoard(after: held))
+            second.setSceneActive(true)
+            store.boardPhaseChanged(presentation: fresh, phase: VisionBoardPhase.active)
+            XCTAssertFalse(second === session)
+            XCTAssertEqual(second.applyCount, 1)
+            XCTAssertEqual(second.game?.request, session.game?.request)
+            XCTAssertEqual(second.game?.state.cells, session.game?.state.cells)
+
+            // The old presentation's late report, and another hub signal, leave the resumed game alone.
+            XCTAssertEqual(store.closeBoard(app: app, presentation: token, dismiss: false), VisionBoardClose())
+            store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.background)
+            XCTAssertFalse(store.retireBackgroundedBoard(app: app))
+            XCTAssertEqual(app.path, resume)
+            XCTAssertFalse(second.isEnded)
+            XCTAssertTrue(second.isCheckpointing)
+            XCTAssertTrue(store.ownsBoard(fresh))
+            XCTAssertTrue(app.history.log.records.isEmpty)
+            store.boardClosed(app: app)
+        }
+    }
+
+    /// A hub that appears while the board it asked for is still opening does not retire it; nor is a board
+    /// retired that came back to the foreground, or any board of the push flow.
+    @MainActor
+    func testHubNeverRetiresABoardThatIsOpeningOrActive() throws {
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+        let files: FileStore = FileStore(directory: VisionTestSupport.temporaryDirectory())
+
+        // 「继续」 was tapped; the board window has not taken the board yet.
+        var config: UITestConfig = UITestConfig()
+        config.seedSave = true
+        let app: AppModel = AppModel(config: config, files: files)
+        var options: VisionLaunchOptions = VisionLaunchOptions()
+        options.opensBoardWithOpenWindow = true
+        let store: VisionSessionStore = VisionSessionStore(options: options)
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        store.boardPhaseChanged(presentation: nil, phase: VisionBoardPhase.background)
+        XCTAssertFalse(store.retireBackgroundedBoard(app: app))
+        XCTAssertEqual(app.path, resume)
+
+        // It took the board and was never active: its first phases are not a close.
+        let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let token: UUID = try XCTUnwrap(store.claimBoard(after: nil))
+        XCTAssertFalse(store.retireBackgroundedBoard(app: app))
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.background)
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.inactive)
+        XCTAssertNil(store.backgroundedBoard)
+        XCTAssertFalse(store.retireBackgroundedBoard(app: app))
+
+        // Active, then only inactive.
+        session.setSceneActive(true)
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.active)
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.inactive)
+        XCTAssertFalse(store.retireBackgroundedBoard(app: app))
+
+        // Background and back: the marker is gone. Another window's phase is never the owner's.
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.background)
+        XCTAssertEqual(store.backgroundedBoard, token)
+        store.boardPhaseChanged(presentation: UUID(), phase: VisionBoardPhase.active)
+        XCTAssertEqual(store.backgroundedBoard, token)
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.active)
+        XCTAssertNil(store.backgroundedBoard)
+        XCTAssertFalse(store.retireBackgroundedBoard(app: app))
+
+        // A newer presentation takes the board from a backgrounded one: it starts unmarked.
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.background)
+        let newer: UUID = store.claimBoard()
+        XCTAssertNil(store.backgroundedBoard)
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.background)
+        XCTAssertFalse(store.retireBackgroundedBoard(app: app))
+        XCTAssertTrue(store.ownsBoard(newer))
+
+        XCTAssertEqual(app.path, resume)
+        XCTAssertFalse(session.isEnded)
+        XCTAssertTrue(session.isCheckpointing, "the game was never paused")
+        XCTAssertTrue(app.history.log.records.isEmpty)
+        store.boardClosed(app: app)
+
+        // Push flow: the hub stays behind the board, so even a backgrounded owner is left alone.
+        let (app2, store2, session2, token2) = try openSeededBoard(
+            fallback: false, files: FileStore(directory: VisionTestSupport.temporaryDirectory()))
+        session2.setSceneActive(true)
+        store2.boardPhaseChanged(presentation: token2, phase: VisionBoardPhase.active)
+        session2.setSceneActive(false)
+        store2.boardPhaseChanged(presentation: token2, phase: VisionBoardPhase.background)
+        XCTAssertFalse(store2.retireBackgroundedBoard(app: app2))
+        XCTAssertEqual(app2.path, resume)
+        XCTAssertFalse(session2.isEnded)
+        XCTAssertTrue(store2.ownsBoard(token2))
+        // Its disappearance closes the game and hands back, as before.
+        XCTAssertEqual(store2.closeBoard(app: app2, presentation: token2, dismiss: false),
+                       VisionBoardClose(closedGame: true, handsBack: true))
+        XCTAssertTrue(app2.path.isEmpty)
+    }
+
+    /// Fallback flow: the backgrounded board reports gone after all, before any hub retired it. Its game is closed
+    /// by that report, and no hub is opened from it (the system presents the hub on the next launch).
+    @MainActor
+    func testBackgroundedBoardsLateDisappearanceOpensNoSecondHub() throws {
+        let files: FileStore = FileStore(directory: VisionTestSupport.temporaryDirectory())
+        let (app, store, session, token) = try openSeededBoard(fallback: true, files: files)
+        session.setSceneActive(true)
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.active)
+
+        // Control: an owner that is not in the background hands back when it goes.
+        let (app2, store2, session2, token2) = try openSeededBoard(
+            fallback: true, files: FileStore(directory: VisionTestSupport.temporaryDirectory()))
+        session2.setSceneActive(true)
+        store2.boardPhaseChanged(presentation: token2, phase: VisionBoardPhase.active)
+        XCTAssertEqual(store2.closeBoard(app: app2, presentation: token2, dismiss: false),
+                       VisionBoardClose(closedGame: true, handsBack: true))
+
+        session.setSceneActive(false)
+        store.boardPhaseChanged(presentation: token, phase: VisionBoardPhase.background)
+        XCTAssertEqual(store.closeBoard(app: app, presentation: token, dismiss: false),
+                       VisionBoardClose(closedGame: true))
+        XCTAssertTrue(app.path.isEmpty)
+        XCTAssertTrue(session.isEnded)
+        XCTAssertNil(store.backgroundedBoard)
+        XCTAssertFalse(store.retireBackgroundedBoard(app: app), "nothing is left to retire")
+        XCTAssertNotNil(app.loadSave(SaveSlot.main))
+        XCTAssertTrue(app.history.log.records.isEmpty)
+        XCTAssertEqual(VisionPlayPolicy.action(for: app), VisionPlayAction.resume)
+    }
+
     // MARK: - Ended sessions
 
     /// The ornament actions and the 「重新开始」 confirmation do nothing on an ended session, like the ring input:

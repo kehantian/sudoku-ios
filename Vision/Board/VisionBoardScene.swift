@@ -9,6 +9,9 @@ import SudokuCore
 ///   window instance owns the board (`VisionSessionStore.claimBoard`): a late close signal from a window that
 ///   already closed, or from one that was replaced, changes nothing;
 /// - a board with no game route dismisses itself, which brings the hub back;
+/// - a board closed by the system as the app's last window (fallback flow) only goes to the background; the store
+///   hears the owner's phase and the hub that the next launch presents closes the game
+///   (`VisionSessionStore.retireBackgroundedBoard`);
 /// - closing and reopening happen one after the other: from the moment this window is asked to go away until its
 ///   presentation is confirmed over, this window takes no game, whatever the time
 ///   (`VisionSessionStore.canAttachBoard`); the hub queues 「继续」 until then or for 1 s at most. The signal that
@@ -82,7 +85,9 @@ struct VisionBoardScene: View {
             sync()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            // Only the owning window drives the game's clock.
+            // Only the owning window drives the game's clock. The store also hears the owner's phase: a board
+            // closed by the system as the last window goes to the background with no disappearance report.
+            sessions.boardPhaseChanged(presentation: token, phase: VisionBoardScene.boardPhase(scenePhase: phase))
             if sessions.ownsBoard(token) {
                 sessions.current?.setSceneActive(phase == ScenePhase.active)
             }
@@ -129,6 +134,19 @@ struct VisionBoardScene: View {
         }
         didClose = false
         session.setSceneActive(scenePhase == ScenePhase.active)
+        // A window that takes the board while it is already active sees no later phase change.
+        sessions.boardPhaseChanged(presentation: sessions.boardOwner,
+                                   phase: VisionBoardScene.boardPhase(scenePhase: scenePhase))
+    }
+
+    private static func boardPhase(scenePhase: ScenePhase) -> VisionBoardPhase {
+        if scenePhase == ScenePhase.active {
+            return VisionBoardPhase.active
+        }
+        if scenePhase == ScenePhase.background {
+            return VisionBoardPhase.background
+        }
+        return VisionBoardPhase.inactive
     }
 
     /// 「下一关」 on the completion card: the shared model replaces the top route, the board stays open (§4.4).

@@ -48,6 +48,10 @@ struct SudokuVisionApp: App {
         .defaultSize(width: VisionMetrics.standard.sceneSide, height: VisionMetrics.standard.sceneSide)
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
+        // The system never presents the board by itself (visionOS 26.0): when the board was the last window and
+        // the system closed it, it is only backgrounded, and opening the app again must show the hub, whose
+        // 「继续」 resumes the save (§4.4 rule 3; `VisionSessionStore.retireBackgroundedBoard`).
+        .defaultLaunchBehavior(.suppressed)
     }
 }
 

@@ -46,6 +46,7 @@ struct VisionHubView: View {
         .padding(48)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
+            retireBackgroundedBoard(phase: scenePhase)
             refresh()
             openRequestedBoard(phase: scenePhase)
         }
@@ -56,6 +57,7 @@ struct VisionHubView: View {
             refresh()
         }
         .onChange(of: scenePhase) { _, phase in
+            retireBackgroundedBoard(phase: phase)
             refresh()
             openRequestedBoard(phase: phase)
         }
@@ -95,6 +97,15 @@ struct VisionHubView: View {
         guard phase == ScenePhase.active, sessions.takeBoardRequest(app: app) else { return }
         openBoard()
         refresh()
+    }
+
+    /// Fallback flow only (`VisionSessionStore.retireBackgroundedBoard`): the system closed the board as the app's
+    /// last window, which backgrounds it with no disappearance report, and then presented this hub. The game the
+    /// board still held is saved, its route popped and its session ended, so the button reads 「继续」 and the
+    /// player resumes through it (§4.4 rule 3). Does nothing for a board this hub just asked for.
+    private func retireBackgroundedBoard(phase: ScenePhase) {
+        guard phase == ScenePhase.active else { return }
+        sessions.retireBackgroundedBoard(app: app)
     }
 
     /// Opens the board window in place of the hub (KT decision D4) when a game route is on top of the path. The

@@ -329,6 +329,13 @@ struct VisionBoardClose: Equatable {
     var asksHubForBoard: Bool = false
 }
 
+/// The scene phase of a board window, as the store hears it (the store does not import SwiftUI).
+enum VisionBoardPhase: Equatable {
+    case active
+    case inactive
+    case background
+}
+
 /// A digit a bead just placed: the bead travels from its slot into `cell` (§5.3).
 struct VisionCommit: Equatable {
     let serial: Int
@@ -371,6 +378,15 @@ final class VisionSessionStore {
     /// always does, in place of itself (KT decision D4), after taking the request with `takeBoardRequest`. At most
     /// one request is pending, and it is dropped as soon as the board is opened, taken or closed some other way.
     private(set) var boardIsRequested: Bool = false
+
+    /// The token of the owning presentation once its scene was active and then went to the background, until it
+    /// is active again; nil otherwise. In the fallback flow the board is the app's only window, and the system
+    /// backgrounds the last closed window without a disappearance report: this marker is all that is left of that
+    /// close (`retireBackgroundedBoard`). It is a token, so it can never name a board opened later.
+    private(set) var backgroundedBoard: UUID? = nil
+
+    /// The owning presentation's scene was active at least once since it took the board.
+    @ObservationIgnored private var ownerWasActive: Bool = false
 
     /// 「继续」 was tapped while the gate was closed; released once when the gate opens.
     @ObservationIgnored private var playIsQueued: Bool = false
@@ -444,6 +460,8 @@ final class VisionSessionStore {
     func claimBoard() -> UUID {
         let token: UUID = UUID()
         boardOwner = token
+        // A new presentation: it was never active and never backgrounded.
+        forgetOwnerPhase()
         // The game route has its window: nothing is left for the hub to open.
         dropBoardRequest()
         return token
@@ -534,12 +552,20 @@ final class VisionSessionStore {
     /// no other; if a game route was put on the path meanwhile (a 「继续」 after the timeout, which this window
     /// could not show), the route is left alone and a board request is left for the hub (`boardIsRequested`,
     /// `VisionBoardClose.asksHubForBoard`). The board is not opened from here: in the push flow the hub comes back
-    /// when this window goes, and a board opened beside it would break KT decision D4.
+    /// when this window goes, and a board opened beside it would break KT decision D4. In the fallback flow an
+    /// owner that was in the background when it went away closes its game without handing back: no second hub.
     @discardableResult
     func closeBoard(app: AppModel, presentation token: UUID?, dismiss: Bool) -> VisionBoardClose {
         var wasDismissed: Bool = false
         if let held = token {
             wasDismissed = dismissedBoards.contains(held)
+        }
+        // The owner went to the background and only now reports gone (fallback flow): the system closed it as the
+        // last window. The hub is presented by the system when the app is opened again (the board's launch
+        // behaviour is suppressed), so this close does not open a hub of its own.
+        var hubComesFromSystem: Bool = false
+        if !dismiss && options.opensBoardWithOpenWindow, let held = token {
+            hubComesFromSystem = ownsBoard(held) && backgroundedBoard == held
         }
         let closedGame: Bool = boardClosed(app: app, owner: token)
         let boardIsFree: Bool = boardOwner == nil
@@ -550,7 +576,7 @@ final class VisionSessionStore {
         }
         var result: VisionBoardClose = VisionBoardClose()
         result.closedGame = closedGame
-        result.handsBack = closedGame || (dismiss && boardIsFree)
+        result.handsBack = (closedGame && !hubComesFromSystem) || (dismiss && boardIsFree)
         result.dismisses = dismiss && boardIsFree
         if !dismiss {
             if let gone = token {
@@ -622,6 +648,55 @@ final class VisionSessionStore {
         }
     }
 
+    // MARK: - A board backgrounded with no disappearance report (fallback flow)
+
+    /// The scene phase of the board window holding `token`, reported on every phase change and right after the
+    /// window took the board. Only the owner's phase is kept. Background counts only after the presentation was
+    /// active: a window that is still opening is never marked. Inactive changes nothing.
+    func boardPhaseChanged(presentation token: UUID?, phase: VisionBoardPhase) {
+        guard ownsBoard(token), let owner = boardOwner else { return }
+        switch phase {
+        case .active:
+            ownerWasActive = true
+            if backgroundedBoard != nil {
+                backgroundedBoard = nil
+            }
+        case .background:
+            if ownerWasActive && backgroundedBoard != owner {
+                backgroundedBoard = owner
+            }
+        case .inactive:
+            break
+        }
+    }
+
+    /// The hub window appeared or became active. In the fallback flow (`-vision-window open`) the hub was
+    /// dismissed when the board opened, so a hub that shows up while the owning board presentation is in the
+    /// background means the system closed the board as the app's last window and reported no disappearance. The
+    /// game of that presentation is closed through the owner's own close path (`boardClosed(app:owner:)`: paused
+    /// and saved, route popped, session ended), so the player comes back through 「继续」 (§4.4 rule 3). True when
+    /// it closed the game; every later call finds no owner and does nothing.
+    ///
+    /// Nothing else is retired: no owner (the hub's own board is still opening), an owner that was never active or
+    /// is active again, and the push flow (there the hub stays behind the board and may become active first when
+    /// the app returns). The gate and `dismissedBoards` are left alone: the backgrounded window was not asked to
+    /// go away, and if the system brings it back for the next 「继续」 it takes the board like any window whose
+    /// ownership ended.
+    @discardableResult
+    func retireBackgroundedBoard(app: AppModel) -> Bool {
+        guard options.opensBoardWithOpenWindow, let owner = boardOwner, backgroundedBoard == owner else {
+            return false
+        }
+        return boardClosed(app: app, owner: owner)
+    }
+
+    private func forgetOwnerPhase() {
+        ownerWasActive = false
+        if backgroundedBoard != nil {
+            backgroundedBoard = nil
+        }
+    }
+
     /// `token` is the current owner's.
     func ownsBoard(_ token: UUID?) -> Bool {
         guard let mine = token, let owner = boardOwner else { return false }
@@ -637,6 +712,7 @@ final class VisionSessionStore {
     func boardClosed(app: AppModel, owner token: UUID?) -> Bool {
         guard ownsBoard(token) else { return false }
         boardOwner = nil
+        forgetOwnerPhase()
         boardClosed(app: app)
         return true
     }
