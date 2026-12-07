@@ -29,15 +29,18 @@ final class VisionGameSession {
     /// The winning digit came from a bead (the completion card waits for the commit animation). Presentation only.
     private(set) var completedByBead: Bool = false
     private let ringRequest: VisionRingRequest?
+    /// The `-vision-complete` debug argument (UI-test launches only, `applyCompleteRequest`).
+    private let completesAtLoad: Bool
     private let checkpointSeconds: Double
 
     /// Seconds between two elapsed-time checkpoints while the board is active.
     nonisolated static let defaultCheckpointSeconds: Double = 5
 
-    init(launch: GameLaunch, ringRequest: VisionRingRequest? = nil,
+    init(launch: GameLaunch, ringRequest: VisionRingRequest? = nil, completesAtLoad: Bool = false,
          checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds) {
         self.launch = launch
         self.ringRequest = ringRequest
+        self.completesAtLoad = completesAtLoad
         self.checkpointSeconds = max(0.05, checkpointSeconds)
     }
 
@@ -278,6 +281,7 @@ final class VisionGameSession {
         if sceneActive {
             loaded.resume()
         }
+        applyCompleteRequest(loaded)
         applyRingRequest(loaded)
         // A generated game arrives after the scene reported active: the checkpoint loop starts here.
         updateCheckpointing()
@@ -292,6 +296,35 @@ final class VisionGameSession {
             loaded.select(cell)
             ringCell = cell
         }
+    }
+
+    /// The `-vision-complete` debug argument (UI-test launches only; the CI victory screenshot): every editable cell
+    /// that does not hold its solution digit gets it through the shared model, `select` then `input` in entry mode,
+    /// so the game finishes exactly as a played one does (`GameModel.complete`, then the completion card). No bead
+    /// is involved, so the card shows at once. Does nothing without the argument, in note mode, or on a finished
+    /// game.
+    private func applyCompleteRequest(_ loaded: GameModel) {
+        guard completesAtLoad, !loaded.isCompleted, !loaded.noteMode else { return }
+        let solution: [UInt8] = loaded.state.puzzle.solution
+        for i in VisionGameSession.unsolvedCells(of: loaded.state) {
+            if loaded.isCompleted {
+                break
+            }
+            loaded.select(i)
+            loaded.input(digit: Int(solution[i]))
+        }
+    }
+
+    /// The editable cells of `state` whose value is not their solution digit (empty or wrong), in index order.
+    static func unsolvedCells(of state: GameState) -> [Int] {
+        let solution: [UInt8] = state.puzzle.solution
+        var list: [Int] = []
+        for i in 0..<min(81, state.cells.count, solution.count) {
+            if state.isEditable(i) && state.cells[i].value != solution[i] {
+                list.append(i)
+            }
+        }
+        return list
     }
 
     /// The launch cannot be shown (a missing save, or a request or save that is not a classic level): its route is
@@ -423,6 +456,7 @@ final class VisionSessionStore {
         }
         let created: VisionGameSession = VisionGameSession(launch: launch,
                                                            ringRequest: isUITest ? options.ring : nil,
+                                                           completesAtLoad: isUITest && options.completesAtLoad,
                                                            checkpointSeconds: checkpointSeconds)
         sessions[launch] = created
         return created

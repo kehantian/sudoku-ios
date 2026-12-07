@@ -335,9 +335,14 @@ struct VisionPreparedStore {
 ///   (`VisionRingRules.debugRingCell`). Honoured only in a `-uitest*` launch (hermetic store).
 /// - `-vision-window open`: the hub opens the board with `openWindow` + `dismissWindow`, the plan's fallback for
 ///   `pushWindow` (V4), instead of `pushWindow`.
+/// - `-vision-complete 1`: after the game loads, every editable cell that does not hold its solution digit is
+///   filled through the shared `GameModel` (`select` + `input`, entry mode), so the game finishes the normal way and
+///   the board shows its completion card (the victory screenshot, on `classic-almost`). Honoured only in a
+///   `-uitest*` launch, like `-vision-ring`; any value other than `1` is off.
 struct VisionLaunchOptions: Equatable {
     var ring: VisionRingRequest? = nil
     var opensBoardWithOpenWindow: Bool = false
+    var completesAtLoad: Bool = false
 
     init() {}
 
@@ -353,6 +358,9 @@ struct VisionLaunchOptions: Equatable {
         }
         if let value = VisionLaunchOptions.value(after: "-vision-window", in: args) {
             opensBoardWithOpenWindow = value == "open"
+        }
+        if let value = VisionLaunchOptions.value(after: "-vision-complete", in: args) {
+            completesAtLoad = value == "1"
         }
     }
 

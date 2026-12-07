@@ -110,6 +110,71 @@ final class VisionRingRulesTests: XCTestCase {
                        VisionRingRequest.selected)
         XCTAssertTrue(VisionLaunchOptions(arguments: ["app", "-vision-window", "open"]).opensBoardWithOpenWindow)
         XCTAssertFalse(VisionLaunchOptions(arguments: ["app", "-vision-window", "push"]).opensBoardWithOpenWindow)
+        XCTAssertFalse(VisionLaunchOptions(arguments: ["app"]).completesAtLoad)
+        XCTAssertTrue(VisionLaunchOptions(arguments: ["app", "-vision-complete", "1"]).completesAtLoad)
+        XCTAssertFalse(VisionLaunchOptions(arguments: ["app", "-vision-complete", "0"]).completesAtLoad)
+        XCTAssertFalse(VisionLaunchOptions(arguments: ["app", "-vision-complete"]).completesAtLoad)
+        // The arguments are independent of each other.
+        let both: VisionLaunchOptions = VisionLaunchOptions(arguments: ["app", "-vision-ring", "76",
+                                                                        "-vision-complete", "1"])
+        XCTAssertEqual(both.ring, VisionRingRequest.cell(76))
+        XCTAssertTrue(both.completesAtLoad)
+        XCTAssertFalse(both.opensBoardWithOpenWindow)
+    }
+
+    /// The CI ring screenshots `-vision-ring 40` (centre) and `-vision-ring 76` (bottom edge, middle column) on
+    /// `classic-progress`: both cells are empty and editable there, so the ring opens on the cell the shot names and
+    /// not on a fallback.
+    @MainActor
+    func testScreenshotRingCellsAreEmptyOnClassicProgress() throws {
+        for cell in [40, 76] {
+            let (app, store) = VisionTestSupport.fixtureApp("classic-progress", ring: VisionRingRequest.cell(cell))
+            let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+            let loaded: GameModel = try XCTUnwrap(session.game)
+            XCTAssertEqual(session.ringCell, cell)
+            XCTAssertEqual(loaded.selected, cell)
+        }
+    }
+
+    /// `-vision-complete 1` (the CI victory screenshot) on `classic-almost`: the one empty cell r9c1 (index 72) is
+    /// filled through the shared model and the game completes the normal way, with no bead and no ring.
+    @MainActor
+    func testCompleteRequestFinishesClassicAlmost() throws {
+        var config: UITestConfig = UITestConfig()
+        config.isUITest = true
+        config.fixture = "classic-almost"
+        var options: VisionLaunchOptions = VisionLaunchOptions()
+        options.completesAtLoad = true
+        options.ring = VisionRingRequest.selected
+        let app: AppModel = AppModel(config: config)
+        let store: VisionSessionStore = VisionSessionStore(options: options)
+        let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let game: GameModel = try XCTUnwrap(session.game)
+        XCTAssertTrue(game.isCompleted)
+        XCTAssertTrue(game.showsCompletion)
+        XCTAssertFalse(session.completedByBead)
+        XCTAssertNil(session.ringCell)
+        XCTAssertEqual(game.state.cells[72].value, 9)
+        XCTAssertEqual(VisionGameSession.unsolvedCells(of: game.state), [])
+        XCTAssertEqual(game.state.hintsUsed, 1)
+        XCTAssertEqual(game.state.mistakes, 0)
+
+        // Without the argument the same fixture loads unfinished, with r9c1 its one unsolved cell.
+        let (plainApp, plainStore) = VisionTestSupport.fixtureApp("classic-almost")
+        let plain: VisionGameSession = try XCTUnwrap(plainStore.attach(app: plainApp))
+        let unfinished: GameModel = try XCTUnwrap(plain.game)
+        XCTAssertFalse(unfinished.isCompleted)
+        XCTAssertFalse(unfinished.showsCompletion)
+        XCTAssertEqual(VisionGameSession.unsolvedCells(of: unfinished.state), [72])
+
+        // The argument counts only in a `-uitest*` launch: a session made for a launch that is not one ignores it.
+        let (gateApp, _) = VisionTestSupport.fixtureApp("classic-almost")
+        let launch: GameLaunch = try XCTUnwrap(VisionNavigation.boardLaunch(gateApp.path))
+        let gateStore: VisionSessionStore = VisionSessionStore(options: options)
+        let gated: VisionGameSession = gateStore.session(for: launch, isUITest: false)
+        gated.start(app: gateApp)
+        let gatedGame: GameModel = try XCTUnwrap(gated.game)
+        XCTAssertFalse(gatedGame.isCompleted)
     }
 
     // MARK: - Through a session, against the shared model
