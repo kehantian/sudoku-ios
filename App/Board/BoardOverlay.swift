@@ -89,7 +89,10 @@ struct BoardOverlay: View {
         .accessibilityHidden(true)
     }
 
-    nonisolated static func drawGrid(in context: inout GraphicsContext, side: CGFloat) {
+    /// `thin` / `thick`: the line colours. The defaults follow the environment's appearance; the share card passes
+    /// explicit colours (`ShareCardView`), because its image must not depend on the environment it is rendered in.
+    nonisolated static func drawGrid(in context: inout GraphicsContext, side: CGFloat, thin thinColor: Color = Theme.thinLine,
+                                     thick thickColor: Color = Theme.boxLine) {
         let total: CGFloat = side * 9
         var thin = Path()
         var thick = Path()
@@ -107,8 +110,8 @@ struct BoardOverlay: View {
                 thin.addLine(to: CGPoint(x: total, y: p))
             }
         }
-        context.stroke(thin, with: GraphicsContext.Shading.color(Theme.thinLine), lineWidth: 0.5)
-        context.stroke(thick, with: GraphicsContext.Shading.color(Theme.boxLine), lineWidth: 1.5)
+        context.stroke(thin, with: GraphicsContext.Shading.color(thinColor), lineWidth: 0.5)
+        context.stroke(thick, with: GraphicsContext.Shading.color(thickColor), lineWidth: 1.5)
     }
 
     private nonisolated static func segment(_ path: inout Path, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {

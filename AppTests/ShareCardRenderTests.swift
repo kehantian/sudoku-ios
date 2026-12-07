@@ -1,0 +1,297 @@
+import XCTest
+import SwiftUI
+import UIKit
+import SudokuCore
+@testable import Sudoku
+
+/// The share card's image and its spoken sentence (improvement plan C, slice S1). The image checks are what CI can
+/// say about `ImageRenderer` without a screenshot: a PNG of 1080 × 1350 px, not blank, light and dark different and
+/// the right way round, the mode's mesh colours in the corners (so a `MeshGradient` that failed to draw, or drew a
+/// placeholder, is caught), the opaque panel, and the player's accent digits on the board. The sentences are the
+/// catalog values of the existing `S` keys in the three languages (read from `Localizable.xcstrings`).
+final class ShareCardRenderTests: XCTestCase {
+
+    override func tearDown() {
+        L10n.use(language: nil)
+        super.tearDown()
+    }
+
+    // MARK: - Fixtures
+
+    private static func victory(hints: Int = 0, mistakes: Int = 0, newBest: Bool = false, streak: Int? = nil,
+                                newBestStreak: Bool = false) -> VictoryFacts {
+        return VictoryFacts(seconds: 754, hints: hints, mistakes: mistakes, isNewBestTime: newBest,
+                            hadBestTime: false, streak: streak, isNewBestStreak: newBestStreak)
+    }
+
+    private static func solved(_ puzzle: Puzzle) -> GameState {
+        var state: GameState = GameState(puzzle: puzzle)
+        state.fillCorrect(Array(0..<81))
+        return state
+    }
+
+    /// 经典 · 简单 · 3, 12:34, one hint, no mistake.
+    private static func classicFacts() -> ShareCardFacts {
+        let puzzle: Puzzle = SamplePuzzles.classic(puzzle: SamplePuzzles.wikiPuzzle,
+                                                   solution: SamplePuzzles.wikiSolution)
+        let request: GenerationRequest = GenerationRequest(mode: .classic, difficulty: Difficulty.preset(.easy),
+                                                           source: SeedSource.level(3))
+        return ShareCardFacts(state: solved(puzzle), request: request, facts: victory(hints: 1))
+    }
+
+    /// 杀手数独 · 专家 · ∞, 12:34, a record, streak 4 (a new best), three stars.
+    private static func killerFacts() -> ShareCardFacts {
+        let request: GenerationRequest = GenerationRequest(mode: .killer, difficulty: Difficulty.preset(.expert),
+                                                           source: SeedSource.infinite(12))
+        return ShareCardFacts(state: solved(SamplePuzzles.killerFixture), request: request,
+                              facts: victory(newBest: true, streak: 4, newBestStreak: true))
+    }
+
+    // MARK: - Pixels
+
+    /// The decoded image redrawn into an sRGB RGBA8 buffer (row 0 = top), so the byte layout is known.
+    private struct Pixels {
+        let width: Int
+        let height: Int
+        let bytes: [UInt8]
+
+        func rgb(_ x: Int, _ y: Int) -> (r: Double, g: Double, b: Double) {
+            let o: Int = (y * width + x) * 4
+            return (Double(bytes[o]) / 255.0, Double(bytes[o + 1]) / 255.0, Double(bytes[o + 2]) / 255.0)
+        }
+
+        func luminance(_ x: Int, _ y: Int) -> Double {
+            let p = rgb(x, y)
+            return 0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b
+        }
+
+        /// Mean and standard deviation of the luminance over a grid of samples.
+        func luminanceStats(step: Int) -> (mean: Double, deviation: Double) {
+            var sum: Double = 0
+            var squares: Double = 0
+            var n: Double = 0
+            var y: Int = 0
+            while y < height {
+                var x: Int = 0
+                while x < width {
+                    let l: Double = luminance(x, y)
+                    sum += l
+                    squares += l * l
+                    n += 1
+                    x += step
+                }
+                y += step
+            }
+            if n == 0 { return (0, 0) }
+            let mean: Double = sum / n
+            let variance: Double = max(0, squares / n - mean * mean)
+            return (mean, variance.squareRoot())
+        }
+    }
+
+    private static func pixels(_ data: Data) -> Pixels? {
+        guard let image = UIImage(data: data)?.cgImage else { return nil }
+        let width: Int = image.width
+        let height: Int = image.height
+        guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var bytes: [UInt8] = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn: Bool = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height,
+                                          bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                return false
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? Pixels(width: width, height: height, bytes: bytes) : nil
+    }
+
+    @MainActor
+    private static func render(_ facts: ShareCardFacts, dark: Bool,
+                               backdrop: ShareCardBackdrop = ShareCardBackdrop.mesh) -> Data {
+        return ShareCardRenderer.png(facts: facts, dark: dark, backdrop: backdrop) ?? Data()
+    }
+
+    private func assertClose(_ got: (r: Double, g: Double, b: Double), _ want: MeshPalette.RGB, _ what: String,
+                             file: StaticString = #filePath, line: UInt = #line) {
+        let tolerance: Double = 0.1
+        XCTAssertEqual(got.r, want.r, accuracy: tolerance, what + " red", file: file, line: line)
+        XCTAssertEqual(got.g, want.g, accuracy: tolerance, what + " green", file: file, line: line)
+        XCTAssertEqual(got.b, want.b, accuracy: tolerance, what + " blue", file: file, line: line)
+    }
+
+    // MARK: - Image
+
+    /// PNG signature, an IHDR of 1080 × 1350, and the same size once decoded: for light / dark × classic / killer.
+    @MainActor
+    func testPNGSignatureAndSize() {
+        L10n.use(language: "zh-Hans")
+        let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts()] {
+            for dark in [false, true] {
+                let what: String = "\(facts.mode.rawValue) dark=\(dark)"
+                let data: Data = ShareCardRenderTests.render(facts, dark: dark)
+                let head: [UInt8] = [UInt8](data.prefix(24))
+                XCTAssertEqual(head.count, 24, what)
+                if head.count < 24 { continue }
+                XCTAssertEqual(Array(head[0..<8]), signature, what)
+                XCTAssertEqual(Array(head[12..<16]), [0x49, 0x48, 0x44, 0x52], what + " IHDR")
+                let width: Int = Int(head[16]) << 24 | Int(head[17]) << 16 | Int(head[18]) << 8 | Int(head[19])
+                let height: Int = Int(head[20]) << 24 | Int(head[21]) << 16 | Int(head[22]) << 8 | Int(head[23])
+                XCTAssertEqual(width, ShareCardRenderer.pixelWidth, what)
+                XCTAssertEqual(height, ShareCardRenderer.pixelHeight, what)
+                XCTAssertEqual(width, 1080)
+                XCTAssertEqual(height, 1350)
+                let decoded: Pixels? = ShareCardRenderTests.pixels(data)
+                XCTAssertEqual(decoded?.width, 1080, what)
+                XCTAssertEqual(decoded?.height, 1350, what)
+            }
+        }
+    }
+
+    /// Not blank, and the appearance reaches the image: dark is darker than light, and the two differ.
+    @MainActor
+    func testNotBlankAndAppearance() {
+        L10n.use(language: "zh-Hans")
+        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts()] {
+            let what: String = facts.mode.rawValue
+            let lightData: Data = ShareCardRenderTests.render(facts, dark: false)
+            let darkData: Data = ShareCardRenderTests.render(facts, dark: true)
+            XCTAssertNotEqual(lightData, darkData, what)
+            guard let light = ShareCardRenderTests.pixels(lightData),
+                  let dark = ShareCardRenderTests.pixels(darkData) else {
+                XCTFail("no pixels: " + what)
+                continue
+            }
+            let lightStats = light.luminanceStats(step: 9)
+            let darkStats = dark.luminanceStats(step: 9)
+            XCTAssertGreaterThan(lightStats.deviation, 0.03, what + " light is blank")
+            XCTAssertGreaterThan(darkStats.deviation, 0.03, what + " dark is blank")
+            XCTAssertGreaterThan(lightStats.mean, 0.6, what)
+            XCTAssertLessThan(darkStats.mean, 0.4, what)
+            // The opaque panel, in its top margin above the title (180 pt, 18 pt).
+            XCTAssertGreaterThan(light.luminance(540, 54), 0.9, what + " light panel")
+            XCTAssertLessThan(dark.luminance(540, 54), 0.25, what + " dark panel")
+        }
+    }
+
+    /// The corners carry the mode's mesh colours (style `.home`): top-left = colour 0, bottom-right = colour 8,
+    /// bottom-left = colour 6 (the base). Same corners for the linear fallback (bottom-left is a mix there).
+    @MainActor
+    func testBackgroundCorners() {
+        L10n.use(language: "zh-Hans")
+        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts()] {
+            for dark in [false, true] {
+                let want: [MeshPalette.RGB] = MeshPalette.meshRGB(mode: facts.mode, style: BackgroundStyle.home,
+                                                                  dark: dark)
+                XCTAssertEqual(want.count, 9)
+                if want.count != 9 { continue }
+                for backdrop in [ShareCardBackdrop.mesh, ShareCardBackdrop.linear] {
+                    let what: String = "\(facts.mode.rawValue) dark=\(dark) \(backdrop)"
+                    guard let image = ShareCardRenderTests.pixels(
+                        ShareCardRenderTests.render(facts, dark: dark, backdrop: backdrop)) else {
+                        XCTFail("no pixels: " + what)
+                        continue
+                    }
+                    assertClose(image.rgb(2, 2), want[0], what + " top-left")
+                    assertClose(image.rgb(image.width - 3, image.height - 3), want[8], what + " bottom-right")
+                    if backdrop == ShareCardBackdrop.mesh {
+                        assertClose(image.rgb(2, image.height - 3), want[6], what + " bottom-left")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Classic and killer give different pictures, and the linear fallback is a full picture too.
+    @MainActor
+    func testModesDifferAndFallbackRenders() {
+        L10n.use(language: "zh-Hans")
+        let classic: Data = ShareCardRenderTests.render(ShareCardRenderTests.classicFacts(), dark: false)
+        let killer: Data = ShareCardRenderTests.render(ShareCardRenderTests.killerFacts(), dark: false)
+        XCTAssertFalse(classic.isEmpty)
+        XCTAssertNotEqual(classic, killer)
+        let linear: Data = ShareCardRenderTests.render(ShareCardRenderTests.classicFacts(), dark: false,
+                                                       backdrop: ShareCardBackdrop.linear)
+        let image: Pixels? = ShareCardRenderTests.pixels(linear)
+        XCTAssertEqual(image?.width, 1080)
+        XCTAssertEqual(image?.height, 1350)
+        XCTAssertGreaterThan(image?.luminanceStats(step: 9).deviation ?? 0, 0.03)
+    }
+
+    /// The board holds digits in both colours: the player's accent (#2F6FED on the light card) and the givens'
+    /// near-black. Board rectangle in pixels: x 121.5...958.5, y 184.5...1021.5 (cell 93 px).
+    @MainActor
+    func testBoardShowsGivensAndPlayerDigits() {
+        L10n.use(language: "zh-Hans")
+        guard let image = ShareCardRenderTests.pixels(
+            ShareCardRenderTests.render(ShareCardRenderTests.classicFacts(), dark: false)) else {
+            XCTFail("no pixels")
+            return
+        }
+        XCTAssertEqual(image.width, 1080)
+        XCTAssertEqual(image.height, 1350)
+        if image.width != 1080 || image.height != 1350 { return }
+        var accent: Int = 0
+        var ink: Int = 0
+        var y: Int = 190
+        while y < 1016 {
+            var x: Int = 127
+            while x < 953 {
+                let p = image.rgb(x, y)
+                if p.b - p.r > 0.5 {
+                    accent += 1
+                } else if p.r < 0.2 && p.g < 0.2 && p.b < 0.2 {
+                    ink += 1
+                }
+                x += 2
+            }
+            y += 2
+        }
+        XCTAssertGreaterThan(accent, 500, "the player's digits")
+        XCTAssertGreaterThan(ink, 500, "the givens and the box lines")
+    }
+
+    // MARK: - Spoken sentence
+
+    private func sentences() -> (classic: String, killer: String) {
+        return (ShareCardRenderer.spokenSummary(ShareCardRenderTests.classicFacts()),
+                ShareCardRenderer.spokenSummary(ShareCardRenderTests.killerFacts()))
+    }
+
+    func testSpokenSummaryZhHans() {
+        L10n.use(language: "zh-Hans")
+        let got = sentences()
+        XCTAssertEqual(got.classic, "经典 · 简单 · 3，用时 12:34，3 颗星中的 2 颗，提示 1，错误 0")
+        XCTAssertEqual(got.killer, "杀手数独 · 专家 · ∞，用时 12:34，新纪录，3 颗星中的 3 颗，提示 0，错误 0，连胜 4，最佳连胜")
+    }
+
+    func testSpokenSummaryZhHant() {
+        L10n.use(language: "zh-Hant")
+        let got = sentences()
+        XCTAssertEqual(got.classic, "經典 · 簡單 · 3，用時 12:34，3 顆星中的 2 顆，提示 1，錯誤 0")
+        XCTAssertEqual(got.killer, "殺手數獨 · 專家 · ∞，用時 12:34，新紀錄，3 顆星中的 3 顆，提示 0，錯誤 0，連勝 4，最佳連勝")
+    }
+
+    func testSpokenSummaryEnglish() {
+        L10n.use(language: "en")
+        let got = sentences()
+        XCTAssertEqual(got.classic, "Classic · Easy · 3, Time 12:34, 2 of 3 stars, Hints 1, Mistakes 0")
+        XCTAssertEqual(got.killer,
+                       "Killer · Expert · ∞, Time 12:34, New Record, 3 of 3 stars, Hints 0, Mistakes 0, Streak 4, Best Streak")
+    }
+
+    /// A streak that is not a new best has no 「最佳连胜」; a level game has no streak part at all.
+    func testSpokenSummaryStreakParts() {
+        L10n.use(language: "zh-Hans")
+        let request: GenerationRequest = GenerationRequest(mode: .killer, difficulty: Difficulty.preset(.expert),
+                                                           source: SeedSource.infinite(12))
+        let plain: ShareCardFacts = ShareCardFacts(state: ShareCardRenderTests.solved(SamplePuzzles.killerFixture),
+                                                   request: request,
+                                                   facts: ShareCardRenderTests.victory(mistakes: 2, streak: 4))
+        XCTAssertEqual(ShareCardRenderer.spokenSummary(plain),
+                       "杀手数独 · 专家 · ∞，用时 12:34，3 颗星中的 2 颗，提示 0，错误 2，连胜 4")
+        XCTAssertFalse(ShareCardRenderer.spokenSummary(ShareCardRenderTests.classicFacts()).contains("连胜"))
+    }
+}
