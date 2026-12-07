@@ -1,0 +1,152 @@
+import Foundation
+
+/// Why sync turned itself off (sync plan B4). Only the user turning sync on again (`SyncState.resetForEnable`)
+/// clears it.
+public enum SyncHalt: String, Codable, Hashable, Sendable {
+    /// The iCloud account is not the one this device last synced with.
+    case accountChanged
+    /// The zone is gone: the user deleted the app's iCloud data.
+    case zoneDeleted
+}
+
+/// What this device knows about one document on the server.
+public struct SyncKnownDocument: Codable, Hashable, Sendable {
+    /// The server's change tag of the copy described by `hash`.
+    public var tag: Data?
+    /// `SyncDocuments.fingerprint` of this build's own encoding of that copy's value.
+    public var hash: String
+
+    public init(tag: Data?, hash: String) {
+        self.tag = tag
+        self.hash = hash
+    }
+}
+
+/// A remote save that won against the game on screen and waits until that screen is left (sync plan B2,
+/// "the game on screen wins").
+public struct SyncHeldDocument: Codable, Hashable, Sendable {
+    public var payload: Data
+    public var schema: Int
+    public var tag: Data?
+
+    public init(payload: Data, schema: Int, tag: Data?) {
+        self.payload = payload
+        self.schema = schema
+        self.tag = tag
+    }
+}
+
+/// The sync bookkeeping of one device (`sync/state.json`, sync plan B2). Never uploaded.
+///
+/// For the app (Y3): persist the state a pass returns only **after** its snapshot has been applied to the stores;
+/// a state file that is unreadable or newer (`decode` returns nil) is not a fresh state — it may hide a halt, so
+/// that session does not sync.
+public struct SyncState: Codable, Hashable, Sendable {
+    public static let currentVersion: Int = 1
+
+    public var schemaVersion: Int
+    /// `SyncDocuments.currentSchema` of the build that last ran a pass. A newer build with blocked documents
+    /// fetches everything again.
+    public var documentSchema: Int
+    /// Server change token of the last fetch; nil = fetch everything.
+    public var token: Data?
+    /// By document key.
+    public var known: [String: SyncKnownDocument]
+    /// Document keys whose local value still has to be uploaded, sorted (informational: every pass recomputes it).
+    public var pending: [String]
+    /// Documents this build could not read: key → the document's schema. They are neither merged nor uploaded
+    /// until the server's copy changes or a newer build runs.
+    public var blocked: [String: Int]
+    /// By document key.
+    public var held: [String: SyncHeldDocument]
+    /// Slot key → unix seconds when the slot was emptied.
+    public var tombstones: [String: Int]
+    /// Hash of the account this device syncs with.
+    public var userHash: String?
+    public var halt: SyncHalt?
+    /// Unix seconds before which no pass runs (a server retry-after).
+    public var retryNotBefore: Int?
+
+    public init() {
+        self.schemaVersion = SyncState.currentVersion
+        self.documentSchema = SyncDocuments.currentSchema
+        self.token = nil
+        self.known = [:]
+        self.pending = []
+        self.blocked = [:]
+        self.held = [:]
+        self.tombstones = [:]
+        self.userHash = nil
+        self.halt = nil
+        self.retryNotBefore = nil
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, documentSchema, token, known, pending, blocked, held, tombstones, userHash, halt
+        case retryNotBefore
+    }
+
+    /// Missing keys default; a wrong type or an unknown `halt` fails the whole file.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? SyncState.currentVersion
+        self.documentSchema = try c.decodeIfPresent(Int.self, forKey: .documentSchema) ?? SyncDocuments.currentSchema
+        self.token = try c.decodeIfPresent(Data.self, forKey: .token)
+        self.known = try c.decodeIfPresent([String: SyncKnownDocument].self, forKey: .known) ?? [:]
+        self.pending = try c.decodeIfPresent([String].self, forKey: .pending) ?? []
+        self.blocked = try c.decodeIfPresent([String: Int].self, forKey: .blocked) ?? [:]
+        self.held = try c.decodeIfPresent([String: SyncHeldDocument].self, forKey: .held) ?? [:]
+        self.tombstones = try c.decodeIfPresent([String: Int].self, forKey: .tombstones) ?? [:]
+        self.userHash = try c.decodeIfPresent(String.self, forKey: .userHash)
+        self.halt = try c.decodeIfPresent(SyncHalt.self, forKey: .halt)
+        self.retryNotBefore = try c.decodeIfPresent(Int.self, forKey: .retryNotBefore)
+    }
+
+    /// nil for corrupt data and for a `schemaVersion` newer than `currentVersion`.
+    public static func decode(_ data: Data) -> SyncState? {
+        guard let state = try? JSONDecoder().decode(SyncState.self, from: data) else { return nil }
+        if state.schemaVersion > SyncState.currentVersion { return nil }
+        return state
+    }
+
+    /// Sorted-keys JSON.
+    public func encoded() -> Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(self)
+    }
+
+    /// True once this device has exchanged anything with the server.
+    public var hasSynced: Bool {
+        return token != nil || !known.isEmpty
+    }
+
+    /// The user turned sync on (again): forget the account, the token and everything known about the server, and
+    /// clear a halt. The next pass is a first sync that merges this device's data into whatever the account holds.
+    /// The slot tombstones are local facts and stay.
+    public mutating func resetForEnable() {
+        token = nil
+        known = [:]
+        pending = []
+        blocked = [:]
+        held = [:]
+        userHash = nil
+        halt = nil
+        retryNotBefore = nil
+        documentSchema = SyncDocuments.currentSchema
+    }
+
+    /// The app emptied a save slot (game finished or abandoned) at `now`. `lastSaveStamp` is the `updatedAt` of
+    /// the save that was in the slot. The tombstone is stamped after both that save and any earlier tombstone,
+    /// whatever the clock says, so it wins against the game it ends.
+    public mutating func recordSlotEmptied(_ slot: String, at now: Int, lastSaveStamp: Int? = nil) {
+        var stamp: Int = now
+        if let last = lastSaveStamp, last >= stamp {
+            stamp = last + 1
+        }
+        if let existing = tombstones[slot], existing >= stamp {
+            stamp = existing + 1
+        }
+        tombstones[slot] = stamp
+    }
+}
