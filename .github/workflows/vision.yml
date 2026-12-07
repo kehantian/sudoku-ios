@@ -167,7 +167,7 @@ jobs:
       # The app as a user would see it: installed, launched, one fixed wait, one screenshot per launch.
       #   vision-hub-<lang>.png          the hub window (hermetic store, `-uitest 1`), both languages
       #   vision-board-entry-*.png       the board on the `classic-progress` fixture, a cell selected, the ring open
-      #   vision-board-notes-*.png       the board on the `classic-notes` fixture (note mode), the ring open
+      #   vision-board-notes-zh-Hans.png the board on the `classic-notes` fixture (note mode), the ring open
       #   vision-board-corner-*.png      the ring of the empty cell nearest a corner, reaching into the halo
       #   vision-board-openwindow-*.png  the same board opened with openWindow + dismissWindow (plan V4 fallback),
       #                                  so one run shows which way of opening the board works in the simulator
