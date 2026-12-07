@@ -36,7 +36,7 @@ CORE_DIR = os.path.join(ROOT, "Sources")
 SOURCE_LANG = "zh-Hans"
 STATES = ("new", "translated", "needs_review", "stale")
 PLURAL_CATEGORIES = ("zero", "one", "two", "few", "many", "other")
-INFOPLIST_KEYS = ("CFBundleDisplayName",)
+INFOPLIST_KEYS = ("CFBundleDisplayName", "NSPhotoLibraryAddUsageDescription")
 # String literals in App/ that may contain CJK although they are not catalog sources (PLAN-app7 §5.5).
 ALLOWED_CJK_LITERALS = {"\\u{2764}\\u{FE0F}兽王"}
 

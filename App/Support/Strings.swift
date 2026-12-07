@@ -17,6 +17,14 @@ enum S {
     static var nextLevel: String { L10n.string("action.nextLevel", "下一关") }
     static var playAgain: String { L10n.string("action.playAgain", "再来一局") }
     static var back: String { L10n.string("action.back", "返回") }
+    /// The share entry on the victory screen and the share page's first button (improvement plan C, slice S2).
+    static var share: String { L10n.string("action.share", "分享") }
+    /// The share page's second button (KT's K8 decision): adds the card to Photos.
+    static var saveImage: String { L10n.string("action.saveImage", "存储图像") }
+    /// Shown on that button for a moment after the image was added.
+    static var imageSaved: String { L10n.string("share.saved", "已存储") }
+    /// Shown on that button for a moment when Photos access is denied or the save failed.
+    static var imageSaveFailed: String { L10n.string("share.saveFailed", "无法存储图像") }
     static var start: String { L10n.string("action.start", "开始") }
     static var notes: String { L10n.string("game.key.notes", "笔记") }
     static var undo: String { L10n.string("game.key.undo", "撤销") }

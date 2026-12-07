@@ -63,6 +63,8 @@ struct VictoryOverlay: View {
     @State private var hapticTick: Int = 0
     @State private var hapticKind: VictoryHaptic? = nil
     @State private var sealTrigger: Int = 0
+    /// The open share page (improvement plan C, slice S2): the card rendered when 「分享」 was tapped; nil = closed.
+    @State private var shareItem: ShareCardItem? = nil
 
     init(model: GameModel, motion: Bool, probe: Bool, boardFrame: CGRect) {
         self.model = model
@@ -104,6 +106,9 @@ struct VictoryOverlay: View {
         .overlay(alignment: Alignment.topLeading) {
             probeLabel
         }
+        .overlay(alignment: Alignment.topTrailing) {
+            shareButton
+        }
         .background {
             hapticsCarrier
         }
@@ -127,6 +132,15 @@ struct VictoryOverlay: View {
                 skip()
                 confettiOn = false
             }
+        }
+        .sheet(item: $shareItem) { (item: ShareCardItem) in
+            ShareSheet(item: item, saver: PhotoSaver.make(isUITest: app.config.isUITest), motion: motion,
+                       close: { shareItem = nil })
+                .presentationDetents([.large])
+        }
+        .onChange(of: app.quickActionToken) { _, _ in
+            // A home-screen quick action closes this screen's presentations before it navigates (APP-14).
+            shareItem = nil
         }
     }
 
@@ -258,6 +272,35 @@ struct VictoryOverlay: View {
         .offset(y: on ? 0 : 12)
         .allowsHitTesting(on)
         .accessibilityHidden(stage < VictoryStage.settled)
+    }
+
+    /// 「分享」 (improvement plan C, slice S2): one icon-only glass button in the top trailing corner, under the empty
+    /// navigation bar. It is part of this overlay, not a toolbar item (the plan's fallback): the overlay is modal
+    /// for accessibility, so a bar item would sit outside it, and nothing here can move the board that `test20`
+    /// probes. It fades in at the buttons beat and joins the accessibility tree when the screen has settled, like
+    /// `completion_next`. Never shown or opened automatically.
+    private var shareButton: some View {
+        let on: Bool = stage >= VictoryStage.buttons
+        return Button {
+            openShare()
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+        }
+        .glassCircleButton()
+        .accessibilityLabel(S.share)
+        .accessibilityIdentifier("completion_share")
+        .padding(.top, 8)
+        .padding(.trailing, 16)
+        .opacity(on ? 1 : 0)
+        .allowsHitTesting(on)
+        .accessibilityHidden(stage < VictoryStage.settled)
+    }
+
+    /// Renders the card once, in the appearance the app is showing, and opens the share page with that image.
+    private func openShare() {
+        guard shareItem == nil else { return }
+        let card: ShareCardFacts = ShareCardFacts(state: model.state, request: model.request, facts: facts)
+        shareItem = ShareCardItem.make(facts: card, dark: dark)
     }
 
     private func goNext() {

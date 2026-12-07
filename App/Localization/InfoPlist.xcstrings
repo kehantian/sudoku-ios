@@ -24,6 +24,30 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "comment" : "System prompt when the player taps 「存储图像」 on the share page (improvement plan C, K8): add-only Photos access. zh-Hant and en pending KT review.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Used to save your result image."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于保存成绩图片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "用於儲存成績圖片。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

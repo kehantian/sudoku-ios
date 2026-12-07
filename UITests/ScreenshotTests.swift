@@ -105,7 +105,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Level 3 with no seeded progress: its first clear is a time record (APP-8, KT Q3), so the victory screen shows
-    /// the trophy and the `completion_time` label says 「新纪录」.
+    /// the trophy and the `completion_time` label says 「新纪录」. Then the share page of that game: `41-share-card`.
     @MainActor
     func test07_Completion() throws {
         for appearance in UITestSupport.appearances {
@@ -115,11 +115,27 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "completion_next")
             waitForLabel(app, "completion_time", containing: UITestSupport.recordWord)
             snap("09-completion", appearance: appearance)
+            snapShareCard(app, "41-share-card", appearance: appearance)
             // Back to the root: home with the tab bar again.
             tap(app, "completion_back")
             waitForHomeTitle(app)
             app.terminate()
         }
+    }
+
+    /// The share page (improvement plan C, slice S2), from a settled victory screen: 「分享」 (`completion_share`) opens
+    /// the sheet with the rendered card (`share_card`) and its two buttons; snap; ✕ (`share_close`) → the victory
+    /// screen again. The two buttons are only checked to exist: the system share sheet and Photos are never opened.
+    @MainActor
+    private func snapShareCard(_ app: XCUIApplication, _ name: String, appearance: String) {
+        tap(app, "completion_share")
+        waitFor(app, "share_card")
+        waitFor(app, "share_send")
+        waitFor(app, "share_save")
+        snap(name, appearance: appearance)
+        tap(app, "share_close")
+        waitForDisappearance(app, "share_card")
+        waitFor(app, "completion_back")
     }
 
     @MainActor
@@ -828,6 +844,8 @@ final class ScreenshotTests: XCTestCase {
                      "victory board: '" + probeText + "'")
         checkVictoryRecord(app)
         snap("31-completion-killer-record", appearance: "light")
+        // The share page of a killer record (cages, trophy); taken after the probe checks above.
+        snapShareCard(app, "42-share-card-killer", appearance: "light")
         tap(app, "completion_back")
         waitForHomeTitle(app)
         app.terminate()
@@ -1312,6 +1330,7 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(other, "completion_title", containing: En.completedTitle)
         waitForLabel(other, "completion_stars", containing: En.starsSuffix)
         snap("en-09-completion", appearance: "light")
+        snapShareCard(other, "en-41-share-card", appearance: "light")
         tap(other, "completion_back")
         waitForHomeTitle(other, title: En.homeTitle)
         tapTab(other, identifier: "tab_history", title: En.tabHistoryTitle)

@@ -241,6 +241,54 @@
         }
       }
     },
+    "action.saveImage" : {
+      "comment" : "App/Support/Strings.swift · saveImage",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Save Image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储图像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "儲存影像"
+          }
+        }
+      }
+    },
+    "action.share" : {
+      "comment" : "App/Support/Strings.swift · share",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Share"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "分享"
+          }
+        }
+      }
+    },
     "action.skip" : {
       "comment" : "App/Support/Strings.swift · skip",
       "extractionState" : "manual",
@@ -10093,6 +10141,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "計時"
+          }
+        }
+      }
+    },
+    "share.saveFailed" : {
+      "comment" : "App/Support/Strings.swift · imageSaveFailed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Can't Save Image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法存储图像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "無法儲存影像"
+          }
+        }
+      }
+    },
+    "share.saved" : {
+      "comment" : "App/Support/Strings.swift · imageSaved",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Saved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存储"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已儲存"
           }
         }
       }

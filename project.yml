@@ -67,6 +67,11 @@ targets:
         # Export compliance (TestFlight): the app makes no network connection and has no cryptography of its own
         # (the 隐私政策 / 技术支持 rows hand an https address to the system browser), so no non-exempt encryption.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: "NO"
+        # Share page 「存储图像」 (improvement plan C, K8): ADD-ONLY Photos access, asked when the player taps that button
+        # (PHPhotoLibrary.requestAuthorization(for: .addOnly)); the system share sheet's own "Save Image" needs the
+        # same key. The app never reads the library: NSPhotoLibraryUsageDescription must stay absent (ComplianceTests).
+        # Base value in English (the development region); App/Localization/InfoPlist.xcstrings localizes it.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Used to save your result image."
         # App/PrivacyInfo.xcprivacy (privacy manifest) is under `sources: [App]`; XcodeGen puts a file of an unknown
         # extension such as .xcprivacy in Copy Bundle Resources, so it lands at the root of Sudoku.app (AppTests
         # ComplianceTests checks the built bundle).
