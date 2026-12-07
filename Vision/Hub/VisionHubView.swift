@@ -38,8 +38,9 @@ struct VisionHubView: View {
                     .padding(.vertical, 10)
             }
             .buttonStyle(.borderedProminent)
-            // Also off while the board window of the last game is still going away (`canOpenBoard`).
-            .disabled(!canPlay || !sessions.canOpenBoard)
+            // Not off while the board window of the last game is still going away: that tap is queued
+            // (`VisionSessionStore.playFromHub`).
+            .disabled(!canPlay)
             .accessibilityIdentifier("vision_hub_play")
         }
         .padding(48)
@@ -56,6 +57,10 @@ struct VisionHubView: View {
         .onChange(of: scenePhase) { _, _ in
             refresh()
         }
+        .onChange(of: sessions.queuedPlays) { _, _ in
+            // The tap queued while the last board window was going away.
+            play()
+        }
         .task {
             await openBoardForLaunchRoute()
         }
@@ -66,8 +71,8 @@ struct VisionHubView: View {
     /// when a game route is already on top, so the board is opened from the resulting state, not from a path
     /// change. If no game route results, nothing opens.
     ///
-    /// Not while the previous board window is still going away: the tap would bring that window forward with the
-    /// resumed game, and the game would be closed when the window goes.
+    /// While the previous board window is still going away the tap is only queued, and this runs again when the
+    /// store releases it (`queuedPlays`): opening the board at once would bring that window forward.
     private func play() {
         guard sessions.playFromHub(app) != nil else { return }
         openBoard()

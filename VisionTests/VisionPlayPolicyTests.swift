@@ -258,6 +258,8 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), nothing)
         XCTAssertNil(store.closingBoard)
         XCTAssertTrue(store.canOpenBoard)
+        XCTAssertTrue(store.dismissedBoards.isEmpty)
+        XCTAssertEqual(store.queuedPlays, 1, "the tap made while the board was closing is released, once")
 
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
         XCTAssertEqual(app.path, resume)
@@ -299,7 +301,9 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertNil(store.claimBoard(after: old))
         XCTAssertNil(store.boardOwner)
 
-        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
+        // The route is left alone, and the old presentation's last act is to ask for a new one.
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false),
+                       VisionBoardClose(reopensBoard: true))
         XCTAssertEqual(app.path, resume, "the resumed route is still on the path")
         XCTAssertTrue(store.canOpenBoard)
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.keepOpen)
@@ -311,8 +315,9 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertTrue(app.history.log.records.isEmpty)
     }
 
-    /// A window that never reports gone does not leave the hub's button dead: the dismissal ends by itself after
-    /// `closingSeconds`. 「继续」 then works, and the old token still closes nothing.
+    /// A window that never reports gone does not leave the hub's button dead: the gate opens by itself after
+    /// `closingSeconds` (the real delayed task), and the queued 「继续」 is released. The old window, if it is still
+    /// there, takes no game; a window that was never dismissed does.
     @MainActor
     func testClosingEndsByItselfWhenTheWindowNeverReports() async throws {
         let (app, store, _, old) = try openSeededBoard(closingSeconds: 0.1)
@@ -320,6 +325,7 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: true).dismisses)
         XCTAssertFalse(store.canOpenBoard)
         XCTAssertNil(store.playFromHub(app))
+        XCTAssertEqual(store.queuedPlays, 0)
 
         var waits: Int = 0
         while !store.canOpenBoard && waits < 100 {
@@ -328,17 +334,194 @@ final class VisionPlayPolicyTests: XCTestCase {
         }
         XCTAssertTrue(store.canOpenBoard)
         XCTAssertNil(store.closingBoard)
+        XCTAssertEqual(store.queuedPlays, 1)
+        XCTAssertEqual(store.dismissedBoards, Set<UUID>([old]), "time does not confirm that the window is gone")
 
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        // The same window, still there, does not take the board.
+        XCTAssertFalse(store.canAttachBoard(presentation: old))
+        XCTAssertNil(store.claimBoard(after: old))
+        // The window is in fact gone and never said so: the board opens as a new presentation.
         let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
-        // The same window, still there, takes the board again with a new token.
-        let fresh: UUID = try XCTUnwrap(store.claimBoard(after: old))
+        let fresh: UUID = try XCTUnwrap(store.claimBoard(after: nil))
         second.setSceneActive(true)
+        XCTAssertTrue(store.dismissedBoards.isEmpty)
         XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
         XCTAssertEqual(app.path, resume)
         XCTAssertFalse(second.isEnded)
         XCTAssertTrue(second.isCheckpointing)
         XCTAssertTrue(store.ownsBoard(fresh))
+        XCTAssertEqual(store.queuedPlays, 1)
+        store.boardClosed(app: app)
+    }
+
+    // MARK: - The timeout fires before the old window is gone
+
+    /// 「返回」, the 1 s timeout (fired directly), with the old window still there.
+    @MainActor
+    private func closeAndTimeOut() throws -> (AppModel, VisionSessionStore, UUID) {
+        let (app, store, first, old) = try openSeededBoard(closingSeconds: 60)
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: true).dismisses)
+        XCTAssertTrue(first.isEnded)
+        XCTAssertEqual(store.sessionCount, 0)
+        store.boardDismissalTimedOut(presentation: old)
+        XCTAssertTrue(store.canOpenBoard, "the hub's button works again")
+        XCTAssertNil(store.closingBoard)
+        XCTAssertEqual(store.dismissedBoards, Set<UUID>([old]))
+        XCTAssertEqual(store.queuedPlays, 0, "no tap was queued")
+        return (app, store, old)
+    }
+
+    /// The review's sequence: the timeout fires while the old window is still there, then 「继续」 brings that
+    /// window forward, then its pending dismissal completes. The old window never takes a token and never starts
+    /// the session, so it has no disappearance report that could close the resumed game: its only report names
+    /// the old token, leaves the route alone and asks for a new presentation, which then owns the game.
+    @MainActor
+    func testContinueAfterTheTimeoutSurvivesTheOldWindowsLateDisappearance() throws {
+        let (app, store, old) = try closeAndTimeOut()
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        XCTAssertEqual(app.path, resume)
+        // The old window sees the route change (`VisionBoardScene.sync`): it may not attach, at any time.
+        XCTAssertFalse(store.canAttachBoard(presentation: old))
+        XCTAssertNil(store.claimBoard(after: old))
+        XCTAssertNil(store.claimBoard(after: old))
+        XCTAssertNil(store.boardOwner)
+        XCTAssertEqual(store.sessionCount, 0, "no session was started in the window on its way out")
+        XCTAssertNil(store.current)
+
+        // The pending dismissal completes.
+        let late: VisionBoardClose = store.closeBoard(app: app, presentation: old, dismiss: false)
+        XCTAssertEqual(late, VisionBoardClose(closedGame: false, handsBack: false, dismisses: false,
+                                              reopensBoard: true))
+        XCTAssertEqual(app.path, resume, "the resumed game stays open")
+        XCTAssertTrue(store.dismissedBoards.isEmpty)
+        XCTAssertTrue(store.canOpenBoard)
+
+        // The new presentation (a window with new state) shows the game.
+        XCTAssertTrue(store.canAttachBoard(presentation: nil))
+        let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let fresh: UUID = try XCTUnwrap(store.claimBoard(after: nil))
+        XCTAssertNotEqual(fresh, old)
+        second.setSceneActive(true)
+        XCTAssertNotNil(second.game)
+
+        // Another late report of the old presentation changes nothing.
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
+        XCTAssertEqual(app.path, resume)
+        XCTAssertFalse(second.isEnded)
+        XCTAssertTrue(store.current === second)
+        XCTAssertTrue(second.isCheckpointing, "the game was not paused")
+        XCTAssertTrue(store.ownsBoard(fresh))
+        XCTAssertTrue(app.history.log.records.isEmpty)
+        XCTAssertEqual(store.queuedPlays, 0)
+        store.boardClosed(app: app)
+    }
+
+    /// The same sequence when the board window keeps its state across presentations: the new presentation still
+    /// holds the old token. It may attach once the old presentation reported gone, and gets a token the old
+    /// presentation never had.
+    @MainActor
+    func testWindowThatKeptItsStateAttachesOnlyAfterItsDismissalIsConfirmed() throws {
+        let (app, store, old) = try closeAndTimeOut()
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        XCTAssertNil(store.claimBoard(after: old))
+
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: false).reopensBoard)
+        XCTAssertTrue(store.canAttachBoard(presentation: old))
+        let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let fresh: UUID = try XCTUnwrap(store.claimBoard(after: old))
+        XCTAssertNotEqual(fresh, old)
+        second.setSceneActive(true)
+
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
+        XCTAssertEqual(app.path, resume)
+        XCTAssertFalse(second.isEnded)
+        XCTAssertTrue(second.isCheckpointing)
+        XCTAssertTrue(store.ownsBoard(fresh))
+        store.boardClosed(app: app)
+    }
+
+    /// The old presentation never reports gone, and the window comes back holding the old token: its root
+    /// appearing again is the confirmation (`boardAppeared`). An appearance with any other token confirms nothing.
+    @MainActor
+    func testReappearingWindowConfirmsItsOwnDismissal() throws {
+        let (app, store, old) = try closeAndTimeOut()
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+
+        store.boardAppeared(presentation: nil)
+        store.boardAppeared(presentation: UUID())
+        XCTAssertFalse(store.canAttachBoard(presentation: old))
+        XCTAssertNil(store.claimBoard(after: old))
+
+        store.boardAppeared(presentation: old)
+        XCTAssertTrue(store.dismissedBoards.isEmpty)
+        let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let fresh: UUID = try XCTUnwrap(store.claimBoard(after: old))
+        second.setSceneActive(true)
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
+        XCTAssertFalse(second.isEnded)
+        XCTAssertTrue(store.ownsBoard(fresh))
+        store.boardClosed(app: app)
+    }
+
+    /// A 「继续」 tapped while the gate is closed is released exactly once, by the timeout or by the old window's
+    /// report, whichever comes first; the other one releases nothing more.
+    @MainActor
+    func testQueuedContinueIsReleasedOnce() throws {
+        // Timeout first.
+        let (app, store, _, old) = try openSeededBoard(closingSeconds: 60)
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: true).dismisses)
+        XCTAssertNil(store.playFromHub(app))
+        XCTAssertNil(store.playFromHub(app), "a second tap is the same queued tap")
+        XCTAssertTrue(app.path.isEmpty)
+        XCTAssertEqual(store.queuedPlays, 0)
+        store.boardDismissalTimedOut(presentation: UUID())
+        XCTAssertFalse(store.canOpenBoard, "another presentation's timeout opens nothing")
+        store.boardDismissalTimedOut(presentation: old)
+        XCTAssertEqual(store.queuedPlays, 1)
+        // The hub runs the released tap; the old window is still there and then goes.
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        XCTAssertNil(store.claimBoard(after: old))
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: false).reopensBoard)
+        XCTAssertEqual(store.queuedPlays, 1)
+        XCTAssertEqual(app.path, [Route.game(GameLaunch.resume(SaveSlot.main))])
+        store.boardClosed(app: app)
+
+        // Report first.
+        let (app2, store2, _, old2) = try openSeededBoard(closingSeconds: 60)
+        XCTAssertTrue(store2.closeBoard(app: app2, presentation: old2, dismiss: true).dismisses)
+        XCTAssertNil(store2.playFromHub(app2))
+        XCTAssertEqual(store2.closeBoard(app: app2, presentation: old2, dismiss: false), VisionBoardClose())
+        XCTAssertEqual(store2.queuedPlays, 1)
+        store2.boardDismissalTimedOut(presentation: old2)
+        XCTAssertEqual(store2.queuedPlays, 1)
+        XCTAssertTrue(app2.path.isEmpty, "the store only releases the tap; the hub plays it")
+
+        // No tap, no release.
+        let (app3, store3, _, old3) = try openSeededBoard(closingSeconds: 60)
+        XCTAssertTrue(store3.closeBoard(app: app3, presentation: old3, dismiss: true).dismisses)
+        XCTAssertEqual(store3.closeBoard(app: app3, presentation: old3, dismiss: false), VisionBoardClose())
+        XCTAssertEqual(store3.queuedPlays, 0)
+    }
+
+    /// 「返回」 on the dismissed window that is still there after the timeout, with a resumed route it could not
+    /// show: the route goes with it (the save is untouched, nothing is recorded), so its disappearance does not
+    /// reopen the board over the hub.
+    @MainActor
+    func testBackOnTheDismissedWindowTakesTheUnshownRouteWithIt() throws {
+        let (app, store, old) = try closeAndTimeOut()
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+
+        let back: VisionBoardClose = store.closeBoard(app: app, presentation: old, dismiss: true)
+        XCTAssertEqual(back, VisionBoardClose(closedGame: false, handsBack: true, dismisses: true))
+        XCTAssertTrue(app.path.isEmpty)
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
+        XCTAssertTrue(store.canOpenBoard)
+        XCTAssertTrue(app.history.log.records.isEmpty)
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume, "the save is still there")
         store.boardClosed(app: app)
     }
 

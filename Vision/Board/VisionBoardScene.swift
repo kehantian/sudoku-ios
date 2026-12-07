@@ -9,10 +9,12 @@ import SudokuCore
 ///   window instance owns the board (`VisionSessionStore.claimBoard`): a late close signal from a window that
 ///   already closed, or from one that was replaced, changes nothing;
 /// - a board with no game route dismisses itself, which brings the hub back;
-/// - closing and reopening happen one after the other: from the moment this window is asked to go away until it
-///   is gone, the hub cannot open the board and this window takes no game (`VisionSessionStore.closeBoard`). The
-///   signal that it is gone comes from `VisionBoardPresence`, which carries the token of the presentation it was
-///   installed for, never the token the window holds by then.
+/// - closing and reopening happen one after the other: from the moment this window is asked to go away until its
+///   presentation is confirmed over, this window takes no game, whatever the time
+///   (`VisionSessionStore.canAttachBoard`); the hub queues 「继续」 until then or for 1 s at most. The signal that
+///   it is gone comes from `VisionBoardPresence`, which carries the token of the presentation it was installed
+///   for, never the token the window holds by then. If a game route arrived meanwhile, that signal opens the
+///   board again as a new presentation.
 ///
 /// The window is a fixed square of `sceneSide` (V9 fallback).
 struct VisionBoardScene: View {
@@ -86,7 +88,9 @@ struct VisionBoardScene: View {
             }
         }
         .onAppear {
-            // A window that comes back with its state may have seen the launch change while it was going away.
+            // A window that comes back with its state may have seen the launch change while it was going away. Its
+            // appearing again means the presentation it was dismissed from is over.
+            sessions.boardAppeared(presentation: token)
             sync()
         }
     }
@@ -103,9 +107,16 @@ struct VisionBoardScene: View {
 
     /// The path changed (or the window appeared): attach to the session of the game route on top and take the
     /// board. No game route: the board has nothing to show and hands back to the hub (§4.4 rule 2; also 「下一关」
-    /// after the last level). While this window is being dismissed it does neither.
+    /// after the last level). A window that was asked to go away does neither, until its presentation is over.
     private func sync() {
-        guard sessions.canOpenBoard else { return }
+        guard sessions.canAttachBoard(presentation: token) else {
+            if VisionNavigation.boardLaunch(app.path) != nil {
+                // The hub handed over again (and, in the fallback flow, dismissed itself): 「返回」 on this
+                // window must bring it back.
+                didClose = false
+            }
+            return
+        }
         guard let session = sessions.attach(app: app) else {
             close(dismiss: true, presentation: token)
             return
@@ -151,6 +162,11 @@ struct VisionBoardScene: View {
         }
         if result.dismisses {
             dismissWindow(id: VisionScenes.board)
+        }
+        if result.reopensBoard {
+            // This presentation is gone and a game route waits: a new presentation shows it. From here, not from
+            // the hub, which the fallback flow has dismissed.
+            openWindow(id: VisionScenes.board)
         }
     }
 }
