@@ -1,7 +1,7 @@
 name: Vision
 
 # visionOS app (PLAN-visionos): the no-edit check, then build, unit tests and hub and board screenshots on the
-# visionOS simulator.
+# visionOS simulator; alongside, a check and flat preview of the layered visionOS app icon.
 # Runs on pushes to the `vision` branch only (ci.yml runs on `main` and pull requests, so the two never overlap).
 # Uses no secrets, signs nothing and uploads nothing but run artifacts.
 
@@ -34,6 +34,31 @@ jobs:
           git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
           echo "HEAD $(git rev-parse HEAD), origin/main $(git rev-parse origin/main)"
           ./scripts/vision-no-edit-check.sh origin/main
+
+  # The visionOS app icon (§3.4, risk R10): the three Solid Image Stack layers in Vision/VisionIcon.xcassets must be
+  # 1024x1024 PNGs, Back fully opaque, Front and Middle transparent outside the beads and inside the circular mask.
+  # Writes the flat composite (Back, Middle, Front; square and circle-masked) from the checked-in layers, so the
+  # preview cannot drift from what ships. Only an approximation: visionOS adds glass, specular and parallax.
+  icon-preview:
+    name: visionOS app icon (layers check, preview)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Pillow
+        run: python -m pip install --disable-pip-version-check pillow
+      - name: Check layers and composite the preview
+        run: python scripts/vision-icon.py check icon-preview
+      - name: Upload icon preview
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-icon-preview
+          path: icon-preview
+          if-no-files-found: warn
 
   vision:
     name: visionOS simulator (build, unit tests, screenshot)
@@ -74,7 +99,7 @@ jobs:
             awk '/knownRegions = \(/,/\);/' "$P" | grep -qE "^[[:space:]]*\"?$L\"?,?[[:space:]]*$" \
               || { echo "::error::knownRegions lacks $L"; FAIL=1; }
           done
-          for R in Localizable.xcstrings InfoPlist.xcstrings PrivacyInfo.xcprivacy Assets.xcassets; do
+          for R in Localizable.xcstrings InfoPlist.xcstrings PrivacyInfo.xcprivacy Assets.xcassets VisionIcon.xcassets; do
             grep -q "$R in Resources" "$P" || { echo "::error::$R is not in a Resources phase"; FAIL=1; }
           done
           for S in GameModel AppModel Stores Route GameLoader ExplainModel ExplainLoader Strings L10n TimeFormat \
@@ -85,13 +110,38 @@ jobs:
                    VisionStorageTests VisionRuleSpotCheckTests VisionPlayPolicy VisionPlayPolicyTests; do
             grep -q "$S.swift in Sources" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
           done
-          # No target may name an app icon: the Vision target has none yet, and project-vision.yml overrides the
-          # AppIcon of XcodeGen's visionOS application preset with an empty value.
+          # The visionOS app icon (§3.4): the app names AppIcon, every icon name in the project is AppIcon, the icon
+          # catalog Vision/VisionIcon.xcassets is built once (from the Vision folder source), the iOS AppIcon.icon is
+          # not in this project, and the Solid Image Stack is complete on disk.
           grep -E "ASSETCATALOG_COMPILER_(APPICON|GLOBAL_ACCENT_COLOR)_NAME" "$P" | sort | uniq -c || true
-          if grep -qE "ASSETCATALOG_COMPILER_APPICON_NAME = \"?AppIcon\"?;" "$P"; then
-            echo "::error::ASSETCATALOG_COMPILER_APPICON_NAME is AppIcon, but the asset catalog has no AppIcon"
+          ICON_NAMES=$(grep -cE "ASSETCATALOG_COMPILER_APPICON_NAME = \"?AppIcon\"?;" "$P" || true)
+          OTHER_NAMES=$(grep -E "ASSETCATALOG_COMPILER_APPICON_NAME = " "$P" | grep -cvE "= \"?AppIcon\"?;" || true)
+          if [ "$ICON_NAMES" -lt 1 ] || [ "$OTHER_NAMES" -ne 0 ]; then
+            echo "::error::ASSETCATALOG_COMPILER_APPICON_NAME: $ICON_NAMES setting(s) = AppIcon, $OTHER_NAMES other; expected >= 1 and 0"
             FAIL=1
           fi
+          ICON_FILES=$(grep -c '/\* VisionIcon\.xcassets in Resources \*/ = {isa = PBXBuildFile;' "$P" || true)
+          if [ "$ICON_FILES" != "1" ]; then
+            echo "::error::VisionIcon.xcassets is built $ICON_FILES times in Resources; expected exactly 1"
+            FAIL=1
+          fi
+          if grep -q 'AppIcon\.icon' "$P"; then
+            echo "::error::the iOS App/AppIcon.icon is referenced by the visionOS project"
+            FAIL=1
+          fi
+          STACK=Vision/VisionIcon.xcassets/AppIcon.solidimagestack
+          for F in Vision/VisionIcon.xcassets/Contents.json "$STACK/Contents.json" \
+                   "$STACK/Front.solidimagestacklayer/Contents.json" \
+                   "$STACK/Front.solidimagestacklayer/Content.imageset/Contents.json" \
+                   "$STACK/Front.solidimagestacklayer/Content.imageset/Front.png" \
+                   "$STACK/Middle.solidimagestacklayer/Contents.json" \
+                   "$STACK/Middle.solidimagestacklayer/Content.imageset/Contents.json" \
+                   "$STACK/Middle.solidimagestacklayer/Content.imageset/Middle.png" \
+                   "$STACK/Back.solidimagestacklayer/Contents.json" \
+                   "$STACK/Back.solidimagestacklayer/Content.imageset/Contents.json" \
+                   "$STACK/Back.solidimagestacklayer/Content.imageset/Back.png"; do
+            test -s "$F" || { echo "::error::icon stack file missing or empty: $F"; FAIL=1; }
+          done
           grep -E "SDKROOT|XROS_DEPLOYMENT_TARGET|TARGETED_DEVICE_FAMILY|SUPPORTED_PLATFORMS" "$P" | sort | uniq -c || true
           exit $FAIL
       - name: Pick the Apple Vision Pro simulator
@@ -140,6 +190,35 @@ jobs:
           echo "APP=$APP" >> "$GITHUB_ENV"
           ls "$APP" | tee logs/app-contents.log
           plutil -p "$APP/Info.plist" | tee logs/app-info-plist.log
+      # The layered icon compiled (§3.4). Gates only what is certain: a non-empty Assets.car and AppIcon under
+      # CFBundleIcons in the built Info.plist (written by actool from ASSETCATALOG_COMPILER_APPICON_NAME). The
+      # assetutil dump and any icon warnings in the build log are reported, not gated. Counts in the result gate.
+      # A simulator Debug build does not prove App Store icon validation; only an archive upload does.
+      - name: App icon compiled
+        id: icon
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          FAIL=0
+          ls -l "$APP/Assets.car" || true
+          test -s "$APP/Assets.car" || { echo "::error::$APP/Assets.car is missing or empty"; FAIL=1; }
+          ICONS=$(plutil -extract CFBundleIcons xml1 -o - "$APP/Info.plist" 2>&1) || true
+          printf '%s\n' "$ICONS" | tee logs/app-icon-plist.log
+          printf '%s\n' "$ICONS" | grep -q '<string>AppIcon</string>' \
+            || { echo "::error::the built Info.plist has no CFBundleIcons naming AppIcon"; FAIL=1; }
+          xcrun assetutil --info "$APP/Assets.car" > logs/assetutil-vision.json 2>&1 || true
+          N=$(grep -c '"Name" : "AppIcon"' logs/assetutil-vision.json || true)
+          echo "assetutil: $N rendition(s) named AppIcon"
+          grep -E '"(AssetType|Name|PixelWidth|PixelHeight|Idiom)"' logs/assetutil-vision.json | sort | uniq -c || true
+          [ "${N:-0}" -gt 0 ] || echo "::warning::assetutil lists no rendition named AppIcon (see logs/assetutil-vision.json)"
+          grep -E '^(CompileAssetCatalog|CompileAssetCatalogVariant|LinkAssetCatalog)' logs/build.log | head -5 || true
+          W=$(grep -iE '(warning|error):' logs/build.log | grep -iE 'AppIcon|solidimagestack|VisionIcon|xcassets' || true)
+          if [ -n "$W" ]; then
+            printf '%s\n' "$W" | head -20
+            echo "::warning::the build log has icon or asset-catalog warnings (above)"
+          fi
+          exit $FAIL
       - name: Unit tests (SudokuVisionTests)
         id: unit
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -296,13 +375,14 @@ jobs:
           PROJECT: ${{ steps.project.outcome }}
           BUILD: ${{ steps.build.outcome }}
           UNIT: ${{ steps.unit.outcome }}
+          ICON: ${{ steps.icon.outcome }}
           SHOT: ${{ steps.shot.outcome }}
         run: |
-          echo "project=$PROJECT build=$BUILD unit=$UNIT screenshot=$SHOT"
+          echo "project=$PROJECT build=$BUILD unit=$UNIT icon=$ICON screenshot=$SHOT"
           # Full diagnostics in the job log (the artifacts hold the complete logs).
           grep -hn -E "error:|error :|failed|XCTAssert|BUILD FAILED|TEST EXECUTE FAILED" logs/*.log 2>/dev/null | head -300 || true
           FAIL=0
-          for o in "$PROJECT" "$BUILD" "$UNIT" "$SHOT"; do
+          for o in "$PROJECT" "$BUILD" "$UNIT" "$ICON" "$SHOT"; do
             if [ "$o" != "success" ]; then FAIL=1; fi
           done
           exit $FAIL
