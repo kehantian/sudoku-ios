@@ -87,11 +87,9 @@ final class GameModel {
     private(set) var noticeToken: Int = 0
     /// +1 per successful number-pad entry or erase (selection haptic).
     private(set) var inputTick: Int = 0
-    /// The unit sweep to play (improvement plan A1-2): set when a number-pad digit leaves a row, column or box with
-    /// nine different digits (`GameState.completedUnits`, never the solution); nil before the first one and after
-    /// 「重新开始」. Not raised by the digit that finishes the game (the victory screen owns that moment), nor by
-    /// notes, erase, undo or hints. Never saved.
-    private(set) var unitSweep: UnitSweep? = nil
+    /// Unit sweeps in placement order (improvement plan A1-2). A digit starts a sweep when it leaves a row, column
+    /// or box with nine different digits. Sweeps expire individually and are never saved.
+    private(set) var unitSweeps: [UnitSweep] = []
     /// +1 per unit sweep (its serial; also the haptic trigger). Never reset within a game model.
     private(set) var unitSweepSerial: Int = 0
     /// +1 when the game is completed (the victory choreography key, APP-8).
@@ -212,16 +210,8 @@ final class GameModel {
         }
         if changed {
             inputTick &+= 1
-            // A real digit entry: not a note, and not the same digit toggled off.
             let placed: Bool = !notes && i < state.cells.count && state.cells[i].value != 0
-            if placed && !state.isComplete {
-                let units: [Int] = state.completedUnits(afterPlacing: i)
-                if !units.isEmpty {
-                    unitSweepSerial &+= 1
-                    unitSweep = UnitSweep.make(serial: unitSweepSerial, units: units, start: Date())
-                }
-            }
-            afterMutation(placedDigit: placed)
+            afterMutation(placedCell: placed ? i : nil, fromPad: true)
         }
     }
 
@@ -249,7 +239,7 @@ final class GameModel {
         if let i = state.hint(preferred: selected) {
             selected = i
             assisted = true
-            afterMutation()
+            afterMutation(placedCell: i)
         }
     }
 
@@ -513,7 +503,7 @@ final class GameModel {
         assisted = true
         current.noteCorrected(i)
         current.advanceAfterApply()
-        afterMutation()
+        afterMutation(placedCell: i)
     }
 
     func toggleNotes() {
@@ -558,7 +548,7 @@ final class GameModel {
         explain = nil
         state.restart()
         selected = nil
-        unitSweep = nil
+        unitSweeps.removeAll()
         noteMode = false
         isCompleted = false
         showsCompletion = false
@@ -606,18 +596,32 @@ final class GameModel {
         save()
     }
 
-    /// `placedDigit` is true only for a real digit entry (number pad, not note mode, digit left in the cell):
-    /// then a full but wrong board raises the "还有错误" notice when 错误提示 is off (F3). Erase, undo and hint
-    /// never raise it.
-    private func afterMutation(placedDigit: Bool = false) {
+    /// Every digit placement can complete a unit. Only a number-pad placement can raise the "还有错误" notice (F3).
+    private func afterMutation(placedCell: Int? = nil, fromPad: Bool = false) {
         if state.isComplete {
             complete()
-            return
+        } else {
+            if fromPad && placedCell != nil && state.isFull && !highlightErrors {
+                noticeToken &+= 1
+            }
+            save()
         }
-        if placedDigit && state.isFull && !highlightErrors {
-            noticeToken &+= 1
+        if let cell = placedCell {
+            startUnitSweep(afterPlacing: cell)
         }
-        save()
+    }
+
+    private func startUnitSweep(afterPlacing cell: Int) {
+        let units: [Int] = state.completedUnits(afterPlacing: cell)
+        guard !units.isEmpty else { return }
+        unitSweepSerial &+= 1
+        unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units, start: Date()))
+    }
+
+    /// Retire the sweep whose deadline elapsed. Restart may have cleared it while the task was suspended.
+    func endUnitSweep(_ sweep: UnitSweep) {
+        guard unitSweeps.first == sweep else { return }
+        unitSweeps.removeFirst()
     }
 
     private func complete() {

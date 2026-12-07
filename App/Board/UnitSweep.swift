@@ -2,7 +2,7 @@ import SwiftUI
 import SudokuCore
 
 /// One unit sweep (improvement plan A1-2): the cells of the row, column or box (or several at once) that a placed
-/// digit left with nine different digits, each with its place in the wave. Set by `GameModel.input`, drawn by
+/// digit left with nine different digits, each with its place in the wave. Set by `GameModel`, drawn by
 /// `UnitSweepLayer` from `start`, so rebuilding the board (a rotation) continues the wave and never replays it.
 struct UnitSweep: Equatable, Sendable {
     /// +1 per sweep within a game model (`GameModel.unitSweepSerial`).
@@ -83,24 +83,23 @@ enum UnitSweepMotion {
     }
 }
 
-/// The sweep's tint, drawn above the board's overlay inside its clip (beside `HintFlashLayer`): one `Canvas` in a
-/// 60 Hz `TimelineView` (the `ConfettiLayer` spelling), every cell from the closed form `UnitSweepMotion.level`, plain
-/// values only. Translucent, never hit-tested, hidden from VoiceOver. `GameContent` removes the layer when the sweep
-/// has ended, so the timeline does not keep ticking.
+/// Active sweeps drawn inside the board's clip using one `Canvas` in a 60 Hz `TimelineView`. The layer is translucent,
+/// never hit-tested and hidden from VoiceOver. The board removes it once all sweeps have ended.
 struct UnitSweepLayer: View {
-    let sweep: UnitSweep
+    let sweeps: [UnitSweep]
     /// Reduce Motion: one uniform fade, no travel.
     let uniform: Bool
 
     var body: some View {
-        let cells: [Int] = sweep.cells
-        let steps: [Int] = sweep.steps
-        let origin: Date = sweep.start
+        let active: [UnitSweep] = sweeps
+        let origin: Date = active.first?.start ?? Date()
         let flat: Bool = uniform
         TimelineView(.periodic(from: origin, by: 1.0 / 60.0)) { context in
             Canvas { gc, size in
-                UnitSweepLayer.draw(in: &gc, size: size, time: context.date.timeIntervalSince(origin), cells: cells,
-                                    steps: steps, uniform: flat)
+                for sweep in active {
+                    UnitSweepLayer.draw(in: &gc, size: size, time: context.date.timeIntervalSince(sweep.start),
+                                        cells: sweep.cells, steps: sweep.steps, uniform: flat)
+                }
             }
         }
         .allowsHitTesting(false)

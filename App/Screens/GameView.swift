@@ -173,16 +173,14 @@ struct GameContent: View {
     /// The idle hint's flash pulses (PLAN-idle-hint §5), kept here above the layout branches so a rotation never
     /// restarts them (APP-18 re-review 2 F1).
     @State private var flashSequence: HintFlashSequence = HintFlashSequence()
-    /// Start date of the unit sweep that has ended (improvement plan A1-2); its layer is removed. Kept here above the
-    /// layout branches, like `flashSequence`. The date, not the serial, names the sweep: serials begin again at 1
-    /// in every game model.
-    @State private var sweepDoneStart: Date? = nil
 
     var body: some View {
         GeometryReader { geo in
             let metrics = GameMetrics(size: geo.size)
             layout(metrics)
                 .frame(width: geo.size.width, height: geo.size.height)
+                .allowsHitTesting(!model.showsCompletion)
+                .accessibilityHidden(model.showsCompletion)
         }
         .overlay {
             victoryOverlay
@@ -215,9 +213,8 @@ struct GameContent: View {
             // serial is the one captured with this task's id, never the live one (APP-18 re-review 3 R4-2).
             await runFlash(serial: serial)
         }
-        .task(id: model.unitSweep?.start) { [start = self.model.unitSweep?.start] in
-            // Removes the sweep's layer when the wave has ended (A1-2), so its timeline stops.
-            await endSweep(start: start)
+        .task(id: model.unitSweeps.first) { [sweep = self.model.unitSweeps.first] in
+            await endSweep(sweep)
         }
         .task(id: model.explain?.loadKey) {
             // Off-main explanation (PLAN-teach §3.6). Lives here, not in the panel, so a rotation that rebuilds the
@@ -352,7 +349,7 @@ struct GameContent: View {
         let shown: IdleHintState? = model.idleHint
         let level: Double = flashSequence.level(serial: shown?.serial ?? 0, still: flashStill)
         return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
-                         flash: shown?.flash ?? [], flashLevel: level, sweep: shownSweep,
+                         flash: shown?.flash ?? [], flashLevel: level, sweeps: shownSweeps,
                          sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
             .victoryBoardSensor(enabled: VictoryHost.probe(app.config), frame: $boardFrame)
             .compositingGroup()
@@ -397,26 +394,19 @@ struct GameContent: View {
         return UnitSweepMode.make(reduceMotion: reduceMotion, config: app.config)
     }
 
-    /// The sweep to draw now: the model's, until it has ended (`endSweep`).
-    private var shownSweep: UnitSweep? {
-        guard sweepMode != UnitSweepMode.off, let sweep = model.unitSweep, sweep.start != sweepDoneStart else {
-            return nil
-        }
-        return sweep
+    private var shownSweeps: [UnitSweep] {
+        return sweepMode == UnitSweepMode.off ? [] : model.unitSweeps
     }
 
-    /// Waits for the end of the sweep that began at `start`, then marks it done. The wave is drawn from its start date, so this
-    /// task only removes the layer; run again after a rotation or a return to the screen it finds the rest (or
-    /// nothing) to wait for. A newer sweep cancels it.
-    private func endSweep(start: Date?) async {
-        if Task.isCancelled { return }
-        guard let began = start else { return }
-        let wait: Double = UnitSweepMotion.remaining(start: began, now: Date()) + 0.05
+    /// Each expiry removes the oldest sweep and gives the task the next deadline. The task lives above both boards.
+    private func endSweep(_ sweep: UnitSweep?) async {
+        guard let sweep = sweep else { return }
+        let wait: Double = UnitSweepMotion.remaining(start: sweep.start, now: Date())
         if wait > 0 {
             try? await Task.sleep(for: .seconds(wait))
-            if Task.isCancelled { return }
         }
-        sweepDoneStart = began
+        guard !Task.isCancelled else { return }
+        model.endUnitSweep(sweep)
     }
 
     /// Static flash (no pulses): Reduce Motion, or UI tests without `-uitest-motion 1` (the `LessonView` rule).
@@ -527,7 +517,8 @@ struct GameContent: View {
     private func boardSlot(_ metrics: GameMetrics, highlight: Bool) -> some View {
         if let current = model.explain {
             ExplainBoardView(scene: current.scene(cages: model.state.puzzle.cages), cages: model.state.puzzle.cages,
-                             cageOf: model.cageOf, isKiller: model.isKiller, boardSide: metrics.boardSide)
+                             cageOf: model.cageOf, isKiller: model.isKiller, boardSide: metrics.boardSide,
+                             sweeps: shownSweeps, sweepUniform: sweepMode == UnitSweepMode.fade)
                 .compositingGroup()
                 .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
                 .zIndex(1)
@@ -747,11 +738,10 @@ struct GameContent: View {
         app.skipInfinite(request, record: record, snapshot: snapshot)
     }
 
-    /// The victory screen (APP-8, PLAN-app8 D1): a full-screen in-place overlay while `showsCompletion`; removed (not
-    /// hidden) when the player leaves, which also ends its sequence task and haptics.
+    /// Start the victory sequence after the final sweep has played on the solved board.
     @ViewBuilder
     private var victoryOverlay: some View {
-        if model.showsCompletion {
+        if model.showsCompletion && shownSweeps.isEmpty {
             VictoryHost(model: model, boardFrame: boardFrame)
         }
     }

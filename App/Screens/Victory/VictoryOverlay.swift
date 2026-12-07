@@ -323,6 +323,11 @@ struct VictoryOverlay: View {
     /// stage at `.settled`; later beats then play nothing. The confetti layer is removed on its own clock
     /// (`removeConfettiAtEnd`), not by the settled beat.
     private func run() async {
+        // The final board sweep may have ended after the scene became inactive.
+        guard scenePhase == ScenePhase.active else {
+            interrupt()
+            return
+        }
         let script: VictoryScript = VictoryScript.make(facts, motion: motion)
         if !script.motion {
             fire(VictoryHaptic.success, at: 0)

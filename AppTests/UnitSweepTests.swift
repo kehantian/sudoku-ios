@@ -21,7 +21,7 @@ final class UnitSweepTests: XCTestCase {
     func testPlacementThatFinishesUnitsRaisesTheSweep() throws {
         let app: AppModel = UnitSweepTests.makeApp()
         let game: GameModel = UITestFixtures.classicIdle(app: app)
-        XCTAssertNil(game.unitSweep)
+        XCTAssertTrue(game.unitSweeps.isEmpty)
         XCTAssertEqual(game.unitSweepSerial, 0)
         game.select(10)
         let tick: Int = game.inputTick
@@ -29,16 +29,16 @@ final class UnitSweepTests: XCTestCase {
         // A digit already in the row: the row is full with a repeat, no sweep.
         game.input(digit: 1)
         XCTAssertEqual(game.state.cells[10].value, 1)
-        XCTAssertNil(game.unitSweep)
+        XCTAssertTrue(game.unitSweeps.isEmpty)
         XCTAssertEqual(game.unitSweepSerial, 0)
         // Toggled off again.
         game.input(digit: 1)
         XCTAssertEqual(game.state.cells[10].value, 0)
-        XCTAssertNil(game.unitSweep)
+        XCTAssertTrue(game.unitSweeps.isEmpty)
 
         let before: Date = Date()
         game.input(digit: 7)
-        let sweep: UnitSweep = try XCTUnwrap(game.unitSweep)
+        let sweep: UnitSweep = try XCTUnwrap(game.unitSweeps.first)
         XCTAssertEqual(game.unitSweepSerial, 1)
         XCTAssertEqual(sweep.serial, 1)
         XCTAssertEqual(sweep.cells, [0, 1, 2, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
@@ -58,16 +58,18 @@ final class UnitSweepTests: XCTestCase {
         game.toggleNotes()
         game.erase()
         XCTAssertEqual(game.unitSweepSerial, 1)
-        XCTAssertEqual(game.unitSweep, sweep)
+        XCTAssertEqual(game.unitSweeps, [sweep])
 
-        // Placed again: a new sweep with the next serial.
+        // Placed again before expiry: both sweeps stay active until their own deadlines.
         game.input(digit: 7)
         XCTAssertEqual(game.unitSweepSerial, 2)
-        XCTAssertEqual(game.unitSweep?.serial, 2)
+        XCTAssertEqual(game.unitSweeps.map(\.serial), [1, 2])
+        game.endUnitSweep(sweep)
+        XCTAssertEqual(game.unitSweeps.map(\.serial), [2])
 
-        // 「重新开始」 clears the token; the serial never goes back.
+        // 「重新开始」 clears the other sweep; the serial never goes back.
         game.restart()
-        XCTAssertNil(game.unitSweep)
+        XCTAssertTrue(game.unitSweeps.isEmpty)
         XCTAssertEqual(game.unitSweepSerial, 2)
     }
 
@@ -81,21 +83,44 @@ final class UnitSweepTests: XCTestCase {
         XCTAssertEqual(game.state.cells[36].value, 0)
         game.input(digit: Int(game.state.puzzle.solution[36]))
         XCTAssertNotEqual(game.state.cells[36].value, 0)
-        XCTAssertNil(game.unitSweep)
+        XCTAssertTrue(game.unitSweeps.isEmpty)
         XCTAssertEqual(game.unitSweepSerial, 0)
     }
 
-    /// The digit that finishes the game raises no sweep: the victory screen owns that moment.
     @MainActor
-    func testLastDigitRaisesNoSweep() {
+    func testExplainFillRaisesTheSweep() async throws {
+        let app: AppModel = UnitSweepTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        game.openExplain()
+        let explain: ExplainModel = try XCTUnwrap(game.explain)
+        await explain.load()
+        XCTAssertEqual(game.explainApplyCell, 10)
+        let tick: Int = game.inputTick
+
+        game.applyExplainedStep()
+
+        XCTAssertEqual(game.state.cells[10].value, 7)
+        XCTAssertEqual(game.state.hintsUsed, 1)
+        XCTAssertNotNil(game.explain)
+        XCTAssertEqual(game.inputTick, tick)
+        XCTAssertEqual(game.unitSweepSerial, 1)
+        let sweep: UnitSweep = try XCTUnwrap(game.unitSweeps.first)
+        XCTAssertEqual(sweep, UnitSweep.make(serial: 1, units: [1, 18], start: sweep.start))
+    }
+
+    @MainActor
+    func testLastDigitRaisesSweepAndCompletesGame() throws {
         let app: AppModel = UnitSweepTests.makeApp()
         let game: GameModel = UITestFixtures.classicAlmost(app: app)
         // r9c1 (index 72, solution 9) is the only empty cell.
         game.select(72)
         game.input(digit: 9)
         XCTAssertTrue(game.isCompleted)
-        XCTAssertNil(game.unitSweep)
-        XCTAssertEqual(game.unitSweepSerial, 0)
+        XCTAssertTrue(game.showsCompletion)
+        XCTAssertEqual(game.completionTick, 1)
+        XCTAssertEqual(game.unitSweepSerial, 1)
+        let sweep: UnitSweep = try XCTUnwrap(game.unitSweeps.first)
+        XCTAssertEqual(sweep, UnitSweep.make(serial: 1, units: [8, 9, 24], start: sweep.start))
     }
 
     // MARK: - The wave
@@ -180,5 +205,7 @@ final class UnitSweepTests: XCTestCase {
                        GameHapticKind.selection)
         XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 5, sweepSerial: 2)),
                        GameHapticKind.unitComplete, "one haptic for the entry, not two")
+        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 4, sweepSerial: 2)),
+                       GameHapticKind.unitComplete, "an explain fill plays the soft impact without an entry tick")
     }
 }
