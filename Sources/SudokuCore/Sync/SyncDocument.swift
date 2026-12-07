@@ -101,6 +101,15 @@ enum SyncContent: Hashable, Sendable {
     case save(slot: String, SyncedSave)
 }
 
+/// Outcome of decoding a remote document at a given pass clock.
+enum SyncDecodeResult: Hashable, Sendable {
+    case decoded(SyncContent)
+    /// Structurally valid document whose future timestamps exceed `now + maxFutureStampSkew`;
+    /// refetch once `now >= retryAt`.
+    case deferred(retryAt: Int)
+    case invalid
+}
+
 /// The mapping between local data and synced documents (sync plan B2).
 ///
 /// | Key | Payload (sorted-keys JSON) |
@@ -208,7 +217,8 @@ public enum SyncDocuments {
     /// Out-of-range infinite entries are omitted or replaced with their last readable server value so other
     /// streams and buckets continue syncing.
     static func encodedPayloads(of snapshot: SyncSnapshot,
-                                preservingInfinite serverInfinite: InfiniteProgress? = nil)
+                                preservingInfinite serverInfinite: InfiniteProgress? = nil,
+                                now: Int? = nil)
         -> (payloads: [String: Data], invalidKeys: Set<String>, infinite: InfiniteProgress?) {
         var result: [String: Data] = [:]
         var invalidKeys: Set<String> = []
@@ -229,7 +239,7 @@ public enum SyncDocuments {
         }
 
         if !snapshot.infinite.stats.isEmpty || !snapshot.infinite.cursors.isEmpty {
-            let filtered = syncableInfinite(snapshot.infinite, preserving: serverInfinite)
+            let filtered = syncableInfinite(snapshot.infinite, preserving: serverInfinite, now: now)
             if filtered.hasInvalid {
                 invalidKeys.insert(infiniteKey)
             }
@@ -240,7 +250,7 @@ public enum SyncDocuments {
         }
 
         for (key, records) in retainedHistoryMonths(snapshot.history) {
-            if records.allSatisfy(isValid) {
+            if records.allSatisfy({ isValid($0, now: now) }) {
                 result[key] = encodeHistory(records)
             } else {
                 invalidKeys.insert(key)
@@ -267,9 +277,9 @@ public enum SyncDocuments {
         return months.mapValues { canonicalHistory($0, limit: HistoryLog.maxRecords) }
     }
 
-    static func historyPayloads(_ history: [HistoryRecord]) -> [String: Data] {
+    static func historyPayloads(_ history: [HistoryRecord], now: Int? = nil) -> [String: Data] {
         return retainedHistoryMonths(history).compactMapValues { records in
-            records.allSatisfy(isValid) ? encodeHistory(records) : nil
+            records.allSatisfy({ isValid($0, now: now) }) ? encodeHistory(records) : nil
         }
     }
 
@@ -291,47 +301,98 @@ public enum SyncDocuments {
     /// nil when the payload cannot be read completely by this build. Strict on purpose: a document that is only
     /// partly readable must not be merged and written back, which would delete the unread part.
     static func decode(_ kind: SyncDocumentKind, key: String, payload: Data, now: Int? = nil) -> SyncContent? {
+        if case .decoded(let content) = decodeResult(kind, key: key, payload: payload, now: now) {
+            return content
+        }
+        return nil
+    }
+
+    static func decodeResult(_ kind: SyncDocumentKind, key: String, payload: Data,
+                             now: Int? = nil) -> SyncDecodeResult {
         switch kind {
         case .progress(let recordPrefix):
-            guard let records = try? JSONDecoder().decode([String: LevelRecord].self, from: payload) else { return nil }
-            for (name, record) in records where !name.hasPrefix(recordPrefix) || !isValid(record) {
-                return nil
+            guard let records = try? JSONDecoder().decode([String: LevelRecord].self, from: payload) else {
+                return .invalid
             }
-            return .progress(records)
+            for (name, record) in records where !name.hasPrefix(recordPrefix) || !isValid(record) {
+                return .invalid
+            }
+            return .decoded(.progress(records))
         case .infinite:
             guard let progress = try? JSONDecoder().decode(InfinitePayload.self, from: payload),
-                  progress.schemaVersion == InfiniteProgress.currentVersion else { return nil }
+                  progress.schemaVersion == InfiniteProgress.currentVersion else { return .invalid }
             let value = progress.value
-            return isValid(value) ? .infinite(value) : nil
-        case .history:
-            guard let records = try? JSONDecoder().decode([HistoryRecord].self, from: payload) else { return nil }
-            for record in records where historyKey(endedAt: record.endedAt) != key || !isValid(record) {
-                return nil
+            guard isValid(value, now: nil) else { return .invalid }
+            if let now, !isValid(value, now: now) {
+                let futureStamps = value.stats.values.compactMap(\.streakAt).filter {
+                    !SyncedSave.isPlausibleStamp($0, now: now)
+                }
+                if let maxFuture = futureStamps.max() {
+                    return .deferred(retryAt: retryAt(forFutureStamp: maxFuture))
+                }
+                return .invalid
             }
-            return .history(canonicalHistory(records))
+            return .decoded(.infinite(value))
+        case .history:
+            guard let records = try? JSONDecoder().decode([HistoryRecord].self, from: payload) else {
+                return .invalid
+            }
+            for record in records where historyKey(endedAt: record.endedAt) != key || !isValid(record, now: nil) {
+                return .invalid
+            }
+            if let now {
+                var futureStamps: [Int] = []
+                for record in records {
+                    if !SyncedSave.isPlausibleStamp(record.endedAt, now: now) {
+                        futureStamps.append(record.endedAt)
+                    }
+                    if let startedAt = record.startedAt, !SyncedSave.isPlausibleStamp(startedAt, now: now) {
+                        futureStamps.append(startedAt)
+                    }
+                }
+                if let maxFuture = futureStamps.max() {
+                    return .deferred(retryAt: retryAt(forFutureStamp: maxFuture))
+                }
+            }
+            return .decoded(.history(canonicalHistory(records)))
         case .save(let slot):
-            guard let save = SyncedSave.decode(payload), isValid(save, slot: slot, now: now) else { return nil }
-            return .save(slot: slot, save)
+            guard let save = SyncedSave.decode(payload), isValid(save, slot: slot, now: nil) else { return .invalid }
+            if let now, !isValid(save, slot: slot, now: now) {
+                return .deferred(retryAt: retryAt(forFutureStamp: save.updatedAt))
+            }
+            return .decoded(.save(slot: slot, save))
         }
+    }
+
+    private static func retryAt(forFutureStamp stamp: Int) -> Int {
+        return max(0, stamp - SyncedSave.maxFutureStampSkew)
+    }
+
+    private static func isValidStamp(_ stamp: Int, now: Int?) -> Bool {
+        if let now {
+            return SyncedSave.isPlausibleStamp(stamp, now: now)
+        }
+        return SyncedSave.isValidStamp(stamp)
     }
 
     private static func isValid(_ record: LevelRecord) -> Bool {
         return playValues.contains(record.bestSeconds) && playValues.contains(record.hints)
     }
 
-    private static func isValid(_ stats: InfiniteStats) -> Bool {
+    private static func isValid(_ stats: InfiniteStats, now: Int? = nil) -> Bool {
         return [stats.completed, stats.currentStreak, stats.bestStreak, stats.bestSeconds, stats.totalSeconds]
             .allSatisfy { playValues.contains($0) }
-            && (stats.streakAt.map(SyncedSave.isValidStamp) ?? true)
+            && (stats.streakAt.map { isValidStamp($0, now: now) } ?? true)
     }
 
-    private static func isValid(_ progress: InfiniteProgress) -> Bool {
+    private static func isValid(_ progress: InfiniteProgress, now: Int? = nil) -> Bool {
         return progress.cursors.values.allSatisfy { infiniteIndices.contains($0) }
-            && progress.stats.values.allSatisfy(isValid)
+            && progress.stats.values.allSatisfy { isValid($0, now: now) }
     }
 
     private static func syncableInfinite(_ local: InfiniteProgress,
-                                         preserving server: InfiniteProgress?)
+                                         preserving server: InfiniteProgress?,
+                                         now: Int? = nil)
         -> (value: InfiniteProgress, hasInvalid: Bool) {
         var result = InfiniteProgress()
         var hasInvalid = local.schemaVersion != InfiniteProgress.currentVersion
@@ -346,21 +407,68 @@ public enum SyncDocuments {
             }
         }
         for (bucket, stats) in local.stats {
-            if isValid(stats) {
-                result.stats[bucket] = stats
-            } else {
+            let projected = projectStats(stats, preserving: server?.stats[bucket], now: now)
+            if projected.hasInvalid {
                 hasInvalid = true
-                if let preserved = server?.stats[bucket], isValid(preserved) {
-                    result.stats[bucket] = preserved
-                }
+            }
+            if let value = projected.stats {
+                result.stats[bucket] = value
             }
         }
         return (value: result, hasInvalid: hasInvalid)
     }
 
-    private static func isValid(_ record: HistoryRecord) -> Bool {
-        return SyncedSave.isValidStamp(record.endedAt)
-            && (record.startedAt.map(SyncedSave.isValidStamp) ?? true)
+    private static func projectStats(_ local: InfiniteStats,
+                                     preserving server: InfiniteStats?,
+                                     now: Int?) -> (stats: InfiniteStats?, hasInvalid: Bool) {
+        if isValid(local, now: now) {
+            return (local, false)
+        }
+        var hasInvalid = false
+        let validServerStreak: (Int, Int?)?
+        if let server,
+           playValues.contains(server.currentStreak),
+           server.streakAt.map({ isValidStamp($0, now: now) }) ?? true {
+            validServerStreak = (server.currentStreak, server.streakAt)
+        } else {
+            validServerStreak = nil
+        }
+
+        func validCounter(_ value: Int, fallback: Int?) -> Int {
+            if playValues.contains(value) { return value }
+            hasInvalid = true
+            if let fallback, playValues.contains(fallback) { return fallback }
+            return 0
+        }
+
+        let completed = validCounter(local.completed, fallback: server?.completed)
+        let bestStreak = validCounter(local.bestStreak, fallback: server?.bestStreak)
+        let bestSeconds = validCounter(local.bestSeconds, fallback: server?.bestSeconds)
+        let totalSeconds = validCounter(local.totalSeconds, fallback: server?.totalSeconds)
+
+        let currentStreak: Int
+        let streakAt: Int?
+        if playValues.contains(local.currentStreak),
+           local.streakAt.map({ isValidStamp($0, now: now) }) ?? true {
+            currentStreak = local.currentStreak
+            streakAt = local.streakAt
+        } else {
+            hasInvalid = true
+            currentStreak = validServerStreak?.0 ?? 0
+            streakAt = validServerStreak?.1
+        }
+
+        let projected = InfiniteStats(completed: completed, currentStreak: currentStreak, bestStreak: bestStreak,
+                                      bestSeconds: bestSeconds, totalSeconds: totalSeconds, streakAt: streakAt)
+        if server == nil && projected == InfiniteStats() {
+            return (nil, hasInvalid)
+        }
+        return (projected, hasInvalid)
+    }
+
+    private static func isValid(_ record: HistoryRecord, now: Int? = nil) -> Bool {
+        return isValidStamp(record.endedAt, now: now)
+            && (record.startedAt.map { isValidStamp($0, now: now) } ?? true)
             && playValues.contains(record.seconds) && playValues.contains(record.mistakes)
             && playValues.contains(record.hints) && playValues.contains(record.streak ?? 0)
     }

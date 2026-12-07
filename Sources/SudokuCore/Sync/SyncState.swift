@@ -38,6 +38,58 @@ public struct SyncHeldDocument: Codable, Hashable, Sendable {
     }
 }
 
+/// Backup-eligible journal of displaced, unconfirmed local history (`sync-history-backlog.json`, sync plan B2).
+/// Persisted before rewriting `history.json` so restoring a device backup (which excludes `sync/state.json`)
+/// preserves unconfirmed rows until the server confirms their month document.
+public struct SyncHistoryJournal: Codable, Hashable, Sendable {
+    public static let currentVersion: Int = 1
+    public static let fileName: String = "sync-history-backlog.json"
+
+    public var schemaVersion: Int
+    public var records: [HistoryRecord]
+
+    public init(records: [HistoryRecord] = []) {
+        self.schemaVersion = SyncHistoryJournal.currentVersion
+        self.records = SyncDocuments.canonicalHistory(records)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, records
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion)
+            ?? SyncHistoryJournal.currentVersion
+        let decoded = try c.decodeIfPresent([HistoryRecord].self, forKey: .records) ?? []
+        self.records = SyncDocuments.canonicalHistory(decoded)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(schemaVersion, forKey: .schemaVersion)
+        try c.encode(records, forKey: .records)
+    }
+
+    /// nil for corrupt data and for a `schemaVersion` newer than `currentVersion`.
+    public static func decode(_ data: Data) -> SyncHistoryJournal? {
+        guard let journal = try? JSONDecoder().decode(SyncHistoryJournal.self, from: data) else { return nil }
+        if journal.schemaVersion > SyncHistoryJournal.currentVersion { return nil }
+        return journal
+    }
+
+    /// Sorted-keys JSON.
+    public func encoded() -> Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(self)
+    }
+
+    public var isEmpty: Bool {
+        return records.isEmpty
+    }
+}
+
 /// The sync bookkeeping of one device (`sync/state.json`, sync plan B2). Never uploaded.
 ///
 /// For the app (Y3): persist pass bookkeeping with `SyncPassResult.stateForPersistence(current:)`;
@@ -67,6 +119,8 @@ public struct SyncState: Codable, Hashable, Sendable {
     /// Documents this build could not read: key → the document's schema. They are neither merged nor uploaded
     /// until the server's copy changes or a newer build runs.
     public var blocked: [String: Int]
+    /// Document keys deferred for a structurally valid future timestamp → earliest unix seconds to refetch.
+    public var futureRetryAt: [String: Int]
     /// By document key.
     public var held: [String: SyncHeldDocument]
     /// Slot key → unix seconds when the slot was emptied.
@@ -99,6 +153,7 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.known = [:]
         self.pending = []
         self.blocked = [:]
+        self.futureRetryAt = [:]
         self.held = [:]
         self.tombstones = [:]
         self.suspendedSlots = []
@@ -112,8 +167,8 @@ public struct SyncState: Codable, Hashable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, documentSchema, token, known, pending, blocked, held, tombstones, userHash, halt
-        case retryNotBefore, hasFetchedZone, historyBacklog, zoneIdentity, recoveryRequest, sessionID
+        case schemaVersion, documentSchema, token, known, pending, blocked, futureRetryAt, held, tombstones, userHash
+        case halt, retryNotBefore, hasFetchedZone, historyBacklog, zoneIdentity, recoveryRequest, sessionID
         case passRevision, suspendedSlots, suspendedZoneIdentity, serverInfinite
     }
 
@@ -130,6 +185,7 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.known = try c.decodeIfPresent([String: SyncKnownDocument].self, forKey: .known) ?? [:]
         self.pending = try c.decodeIfPresent([String].self, forKey: .pending) ?? []
         self.blocked = try c.decodeIfPresent([String: Int].self, forKey: .blocked) ?? [:]
+        self.futureRetryAt = try c.decodeIfPresent([String: Int].self, forKey: .futureRetryAt) ?? [:]
         self.held = try c.decodeIfPresent([String: SyncHeldDocument].self, forKey: .held) ?? [:]
         self.tombstones = try c.decodeIfPresent([String: Int].self, forKey: .tombstones) ?? [:]
         self.suspendedSlots = Set(try c.decodeIfPresent([String].self, forKey: .suspendedSlots) ?? [])
@@ -154,6 +210,9 @@ public struct SyncState: Codable, Hashable, Sendable {
         try c.encode(known, forKey: .known)
         try c.encode(pending, forKey: .pending)
         try c.encode(blocked, forKey: .blocked)
+        if !futureRetryAt.isEmpty {
+            try c.encode(futureRetryAt, forKey: .futureRetryAt)
+        }
         try c.encode(held, forKey: .held)
         try c.encode(tombstones, forKey: .tombstones)
         if !suspendedSlots.isEmpty {
@@ -161,7 +220,9 @@ public struct SyncState: Codable, Hashable, Sendable {
         }
         try c.encodeIfPresent(suspendedZoneIdentity, forKey: .suspendedZoneIdentity)
         try c.encodeIfPresent(serverInfinite, forKey: .serverInfinite)
-        try c.encode(historyBacklog, forKey: .historyBacklog)
+        if !historyBacklog.isEmpty {
+            try c.encode(historyBacklog, forKey: .historyBacklog)
+        }
         try c.encodeIfPresent(userHash, forKey: .userHash)
         try c.encodeIfPresent(halt, forKey: .halt)
         try c.encodeIfPresent(retryNotBefore, forKey: .retryNotBefore)
@@ -206,6 +267,7 @@ public struct SyncState: Codable, Hashable, Sendable {
         known = [:]
         pending = []
         blocked = [:]
+        futureRetryAt = [:]
         held = [:]
         serverInfinite = nil
         userHash = nil
@@ -231,6 +293,11 @@ public struct SyncState: Codable, Hashable, Sendable {
         token = nil
     }
 
+    mutating func setSuspendedSlots(_ slots: Set<String>, zoneIdentity: Data?) {
+        suspendedSlots = slots
+        suspendedZoneIdentity = slots.isEmpty ? nil : zoneIdentity
+    }
+
     mutating func suspendSync(forSlot slot: String) {
         suspendedSlots.insert(slot)
         if let zoneIdentity {
@@ -241,6 +308,7 @@ public struct SyncState: Codable, Hashable, Sendable {
         held[key] = nil
         known[key] = nil
         blocked[key] = nil
+        futureRetryAt[key] = nil
         pending.removeAll { $0 == key }
     }
 
