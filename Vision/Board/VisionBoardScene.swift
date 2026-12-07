@@ -143,7 +143,8 @@ struct VisionBoardScene: View {
     /// The store decides (`VisionSessionStore.closeBoard`): only the owning presentation closes the game; a signal
     /// from any other never touches the path or a session. It may still dismiss the board window and bring the
     /// hub back when no window owns the board (a board that appeared with no game route). In the fallback flow
-    /// the hub is reopened once per window; it cannot open the board again before this window is gone.
+    /// the hub is reopened once per handover. Once dismissed, this window shows no game again until its
+    /// presentation is over; if a game route arrived by then, its disappearance opens the board again.
     private func close(dismiss: Bool, presentation: UUID?) {
         var mine: UUID? = presentation
         if dismiss && mine == nil {

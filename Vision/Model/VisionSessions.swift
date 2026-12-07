@@ -432,9 +432,10 @@ final class VisionSessionStore {
 
     // MARK: - Closing and reopening, one after the other
 
-    /// The hub may open the board: no dismissal of an earlier presentation is pending. While one is, the board
-    /// window is still on its way out; opening it then would only bring that same window forward, and the game
-    /// shown in it would be lost when the window finally goes.
+    /// The hub's gate is open: no dismissal was requested in the last `closingSeconds` without being confirmed.
+    /// While it is closed the board window is probably still on its way out, and opening it would only bring
+    /// that same window forward. The gate is a courtesy delay, not the safety rule: a dismissed window is kept
+    /// out of every game by `canAttachBoard`, with or without the gate.
     var canOpenBoard: Bool {
         return closingBoard == nil
     }
