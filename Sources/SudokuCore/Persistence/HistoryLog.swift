@@ -49,6 +49,59 @@ public struct HistoryRecord: Codable, Hashable, Sendable {
     }
 }
 
+/// Sync identity of a history record (sync plan B2): the same ended game has the same id on every device. Not
+/// stored; derived from the record. Ordered by `endedAt`, then `hash`.
+public struct HistorySyncID: Hashable, Comparable, Sendable {
+    public let endedAt: Int
+    /// `Hashing.fnv1a64` of `HistoryRecord.syncCanonical`.
+    public let hash: UInt64
+
+    public init(endedAt: Int, hash: UInt64) {
+        self.endedAt = endedAt
+        self.hash = hash
+    }
+
+    /// "<endedAt>-<16 upper-case hex digits>".
+    public var text: String {
+        return String(endedAt) + "-" + SaveGame.hex(hash)
+    }
+
+    public static func < (a: HistorySyncID, b: HistorySyncID) -> Bool {
+        if a.endedAt != b.endedAt { return a.endedAt < b.endedAt }
+        return a.hash < b.hash
+    }
+}
+
+extension HistoryRecord {
+    /// "outcome|mode|difficulty key|source|baseSeedHex|startedAt|seconds", e.g.
+    /// "completed|classic|easy|level:3|0123456789ABCDEF|1700000000|312". The source is "level:<n>",
+    /// "random:<16 hex digits>" or "infinite:<n>"; a missing `startedAt` is "-". `seq` (a per-device list identity)
+    /// and the counters are not part of it. Never change this format: it is the identity of uploaded records.
+    public var syncCanonical: String {
+        let source: String
+        switch request.source {
+        case .level(let n):
+            source = "level:" + String(n)
+        case .random(let seed):
+            source = "random:" + SaveGame.hex(seed)
+        case .infinite(let n):
+            source = "infinite:" + String(n)
+        }
+        var started: String = "-"
+        if let s = startedAt {
+            started = String(s)
+        }
+        let parts: [String] = [outcome.rawValue, request.mode.rawValue, request.difficulty.key, source, baseSeedHex,
+                               started, String(seconds)]
+        return parts.joined(separator: "|")
+    }
+
+    /// `endedAt` plus the portable FNV-1a hash of `syncCanonical` (never Swift's per-process `Hasher`).
+    public var syncID: HistorySyncID {
+        return HistorySyncID(endedAt: endedAt, hash: Hashing.fnv1a64(syncCanonical))
+    }
+}
+
 /// The records of one local day (`HistoryLog.days`).
 public struct HistoryDay: Hashable, Sendable {
     /// `calendar.startOfDay` of the records' `endedAt`.

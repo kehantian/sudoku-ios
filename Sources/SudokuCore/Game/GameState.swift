@@ -236,6 +236,16 @@ public struct GameState: Codable, Hashable, Sendable {
         self = GameState(puzzle: puzzle)
     }
 
+    /// The same state with only the newest `limit` undo entries (the synced copy of a save, sync plan B2).
+    /// Cells, counters and the puzzle are unchanged; a `limit` below 0 counts as 0.
+    public func keepingNewestUndo(_ limit: Int) -> GameState {
+        let keep: Int = max(0, limit)
+        if undoStack.count <= keep { return self }
+        var copy: GameState = self
+        copy.undoStack.removeFirst(copy.undoStack.count - keep)
+        return copy
+    }
+
     // MARK: - Test / fixture helpers
 
     /// Sets the solution digit in the given non-given cells (no undo entries, notes cleared).
