@@ -56,6 +56,8 @@ public struct SyncState: Codable, Hashable, Sendable {
     public private(set) var zoneIdentity: Data?
     /// Identifies the last local recovery request, even after its full fetch completes.
     private(set) var recoveryRequest: UUID?
+    /// Changes on re-enable so a result from the previous session cannot restore its bookkeeping.
+    private(set) var sessionID: UUID?
     /// By document key.
     public var known: [String: SyncKnownDocument]
     /// Document keys whose local value still has to be uploaded, sorted (informational: every pass recomputes it).
@@ -83,6 +85,7 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.token = nil
         self.zoneIdentity = nil
         self.recoveryRequest = nil
+        self.sessionID = nil
         self.known = [:]
         self.pending = []
         self.blocked = [:]
@@ -97,7 +100,7 @@ public struct SyncState: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, documentSchema, token, known, pending, blocked, held, tombstones, userHash, halt
-        case retryNotBefore, hasFetchedZone, historyBacklog, zoneIdentity, recoveryRequest
+        case retryNotBefore, hasFetchedZone, historyBacklog, zoneIdentity, recoveryRequest, sessionID
     }
 
     /// Missing keys default; a wrong type or an unknown `halt` fails the whole file.
@@ -108,6 +111,7 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.token = try c.decodeIfPresent(Data.self, forKey: .token)
         self.zoneIdentity = try c.decodeIfPresent(Data.self, forKey: .zoneIdentity)
         self.recoveryRequest = try c.decodeIfPresent(UUID.self, forKey: .recoveryRequest)
+        self.sessionID = try c.decodeIfPresent(UUID.self, forKey: .sessionID)
         self.known = try c.decodeIfPresent([String: SyncKnownDocument].self, forKey: .known) ?? [:]
         self.pending = try c.decodeIfPresent([String].self, forKey: .pending) ?? []
         self.blocked = try c.decodeIfPresent([String: Int].self, forKey: .blocked) ?? [:]
@@ -149,6 +153,7 @@ public struct SyncState: Codable, Hashable, Sendable {
     /// clear a halt. The next pass is a first sync that merges this device's data into whatever the account holds.
     /// The slot tombstones and history backlog are local data and stay.
     public mutating func resetForEnable() {
+        sessionID = UUID()
         hasFetchedZone = false
         token = nil
         zoneIdentity = nil
@@ -179,8 +184,19 @@ public struct SyncState: Codable, Hashable, Sendable {
         token = nil
     }
 
-    /// Record the tombstone before emptying a slot. `lastSaveStamp` is the local save's `updatedAt`. The tombstone
-    /// is stamped after both that save and any earlier tombstone. If this returns false, keep the local save.
+    /// Stamp a new live snapshot before writing it. Keep the existing file if a successor cannot be represented.
+    /// Pass the previous file's effective stamp to preserve ordering across clock changes.
+    public func stampLiveSave(_ save: SaveGame, at now: Int, lastSaveStamp: Int? = nil) -> SaveGame? {
+        let slot = SaveSlot.key(for: save.request)
+        let previous = max(lastSaveStamp ?? Int.min, tombstones[slot] ?? Int.min)
+        guard let stamp = SyncedSave.nextStamp(at: now, after: previous) else { return nil }
+        var stamped = save
+        stamped.updatedAt = stamp
+        return stamped
+    }
+
+    /// Record and persist the tombstone before emptying a slot. Pass the local save's effective stamp (including
+    /// the fallback for legacy saves). If this returns false, keep the local save.
     @discardableResult
     public mutating func recordSlotEmptied(_ slot: String, at now: Int, lastSaveStamp: Int? = nil) -> Bool {
         let previous = max(lastSaveStamp ?? Int.min, tombstones[slot] ?? Int.min)

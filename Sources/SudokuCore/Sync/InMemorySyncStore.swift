@@ -222,8 +222,10 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
             interleaved[document.key] = queue
             _ = write(key: other.key, payload: other.payload, schema: other.schema)
         }
-        if let server = current(document.key), server.tag != document.tag {
-            return SyncSaveResult.conflict(server: server)
+        if let server = current(document.key) {
+            if server.tag != document.tag { return .conflict(server: server) }
+        } else if document.tag != nil {
+            throw SyncStoreError.failed
         }
         let newTag: Data = write(key: document.key, payload: document.payload, schema: document.schema)
         return SyncSaveResult.saved(tag: newTag)

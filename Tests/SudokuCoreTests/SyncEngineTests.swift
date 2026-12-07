@@ -10,6 +10,51 @@ final class SyncEngineTests: XCTestCase {
 
     private enum ApplyError: Error { case backupFailed }
 
+    private actor Suspension {
+        private var suspended: CheckedContinuation<Void, Never>?
+        private var observer: CheckedContinuation<Void, Never>?
+
+        func pause() async {
+            await withCheckedContinuation { continuation in
+                suspended = continuation
+                observer?.resume()
+                observer = nil
+            }
+        }
+
+        func waitUntilPaused() async {
+            if suspended != nil { return }
+            await withCheckedContinuation { observer = $0 }
+        }
+
+        func resume() {
+            suspended?.resume()
+            suspended = nil
+        }
+    }
+
+    private struct SuspendedFetchStore: SyncStore {
+        let store: InMemorySyncStore
+        let suspension: Suspension
+
+        func availability() async -> SyncAvailability { await store.availability() }
+
+        func changes(since token: Data?, allowZoneCreation: Bool) async throws
+            -> (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data) {
+            let fetched = try await store.changes(since: token, allowZoneCreation: allowZoneCreation)
+            await suspension.pause()
+            return fetched
+        }
+
+        func save(_ document: SyncDocument, zoneIdentity: Data) async throws -> SyncSaveResult {
+            return try await store.save(document, zoneIdentity: zoneIdentity)
+        }
+
+        func delete(key: String, tag: Data?) async throws {
+            try await store.delete(key: key, tag: tag)
+        }
+    }
+
     private actor LocalFiles {
         var data: SyncSnapshot
         var state: SyncState
@@ -604,6 +649,86 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(serverLevels(store), ["classic/easy/1", "classic/easy/2"])
     }
 
+    func testDisablingDuringFetchPreventsApplyAndUpload() async {
+        let store = InMemorySyncStore()
+        let suspension = Suspension()
+        let engine = SyncEngine(store: SuspendedFetchStore(store: store, suspension: suspension))
+        let state = SyncState()
+        var local = SyncSnapshot(saves: ["main": save(elapsed: 50, updatedAt: 500)])
+        local.progress.markCompleted(mode: .classic, preset: .easy, level: 1, seconds: 50, hints: 0)
+        let remote = save(elapsed: 90, updatedAt: 900)
+        store.put(key: "save-main", payload: remote.encoded() ?? Data(), schema: SyncDocuments.currentSchema)
+        store.put(key: progressKey, payload: progressDocument(levels: [2]).payload, schema: SyncDocuments.currentSchema)
+        let start = local
+        let files = LocalFiles(data: start, state: state)
+
+        let inFlight = Task {
+            await engine.run(local: start, state: state, now: 1_000) { try await files.apply($0) }
+        }
+        await suspension.waitUntilPaused()
+        let disabled = await engine.run(local: start, state: state, enabled: false, now: 1_001) {
+            try await files.apply($0)
+        }
+        await suspension.resume()
+        let stopped = await inFlight.value
+
+        XCTAssertEqual(disabled.outcome, .disabled)
+        XCTAssertEqual(stopped.outcome, .disabled)
+        let unchanged = await files.data
+        XCTAssertEqual(unchanged, start)
+        XCTAssertEqual(store.callCount(.save), 0)
+        XCTAssertEqual(serverLevels(store), ["classic/easy/2"])
+        var reenabled = state
+        reenabled.resetForEnable()
+        XCTAssertEqual(stopped.stateForPersistence(current: reenabled), reenabled)
+    }
+
+    func testDisablingBeforeTheCommitPreventsAHandedOffCheckpointFromApplying() async {
+        let store = InMemorySyncStore()
+        let suspension = Suspension()
+        let engine = SyncEngine(store: store)
+        let local = SyncSnapshot(saves: ["main": save(elapsed: 50, updatedAt: 500)])
+        let remote = save(elapsed: 90, updatedAt: 900)
+        store.put(key: "save-main", payload: remote.encoded() ?? Data(), schema: SyncDocuments.currentSchema)
+        let state = SyncState()
+        let files = LocalFiles(data: local, state: state)
+
+        let inFlight = Task {
+            await engine.run(local: local, state: state, now: 1_000) { checkpoint in
+                await suspension.pause()
+                return try await files.apply(checkpoint)
+            }
+        }
+        await suspension.waitUntilPaused()
+        _ = await engine.run(local: local, state: state, enabled: false, now: 1_001) { try await files.apply($0) }
+        await suspension.resume()
+        let stopped = await inFlight.value
+        let unchanged = await files.data
+        let backups = await files.backups
+        XCTAssertEqual(stopped.outcome, .disabled)
+        XCTAssertEqual(unchanged, local)
+        XCTAssertTrue(backups.isEmpty)
+        XCTAssertEqual(store.callCount(.save), 0)
+    }
+
+    func testCompletedResultCannotRestoreSupersededBookkeeping() async {
+        let store = InMemorySyncStore()
+        let engine = SyncEngine(store: store)
+        let local = SyncSnapshot()
+        let initial = SyncState()
+        let files = LocalFiles(data: local, state: initial)
+        let result = await engine.run(local: local, state: initial, now: 1_000) { try await files.apply($0) }
+        let staged = await files.state
+        XCTAssertNotNil(result.stateForPersistence(current: staged).token)
+
+        var reenabled = staged
+        reenabled.resetForEnable()
+        XCTAssertEqual(result.stateForPersistence(current: reenabled), reenabled)
+
+        _ = await engine.run(local: local, state: staged, enabled: false, now: 1_001) { try await files.apply($0) }
+        XCTAssertEqual(result.stateForPersistence(current: staged), staged)
+    }
+
     // MARK: - Conflicts
 
     /// "Server record changed": merge with the returned record and save again.
@@ -774,6 +899,82 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(store.callCount(.save), 0)
     }
 
+    func testUnsafeNumericDocumentsAreBlockedAndNotUploaded() async throws {
+        let store = InMemorySyncStore()
+        var device = Device(store)
+        complete(&device, level: 1)
+        device.data.infinite.cursors["classic/easy"] = 5
+        device.data.history = [record(level: 1, endedAt: november)]
+        let localSave = save(elapsed: 50, updatedAt: 500)
+        device.data.saves["main"] = localSave
+        let infiniteSave = save(elapsed: 50, updatedAt: 500, source: .infinite(5))
+        device.data.saves["inf-classic-easy"] = infiniteSave
+        let local = device.data.normalized()
+
+        var unsafe = SyncSnapshot()
+        unsafe.progress.records["classic/easy/2"] = LevelRecord(completed: true, bestSeconds: Int.max, hints: 0)
+        unsafe.infinite.cursors = ["classic/easy": Int.max]
+        unsafe.history = [record(level: 2, endedAt: november)]
+        unsafe.history[0].seconds = Int.max
+        unsafe.saves["main"] = save(elapsed: Int.max, updatedAt: 900)
+        unsafe.saves["inf-classic-easy"] = save(elapsed: 80, updatedAt: 900, source: .infinite(Int.max))
+        XCTAssertTrue(SyncDocuments.payloads(of: unsafe).isEmpty)
+        let legacySave = try XCTUnwrap(unsafe.saves["main"]?.save)
+        XCTAssertEqual(SaveCodec.decode(try SaveCodec.encode(legacySave))?.elapsedSeconds, Int.max)
+        let infinitePayload = try XCTUnwrap(unsafe.infinite.encoded())
+        XCTAssertEqual(InfiniteProgress.decode(infinitePayload)?.cursors["classic/easy"], Int.max)
+
+        let invalidPayloads = [
+            progressKey: try XCTUnwrap(unsafe.progress.encoded()),
+            SyncDocuments.infiniteKey: infinitePayload,
+            "history-202311": try JSONEncoder().encode(local.history + unsafe.history),
+            "save-main": try XCTUnwrap(unsafe.saves["main"]?.encoded()),
+            "save-inf-classic-easy": try XCTUnwrap(unsafe.saves["inf-classic-easy"]?.encoded())
+        ]
+        for (key, payload) in invalidPayloads {
+            store.put(key: key, payload: payload, schema: SyncDocuments.currentSchema)
+        }
+        await device.sync()
+        XCTAssertEqual(Set(device.state.blocked.keys), Set(invalidPayloads.keys))
+        XCTAssertEqual(device.data, local)
+        XCTAssertEqual(store.callCount(.save), 0)
+        for (key, payload) in invalidPayloads {
+            XCTAssertEqual(store.document(key)?.payload, payload)
+        }
+    }
+
+    func testUnsafeCountersAreBlocked() async throws {
+        let store = InMemorySyncStore()
+        var device = Device(store)
+        let local = save(elapsed: 50, updatedAt: 500)
+        device.data.saves["main"] = local
+        let remote = try XCTUnwrap(save(elapsed: 80, updatedAt: 900).encoded())
+        let json = String(decoding: remote, as: UTF8.self)
+        for field in ["mistakes", "hintsUsed"] {
+            let invalid = json.replacingOccurrences(of: "\"\(field)\":0", with: "\"\(field)\":\(Int.max)")
+            XCTAssertNotEqual(json, invalid)
+            store.put(key: "save-main", payload: Data(invalid.utf8), schema: SyncDocuments.currentSchema)
+            await device.sync()
+            XCTAssertEqual(device.state.blocked["save-main"], SyncDocuments.currentSchema, field)
+            XCTAssertEqual(device.data.saves["main"], local, field)
+        }
+
+        for stats in [
+            InfiniteStats(completed: Int.max),
+            InfiniteStats(currentStreak: Int.max),
+            InfiniteStats(totalSeconds: Int.max - 1)
+        ] {
+            var progress = InfiniteProgress()
+            progress.stats["classic/easy"] = stats
+            let payload = try XCTUnwrap(progress.encoded())
+            store.put(key: SyncDocuments.infiniteKey, payload: payload, schema: SyncDocuments.currentSchema)
+            await device.sync()
+            XCTAssertEqual(device.state.blocked[SyncDocuments.infiniteKey], SyncDocuments.currentSchema)
+            XCTAssertTrue(device.data.infinite.stats.isEmpty)
+        }
+        XCTAssertEqual(store.callCount(.save), 0)
+    }
+
     // MARK: - Save slots
 
     func testSaveDocumentsRequireSupportedSlotKeysAndMatchingRequests() async {
@@ -864,7 +1065,7 @@ final class SyncEngineTests: XCTestCase {
     }
 
     /// A finished game empties the slot on the other device (tombstone); a game started after it comes back.
-    func testTombstoneEmptiesTheSlotElsewhere() async {
+    func testTombstoneEmptiesTheSlotElsewhere() async throws {
         let store = InMemorySyncStore()
         var a = Device(store)
         var b = Device(store)
@@ -885,8 +1086,9 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(store.callCount(.delete), 0, "an emptied slot is a tombstone document, never a deletion")
 
         // B starts a new game with its clock behind: the save is stamped after the tombstone and survives.
-        let live: [String: SyncedSave] = ["main": save(elapsed: 5, updatedAt: 600)]
-        b.data.saves = SyncSnapshot.saves(live: live, tombstones: b.state.tombstones)
+        let game = try XCTUnwrap(save(elapsed: 5, updatedAt: 600).save)
+        let stamped = try XCTUnwrap(b.state.stampLiveSave(game, at: 600))
+        b.data.saves["main"] = SyncedSave(syncing: stamped, fallbackUpdatedAt: 600)
         XCTAssertEqual(b.data.saves["main"]?.updatedAt, 801)
         XCTAssertEqual(b.data.saves["main"]?.save?.updatedAt, 801)
         await b.sync()
@@ -941,12 +1143,55 @@ final class SyncEngineTests: XCTestCase {
 
         let timestampLimit = 253_402_300_799
         let lastTombstone = SyncedSave.tombstone(at: timestampLimit)
-        let revived = SyncSnapshot.saves(live: ["main": live], tombstones: ["main": timestampLimit])
-        XCTAssertEqual(revived["main"]?.updatedAt, timestampLimit)
-        XCTAssertEqual(revived["main"].map { SyncMerge.saveSlot($0, lastTombstone) }, revived["main"])
+        state.tombstones["main"] = timestampLimit
+        XCTAssertEqual(SyncSnapshot.saves(live: ["main": live], tombstones: state.tombstones), ["main": lastTombstone])
+        XCTAssertNil(live.save.flatMap { state.stampLiveSave($0, at: 600) })
     }
 
     // MARK: - Local apply checkpoints
+
+    func testRelaunchBacksUpAFileLeftByAnInterruptedSlotClear() async throws {
+        let store = InMemorySyncStore()
+        let oldSave = save(elapsed: 50, updatedAt: 500)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let saveURL = directory.appendingPathComponent(SaveSlot.fileName("main"))
+        let stateURL = directory.appendingPathComponent("state.json")
+        let game = try XCTUnwrap(oldSave.save)
+        try SaveCodec.encode(game).write(to: saveURL, options: .atomic)
+        var state = SyncState()
+        XCTAssertTrue(state.recordSlotEmptied("main", at: 800, lastSaveStamp: oldSave.updatedAt))
+        try XCTUnwrap(state.encoded()).write(to: stateURL, options: .atomic)
+        // The process exits before removing the save file.
+        let durableState = try XCTUnwrap(SyncState.decode(try Data(contentsOf: stateURL)))
+        let loaded = try XCTUnwrap(SaveCodec.decode(try Data(contentsOf: saveURL)))
+        let local = SyncSnapshot(saves: ["main": SyncedSave(syncing: loaded, fallbackUpdatedAt: 500)])
+        store.put(key: "save-main", payload: try XCTUnwrap(oldSave.encoded()), schema: SyncDocuments.currentSchema)
+
+        let engine = SyncEngine(store: store)
+        let failedBackup = LocalFiles(data: local, state: durableState, failBackup: true)
+        let failed = await engine.run(local: local, state: durableState, now: 900) {
+            try await failedBackup.apply($0)
+        }
+        XCTAssertEqual(failed.outcome, .applyFailed)
+        XCTAssertEqual(store.callCount(.save), 0)
+        let leftOnDisk = await failedBackup.data
+        XCTAssertEqual(leftOnDisk, local)
+
+        let relaunched = SyncEngine(store: store)
+        let files = LocalFiles(data: leftOnDisk, state: durableState)
+        let result = await relaunched.run(local: leftOnDisk, state: durableState, now: 901) {
+            try await files.apply($0)
+        }
+        let backups = await files.backups
+        XCTAssertEqual(backups, ["main": oldSave])
+        XCTAssertTrue(result.changedLocally)
+        XCTAssertEqual(result.replacedSlots, ["main"])
+        XCTAssertEqual(result.snapshot.saves["main"], .tombstone(at: 800))
+        let uploaded = try XCTUnwrap(store.document("save-main"))
+        XCTAssertEqual(SyncedSave.decode(uploaded.payload), .tombstone(at: 800))
+    }
 
     func testApplyBacksUpTheSaveThatAppearedDuringFetchAndStopsOnBackupFailure() async {
         let store = InMemorySyncStore()
@@ -1201,6 +1446,29 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(levels(a), ["classic/easy/1"])
     }
 
+    func testDeleteBetweenFetchAndUploadRejectsTheStaleTag() async throws {
+        let store = InMemorySyncStore()
+        var device = Device(store)
+        complete(&device, level: 1)
+        await device.sync()
+        let tag = try XCTUnwrap(store.document(progressKey)?.tag)
+        complete(&device, level: 2)
+        let files = LocalFiles(data: device.data, state: device.state)
+        let key = progressKey
+        let result = await device.engine.run(local: device.data, state: device.state, now: 1_000) { checkpoint in
+            try await store.delete(key: key, tag: tag)
+            return try await files.apply(checkpoint)
+        }
+        XCTAssertEqual(result.outcome, .pending(.offline))
+        XCTAssertEqual(result.uploaded, [])
+        XCTAssertNil(store.document(key))
+
+        device.state = await files.finish(result)
+        let retried = await device.sync()
+        XCTAssertEqual(retried.uploaded, [key])
+        XCTAssertEqual(serverLevels(store), ["classic/easy/1", "classic/easy/2"])
+    }
+
     /// B2: "a quarantined local file contributes nothing; the join then restores that data from iCloud". The app
     /// asks for a full fetch, so the thinner local value is never uploaded over the server's copy.
     func testLostLocalDataIsRestoredNotUploadedOverTheServer() async {
@@ -1253,9 +1521,13 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertFalse(SyncState().hasSynced)
 
         state.resetForEnable()
-        var expected = SyncState()
-        expected.tombstones["main"] = 800
-        XCTAssertEqual(state, expected, "turning sync on again forgets the server, not the local tombstones")
+        XCTAssertFalse(state.hasSynced)
+        XCTAssertNil(state.userHash)
+        XCTAssertNil(state.halt)
+        XCTAssertNil(state.retryNotBefore)
+        XCTAssertTrue(state.pending.isEmpty)
+        XCTAssertEqual(state.tombstones, ["main": 800])
+        XCTAssertEqual(state.encoded().flatMap(SyncState.decode), state)
     }
 
     /// Snapshot merging keeps newer local saves and joins the other data.

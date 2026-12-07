@@ -58,7 +58,8 @@ public enum SyncStoreError: Error, Hashable, Sendable {
 ///   grants that permission on first sync or explicit re-enable. A token from a replaced zone throws
 ///   `.zoneReplaced` if detectable from the token. A token that otherwise can't be used throws `.tokenExpired`.
 /// - `save` writes only if the server's copy still has `document.tag` (nil: only if there is no copy);
-///   otherwise it returns `.conflict` with the server's copy. The write also requires a matching zone identity.
+///   otherwise it returns `.conflict` with the server's copy, or throws `.failed` if that copy was deleted.
+///   The write also requires a matching zone identity.
 ///   It throws `.zoneMissing` when the zone is gone or `.zoneReplaced` when the identity differs.
 /// - `delete` is part of the seam for maintenance; the engine never calls it (an emptied save slot is a tombstone
 ///   document, not a deletion).

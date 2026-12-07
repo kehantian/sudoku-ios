@@ -21,7 +21,7 @@ public enum SyncOutcome: Hashable, Sendable {
     case deferred
     /// Signed out, restricted, or iCloud off for this app: no pass ran.
     case unavailable
-    /// The caller passed `enabled: false` (the user's switch): no store call at all.
+    /// Sync is off or this pass belongs to a superseded session.
     case disabled
     /// Sync turned itself off, in this pass or earlier. The app shows the switch as off.
     case halted(SyncHalt)
@@ -37,6 +37,7 @@ public struct SyncPassResult: Hashable, Sendable {
     /// The snapshot from the last successful apply checkpoint, or the initial local snapshot.
     public var snapshot: SyncSnapshot
     private let state: SyncState
+    fileprivate var session: SyncSession? = nil
     /// True when a successful checkpoint changed the normalized local data.
     public var changedLocally: Bool
     /// Sorted slot keys whose local saves were backed up and replaced at successful checkpoints.
@@ -60,6 +61,7 @@ public struct SyncPassResult: Hashable, Sendable {
     /// Save this bookkeeping while serializing access to local state. Keep tombstones and recovery requests
     /// made after the last checkpoint.
     public func stateForPersistence(current: SyncState) -> SyncState {
+        guard state.sessionID == current.sessionID, session?.isActive != false else { return current }
         if outcome == .busy || outcome == .disabled || outcome == .unavailable { return current }
         var result = state
         result.tombstones = current.tombstones
@@ -72,6 +74,44 @@ public struct SyncPassResult: Hashable, Sendable {
         }
         return result
     }
+}
+
+private struct SyncSessionEnded: Error {}
+
+/// Shared by the engine and the local-store executor. Invalidation and the synchronous commit are serialized.
+fileprivate final class SyncSession: @unchecked Sendable, Hashable {
+    let id: UUID?
+    private let lock = NSLock()
+    private var active = true
+
+    init(id: UUID?) { self.id = id }
+
+    var isActive: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return active
+    }
+
+    func invalidate() {
+        lock.lock()
+        defer { lock.unlock() }
+        active = false
+    }
+
+    func check() throws {
+        guard isActive else { throw SyncSessionEnded() }
+    }
+
+    func commit<T>(_ body: () throws -> T) throws -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        guard active else { throw SyncSessionEnded() }
+        return try body()
+    }
+
+    static func == (lhs: SyncSession, rhs: SyncSession) -> Bool { lhs === rhs }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 }
 
 private struct SyncRecoveryRequired: Error {
@@ -88,7 +128,9 @@ public struct SyncApplyCheckpoint: Sendable {
     fileprivate let userHash: String?
     fileprivate let zoneIdentity: Data
     fileprivate let recoveryRequest: UUID?
+    fileprivate let session: SyncSession
 
+    /// Pass the original readable disk saves as `current.saves` so files hidden by tombstones can be backed up.
     /// The synchronous commit must confirm backups of the listed slots before replacing them. Persist the
     /// supplied state before applying. It records the fetched zone and displaced history while keeping the
     /// previous change token. Update local tombstones when applying the snapshot. Throw on failure and return
@@ -97,12 +139,14 @@ public struct SyncApplyCheckpoint: Sendable {
     public func apply(current: SyncSnapshot, state: SyncState, pinnedSlots: Set<String>,
                       commit: (SyncSnapshot, [String], SyncState) throws -> SyncSnapshot)
         throws -> SyncAppliedCheckpoint {
+        try session.check()
+        guard state.sessionID == session.id else { throw SyncSessionEnded() }
         if state.recoveryRequest != recoveryRequest {
             throw SyncRecoveryRequired(snapshot: current, state: state)
         }
         var before = current
         before.saves = SyncSnapshot.saves(live: current.saves, tombstones: state.tombstones)
-        let local = before.normalized()
+        let local = current.normalized()
         var incoming = remote
         var held: Set<String> = []
         for (slot, theirs) in remote.saves where pinnedSlots.contains(slot) {
@@ -112,8 +156,8 @@ public struct SyncApplyCheckpoint: Sendable {
         }
         before.history.append(contentsOf: historyBacklog)
         let proposed = before.merging(incoming)
-        let replaced = before.saves.keys.filter { slot in
-            guard let ours = before.saves[slot], !ours.isTombstone else { return false }
+        let replaced = current.saves.keys.filter { slot in
+            guard let ours = current.saves[slot], !ours.isTombstone else { return false }
             return proposed.saves[slot] != ours
         }.sorted()
         let retained = Set(proposed.history.map(\.syncID))
@@ -122,7 +166,8 @@ public struct SyncApplyCheckpoint: Sendable {
         staged.recordZoneFetch(identity: zoneIdentity)
         staged.userHash = userHash
         staged.historyBacklog = backlog
-        let actual = try commit(proposed, replaced, staged).normalized()
+        let committed = try session.commit { try commit(proposed, replaced, staged) }
+        let actual = committed.normalized()
         return SyncAppliedCheckpoint(snapshot: actual, held: held, replacedSlots: replaced,
                                      changedLocally: actual != local, historyBacklog: backlog)
     }
@@ -156,6 +201,7 @@ public actor SyncEngine {
 
     private let store: any SyncStore
     private var running: Bool = false
+    private var session: SyncSession?
     /// Set by `quotaExceeded`: uploads are tried at most once per engine instance (per launch) while the account
     /// is full. Downloads continue.
     private var uploadsBlockedByQuota: Bool = false
@@ -168,13 +214,17 @@ public actor SyncEngine {
     /// - Parameters:
     ///   - local: the local data now.
     ///   - state: the stored bookkeeping (`SyncState()` on a device that never synced).
-    ///   - enabled: the user's switch. Off: nothing happens.
+    ///   - enabled: the user's switch. Pass false to stop the current session, even during an in-flight pass.
     ///   - now: unix seconds.
     ///   - apply: reads and commits against the current local stores at each checkpoint.
     public func run(local: SyncSnapshot, state: SyncState, enabled: Bool = true, now: Int,
                     apply: @Sendable (SyncApplyCheckpoint) async throws -> SyncAppliedCheckpoint) async
         -> SyncPassResult {
-        if !enabled {
+        if let active = session, !enabled || active.id != state.sessionID {
+            active.invalidate()
+            session = nil
+        }
+        guard enabled else {
             return SyncPassResult(outcome: .disabled, snapshot: local, state: state)
         }
         if let halt = state.halt {
@@ -183,22 +233,32 @@ public actor SyncEngine {
         if running {
             return SyncPassResult(outcome: .busy, snapshot: local, state: state)
         }
+        let active = session ?? SyncSession(id: state.sessionID)
+        session = active
         running = true
-        let result = await pass(local: local, state: state, now: now, apply: apply)
-        running = false
-        return result
+        defer { running = false }
+        do {
+            var result = try await pass(local: local, state: state, now: now, session: active, apply: apply)
+            try active.check()
+            result.session = active
+            return result
+        } catch {
+            return SyncPassResult(outcome: .disabled, snapshot: local, state: state)
+        }
     }
 
     // MARK: - The pass
 
-    private func pass(local: SyncSnapshot, state initial: SyncState, now: Int,
+    private func pass(local: SyncSnapshot, state initial: SyncState, now: Int, session: SyncSession,
                       canRestartForRecovery: Bool = true,
                       apply: @Sendable (SyncApplyCheckpoint) async throws -> SyncAppliedCheckpoint) async
-        -> SyncPassResult {
+        throws -> SyncPassResult {
         var state: SyncState = initial
 
         // Account.
-        switch await store.availability() {
+        let availability = await store.availability()
+        try session.check()
+        switch availability {
         case .unavailable:
             return SyncPassResult(outcome: .unavailable, snapshot: local, state: initial)
         case .available(let userHash):
@@ -231,15 +291,17 @@ public actor SyncEngine {
         let fetched: (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data)
         let fullFetch: Bool
         do {
-            let answer = try await fetch(token: state.token, allowZoneCreation: !state.hasSynced)
+            let answer = try await fetch(token: state.token, allowZoneCreation: !state.hasSynced, session: session)
             fetched = answer.changes
             fullFetch = answer.full
             if let knownZone = state.zoneIdentity, knownZone != fetched.zoneIdentity {
                 throw SyncStoreError.zoneReplaced
             }
         } catch {
+            try session.check()
             return fetchFailed(error, local: local, state: state, now: now)
         }
+        try session.check()
         state.recordZoneFetch(identity: fetched.zoneIdentity)
         let beforeFetch = state
 
@@ -284,12 +346,17 @@ public actor SyncEngine {
             }
 
             let applied: SyncAppliedCheckpoint
+            try session.check()
             do {
                 applied = try await apply(SyncApplyCheckpoint(remote: remote, historyBacklog: state.historyBacklog,
                                                               userHash: state.userHash,
                                                               zoneIdentity: fetched.zoneIdentity,
-                                                              recoveryRequest: state.recoveryRequest))
+                                                              recoveryRequest: state.recoveryRequest,
+                                                              session: session))
+            } catch let ended as SyncSessionEnded {
+                throw ended
             } catch let recovery as SyncRecoveryRequired {
+                try session.check()
                 var restart = recovery.state
                 if restart.zoneIdentity == nil {
                     restart.recordZoneFetch(identity: fetched.zoneIdentity)
@@ -300,8 +367,8 @@ public actor SyncEngine {
                                           changedLocally: changedLocally, replacedSlots: replaced.sorted(),
                                           uploaded: uploaded, fullFetch: fullFetch)
                 }
-                var result = await pass(local: recovery.snapshot, state: restart, now: now,
-                                        canRestartForRecovery: false, apply: apply)
+                var result = try await pass(local: recovery.snapshot, state: restart, now: now, session: session,
+                                            canRestartForRecovery: false, apply: apply)
                 result.changedLocally = changedLocally || result.changedLocally
                 result.replacedSlots = replaced.union(result.replacedSlots).sorted()
                 result.uploaded = uploaded + result.uploaded
@@ -360,6 +427,7 @@ public actor SyncEngine {
                 let isHistory = key.hasPrefix(SyncDocuments.historyPrefix)
                 let tag = isHistory && !serverHistory.contains(key) ? nil : state.known[key]?.tag
                 let document = SyncDocument(key: key, payload: payload, schema: SyncDocuments.currentSchema, tag: tag)
+                try session.check()
                 do {
                     switch try await store.save(document, zoneIdentity: fetched.zoneIdentity) {
                     case .saved(let tag):
@@ -373,6 +441,7 @@ public actor SyncEngine {
                         incoming[key] = server
                     }
                 } catch SyncStoreError.quotaExceeded {
+                    try session.check()
                     uploadsBlockedByQuota = true
                     reason = .quotaExceeded
                     break rounds
@@ -415,12 +484,13 @@ public actor SyncEngine {
 
     /// Changes since `token`; an expired token is answered by fetching everything, in the same pass.
     /// `full`: the answer is the whole zone.
-    private func fetch(token: Data?, allowZoneCreation: Bool) async throws
+    private func fetch(token: Data?, allowZoneCreation: Bool, session: SyncSession) async throws
         -> (changes: (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data), full: Bool) {
         do {
             let changes = try await store.changes(since: token, allowZoneCreation: allowZoneCreation)
             return (changes: changes, full: token == nil)
         } catch SyncStoreError.tokenExpired {
+            try session.check()
             let changes = try await store.changes(since: nil, allowZoneCreation: false)
             return (changes: changes, full: true)
         }

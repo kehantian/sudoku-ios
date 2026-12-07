@@ -3,8 +3,8 @@ import Foundation
 /// The local data one sync pass works on (sync plan B2): level progress, infinite progress, the history records and
 /// the synced copy of every save slot. Settings are not synced (K5).
 ///
-/// `saves` is keyed by slot key (`SaveSlot.key(for:)`) and holds live saves and tombstones alike; build it with
-/// `SyncSnapshot.saves(live:tombstones:)`.
+/// `saves` is keyed by slot key (`SaveSlot.key(for:)`) and holds live saves and tombstones alike. Supply the
+/// original disk saves to the apply checkpoint so it can back up files that lost to tombstones.
 public struct SyncSnapshot: Hashable, Sendable {
     public var progress: LevelProgress
     public var infinite: InfiniteProgress
@@ -53,32 +53,13 @@ public struct SyncSnapshot: Hashable, Sendable {
         return result
     }
 
-    /// The `saves` of a snapshot from the saves on disk (`live`) and the remembered tombstones
-    /// (`SyncState.tombstones`). A slot with a save on disk is never a tombstone: if the remembered tombstone is
-    /// not older than that save (the clock was set back), advance the save past it. At the timestamp limit a live
-    /// save wins a tie with a tombstone. If the remembered stamp is invalid, keep the live save as given.
+    /// Reconcile the saves on disk with durable local tombstones. A tombstone at least as recent as the file
+    /// means the clear may have been interrupted. Stamp new files with `SyncState.stampLiveSave` before writing.
     public static func saves(live: [String: SyncedSave], tombstones: [String: Int]) -> [String: SyncedSave] {
-        var result: [String: SyncedSave] = [:]
-        for (slot, stamp) in tombstones {
+        var result = live
+        for (slot, stamp) in tombstones where SyncedSave.isValidStamp(stamp) {
+            if let entry = live[slot], entry.updatedAt > stamp { continue }
             result[slot] = SyncedSave.tombstone(at: stamp)
-        }
-        for (slot, entry) in live {
-            guard var save = entry.save else {
-                // A tombstone passed as live: the later one counts.
-                let known: Int = tombstones[slot] ?? entry.updatedAt
-                result[slot] = SyncedSave.tombstone(at: max(known, entry.updatedAt))
-                continue
-            }
-            var stamp: Int = entry.updatedAt
-            if let emptied = tombstones[slot], emptied >= stamp {
-                guard SyncedSave.isValidStamp(emptied) else {
-                    result[slot] = entry
-                    continue
-                }
-                stamp = SyncedSave.nextStamp(at: stamp, after: emptied) ?? emptied
-            }
-            save.updatedAt = stamp
-            result[slot] = SyncedSave(updatedAt: stamp, save: save)
         }
         return result
     }
@@ -137,6 +118,11 @@ public enum SyncDocuments {
     static let progressPrefix: String = "progress-"
     static let historyPrefix: String = "history-"
     static let savePrefix: String = "save-"
+
+    // Leave headroom for gameplay increments, duration sums and the clock's TimeInterval conversion.
+    private static let playValues = 0...Int(Int32.max)
+    // Generating an infinite puzzle also replays its stream prefix.
+    private static let infiniteIndices = 1...1_000_000
 
     // MARK: - Keys
 
@@ -219,18 +205,18 @@ public enum SyncDocuments {
             for preset in Preset.allCases {
                 let prefix: String = mode.rawValue + "/" + preset.rawValue + "/"
                 let records = snapshot.progress.records.filter { $0.key.hasPrefix(prefix) }
-                if records.isEmpty { continue }
+                if records.isEmpty || !records.values.allSatisfy(isValid) { continue }
                 result[progressKey(mode: mode, preset: preset)] = encode(.progress(records))
             }
         }
 
-        if !snapshot.infinite.stats.isEmpty || !snapshot.infinite.cursors.isEmpty {
+        if (!snapshot.infinite.stats.isEmpty || !snapshot.infinite.cursors.isEmpty), isValid(snapshot.infinite) {
             result[infiniteKey] = encode(.infinite(snapshot.infinite))
         }
 
         result.merge(historyPayloads(snapshot.history)) { _, history in history }
 
-        for (slot, save) in snapshot.saves where supportedSlots.contains(slot) && SyncedSave.isValidStamp(save.updatedAt) {
+        for (slot, save) in snapshot.saves where isValid(save, slot: slot) {
             result[saveKey(slot: slot)] = encode(.save(slot: slot, save))
         }
         return result
@@ -246,7 +232,9 @@ public enum SyncDocuments {
     }
 
     static func historyPayloads(_ history: [HistoryRecord]) -> [String: Data] {
-        return retainedHistoryMonths(history).mapValues(encodeHistory)
+        return retainedHistoryMonths(history).compactMapValues { records in
+            records.allSatisfy(isValid) ? encodeHistory(records) : nil
+        }
     }
 
     /// Fingerprint of a payload this build encoded (16 hex digits of FNV-1a 64). The engine only ever compares
@@ -270,25 +258,50 @@ public enum SyncDocuments {
         switch kind {
         case .progress(let recordPrefix):
             guard let records = try? JSONDecoder().decode([String: LevelRecord].self, from: payload) else { return nil }
-            for name in records.keys where !name.hasPrefix(recordPrefix) {
+            for (name, record) in records where !name.hasPrefix(recordPrefix) || !isValid(record) {
                 return nil
             }
             return .progress(records)
         case .infinite:
             guard let progress = try? JSONDecoder().decode(InfinitePayload.self, from: payload),
                   progress.schemaVersion == InfiniteProgress.currentVersion else { return nil }
-            return .infinite(progress.value)
+            let value = progress.value
+            return isValid(value) ? .infinite(value) : nil
         case .history:
             guard let records = try? JSONDecoder().decode([HistoryRecord].self, from: payload) else { return nil }
-            for record in records where historyKey(endedAt: record.endedAt) != key {
+            for record in records where historyKey(endedAt: record.endedAt) != key || !isValid(record) {
                 return nil
             }
             return .history(canonicalHistory(records))
         case .save(let slot):
-            guard supportedSlots.contains(slot), let save = SyncedSave.decode(payload) else { return nil }
-            if let request = save.save?.request, SaveSlot.key(for: request) != slot { return nil }
+            guard let save = SyncedSave.decode(payload), isValid(save, slot: slot) else { return nil }
             return .save(slot: slot, save)
         }
+    }
+
+    private static func isValid(_ record: LevelRecord) -> Bool {
+        return playValues.contains(record.bestSeconds) && playValues.contains(record.hints)
+    }
+
+    private static func isValid(_ progress: InfiniteProgress) -> Bool {
+        return progress.cursors.values.allSatisfy { infiniteIndices.contains($0) }
+            && progress.stats.values.allSatisfy { stats in
+                [stats.completed, stats.currentStreak, stats.bestStreak, stats.bestSeconds, stats.totalSeconds]
+                    .allSatisfy { playValues.contains($0) }
+            }
+    }
+
+    private static func isValid(_ record: HistoryRecord) -> Bool {
+        return playValues.contains(record.seconds) && playValues.contains(record.mistakes)
+            && playValues.contains(record.hints) && playValues.contains(record.streak ?? 0)
+    }
+
+    private static func isValid(_ entry: SyncedSave, slot: String) -> Bool {
+        guard supportedSlots.contains(slot), SyncedSave.isValidStamp(entry.updatedAt) else { return false }
+        guard let save = entry.save else { return true }
+        if case .infinite(let index) = save.request.source, !infiniteIndices.contains(index) { return false }
+        return SaveSlot.key(for: save.request) == slot && playValues.contains(save.elapsedSeconds)
+            && playValues.contains(save.state.mistakes) && playValues.contains(save.state.hintsUsed)
     }
 
     /// This build's encoding of a value (sorted keys).
