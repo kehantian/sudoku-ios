@@ -40,7 +40,7 @@ public struct SyncHeldDocument: Codable, Hashable, Sendable {
 
 /// Backup-eligible journal of displaced, unconfirmed local history (`sync-history-backlog.json`, sync plan B2).
 /// Persisted before rewriting `history.json` so restoring a device backup (which excludes `sync/state.json`)
-/// preserves unconfirmed rows until the server confirms their month document.
+/// preserves rows until they are durable in local history or confirmed in a server month document.
 public struct SyncHistoryJournal: Codable, Hashable, Sendable {
     public static let currentVersion: Int = 1
     public static let fileName: String = "sync-history-backlog.json"
@@ -129,8 +129,7 @@ public struct SyncState: Codable, Hashable, Sendable {
     public private(set) var suspendedSlots: Set<String>
     /// Zone identity where `suspendedSlots` were observed, preserved across re-enable for the same zone.
     private(set) var suspendedZoneIdentity: Data?
-    /// Last readable server copy of the `infinite` document, used to preserve valid server values for
-    /// entries whose local values exceed sync bounds.
+    /// Last readable server copy of the `infinite` document, used as the baseline for uploads.
     var serverInfinite: InfiniteProgress?
     /// Local history displaced by the retention cap before the server confirmed it.
     public var historyBacklog: [HistoryRecord]
@@ -279,7 +278,9 @@ public struct SyncState: Codable, Hashable, Sendable {
     /// Local data was lost or reset (a store file was quarantined as unreadable, or restored empty): the next pass
     /// fetches everything, so the join restores that data from the server before anything is uploaded. Without
     /// this the fetch would return nothing new and the thinner local value would be uploaded over the server's
-    /// copy. The app (Y3) calls it whenever a synced file was quarantined or could not be loaded.
+    /// copy. The app (Y3) calls it whenever a synced file was quarantined or could not be loaded, including
+    /// partial reads of `infinite.json`. Detect partial reads and back up the original before any rewrite, then
+    /// fetch the full zone before applying recovered data.
     public mutating func requireFullFetch() {
         hasFetchedZone = hasSynced
         recoveryRequest = UUID()

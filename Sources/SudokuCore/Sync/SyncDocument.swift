@@ -214,8 +214,8 @@ public enum SyncDocuments {
     }
 
     /// Encodes all valid documents and reports any document keys whose local values are out of range.
-    /// Out-of-range infinite entries are omitted or replaced with their last readable server value so other
-    /// streams and buckets continue syncing.
+    /// Infinite uploads preserve the last readable server values. Out-of-range local data is left pending so
+    /// other streams and buckets can continue syncing.
     static func encodedPayloads(of snapshot: SyncSnapshot,
                                 preservingInfinite serverInfinite: InfiniteProgress? = nil,
                                 now: Int? = nil)
@@ -394,16 +394,14 @@ public enum SyncDocuments {
                                          preserving server: InfiniteProgress?,
                                          now: Int? = nil)
         -> (value: InfiniteProgress, hasInvalid: Bool) {
-        var result = InfiniteProgress()
+        // The local disk decoder can return a partial value. Keep all server entries in the upload projection.
+        var result = server ?? InfiniteProgress()
         var hasInvalid = local.schemaVersion != InfiniteProgress.currentVersion
         for (stream, cursor) in local.cursors {
             if infiniteIndices.contains(cursor) {
-                result.cursors[stream] = cursor
+                result.cursors[stream] = max(cursor, result.cursors[stream] ?? cursor)
             } else {
                 hasInvalid = true
-                if let preserved = server?.cursors[stream], infiniteIndices.contains(preserved) {
-                    result.cursors[stream] = preserved
-                }
             }
         }
         for (bucket, stats) in local.stats {
@@ -422,48 +420,21 @@ public enum SyncDocuments {
                                      preserving server: InfiniteStats?,
                                      now: Int?) -> (stats: InfiniteStats?, hasInvalid: Bool) {
         if isValid(local, now: now) {
-            return (local, false)
+            return (server.map { SyncMerge.infiniteStats(local, $0) } ?? local, false)
         }
-        var hasInvalid = false
-        let validServerStreak: (Int, Int?)?
-        if let server,
-           playValues.contains(server.currentStreak),
-           server.streakAt.map({ isValidStamp($0, now: now) }) ?? true {
-            validServerStreak = (server.currentStreak, server.streakAt)
-        } else {
-            validServerStreak = nil
+        // The cached server bucket passed structural validation when read. A local clock rollback does not
+        // invalidate its streak for uploads. Without that fallback, defer the whole invalid local bucket.
+        guard let server else { return (nil, true) }
+        var projected = local
+        if !playValues.contains(local.currentStreak) || !(local.streakAt.map { isValidStamp($0, now: now) } ?? true) {
+            projected.currentStreak = server.currentStreak
+            projected.streakAt = server.streakAt
         }
-
-        func validCounter(_ value: Int, fallback: Int?) -> Int {
-            if playValues.contains(value) { return value }
-            hasInvalid = true
-            if let fallback, playValues.contains(fallback) { return fallback }
-            return 0
-        }
-
-        let completed = validCounter(local.completed, fallback: server?.completed)
-        let bestStreak = validCounter(local.bestStreak, fallback: server?.bestStreak)
-        let bestSeconds = validCounter(local.bestSeconds, fallback: server?.bestSeconds)
-        let totalSeconds = validCounter(local.totalSeconds, fallback: server?.totalSeconds)
-
-        let currentStreak: Int
-        let streakAt: Int?
-        if playValues.contains(local.currentStreak),
-           local.streakAt.map({ isValidStamp($0, now: now) }) ?? true {
-            currentStreak = local.currentStreak
-            streakAt = local.streakAt
-        } else {
-            hasInvalid = true
-            currentStreak = validServerStreak?.0 ?? 0
-            streakAt = validServerStreak?.1
-        }
-
-        let projected = InfiniteStats(completed: completed, currentStreak: currentStreak, bestStreak: bestStreak,
-                                      bestSeconds: bestSeconds, totalSeconds: totalSeconds, streakAt: streakAt)
-        if server == nil && projected == InfiniteStats() {
-            return (nil, hasInvalid)
-        }
-        return (projected, hasInvalid)
+        if !playValues.contains(local.completed) { projected.completed = server.completed }
+        if !playValues.contains(local.bestStreak) { projected.bestStreak = server.bestStreak }
+        if !playValues.contains(local.bestSeconds) { projected.bestSeconds = server.bestSeconds }
+        if !playValues.contains(local.totalSeconds) { projected.totalSeconds = server.totalSeconds }
+        return (SyncMerge.infiniteStats(projected, server), true)
     }
 
     private static func isValid(_ record: HistoryRecord, now: Int? = nil) -> Bool {

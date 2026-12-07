@@ -248,9 +248,10 @@ final class SyncEngineTests: XCTestCase {
 
     /// One more pass changes nothing anywhere: no upload, nothing to apply.
     private func assertQuiet(_ device: inout Device, _ store: InMemorySyncStore,
+                             now: Int = 1_705_000_000,
                              file: StaticString = #filePath, line: UInt = #line) async {
         let saves: Int = store.callCount(.save)
-        let result = await device.sync(file: file, line: line)
+        let result = await device.sync(now: now, file: file, line: line)
         XCTAssertEqual(result.outcome, SyncOutcome.synced, file: file, line: line)
         XCTAssertFalse(result.changedLocally, file: file, line: line)
         XCTAssertEqual(result.uploaded, [], file: file, line: line)
@@ -1598,8 +1599,10 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(alreadyCapped.outcome, .synced)
         XCTAssertEqual(store.callCount(.save), saves)
         XCTAssertTrue(c.state.historyBacklog.isEmpty)
-        XCTAssertTrue(c.historyJournal.isEmpty)
+        XCTAssertEqual(c.historyJournal.records.map(\.syncID), orderedTies.prefix(1).map(\.syncID),
+                       "the bounded server month never confirmed this row")
         assertConverged(a, c)
+        await assertQuiet(&c, store)
     }
 
     func testHistoryDisplacedBeforeAnUploadFailureIsRetriedAfterRelaunch() async {
@@ -2134,7 +2137,7 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(serverInfinite.stats["killer/hard"],
                        InfiniteStats(completed: 2, currentStreak: 0, bestStreak: 1, bestSeconds: 60,
                                      totalSeconds: 130, streakAt: SyncedSave.maxStamp))
-        await assertQuiet(&b, store)
+        await assertQuiet(&b, store, now: SyncedSave.maxStamp)
     }
 
     // MARK: - Review-6 regressions
@@ -2357,6 +2360,154 @@ final class SyncEngineTests: XCTestCase {
         }
         XCTAssertEqual(broken.outcome, .applyFailed)
         let savedJournalAfterFail = await brokenFiles.historyJournal
-        XCTAssertEqual(savedJournalAfterFail.records.map(\.syncID), [failingOther.syncID, oldest.syncID])
+        XCTAssertEqual(savedJournalAfterFail.records.map(\.syncID), [failingOther.syncID])
+        let unchangedServer = try JSONDecoder().decode([HistoryRecord].self, from: XCTUnwrap(store.document(key)?.payload))
+        XCTAssertEqual(unchangedServer.map(\.syncID), [oldest.syncID])
+    }
+
+    // MARK: - Review-7 regressions
+
+    func testRestartAfterJournalWriteRetainsJournalOnlyHistory() async throws {
+        let store = InMemorySyncStore()
+        let key = SyncDocuments.historyKey(endedAt: november)
+        let row = record(level: 1, endedAt: november)
+        var device = Device(store)
+        await device.sync()
+        device.state.requireFullFetch()
+        device.historyJournal = SyncHistoryJournal(records: [row])
+
+        let files = LocalFiles(data: device.data, state: device.state, historyJournal: device.historyJournal,
+                               failHistoryWrite: true)
+        let interrupted = await device.engine.run(local: device.data, state: device.state,
+                                                   historyJournal: device.historyJournal, now: 1_705_000_000) {
+            try await files.apply($0)
+        }
+        XCTAssertEqual(interrupted.outcome, .applyFailed)
+        let writes = await files.writeLog
+        XCTAssertEqual(writes, ["journal", "history"])
+        XCTAssertNil(store.document(key))
+
+        // Restart from only the durable values at the failure boundary, without persisting the pass result.
+        device.data = await files.data
+        XCTAssertTrue(device.data.history.isEmpty)
+        let stagedState = await files.state
+        let stagedJournal = await files.historyJournal
+        device.state = try XCTUnwrap(stagedState.encoded().flatMap(SyncState.decode))
+        device.historyJournal = try XCTUnwrap(stagedJournal.encoded().flatMap(SyncHistoryJournal.decode))
+        XCTAssertEqual(device.historyJournal.records.map(\.syncID), [row.syncID])
+        device.relaunch(store)
+
+        // Once history.json is durable, the journal copy can be pruned even if upload fails.
+        store.failNext(.save, with: .offline(retryAfter: nil))
+        let restored = await device.sync()
+        XCTAssertEqual(restored.outcome, .pending(.offline))
+        XCTAssertEqual(device.data.history.map(\.syncID), [row.syncID])
+        XCTAssertTrue(device.historyJournal.isEmpty)
+        XCTAssertNil(store.document(key))
+
+        let uploaded = await device.sync()
+        XCTAssertEqual(uploaded.uploaded, [key])
+        let server = try JSONDecoder().decode([HistoryRecord].self, from: XCTUnwrap(store.document(key)?.payload))
+        XCTAssertEqual(server.map(\.syncID), [row.syncID])
+    }
+
+    func testIncrementalClockRollbackKeepsConfirmedStreak() async throws {
+        let store = InMemorySyncStore()
+        let key = SyncDocuments.infiniteKey
+        let bucket = "classic/easy"
+        let now = 1_705_000_000
+        let stats = InfiniteStats(completed: 3, currentStreak: 3, bestStreak: 3, bestSeconds: 50,
+                                  totalSeconds: 180, streakAt: now)
+        var device = Device(store)
+        device.data.infinite.stats[bucket] = stats
+        await device.sync(now: now)
+        await assertQuiet(&device, store, now: now)
+        let original = try XCTUnwrap(store.document(key))
+        let saves = store.callCount(.save)
+
+        let rollback = await device.sync(now: now - SyncedSave.maxFutureStampSkew - 1)
+        XCTAssertFalse(rollback.fullFetch)
+        XCTAssertEqual(rollback.outcome, .pending(.invalidLocalData))
+        XCTAssertEqual(rollback.uploaded, [])
+        XCTAssertEqual(store.callCount(.save), saves)
+        XCTAssertEqual(store.document(key), original)
+        XCTAssertEqual(device.data.infinite.stats[bucket], stats)
+
+        var reader = Device(store)
+        await reader.sync(now: now)
+        XCTAssertEqual(reader.data.infinite.stats[bucket], stats)
+    }
+
+    func testInfiniteUploadDefersBucketWithNoSafeStreak() async throws {
+        let store = InMemorySyncStore()
+        let now = 1_705_000_000
+        let bucket = "classic/easy"
+        let stats = InfiniteStats(completed: 3, currentStreak: 3, bestStreak: 3, bestSeconds: 50,
+                                  totalSeconds: 180, streakAt: now + SyncedSave.maxFutureStampSkew + 1)
+        var device = Device(store)
+        device.data.infinite.stats[bucket] = stats
+        device.data.infinite.cursors["killer/easy"] = 2
+        let result = await device.sync(now: now)
+        XCTAssertEqual(result.outcome, .pending(.invalidLocalData))
+        XCTAssertEqual(result.uploaded, [SyncDocuments.infiniteKey])
+        XCTAssertEqual(device.data.infinite.stats[bucket], stats)
+
+        let document = try XCTUnwrap(store.document(SyncDocuments.infiniteKey))
+        let server = try XCTUnwrap(InfiniteProgress.decode(document.payload))
+        XCTAssertNil(server.stats[bucket])
+        XCTAssertEqual(server.cursors, ["killer/easy": 2])
+    }
+
+    func testIncrementalInfiniteUploadPreservesServerEntriesAfterPartialDiskRead() async throws {
+        let store = InMemorySyncStore()
+        let key = SyncDocuments.infiniteKey
+        var device = Device(store)
+        device.data.infinite.cursors = ["classic/easy": 5, "killer/easy": 9]
+        let serverOnly = InfiniteStats(completed: 8, currentStreak: 6, bestStreak: 6, bestSeconds: 35,
+                                       totalSeconds: 440, streakAt: 1_000)
+        device.data.infinite.stats["killer/easy"] = serverOnly
+        await device.sync()
+        await assertQuiet(&device, store)
+
+        let partiallyReadableDiskFile = """
+            {"schemaVersion":1,"cursors":{"classic/easy":"damaged","killer/easy":9},
+             "stats":{"classic/easy":{"completed":2,"currentStreak":2,"bestStreak":2,
+                                      "bestSeconds":45,"totalSeconds":110,"streakAt":1001}}}
+            """
+        let partial = try XCTUnwrap(InfiniteProgress.decode(Data(partiallyReadableDiskFile.utf8)))
+        device.data.infinite = partial
+        XCTAssertTrue(partial.cursors.isEmpty)
+        let localStats = try XCTUnwrap(partial.stats["classic/easy"])
+        let update = await device.sync()
+        XCTAssertFalse(update.fullFetch)
+        XCTAssertFalse(update.changedLocally)
+        XCTAssertEqual(update.outcome, .synced)
+        XCTAssertEqual(update.uploaded, [key])
+        XCTAssertTrue(device.data.infinite.cursors.isEmpty)
+
+        let document = try XCTUnwrap(store.document(key))
+        let server = try XCTUnwrap(InfiniteProgress.decode(document.payload))
+        XCTAssertEqual(server.cursors, ["classic/easy": 5, "killer/easy": 9])
+        XCTAssertEqual(server.stats, ["classic/easy": localStats, "killer/easy": serverOnly])
+        let caughtUp = await device.sync()
+        XCTAssertEqual(caughtUp.uploaded, [])
+        XCTAssertEqual(device.data.infinite, server)
+        await assertQuiet(&device, store)
+
+        // Earlier bookkeeping can contain the tag without the cached payload. Ask the server for the
+        // current document via a conflict rather than using that tag to replace the full server copy.
+        let stateBytes = try XCTUnwrap(device.state.encoded())
+        var oldState = try XCTUnwrap(JSONSerialization.jsonObject(with: stateBytes) as? [String: Any])
+        oldState["serverInfinite"] = nil
+        device.state = try XCTUnwrap(SyncState.decode(JSONSerialization.data(withJSONObject: oldState)))
+        device.data.infinite = partial
+        let saves = store.callCount(.save)
+        let recovered = await device.sync()
+        XCTAssertFalse(recovered.fullFetch)
+        XCTAssertEqual(recovered.outcome, .synced)
+        XCTAssertEqual(recovered.uploaded, [])
+        XCTAssertEqual(store.callCount(.save), saves + 1)
+        XCTAssertEqual(device.data.infinite, server)
+        XCTAssertEqual(store.document(key), document)
     }
 }

@@ -186,9 +186,9 @@ public struct SyncApplyCheckpoint: Sendable {
     fileprivate let basePassRevision: UUID?
 
     /// Pass the original readable disk saves as `current.saves` so files hidden by tombstones can be backed up.
-    /// The synchronous commit must confirm backups of the listed slots before replacing them, and must persist
-    /// the backup-eligible `SyncHistoryJournal` before rewriting `history.json`. Persist the supplied `SyncState`
-    /// before applying. It records the fetched zone while keeping the previous change token. Update local
+    /// The synchronous commit must confirm backups of the listed slots before replacing them. Persist the
+    /// backup-eligible `SyncHistoryJournal` first, then persist the supplied `SyncState` before applying the
+    /// snapshot. The state records the fetched zone while keeping the previous change token. Update local
     /// tombstones when applying the snapshot. Throw on failure and return the actual snapshot on success,
     /// including any slot retirements and their tombstones. Propagate errors from this checkpoint so a recovery
     /// request can restart the fetch.
@@ -225,15 +225,18 @@ public struct SyncApplyCheckpoint: Sendable {
             incoming.saves[slot] = nil
             held.insert(slot)
         }
-        before.history.append(contentsOf: historyJournal.records + self.historyJournal.records + state.historyBacklog)
+        let existingJournal = historyJournal.records + self.historyJournal.records + state.historyBacklog
+        before.history.append(contentsOf: existingJournal)
         let proposed = before.merging(incoming)
         let replaced = current.saves.keys.filter { slot in
             guard let ours = current.saves[slot], !ours.isTombstone else { return false }
             return proposed.saves[slot] != ours
         }.sorted()
         let retained = Set(proposed.history.map(\.syncID))
-        let displaced = SyncDocuments.canonicalHistory(before.history.filter { !retained.contains($0.syncID) })
-        let nextJournal = SyncHistoryJournal(records: displaced)
+        let displaced = before.history.filter { !retained.contains($0.syncID) }
+        // A journal-only row can return to history.json during recovery. Keep it in the staged journal until
+        // the commit confirms the history write, so a restart between the two writes can still find the row.
+        var nextJournal = SyncHistoryJournal(records: existingJournal + displaced)
         var staged = state
         staged.passRevision = passRevision
         staged.recordZoneFetch(identity: zoneIdentity)
@@ -244,6 +247,8 @@ public struct SyncApplyCheckpoint: Sendable {
             try commit(proposed, replaced, staged, nextJournal)
         }
         let actual = committed.normalized()
+        let durable = Set(actual.history.map(\.syncID))
+        nextJournal.records.removeAll { durable.contains($0.syncID) }
         return SyncAppliedCheckpoint(snapshot: actual, held: held, replacedSlots: replaced,
                                      changedLocally: actual != local, historyJournal: nextJournal,
                                      suspendedSlots: activeSuspended)
@@ -565,7 +570,12 @@ public actor SyncEngine {
             for slot in state.suspendedSlots {
                 upload.saves[slot] = nil
             }
-            let encoded = SyncDocuments.encodedPayloads(of: upload, preservingInfinite: state.serverInfinite, now: now)
+            // Pair the cached payload with its known tag. An older or partially decoded cache can lack entries.
+            let serverInfinite: InfiniteProgress? = state.serverInfinite.flatMap { value in
+                let hash = SyncDocuments.fingerprint(SyncDocuments.encode(.infinite(value)))
+                return state.known[SyncDocuments.infiniteKey]?.hash == hash ? value : nil
+            }
+            let encoded = SyncDocuments.encodedPayloads(of: upload, preservingInfinite: serverInfinite, now: now)
             payloads = encoded.payloads
             invalidKeys = encoded.invalidKeys
             let localHistory = SyncDocuments.historyPayloads(work.history, now: now)
@@ -587,10 +597,12 @@ public actor SyncEngine {
             for key in pendingUploads {
                 guard let payload = payloads[key] else { continue }
                 let hash = SyncDocuments.fingerprint(payload)
-                // A capped local month may be missing older server rows. Without the full server copy,
-                // use insert-only so an existing document comes back as a conflict for the next checkpoint.
+                // Without the full server copy, use insert-only so an existing document comes back as a
+                // conflict for the next checkpoint. A capped month or an older state can lack that copy.
                 let isHistory = key.hasPrefix(SyncDocuments.historyPrefix)
-                let tag = isHistory && !serverHistory.contains(key) ? nil : state.known[key]?.tag
+                let needsServerCopy = (isHistory && !serverHistory.contains(key))
+                    || (key == SyncDocuments.infiniteKey && serverInfinite == nil)
+                let tag = needsServerCopy ? nil : state.known[key]?.tag
                 let document = SyncDocument(key: key, payload: payload, schema: SyncDocuments.currentSchema, tag: tag)
                 try session.check(pass: passRevision)
                 do {
@@ -631,14 +643,15 @@ public actor SyncEngine {
             if incoming.isEmpty { break }
         }
 
-        // Confirm the exact capped payload used for upload, including the month cutoff.
+        // A confirmed capped month only covers the rows that fit in that payload.
         let confirmedMonths: Set<String> = Set(payloads.compactMap { key, payload in
             key.hasPrefix(SyncDocuments.historyPrefix) && state.known[key]?.hash == SyncDocuments.fingerprint(payload)
                 ? key : nil
         })
-        journal.records.removeAll { record in
-            confirmedMonths.contains(SyncDocuments.historyKey(endedAt: record.endedAt))
-        }
+        let confirmedRows = Set(history.lazy.filter {
+            confirmedMonths.contains(SyncDocuments.historyKey(endedAt: $0.endedAt))
+        }.map(\.syncID))
+        journal.records.removeAll { confirmedRows.contains($0.syncID) }
         state.pending = SyncEngine.pendingKeys(payloads, invalidKeys: invalidKeys, state: state)
 
         let outcome: SyncOutcome
