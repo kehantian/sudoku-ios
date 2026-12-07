@@ -376,7 +376,8 @@ final class VisionPlayPolicyTests: XCTestCase {
     /// The review's sequence: the timeout fires while the old window is still there, then 「继续」 brings that
     /// window forward, then its pending dismissal completes. The old window never takes a token and never starts
     /// the session, so it has no disappearance report that could close the resumed game: its only report names
-    /// the old token, leaves the route alone and asks for a new presentation, which then owns the game.
+    /// the old token, leaves the route alone and leaves a board request for the hub; the presentation the hub then
+    /// opens owns the game.
     @MainActor
     func testContinueAfterTheTimeoutSurvivesTheOldWindowsLateDisappearance() throws {
         let (app, store, old) = try closeAndTimeOut()
@@ -687,6 +688,7 @@ final class VisionPlayPolicyTests: XCTestCase {
         }
         let cell: Int = try XCTUnwrap(target)
         game.select(cell)
+        XCTAssertFalse(game.noteMode, "the seeded save is in entry mode, so a digit is placed")
         var digit: Int = 1
         while digit <= 9 && game.state.cells[cell].value == 0 {
             game.input(digit: digit)
