@@ -10,6 +10,8 @@ struct CellView: View {
     /// Killer: this cell carries its cage's sum in the top-left corner.
     let hasCageSum: Bool
     let model: GameModel
+    /// Board micro-motion (`BoardMotion.isOn`); false = every change shows at once, as before.
+    var motion: Bool = false
 
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -27,15 +29,26 @@ struct CellView: View {
 
     private var content: some View {
         ZStack {
+            // A1-3: the highlight cross-fades instead of snapping.
             Rectangle()
                 .fill(fillColor)
-            if display.value != 0 {
-                digit
-            } else if display.notes != 0 {
-                NotesView(notes: display.notes, accentDigit: display.accentDigit, side: side,
-                          isKiller: isKiller, hasCageSum: hasCageSum,
-                          bold: legibilityWeight == LegibilityWeight.bold)
+                .animation(BoardMotion.fillAnimation(motion), value: display.fill)
+            // A1-1: the digit is a new view per value, so a placed digit lands (scale + opacity) and an erased or
+            // undone one fades. Notes never animate.
+            ZStack {
+                if display.value != 0 {
+                    digit
+                        .id(display.value)
+                        .transition(BoardMotion.digitTransition(motion))
+                } else if display.notes != 0 {
+                    NotesView(notes: display.notes, accentDigit: display.accentDigit, side: side,
+                              isKiller: isKiller, hasCageSum: hasCageSum,
+                              bold: legibilityWeight == LegibilityWeight.bold)
+                        .transition(AnyTransition.identity)
+                }
             }
+            .frame(width: side, height: side)
+            .animation(BoardMotion.digitAnimation(motion), value: display.value)
         }
         .frame(width: side, height: side)
         .contentShape(Rectangle())

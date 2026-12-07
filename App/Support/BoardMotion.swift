@@ -1,0 +1,68 @@
+import SwiftUI
+
+/// Board micro-motion (improvement plan A1-1, A1-3, A1-4, A1-5): the placed digit, the highlight fills, the
+/// placeholder → board swap and the number-pad count. One gate for all of them, the rule of `LessonView.frozen` and
+/// `GameContent.flashStill`: Reduce Motion, or UI tests without `-uitest-motion 1`, show the end state at once.
+/// When the gate is closed every animation is nil and every transition is the identity, so an animated transaction
+/// from elsewhere (a rotation, the idle hint's flash) cannot run them either.
+enum BoardMotion {
+    /// A placed digit grows in (A1-1).
+    static let digitDuration: Double = 0.18
+    /// Scale a placed digit starts from.
+    static let digitStartScale: CGFloat = 0.7
+    /// Selection / peer / same-digit fills cross-fade (A1-3).
+    static let fillDuration: Double = 0.12
+    /// Generating placeholder → board cross-fade (A1-4).
+    static let arriveDuration: Double = 0.25
+    /// Remaining count roll and the dimming of an exhausted key (A1-5).
+    static let keyDuration: Double = 0.2
+
+    /// True when the board may animate.
+    static func isOn(reduceMotion: Bool, config: UITestConfig) -> Bool {
+        if reduceMotion {
+            return false
+        }
+        if config.isUITest && !config.motion {
+            return false
+        }
+        return true
+    }
+
+    static func digitAnimation(_ on: Bool) -> Animation? {
+        return on ? Animation.easeOut(duration: digitDuration) : nil
+    }
+
+    static func fillAnimation(_ on: Bool) -> Animation? {
+        return on ? Animation.easeOut(duration: fillDuration) : nil
+    }
+
+    static func arriveAnimation(_ on: Bool) -> Animation? {
+        return on ? Animation.easeInOut(duration: arriveDuration) : nil
+    }
+
+    static func keyAnimation(_ on: Bool) -> Animation? {
+        return on ? Animation.easeOut(duration: keyDuration) : nil
+    }
+
+    /// A digit scales 0.7 → 1 with opacity as it lands and fades as it leaves (erase, undo, restart).
+    @MainActor
+    static func digitTransition(_ on: Bool) -> AnyTransition {
+        if !on {
+            return AnyTransition.identity
+        }
+        let landing: AnyTransition = AnyTransition.scale(scale: digitStartScale).combined(with: AnyTransition.opacity)
+        return AnyTransition.asymmetric(insertion: landing, removal: AnyTransition.opacity)
+    }
+
+    /// Placeholder and board cross-fade.
+    @MainActor
+    static func arriveTransition(_ on: Bool) -> AnyTransition {
+        return on ? AnyTransition.opacity : AnyTransition.identity
+    }
+
+    /// The remaining count rolls down as digits are placed and up on erase / undo.
+    @MainActor
+    static func countTransition(_ on: Bool, remaining: Int) -> ContentTransition {
+        return on ? ContentTransition.numericText(value: Double(remaining)) : ContentTransition.identity
+    }
+}

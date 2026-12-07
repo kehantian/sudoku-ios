@@ -11,6 +11,8 @@ struct NumberPad: View {
     let buttonHeight: CGFloat
     let spacing: CGFloat
     let cornerRadius: CGFloat
+    /// Board micro-motion for the keys (`BoardMotion.isOn`); false = counts and dimming change at once, as before.
+    var motion: Bool = false
 
     private var rows: [[Int]] {
         if columns >= 9 {
@@ -26,7 +28,7 @@ struct NumberPad: View {
                     HStack(spacing: spacing) {
                         ForEach(row, id: \.self) { digit in
                             PadButton(model: model, digit: digit, width: buttonWidth, height: buttonHeight,
-                                      cornerRadius: cornerRadius)
+                                      cornerRadius: cornerRadius, motion: motion)
                         }
                     }
                 }
@@ -41,6 +43,8 @@ struct PadButton: View {
     let width: CGFloat
     let height: CGFloat
     let cornerRadius: CGFloat
+    /// A1-5: the remaining count rolls and an exhausted key dims over `BoardMotion.keyDuration`.
+    var motion: Bool = false
 
     @Environment(\.legibilityWeight) private var legibilityWeight
     /// Dynamic Type floor for the remaining count (13 pt at the default size).
@@ -60,6 +64,7 @@ struct PadButton: View {
                 .contentShape(Rectangle())
                 .glassKey(cornerRadius: cornerRadius)
                 .opacity(exhausted ? 0.3 : 1)
+                .animation(BoardMotion.keyAnimation(motion), value: remaining)
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -89,6 +94,7 @@ struct PadButton: View {
                     .font(.system(size: countSize, weight: countWeight, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Color.secondary)
+                    .contentTransition(BoardMotion.countTransition(motion, remaining: remaining))
                     .opacity(exhausted ? 0 : 1)
             }
         } else {
@@ -102,6 +108,7 @@ struct PadButton: View {
                     .font(.system(size: sizes.count, weight: countWeight, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Color.secondary)
+                    .contentTransition(BoardMotion.countTransition(motion, remaining: remaining))
             }
         }
     }

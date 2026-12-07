@@ -7,6 +7,7 @@ struct GameView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: GameModel? = nil
 
     var body: some View {
@@ -27,12 +28,31 @@ struct GameView: View {
             }
     }
 
-    @ViewBuilder
+    /// A1-4: a generated board cross-fades in over its placeholder (`BoardMotion.arriveDuration`). Both branches fill
+    /// the same space, so the layout is the one of the plain swap.
     private var content: some View {
-        if let model = model {
-            GameContent(model: model, launch: launch)
-        } else {
-            GeneratingPlaceholder()
+        let fades: Bool = arrivalFades
+        return ZStack {
+            if let model = model {
+                GameContent(model: model, launch: launch)
+                    .transition(BoardMotion.arriveTransition(fades))
+            } else {
+                GeneratingPlaceholder()
+                    .transition(BoardMotion.arriveTransition(fades))
+            }
+        }
+        .animation(BoardMotion.arriveAnimation(fades), value: model != nil)
+    }
+
+    /// Only a generated game fades in: a resumed game or a fixture is there within a frame, and a fade would ghost the
+    /// 「生成中」 placeholder over it. Off with Reduce Motion and in UI tests without `-uitest-motion 1`.
+    private var arrivalFades: Bool {
+        guard BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config) else { return false }
+        switch launch {
+        case .generate:
+            return true
+        case .resume, .fixture:
+            return false
         }
     }
 
@@ -321,7 +341,7 @@ struct GameContent: View {
         let shown: IdleHintState? = model.idleHint
         let level: Double = flashSequence.level(serial: shown?.serial ?? 0, still: flashStill)
         return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
-                         flash: shown?.flash ?? [], flashLevel: level)
+                         flash: shown?.flash ?? [], flashLevel: level, motion: boardMotion)
             .victoryBoardSensor(enabled: VictoryHost.probe(app.config), frame: $boardFrame)
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
@@ -352,6 +372,11 @@ struct GameContent: View {
             lessonOpen: model.explainLesson != nil, dialogOpen: confirmsRestart || confirmsSkip,
             completed: model.isCompleted || model.showsCompletion)
         return IdleTaskKey(serial: model.idleSerial, eligible: eligible)
+    }
+
+    /// Board micro-motion (A1-1, A1-3, A1-5): digits land, fills glide, the pad's counts roll.
+    private var boardMotion: Bool {
+        return BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config)
     }
 
     /// Static flash (no pulses): Reduce Motion, or UI tests without `-uitest-motion 1` (the `LessonView` rule).
@@ -507,7 +532,7 @@ struct GameContent: View {
                                   spacing: metrics.actionSpacing, cornerRadius: metrics.actionCornerRadius)
                         NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
                                   buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
-                                  cornerRadius: metrics.keyCornerRadius)
+                                  cornerRadius: metrics.keyCornerRadius, motion: boardMotion)
                     }
                     .frame(width: metrics.controlsWidth)
                     // Board-high and centred, as the row centres the column beside the board: the same position,
@@ -538,7 +563,7 @@ struct GameContent: View {
                         .zIndex(actionRowLayer(metrics))
                     NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
                               buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
-                              cornerRadius: metrics.keyCornerRadius)
+                              cornerRadius: metrics.keyCornerRadius, motion: boardMotion)
                         .padding(.top, metrics.groupGap)
                 }
             }
@@ -555,7 +580,7 @@ struct GameContent: View {
                         .frame(width: metrics.controlsWidth)
                     NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
                               buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
-                              cornerRadius: metrics.keyCornerRadius)
+                              cornerRadius: metrics.keyCornerRadius, motion: boardMotion)
                 }
             }
         }
