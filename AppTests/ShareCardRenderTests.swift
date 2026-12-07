@@ -170,9 +170,9 @@ final class ShareCardRenderTests: XCTestCase {
             XCTAssertGreaterThan(darkStats.deviation, 0.03, what + " dark is blank")
             XCTAssertGreaterThan(lightStats.mean, 0.6, what)
             XCTAssertLessThan(darkStats.mean, 0.4, what)
-            // The opaque panel, in its top margin above the title (180 pt, 18 pt).
-            XCTAssertGreaterThan(light.luminance(540, 54), 0.9, what + " light panel")
-            XCTAssertLessThan(dark.luminance(540, 54), 0.25, what + " dark panel")
+            // The opaque panel, in its top margin above the title (180 pt, 15 pt).
+            XCTAssertGreaterThan(light.luminance(540, 45), 0.9, what + " light panel")
+            XCTAssertLessThan(dark.luminance(540, 45), 0.25, what + " dark panel")
         }
     }
 
@@ -221,7 +221,7 @@ final class ShareCardRenderTests: XCTestCase {
     }
 
     /// The board holds digits in both colours: the player's accent (#2F6FED on the light card) and the givens'
-    /// near-black. Board rectangle in pixels: x 121.5...958.5, y 184.5...1021.5 (cell 93 px).
+    /// near-black. Board rectangle in pixels: x 121.5...958.5, y 151.5...988.5 (cell 93 px).
     @MainActor
     func testBoardShowsGivensAndPlayerDigits() {
         L10n.use(language: "zh-Hans")
@@ -235,8 +235,8 @@ final class ShareCardRenderTests: XCTestCase {
         if image.width != 1080 || image.height != 1350 { return }
         var accent: Int = 0
         var ink: Int = 0
-        var y: Int = 190
-        while y < 1016 {
+        var y: Int = 157
+        while y < 983 {
             var x: Int = 127
             while x < 953 {
                 let p = image.rgb(x, y)

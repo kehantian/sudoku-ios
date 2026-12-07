@@ -67,13 +67,15 @@ enum ShareCardMetrics {
     static let board: CGFloat = cell * 9
     static let boardRadius: CGFloat = Theme.boardCornerRadius
 
-    // Rows of the panel, top to bottom: 24 + 10 + 279 + 12 + 40 + 8 + 22 = 395 of the panel's 426.
+    // The rows and gaps use 417 of the panel's 426 pt.
     static let titleHeight: CGFloat = 24
     static let titleGap: CGFloat = 10
     static let boardGap: CGFloat = 12
     static let timeHeight: CGFloat = 40
     static let timeGap: CGFloat = 8
     static let statsHeight: CGFloat = 22
+    static let footerGap: CGFloat = 4
+    static let footerHeight: CGFloat = 18
 
     static let titleFont: CGFloat = 17
     static let timeFont: CGFloat = 34
@@ -118,6 +120,9 @@ struct ShareCardView: View {
                 statsRow
                     .frame(width: ShareCardMetrics.board, height: ShareCardMetrics.statsHeight)
                     .padding(.top, ShareCardMetrics.timeGap)
+                footer
+                    .frame(width: ShareCardMetrics.board, height: ShareCardMetrics.footerHeight)
+                    .padding(.top, ShareCardMetrics.footerGap)
             }
         }
         .frame(width: ShareCardMetrics.size.width, height: ShareCardMetrics.size.height)
@@ -241,7 +246,7 @@ struct ShareCardView: View {
             .foregroundStyle(earned ? palette.gold : palette.secondary)
     }
 
-    /// Icon + number: hints, mistakes, and the streak of an infinite game; the wordmark at the trailing edge.
+    /// Icon + number for hints, mistakes, and the streak of an infinite game.
     /// Icons as on the victory card: gold when the value earned its star, a gold filled flame for a new best streak.
     private var statsRow: some View {
         let colors: ShareCardPalette = palette
@@ -254,12 +259,15 @@ struct ShareCardView: View {
                      tint: best ? colors.gold : (streak > 0 ? colors.accent : colors.secondary), value: streak)
             }
             Spacer(minLength: 8)
-            Text(verbatim: S.appTitle)
-                .font(.system(size: ShareCardMetrics.wordmarkFont, weight: .semibold))
-                .foregroundStyle(colors.secondary)
-                .lineLimit(1)
-                .fixedSize()
         }
+    }
+
+    private var footer: some View {
+        return Text(verbatim: S.appTitle)
+            .font(.system(size: ShareCardMetrics.wordmarkFont, weight: .semibold))
+            .foregroundStyle(palette.secondary)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     private func stat(icon: String, tint: Color, value: Int) -> some View {
