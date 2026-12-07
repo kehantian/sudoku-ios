@@ -47,7 +47,8 @@ struct UITestConfig {
     /// `-uitest` run shows the frozen final frame (PLAN-e4 §9.1). Since APP-8 the victory screen also plays its
     /// sequence with it (otherwise the still final frame), and builds the hidden victory probe `uitest_victory_probe`
     /// with the board-frame sensor (`VictoryHost.probe`, APP-8 review fixes). Used by `test19_LessonFigures` launch 1
-    /// and `test20_VictoryRecordAndMotion` launch 1.
+    /// and `test20_VictoryRecordAndMotion` launch 1. Improvement slice I1: it also opens the board micro-motion
+    /// (`BoardMotion.isOn`: digits land, fills glide, the pad's counts roll, a generated board fades in).
     var motion: Bool = false
     /// `-uitest-lang-probe on`: the 「游戏」 stack carries the hidden language probe `uitest_lang_probe`
     /// (`UITestLanguageProbe`: the first preferred language `L10n` received and the language shown). Only the fr-FR
