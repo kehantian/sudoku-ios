@@ -1,5 +1,6 @@
 import XCTest
 import CoreGraphics
+import SwiftUI
 @testable import SudokuVision
 
 /// Ring geometry (PLAN-visionos §4.2, §5.2): the arch-and-clasp layout, and the halo margin that keeps the whole
@@ -151,6 +152,46 @@ final class VisionRingGeometryTests: XCTestCase {
             let center: CGPoint = VisionRingGeometry.slotCenter(slot, cell: 40, metrics: metrics)
             let bead: CGRect = CGRect(x: center.x - 28, y: center.y - 28, width: 56, height: 56)
             XCTAssertFalse(bead.intersects(cell), "slot \(slot)")
+        }
+    }
+
+    /// KT option B: the top and bottom bars sit 80 pt from the slab, edge-aligned on anchors derived from the metrics.
+    func testOrnamentAnchors() {
+        XCTAssertEqual(metrics.ornamentGap, 80)
+        let top: UnitPoint = metrics.topOrnamentAnchor
+        let bottom: UnitPoint = metrics.bottomOrnamentAnchor
+        XCTAssertEqual(top.x, 0.5)
+        XCTAssertEqual(bottom.x, 0.5)
+        XCTAssertEqual(top.y, (metrics.halo - metrics.ornamentGap) / metrics.sceneSide, accuracy: 0.000001)
+        XCTAssertEqual(bottom.y, (metrics.sceneSide - metrics.halo + metrics.ornamentGap) / metrics.sceneSide,
+                       accuracy: 0.000001)
+        XCTAssertEqual(top.y * 1020, 60, accuracy: 0.001)
+        XCTAssertEqual(bottom.y * 1020, 960, accuracy: 0.001)
+        // The anchors follow the gap.
+        var tuned: VisionMetrics = VisionMetrics.standard
+        tuned.ornamentGap = 24
+        XCTAssertEqual(tuned.topOrnamentAnchor.y * 1020, 116, accuracy: 0.001)
+        XCTAssertEqual(tuned.bottomOrnamentAnchor.y * 1020, 904, accuracy: 0.001)
+    }
+
+    /// Option B never hides a bar: every ring, outer rows included, stays between the two bars' near edges.
+    func testRingsClearTheOrnaments() {
+        let barTop: CGFloat = metrics.halo - metrics.ornamentGap
+        let barBottom: CGFloat = metrics.sceneSide - metrics.halo + metrics.ornamentGap
+        for cell in 0...8 {
+            let rect: CGRect = VisionRingGeometry.slotHitRect(VisionRingSlot.digit(5), cell: cell, metrics: metrics)
+            XCTAssertGreaterThanOrEqual(rect.minY, barTop, "cell \(cell)")
+        }
+        for cell in 72...80 {
+            let rect: CGRect = VisionRingGeometry.slotHitRect(VisionRingSlot.clasp, cell: cell, metrics: metrics)
+            XCTAssertLessThanOrEqual(rect.maxY, barBottom, "cell \(cell)")
+        }
+        for cell in 0..<81 {
+            for slot in VisionRingSlot.all {
+                let rect: CGRect = VisionRingGeometry.slotHitRect(slot, cell: cell, metrics: metrics)
+                XCTAssertGreaterThanOrEqual(rect.minY, barTop, "cell \(cell), slot \(slot)")
+                XCTAssertLessThanOrEqual(rect.maxY, barBottom, "cell \(cell), slot \(slot)")
+            }
         }
     }
 

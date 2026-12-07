@@ -30,6 +30,7 @@ struct VisionTuningPanel: View {
                 .font(.headline)
             row("ring radius", value: $tuning.metrics.ringRadius, range: 84...128)
             row("bead size", value: $tuning.metrics.beadSize, range: 44...60)
+            row("ornament gap", value: $tuning.metrics.ornamentGap, range: 0...140)
             row("depth scale", value: $tuning.metrics.depthScale, range: 0...2.5)
             row("z plates", value: $tuning.metrics.zPlates, range: 0...20)
             row("z entries", value: $tuning.metrics.zEntries, range: 0...40)

@@ -18,6 +18,12 @@ struct VisionMetrics: Equatable {
     var boxGutter: CGFloat = 8
     var plateCornerRadius: CGFloat = 14
 
+    // MARK: Ornaments (KT option B, 2026-12-07)
+
+    /// Gap from the slab's edge to the near edge of the top and bottom bars. 80 clears the ring's 76 pt reach past
+    /// the slab (a row 0 or row 8 ring), so the bars never need to hide.
+    var ornamentGap: CGFloat = 80
+
     // MARK: Layer depths, toward the viewer (§4.3)
 
     var zPlates: CGFloat = 6
@@ -53,6 +59,16 @@ struct VisionMetrics: Equatable {
     /// Transparent margin around the slab where the ring of edge and corner cells extends.
     var halo: CGFloat {
         return (sceneSide - slabSide) / 2
+    }
+
+    /// Where the top bar's bottom edge attaches: `ornamentGap` above the slab, in the scene's unit space.
+    var topOrnamentAnchor: UnitPoint {
+        return UnitPoint(x: 0.5, y: (halo - ornamentGap) / sceneSide)
+    }
+
+    /// Where the bottom bar's top edge attaches: `ornamentGap` below the slab, in the scene's unit space.
+    var bottomOrnamentAnchor: UnitPoint {
+        return UnitPoint(x: 0.5, y: (sceneSide - halo + ornamentGap) / sceneSide)
     }
 
     /// Side of the 9 x 9 grid: nine cells and two gutters.

@@ -64,12 +64,14 @@ struct VisionBoardScene: View {
                 .id(installed)
             }
         }
-        .ornament(attachmentAnchor: .scene(UnitPoint.top)) {
+        // The bars sit `ornamentGap` (80 pt) from the slab, over the halo: the top bar's bottom edge and the bottom
+        // bar's top edge are on the anchors. They are never hidden; 80 pt clears an outer-row ring.
+        .ornament(attachmentAnchor: .scene(metrics.topOrnamentAnchor), contentAlignment: Alignment.bottom) {
             VisionTopBar(app: app, session: session, tuning: tuning,
                          onBack: { close(dismiss: true, presentation: token) },
                          onRestart: { confirmsRestart = true })
         }
-        .ornament(attachmentAnchor: .scene(UnitPoint.bottom)) {
+        .ornament(attachmentAnchor: .scene(metrics.bottomOrnamentAnchor), contentAlignment: Alignment.top) {
             VisionBottomBar(session: session)
         }
         .modifier(VisionTuningOrnament(tuning: tuning))
