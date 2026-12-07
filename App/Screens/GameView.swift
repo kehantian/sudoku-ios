@@ -173,9 +173,10 @@ struct GameContent: View {
     /// The idle hint's flash pulses (PLAN-idle-hint §5), kept here above the layout branches so a rotation never
     /// restarts them (APP-18 re-review 2 F1).
     @State private var flashSequence: HintFlashSequence = HintFlashSequence()
-    /// Serial of the unit sweep that has ended (improvement plan A1-2); its layer is removed. Kept here above the
-    /// layout branches, like `flashSequence`.
-    @State private var sweepDoneSerial: Int = 0
+    /// Start date of the unit sweep that has ended (improvement plan A1-2); its layer is removed. Kept here above the
+    /// layout branches, like `flashSequence`. The date, not the serial, names the sweep: serials begin again at 1
+    /// in every game model.
+    @State private var sweepDoneStart: Date? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -214,9 +215,9 @@ struct GameContent: View {
             // serial is the one captured with this task's id, never the live one (APP-18 re-review 3 R4-2).
             await runFlash(serial: serial)
         }
-        .task(id: model.unitSweepSerial) { [serial = self.model.unitSweepSerial] in
+        .task(id: model.unitSweep?.start) { [start = self.model.unitSweep?.start] in
             // Removes the sweep's layer when the wave has ended (A1-2), so its timeline stops.
-            await endSweep(serial: serial)
+            await endSweep(start: start)
         }
         .task(id: model.explain?.loadKey) {
             // Off-main explanation (PLAN-teach §3.6). Lives here, not in the panel, so a rotation that rebuilds the
@@ -398,24 +399,24 @@ struct GameContent: View {
 
     /// The sweep to draw now: the model's, until it has ended (`endSweep`).
     private var shownSweep: UnitSweep? {
-        guard sweepMode != UnitSweepMode.off, let sweep = model.unitSweep, sweep.serial != sweepDoneSerial else {
+        guard sweepMode != UnitSweepMode.off, let sweep = model.unitSweep, sweep.start != sweepDoneStart else {
             return nil
         }
         return sweep
     }
 
-    /// Waits for the end of the sweep `serial`, then marks it done. The wave is drawn from its start date, so this
+    /// Waits for the end of the sweep that began at `start`, then marks it done. The wave is drawn from its start date, so this
     /// task only removes the layer; run again after a rotation or a return to the screen it finds the rest (or
     /// nothing) to wait for. A newer sweep cancels it.
-    private func endSweep(serial: Int) async {
+    private func endSweep(start: Date?) async {
         if Task.isCancelled { return }
-        guard let sweep = model.unitSweep, sweep.serial == serial else { return }
-        let wait: Double = UnitSweepMotion.remaining(start: sweep.start, now: Date()) + 0.05
+        guard let began = start else { return }
+        let wait: Double = UnitSweepMotion.remaining(start: began, now: Date()) + 0.05
         if wait > 0 {
             try? await Task.sleep(for: .seconds(wait))
             if Task.isCancelled { return }
         }
-        sweepDoneSerial = serial
+        sweepDoneStart = began
     }
 
     /// Static flash (no pulses): Reduce Motion, or UI tests without `-uitest-motion 1` (the `LessonView` rule).
