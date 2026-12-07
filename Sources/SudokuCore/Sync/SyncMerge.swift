@@ -2,7 +2,7 @@ import Foundation
 
 /// The synced copy of one save slot (sync plan B2, document `save-<slotKey>`): `{updatedAt, save}`.
 /// `save == nil` is a tombstone: "this slot was emptied at `updatedAt`".
-/// JSON with sorted keys; a tombstone is `{"updatedAt":…}` (no `save` key).
+/// JSON with sorted keys; a tombstone is `{"save":null,"updatedAt":…}`.
 public struct SyncedSave: Codable, Hashable, Sendable {
     /// The synced copy carries at most this many undo entries (the newest); the local file keeps all of them.
     public static let undoLimit: Int = 100
@@ -56,6 +56,34 @@ public struct SyncedSave: Codable, Hashable, Sendable {
 
     // MARK: - Coding
 
+    private enum CodingKeys: String, CodingKey {
+        case updatedAt, save
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        updatedAt = try container.decode(Int.self, forKey: .updatedAt)
+        // `decodeNil` throws for an absent key, so only an explicit null represents an empty slot.
+        if try container.decodeNil(forKey: .save) {
+            save = nil
+        } else {
+            var snapshot = try container.decode(SaveGame.self, forKey: .save)
+            guard SaveCodec.isValid(snapshot) else {
+                throw DecodingError.dataCorruptedError(forKey: .save, in: container,
+                                                       debugDescription: "Invalid synced save")
+            }
+            snapshot.schemaVersion = SaveCodec.currentVersion
+            snapshot.updatedAt = updatedAt
+            save = snapshot
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(updatedAt, forKey: .updatedAt)
+        try container.encode(save, forKey: .save)
+    }
+
     /// Sorted-keys JSON.
     public func encoded() -> Data? {
         let encoder = JSONEncoder()
@@ -63,16 +91,10 @@ public struct SyncedSave: Codable, Hashable, Sendable {
         return try? encoder.encode(self)
     }
 
-    /// nil when the data is not this shape, or it holds a save that does not decode or fails `SaveCodec.isValid`
-    /// (an unreadable save is never read as a tombstone). A decoded save reports `SaveCodec.currentVersion`.
+    /// Returns nil for a malformed envelope or an invalid save. A decoded save carries the envelope's timestamp
+    /// and reports `SaveCodec.currentVersion`.
     public static func decode(_ data: Data) -> SyncedSave? {
-        guard var value = try? JSONDecoder().decode(SyncedSave.self, from: data) else { return nil }
-        if var save = value.save {
-            guard SaveCodec.isValid(save) else { return nil }
-            save.schemaVersion = SaveCodec.currentVersion
-            value.save = save
-        }
-        return value
+        return try? JSONDecoder().decode(SyncedSave.self, from: data)
     }
 }
 
@@ -186,6 +208,7 @@ public enum SyncMerge {
     /// Two records with one id that differ elsewhere (fields outside the id): the one whose sorted-keys JSON
     /// (with `seq` 0) is the larger byte string is kept, whichever side it came from.
     /// Raw inputs are not normalised, so idempotence reads `history(a, a) == history(a, [])`.
+    /// When applying the result to a local log, preserve its `droppedOnDecode` count until the original is backed up.
     public static func history(_ a: [HistoryRecord], _ b: [HistoryRecord],
                                limit: Int = HistoryLog.maxRecords) -> [HistoryRecord] {
         var byID: [HistorySyncID: HistoryRecord] = [:]
@@ -216,10 +239,6 @@ public enum SyncMerge {
             result.append(record)
         }
         return result
-    }
-
-    public static func historyLog(_ a: HistoryLog, _ b: HistoryLog) -> HistoryLog {
-        return HistoryLog(records: history(a.records, b.records))
     }
 
     private static func historyBytes(_ record: HistoryRecord) -> Data {

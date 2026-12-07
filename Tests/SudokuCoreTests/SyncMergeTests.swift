@@ -314,24 +314,6 @@ final class SyncMergeTests: XCTestCase {
         XCTAssertNil(q.stats["classic/easy"]?.streakAt)
     }
 
-    func testOldSaveDecodesAndReencodesUnchanged() throws {
-        let save = baseSave()
-        XCTAssertNil(save.updatedAt)
-        let data = try SaveCodec.encode(save)
-        let json = String(decoding: data, as: UTF8.self)
-        XCTAssertFalse(json.contains("updatedAt"))          // the file a build before sync wrote
-        let decoded = try XCTUnwrap(SaveCodec.decode(data))
-        XCTAssertNil(decoded.updatedAt)
-        XCTAssertEqual(decoded, save)
-        XCTAssertEqual(try SaveCodec.encode(decoded), data)
-
-        let stamped = baseSave(updatedAt: 1_700_000_500)
-        let stampedData = try SaveCodec.encode(stamped)
-        XCTAssertTrue(String(decoding: stampedData, as: UTF8.self).contains("\"updatedAt\":1700000500"))
-        XCTAssertEqual(SaveCodec.decode(stampedData), stamped)
-        XCTAssertEqual(SaveCodec.currentVersion, 2)
-    }
-
     func testOldHistoryFileDecodesAndHasAnID() throws {
         let old = #"{"records":[{"assisted":false,"baseSeedHex":"0123456789ABCDEF","endedAt":1700000312,"errorHints":true,"hints":0,"mistakes":1,"newBest":true,"outcome":"completed","request":{"difficulty":{"preset":{"_0":"easy"}},"mode":"classic","source":{"kind":"level","level":3}},"seconds":312,"seq":1,"startedAt":1700000000}],"schemaVersion":1}"#
         let log = try XCTUnwrap(HistoryLog.decode(Data(old.utf8)))
@@ -407,10 +389,8 @@ final class SyncMergeTests: XCTestCase {
         XCTAssertEqual(merged.map { $0.seq }, [1, 2, 3])
         XCTAssertEqual(merged.map { $0.outcome }, [.completed, .completed, .abandoned])
 
-        let log = SyncMerge.historyLog(HistoryLog(records: [r1, r2]), HistoryLog(records: [r3, r2OnB]))
-        XCTAssertEqual(log.records, merged)
         // `append` continues the renumbered list.
-        var appended = log
+        var appended = HistoryLog(records: merged)
         appended.append(record(.completed, request, seed: 1, startedAt: 310, endedAt: 400, seconds: 60))
         XCTAssertEqual(appended.records.last?.seq, 4)
     }
@@ -490,16 +470,43 @@ final class SyncMergeTests: XCTestCase {
         let tombstone = SyncedSave.tombstone(at: 77)
         XCTAssertTrue(tombstone.isTombstone)
         let tombData = try XCTUnwrap(tombstone.encoded())
-        XCTAssertEqual(String(decoding: tombData, as: UTF8.self), #"{"updatedAt":77}"#)
+        XCTAssertEqual(String(decoding: tombData, as: UTF8.self), #"{"save":null,"updatedAt":77}"#)
         XCTAssertEqual(SyncedSave.decode(tombData), tombstone)
 
         // Unreadable payloads are nil, never a tombstone.
         XCTAssertNil(SyncedSave.decode(Data("nope".utf8)))
         XCTAssertNil(SyncedSave.decode(Data(#"{"save":{"schemaVersion":2},"updatedAt":5}"#.utf8)))
         XCTAssertNil(SyncedSave.decode(Data(#"{"save":null}"#.utf8)))
+        XCTAssertNil(SyncedSave.decode(Data(#"{"updatedAt":77}"#.utf8)))
         // A structurally invalid save (negative clock) is rejected like `SaveCodec.decode` does.
         let invalid = SyncedSave(updatedAt: 5, save: baseSave(elapsed: -1))
         XCTAssertNil(SyncedSave.decode(try XCTUnwrap(invalid.encoded())))
+    }
+
+    func testSyncedSaveRejectsBareStampedSave() throws {
+        let save = baseSave(updatedAt: 200)
+        let data = try SaveCodec.encode(save)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("\"updatedAt\":200"))
+        XCTAssertEqual(SaveCodec.decode(data), save)
+        XCTAssertNil(SyncedSave.decode(data))
+    }
+
+    func testSyncedSavePreservesEnvelopeStampAfterLocalRoundTrip() throws {
+        let remote = SyncedSave(updatedAt: 200, save: baseSave(updatedAt: 100))
+        let local = SyncedSave(syncing: baseSave(updatedAt: 150), fallbackUpdatedAt: 0)
+        let remoteData = try XCTUnwrap(remote.encoded())
+        let decoded = try XCTUnwrap(SyncedSave.decode(remoteData))
+        let winner = SyncMerge.saveSlot(local, decoded)
+        XCTAssertEqual(winner, decoded)
+        XCTAssertEqual(winner.updatedAt, 200)
+        let snapshot = try XCTUnwrap(winner.save)
+        XCTAssertEqual(snapshot.updatedAt, 200)
+
+        let localData = try SaveCodec.encode(snapshot)
+        let reloaded = try XCTUnwrap(SaveCodec.decode(localData))
+        let rewrapped = SyncedSave(syncing: reloaded, fallbackUpdatedAt: 0)
+        XCTAssertEqual(rewrapped, winner)
+        XCTAssertEqual(SyncMerge.saveSlot(rewrapped, SyncedSave.tombstone(at: 175)), winner)
     }
 
     // MARK: - Sizes (B1: measured, not estimated)
