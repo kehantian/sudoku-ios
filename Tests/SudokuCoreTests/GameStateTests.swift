@@ -504,6 +504,114 @@ final class GameStateTests: XCTestCase {
 
     // MARK: - Completion and restart
 
+    // MARK: - Completed units (improvement plan A1-2)
+
+    /// A state with the solution digits in every cell of `units` except `hole`.
+    private func filled(_ p: Puzzle, units: [Int], except hole: [Int]) -> GameState {
+        var s = GameState(puzzle: p)
+        var list: [Int] = []
+        for u in units {
+            for q in Board.units[u] where !hole.contains(q) { list.append(q) }
+        }
+        s.fillCorrect(list)
+        return s
+    }
+
+    func testCompletedUnitsRow() throws {
+        let p = classic
+        let e = try XCTUnwrap(emptyCells(p).first)
+        let row = Board.rowOf[e]
+        var s = filled(p, units: [row], except: [e])
+        XCTAssertEqual(s.completedUnits(afterPlacing: e), [], "an empty cell completes nothing")
+        XCTAssertTrue(s.setValue(p.solution[e], at: e, countMistake: true))
+        XCTAssertEqual(s.completedUnits(afterPlacing: e), [row])
+        // Every cell of the finished row reports it; a cell outside does not.
+        for q in Board.units[row] {
+            XCTAssertTrue(s.completedUnits(afterPlacing: q).contains(row))
+        }
+        XCTAssertEqual(s.completedUnits(afterPlacing: -1), [])
+        XCTAssertEqual(s.completedUnits(afterPlacing: 81), [])
+        // Erased again: nothing.
+        XCTAssertTrue(s.erase(at: e))
+        XCTAssertEqual(s.completedUnits(afterPlacing: e), [])
+    }
+
+    func testCompletedUnitsColumn() throws {
+        let p = classic
+        let e = try XCTUnwrap(emptyCells(p).first)
+        let column = 9 + Board.colOf[e]
+        var s = filled(p, units: [column], except: [e])
+        XCTAssertTrue(s.setValue(p.solution[e], at: e, countMistake: true))
+        XCTAssertEqual(s.completedUnits(afterPlacing: e), [column])
+    }
+
+    func testCompletedUnitsBox() throws {
+        let p = classic
+        let e = try XCTUnwrap(emptyCells(p).first)
+        let box = 18 + Board.boxOf[e]
+        var s = filled(p, units: [box], except: [e])
+        XCTAssertTrue(s.setValue(p.solution[e], at: e, countMistake: true))
+        XCTAssertEqual(s.completedUnits(afterPlacing: e), [box])
+    }
+
+    func testCompletedUnitsSeveralAtOnce() throws {
+        let p = classic
+        let e = try XCTUnwrap(emptyCells(p).first)
+        let row = Board.rowOf[e]
+        let column = 9 + Board.colOf[e]
+        let box = 18 + Board.boxOf[e]
+        var s = filled(p, units: [row, box], except: [e])
+        XCTAssertTrue(s.setValue(p.solution[e], at: e, countMistake: true))
+        XCTAssertEqual(s.completedUnits(afterPlacing: e), [row, box], "ascending: row, then box")
+        var all = filled(p, units: [row, column, box], except: [e])
+        XCTAssertTrue(all.setValue(p.solution[e], at: e, countMistake: true))
+        XCTAssertEqual(all.completedUnits(afterPlacing: e), [row, column, box])
+    }
+
+    /// A full unit with a repeated digit is not complete.
+    func testCompletedUnitsDuplicates() throws {
+        let p = classic
+        let e = try XCTUnwrap(emptyCells(p).first)
+        let row = Board.rowOf[e]
+        var other = -1
+        for q in Board.units[row] where q != e {
+            other = q
+            break
+        }
+        XCTAssertGreaterThanOrEqual(other, 0)
+        var s = filled(p, units: [row], except: [e])
+        // The digit of another cell of the row: the row is full, with one digit twice and one missing.
+        XCTAssertTrue(s.setValue(p.solution[other], at: e, countMistake: true))
+        for q in Board.units[row] {
+            XCTAssertNotEqual(s.cells[q].value, 0)
+        }
+        XCTAssertEqual(s.completedUnits(afterPlacing: e), [])
+        // Replaced by the missing digit: complete.
+        XCTAssertTrue(s.setValue(p.solution[e], at: e, countMistake: true))
+        XCTAssertEqual(s.completedUnits(afterPlacing: e), [row])
+    }
+
+    /// Paper mode: the rule is "nine distinct digits", not the solution. Two cells of a row with their solution
+    /// digits swapped are both wrong, and the row still counts, exactly as it would with the right digits.
+    func testCompletedUnitsDoesNotReadTheSolution() throws {
+        let p = classic
+        let (a, b, _) = try XCTUnwrap(rowPairAndStranger(p))
+        let row = Board.rowOf[a]
+        var s = filled(p, units: [row], except: [a, b])
+        XCTAssertTrue(s.setValue(p.solution[b], at: a, countMistake: true))
+        XCTAssertEqual(s.completedUnits(afterPlacing: a), [], "one cell of the row is still empty")
+        XCTAssertTrue(s.setValue(p.solution[a], at: b, countMistake: true))
+        XCTAssertTrue(s.isWrong(a))
+        XCTAssertTrue(s.isWrong(b))
+        XCTAssertEqual(s.mistakes, 2)
+        XCTAssertEqual(s.completedUnits(afterPlacing: b), [row])
+        XCTAssertEqual(s.completedUnits(afterPlacing: a), [row])
+        // The same answer for the correct row.
+        var right = filled(p, units: [row], except: [a])
+        XCTAssertTrue(right.setValue(p.solution[a], at: a, countMistake: true))
+        XCTAssertEqual(right.completedUnits(afterPlacing: a), [row])
+    }
+
     func testCompleteAfterFillCorrect() {
         let p = classic
         var s = GameState(puzzle: p)

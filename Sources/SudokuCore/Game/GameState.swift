@@ -130,6 +130,27 @@ public struct GameState: Codable, Hashable, Sendable {
         return ~used & Board.allDigits
     }
 
+    /// Units that show nine different digits and contain cell `i` (improvement plan A1-2, the unit sweep): indices
+    /// into `Board.units` (row 0...8, column 9...17, box 18...26), ascending. Call it right after a digit was placed
+    /// in `i`; [] when `i` is no cell or shows no digit. The rule is "nine distinct digits" on what the board shows
+    /// and never reads the solution, so a row finished with wrong digits counts like any other and paper mode
+    /// (错误提示 off) reveals nothing; a full unit with a repeated digit does not count.
+    public func completedUnits(afterPlacing i: Int) -> [Int] {
+        guard cells.count == 81, isIndex(i), cells[i].value != 0 else { return [] }
+        let own: [Int] = [Board.rowOf[i], 9 + Board.colOf[i], 18 + Board.boxOf[i]]
+        var result: [Int] = []
+        for u in own {
+            var seen: UInt16 = 0
+            for q in Board.units[u] {
+                seen |= Board.bit(cells[q].value)
+            }
+            if seen == Board.allDigits {
+                result.append(u)
+            }
+        }
+        return result
+    }
+
     // MARK: - Mutations
 
     /// Sets digit `d` in an editable cell (toggles it off if already shown). Clears the cell's

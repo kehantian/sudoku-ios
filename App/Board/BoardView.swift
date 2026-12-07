@@ -13,6 +13,11 @@ struct BoardView: View {
     /// The flash's fill level now (`HintFlashSequence.level`, run by `GameContent` so a rotation never restarts the
     /// pulses, APP-18 re-review 2 F1); unused without `flash`.
     var flashLevel: Double = HintFlashSequence.restLevel
+    /// The unit sweep to draw now (improvement plan A1-2, `UnitSweepLayer`); nil builds no layer, so the board
+    /// renders exactly as before.
+    var sweep: UnitSweep? = nil
+    /// Reduce Motion: the sweep is one uniform fade.
+    var sweepUniform: Bool = false
     /// Board micro-motion for the cells (`BoardMotion.isOn`); false = the board renders and changes exactly as before.
     var motion: Bool = false
 
@@ -39,6 +44,10 @@ struct BoardView: View {
             }
             BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, dark: dark)
                 .frame(width: total, height: total)
+            if let sweep = sweep {
+                UnitSweepLayer(sweep: sweep, uniform: sweepUniform)
+                    .frame(width: total, height: total)
+            }
             if !flash.isEmpty {
                 HintFlashLayer(cells: flash, side: side, level: flashLevel)
                     .frame(width: total, height: total)

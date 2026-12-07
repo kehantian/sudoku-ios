@@ -173,6 +173,9 @@ struct GameContent: View {
     /// The idle hint's flash pulses (PLAN-idle-hint §5), kept here above the layout branches so a rotation never
     /// restarts them (APP-18 re-review 2 F1).
     @State private var flashSequence: HintFlashSequence = HintFlashSequence()
+    /// Serial of the unit sweep that has ended (improvement plan A1-2); its layer is removed. Kept here above the
+    /// layout branches, like `flashSequence`.
+    @State private var sweepDoneSerial: Int = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -210,6 +213,10 @@ struct GameContent: View {
             // in the board, so a rotation (the board rebuilt in another layout branch) does not restart them. The
             // serial is the one captured with this task's id, never the live one (APP-18 re-review 3 R4-2).
             await runFlash(serial: serial)
+        }
+        .task(id: model.unitSweepSerial) { [serial = self.model.unitSweepSerial] in
+            // Removes the sweep's layer when the wave has ended (A1-2), so its timeline stops.
+            await endSweep(serial: serial)
         }
         .task(id: model.explain?.loadKey) {
             // Off-main explanation (PLAN-teach §3.6). Lives here, not in the panel, so a rotation that rebuilds the
@@ -328,7 +335,8 @@ struct GameContent: View {
     @ViewBuilder
     private var hapticsProbe: some View {
         if app.settings.haptics {
-            GameHaptics(inputTick: model.inputTick, noticeToken: model.noticeToken)
+            GameHaptics(inputTick: model.inputTick, noticeToken: model.noticeToken,
+                        sweepSerial: model.unitSweepSerial)
         }
     }
 
@@ -343,7 +351,8 @@ struct GameContent: View {
         let shown: IdleHintState? = model.idleHint
         let level: Double = flashSequence.level(serial: shown?.serial ?? 0, still: flashStill)
         return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
-                         flash: shown?.flash ?? [], flashLevel: level, motion: boardMotion)
+                         flash: shown?.flash ?? [], flashLevel: level, sweep: shownSweep,
+                         sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
             .victoryBoardSensor(enabled: VictoryHost.probe(app.config), frame: $boardFrame)
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
@@ -379,6 +388,34 @@ struct GameContent: View {
     /// Board micro-motion (A1-1, A1-3, A1-5): digits land, fills glide, the pad's counts roll.
     private var boardMotion: Bool {
         return BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config)
+    }
+
+    /// How a unit sweep is shown (A1-2): not at all in UI tests without `-uitest-motion 1`, one uniform fade with
+    /// Reduce Motion, else the travelling wave.
+    private var sweepMode: UnitSweepMode {
+        return UnitSweepMode.make(reduceMotion: reduceMotion, config: app.config)
+    }
+
+    /// The sweep to draw now: the model's, until it has ended (`endSweep`).
+    private var shownSweep: UnitSweep? {
+        guard sweepMode != UnitSweepMode.off, let sweep = model.unitSweep, sweep.serial != sweepDoneSerial else {
+            return nil
+        }
+        return sweep
+    }
+
+    /// Waits for the end of the sweep `serial`, then marks it done. The wave is drawn from its start date, so this
+    /// task only removes the layer; run again after a rotation or a return to the screen it finds the rest (or
+    /// nothing) to wait for. A newer sweep cancels it.
+    private func endSweep(serial: Int) async {
+        if Task.isCancelled { return }
+        guard let sweep = model.unitSweep, sweep.serial == serial else { return }
+        let wait: Double = UnitSweepMotion.remaining(start: sweep.start, now: Date()) + 0.05
+        if wait > 0 {
+            try? await Task.sleep(for: .seconds(wait))
+            if Task.isCancelled { return }
+        }
+        sweepDoneSerial = serial
     }
 
     /// Static flash (no pulses): Reduce Motion, or UI tests without `-uitest-motion 1` (the `LessonView` rule).
@@ -734,16 +771,54 @@ struct NoticeToast: View {
     }
 }
 
+/// What the game's haptics carrier is keyed on: the entry count and the unit-sweep serial.
+struct GameHapticKey: Equatable {
+    let inputTick: Int
+    let sweepSerial: Int
+}
+
+/// The haptic of one change of `GameHapticKey` (improvement plan A1-2, A2-5).
+enum GameHapticKind: Equatable {
+    /// A number-pad entry or erase.
+    case selection
+    /// The entry finished a row, column or box: one soft impact instead of the selection tick, not both.
+    case unitComplete
+
+    static func make(old: GameHapticKey, new: GameHapticKey) -> GameHapticKind? {
+        if new.sweepSerial != old.sweepSerial {
+            return GameHapticKind.unitComplete
+        }
+        if new.inputTick != old.inputTick {
+            return GameHapticKind.selection
+        }
+        return nil
+    }
+
+    var feedback: SensoryFeedback {
+        switch self {
+        case .selection:
+            return SensoryFeedback.selection
+        case .unitComplete:
+            return SensoryFeedback.impact(flexibility: SensoryFeedback.Flexibility.soft, intensity: 0.7)
+        }
+    }
+}
+
 /// Invisible carrier of the game's haptics (present only while the 触感反馈 setting is on):
-/// selection per entry, warning with the "还有错误" notice. The completion haptics (one success) belong to the
-/// victory screen (`VictoryHaptics`, APP-8 D10).
+/// selection per entry, one soft impact when the entry finishes a row, column or box (A1-2; it replaces that
+/// entry's selection tick), warning with the "还有错误" notice. The completion haptics (one success) belong to the
+/// victory screen (`VictoryHaptics`, APP-8 D10). The sweep's haptic does not depend on motion (Reduce Motion keeps it).
 struct GameHaptics: View {
     let inputTick: Int
     let noticeToken: Int
+    var sweepSerial: Int = 0
 
     var body: some View {
         Color.clear
-            .sensoryFeedback(SensoryFeedback.selection, trigger: inputTick)
+            .sensoryFeedback(trigger: GameHapticKey(inputTick: inputTick, sweepSerial: sweepSerial)) {
+                (old: GameHapticKey, new: GameHapticKey) -> SensoryFeedback? in
+                return GameHapticKind.make(old: old, new: new)?.feedback
+            }
             .sensoryFeedback(SensoryFeedback.warning, trigger: noticeToken)
             .accessibilityHidden(true)
     }

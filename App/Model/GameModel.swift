@@ -87,6 +87,13 @@ final class GameModel {
     private(set) var noticeToken: Int = 0
     /// +1 per successful number-pad entry or erase (selection haptic).
     private(set) var inputTick: Int = 0
+    /// The unit sweep to play (improvement plan A1-2): set when a number-pad digit leaves a row, column or box with
+    /// nine different digits (`GameState.completedUnits`, never the solution); nil before the first one and after
+    /// 「重新开始」. Not raised by the digit that finishes the game (the victory screen owns that moment), nor by
+    /// notes, erase, undo or hints. Never saved.
+    private(set) var unitSweep: UnitSweep? = nil
+    /// +1 per unit sweep (its serial; also the haptic trigger). Never reset within a game model.
+    private(set) var unitSweepSerial: Int = 0
     /// +1 when the game is completed (the victory choreography key, APP-8).
     private(set) var completionTick: Int = 0
     /// A closed game (skipped or finished) never saves and never restarts its clock (PLAN-v2 §7.5).
@@ -207,6 +214,13 @@ final class GameModel {
             inputTick &+= 1
             // A real digit entry: not a note, and not the same digit toggled off.
             let placed: Bool = !notes && i < state.cells.count && state.cells[i].value != 0
+            if placed && !state.isComplete {
+                let units: [Int] = state.completedUnits(afterPlacing: i)
+                if !units.isEmpty {
+                    unitSweepSerial &+= 1
+                    unitSweep = UnitSweep.make(serial: unitSweepSerial, units: units, start: Date())
+                }
+            }
             afterMutation(placedDigit: placed)
         }
     }
@@ -544,6 +558,7 @@ final class GameModel {
         explain = nil
         state.restart()
         selected = nil
+        unitSweep = nil
         noteMode = false
         isCompleted = false
         showsCompletion = false
