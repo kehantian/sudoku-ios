@@ -61,8 +61,13 @@ struct ShareCardItem: Identifiable {
     }
 }
 
+extension EnvironmentValues {
+    /// The Dynamic Type size captured by GameView before applying its cap.
+    @Entry var shareSheetDynamicTypeSize: DynamicTypeSize? = nil
+}
+
 /// The share page (improvement plan C, slice S2; KT's K8 decision): the rendered card, scaled to fit, and two
-/// buttons side by side: 「分享」 (the system share sheet, the PNG only) and 「存储图像」 (adds the PNG to Photos with
+/// buttons: 「分享」 (the system share sheet, the PNG only) and 「存储图像」 (adds the PNG to Photos with
 /// add-only access). No caption, no options. The result of 「存储图像」 shows on that button for a moment
 /// (「已存储」 / 「无法存储图像」). A ✕ closes the sheet, as on the lesson sheet.
 struct ShareSheet: View {
@@ -73,6 +78,8 @@ struct ShareSheet: View {
     let close: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.shareSheetDynamicTypeSize) private var shareSheetDynamicTypeSize
     @State private var saving: ShareSaveModel
 
     init(item: ShareCardItem, saver: PhotoSaver, motion: Bool, close: @escaping () -> Void) {
@@ -83,6 +90,26 @@ struct ShareSheet: View {
     }
 
     var body: some View {
+        let size = shareSheetDynamicTypeSize ?? dynamicTypeSize
+        return Group {
+            if size.isAccessibilitySize {
+                ViewThatFits(in: .vertical) {
+                    content
+                    ScrollView {
+                        content
+                    }
+                }
+            } else {
+                content
+            }
+        }
+        .dynamicTypeSize(size)
+        .onChange(of: saving.state) { _, state in
+            announce(state)
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 16) {
             HStack {
                 Spacer(minLength: 0)
@@ -94,10 +121,6 @@ struct ShareSheet: View {
         .padding(.horizontal, 24)
         .padding(.top, 16)
         .padding(.bottom, 20)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .onChange(of: saving.state) { _, state in
-            announce(state)
-        }
     }
 
     private var closeButton: some View {
@@ -126,33 +149,48 @@ struct ShareSheet: View {
     }
 
     private var buttons: some View {
-        let state: ShareSaveState = saving.state
-        return HStack(spacing: 12) {
-            ShareLink(item: SharePNG(data: item.png, fileName: item.fileName),
-                      preview: SharePreview(item.summary, image: Image(uiImage: item.image))) {
-                Label(S.share, systemImage: "square.and.arrow.up")
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                shareButton
+                saveButton
             }
-            .primaryGlassButton()
-            .accessibilityIdentifier("share_send")
-            Button {
-                store()
-            } label: {
-                Label(ShareSheet.saveTitle(state), systemImage: ShareSheet.saveIcon(state))
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity)
+            VStack(spacing: 12) {
+                shareButton
+                saveButton
             }
-            .secondaryGlassButton()
-            .allowsHitTesting(state == ShareSaveState.idle)
-            .animation(animates ? Animation.easeOut(duration: 0.2) : nil, value: state)
-            .accessibilityIdentifier("share_save")
         }
         .frame(maxWidth: 420)
+    }
+
+    private var shareButton: some View {
+        ShareLink(item: SharePNG(data: item.png, fileName: item.fileName),
+                  preview: SharePreview(item.summary, image: Image(uiImage: item.image))) {
+            actionLabel(S.share, systemImage: "square.and.arrow.up")
+        }
+        .primaryGlassButton()
+        .accessibilityIdentifier("share_send")
+    }
+
+    private var saveButton: some View {
+        let state: ShareSaveState = saving.state
+        return Button {
+            store()
+        } label: {
+            actionLabel(ShareSheet.saveTitle(state), systemImage: ShareSheet.saveIcon(state))
+        }
+        .secondaryGlassButton()
+        .allowsHitTesting(state == ShareSaveState.idle)
+        .animation(animates ? Animation.easeOut(duration: 0.2) : nil, value: state)
+        .accessibilityIdentifier("share_save")
+    }
+
+    private func actionLabel(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.headline)
+            .lineLimit(nil)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
     }
 
     /// The label change of 「存储图像」 fades only with motion on; otherwise it switches at once.

@@ -8,6 +8,7 @@ struct GameView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: GameModel? = nil
 
     var body: some View {
@@ -17,6 +18,7 @@ struct GameView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .environment(\.shareSheetDynamicTypeSize, dynamicTypeSize)
             .task {
                 await load()
             }

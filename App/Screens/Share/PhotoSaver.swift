@@ -56,7 +56,7 @@ enum PhotoLibraryWriter {
     /// photo, bytes unchanged. Not isolated to the main actor: Photos runs the change block on its own queue.
     nonisolated static func save(png: Data, fileName: String) async -> PhotoSaveResult {
         let status: PHAuthorizationStatus = await PHPhotoLibrary.requestAuthorization(for: PHAccessLevel.addOnly)
-        guard status == PHAuthorizationStatus.authorized || status == PHAuthorizationStatus.limited else {
+        guard status == PHAuthorizationStatus.authorized else {
             return PhotoSaveResult.denied
         }
         do {

@@ -30,7 +30,7 @@ final class ComplianceTests: XCTestCase {
     /// the first save, or the share sheet's own "Save Image", ends the app), and the read / full-access key is not:
     /// the app never reads the photo library.
     func testPhotoLibraryIsAddOnly() {
-        let add: String? = Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryAddUsageDescription") as? String
+        let add: String? = Bundle.main.infoDictionary?["NSPhotoLibraryAddUsageDescription"] as? String
         XCTAssertNotNil(add, "NSPhotoLibraryAddUsageDescription is missing from the app's Info.plist")
         XCTAssertFalse((add ?? "").isEmpty, "NSPhotoLibraryAddUsageDescription is empty")
         XCTAssertNil(Bundle.main.infoDictionary?["NSPhotoLibraryUsageDescription"],
