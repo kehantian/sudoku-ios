@@ -36,7 +36,7 @@ enum CageLabelMetrics {
         return base
     }
 
-    /// Top edge of the opaque patch behind the sum: above the top dash, below the box lines.
+    /// Top edge of the patch behind the sum: above the top dash, below the box lines.
     static func patchTop(_ side: CGFloat) -> CGFloat {
         return max(1, dashInset(side) - 1.25)
     }
@@ -46,7 +46,7 @@ enum CageLabelMetrics {
         return origin(side).y + inkBottomRatio * fontSize(side) + 0.6
     }
 
-    /// Height of the opaque patch behind the sum.
+    /// Height of the patch behind the sum.
     static func patchHeight(_ side: CGFloat) -> CGFloat {
         return max(1, bottom(side) - patchTop(side))
     }
@@ -70,24 +70,19 @@ enum CageLabelMetrics {
 }
 
 /// Canvas overlay: cell and box lines; killer cages as dashed outlines inside the cells plus cage sums.
-/// Each sum sits on a small opaque patch (board background + the cell's highlight) that masks the dashes.
+/// The cage dashes leave room for each sum so the cell fill shows through.
 struct BoardOverlay: View {
     let cages: [Cage]
     let cageOf: [Int]
     /// Side of one cell.
     let side: CGFloat
-    /// Highlight per cell (81 entries, or empty), so the sum patch matches the cell underneath.
-    var fills: [CellFill] = []
     var dark: Bool = false
-    /// Opaque board colour for the sum patches.
-    var patch: Color = Color.white
 
     var body: some View {
         Canvas { context, _ in
             BoardOverlay.drawGrid(in: &context, side: side)
             if !cages.isEmpty && cageOf.count == 81 {
-                BoardOverlay.drawCages(in: &context, cages: cages, cageOf: cageOf, side: side,
-                                       fills: fills, dark: dark, patch: patch)
+                BoardOverlay.drawCages(in: &context, cages: cages, cageOf: cageOf, side: side, dark: dark)
             }
         }
         .allowsHitTesting(false)
@@ -122,8 +117,9 @@ struct BoardOverlay: View {
         path.addLine(to: CGPoint(x: x1, y: y1))
     }
 
+    /// Explain mode supplies a patch colour and fills for its painted sum backgrounds.
     nonisolated static func drawCages(in context: inout GraphicsContext, cages: [Cage], cageOf: [Int], side: CGFloat,
-                                      fills: [CellFill], dark: Bool, patch: Color) {
+                                      fills: [CellFill] = [], dark: Bool, patch: Color? = nil) {
         let e: CGFloat = CageLabelMetrics.dashInset(side)
 
         var path = Path()
@@ -178,14 +174,13 @@ struct BoardOverlay: View {
         }
         let lineWidth: CGFloat = min(1.5, max(1, side / 60))
         let dash = StrokeStyle(lineWidth: lineWidth, dash: [3 * lineWidth, 2 * lineWidth])
-        context.stroke(path, with: GraphicsContext.Shading.color(Theme.cageLine(dark: dark)), style: dash)
 
         let fontSize: CGFloat = CageLabelMetrics.fontSize(side)
         let patchTop: CGFloat = CageLabelMetrics.patchTop(side)
         let patchHeight: CGFloat = CageLabelMetrics.patchHeight(side)
         let sumColor: Color = Theme.cageSum(dark: dark)
-        for cage in cages {
-            guard let cell = CageLabelMetrics.labelCell(cage) else { continue }
+        let labels: [(cell: Int, text: GraphicsContext.ResolvedText, origin: CGPoint, patch: Path)] = cages.compactMap { cage in
+            guard let cell = CageLabelMetrics.labelCell(cage) else { return nil }
             let origin: CGPoint = CageLabelMetrics.origin(side, cell: cell)
             let cellY: CGFloat = CGFloat(cell / 9) * side
             let x: CGFloat = CGFloat(cell % 9) * side + origin.x
@@ -195,15 +190,30 @@ struct BoardOverlay: View {
                 .foregroundStyle(sumColor)
             let resolved: GraphicsContext.ResolvedText = context.resolve(label)
             let measured: CGSize = resolved.measure(in: CGSize(width: side, height: side))
-            // Opaque patch: covers the dash corner under the sum; same colour as the cell beneath it.
             let patchRect = CGRect(x: x - 1, y: cellY + patchTop, width: measured.width + 2.5,
                                    height: patchHeight)
             let patchPath = Path(roundedRect: patchRect, cornerRadius: min(3, fontSize * 0.2))
-            context.fill(patchPath, with: GraphicsContext.Shading.color(patch))
-            if cell < fills.count, let highlight = Theme.fillColor(fills[cell]) {
-                context.fill(patchPath, with: GraphicsContext.Shading.color(highlight))
+            return (cell, resolved, CGPoint(x: x, y: y), patchPath)
+        }
+
+        var dashContext = context
+        if patch == nil && !labels.isEmpty {
+            var sumMask = Path()
+            for label in labels {
+                sumMask.addPath(label.patch)
             }
-            context.draw(resolved, at: CGPoint(x: x, y: y), anchor: .topLeading)
+            dashContext.clip(to: sumMask, options: .inverse)
+        }
+        dashContext.stroke(path, with: GraphicsContext.Shading.color(Theme.cageLine(dark: dark)), style: dash)
+
+        for label in labels {
+            if let patch {
+                context.fill(label.patch, with: GraphicsContext.Shading.color(patch))
+                if label.cell < fills.count, let highlight = Theme.fillColor(fills[label.cell]) {
+                    context.fill(label.patch, with: GraphicsContext.Shading.color(highlight))
+                }
+            }
+            context.draw(label.text, at: label.origin, anchor: .topLeading)
         }
     }
 }

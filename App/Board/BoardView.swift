@@ -26,7 +26,6 @@ struct BoardView: View {
         let dark: Bool = colorScheme == ColorScheme.dark
         let cages: [Cage] = model.state.puzzle.cages
         let sumCells: [Bool] = killer ? CageLabelMetrics.labelFlags(cages) : []
-        let fills: [CellFill] = killer ? displays.map { (d: CellDisplay) -> CellFill in d.fill } : []
         ZStack(alignment: .topLeading) {
             Theme.boardBackground
             VStack(spacing: 0) {
@@ -38,8 +37,7 @@ struct BoardView: View {
                     }
                 }
             }
-            BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, fills: fills, dark: dark,
-                         patch: Theme.solidBoardBackground(dark: dark))
+            BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, dark: dark)
                 .frame(width: total, height: total)
             if !flash.isEmpty {
                 HintFlashLayer(cells: flash, side: side, level: flashLevel)
