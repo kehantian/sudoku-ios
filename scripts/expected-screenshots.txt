@@ -15,7 +15,8 @@
 # iPad 76. APP-18 adds light- and dark-35-idle-hint (test23_IdleHint, the idle hint on classic-idle) on every device and
 # light-35-idle-hint-landscape on iPad: iPhone 17 71, iPhone 17e 77, Pro Max 68, iPad 79. Improvement slice S2 adds light- and
 # dark-41-share-card (test07_Completion, the share page) and light-42-share-card-killer (test20_VictoryRecordAndMotion) on every
-# device and light-en-41-share-card (test30_LanguageEnglish) on iPhone-17e: iPhone 17 74, iPhone 17e 81, Pro Max 71, iPad 82. A new snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
+# device and light-en-41-share-card (test30_LanguageEnglish) on iPhone-17e: iPhone 17 74, iPhone 17e 81, Pro Max 71, iPad 82. Improvement slice I3 adds
+# light-43-note-mode (test05_Notes, note mode on the number-pad keys) on every device: iPhone 17 75, iPhone 17e 82, Pro Max 72, iPad 83. A new snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
 light-01-home all
@@ -100,6 +101,7 @@ light-40-restart-confirm all
 dark-41-share-card all
 light-41-share-card all
 light-42-share-card-killer all
+light-43-note-mode all
 light-en-01-home iPhone-17e
 light-en-04-custom-classic iPhone-17e
 light-en-08-killer-board iPhone-17e

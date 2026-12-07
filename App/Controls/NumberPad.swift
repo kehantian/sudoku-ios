@@ -2,7 +2,8 @@ import SwiftUI
 import SudokuCore
 
 /// Digits 1-9 with the remaining count under each digit (or beside it on wide keys); exhausted digits are dimmed
-/// (and disabled unless note mode is on).
+/// (and disabled unless note mode is on). While 笔记 is on (improvement plan A2-1) the digits are drawn in the pencil
+/// style (smaller, `Theme.noteText`), and the digits already noted in the selected cell show the selected tint.
 struct NumberPad: View {
     let model: GameModel
     /// 9 = one row (tall iPad, phone `.row`), 3 = 3x3 grid (wide layout, phone grid).
@@ -47,6 +48,7 @@ struct PadButton: View {
     var motion: Bool = false
 
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.colorScheme) private var colorScheme
     /// Dynamic Type floor for the remaining count (13 pt at the default size).
     @ScaledMetric(relativeTo: .caption2) private var countFloor: CGFloat = 13
 
@@ -55,14 +57,15 @@ struct PadButton: View {
         let exhausted: Bool = remaining == 0
         let disabled: Bool = exhausted && !model.noteMode
         let isBold: Bool = legibilityWeight == LegibilityWeight.bold
+        let look: PadKeyLook = PadKeyLook.make(noteMode: model.noteMode, noted: model.isNotedInSelection(digit))
         Button {
             model.input(digit: digit)
         } label: {
-            keyLabel(remaining: remaining, exhausted: exhausted, isBold: isBold)
+            keyLabel(remaining: remaining, exhausted: exhausted, isBold: isBold, look: look)
                 .lineLimit(1)
                 .frame(width: width, height: height)
                 .contentShape(Rectangle())
-                .glassKey(cornerRadius: cornerRadius)
+                .glassKey(selected: look == PadKeyLook.noted, cornerRadius: cornerRadius)
                 .opacity(exhausted ? 0.3 : 1)
                 .animation(BoardMotion.keyAnimation(motion), value: remaining)
         }
@@ -71,6 +74,7 @@ struct PadButton: View {
         .accessibilityLabel(String(digit))
         .accessibilityValue(String(remaining))
         .accessibilityIdentifier("pad_\(digit)")
+        .accessibilityAddTraits(look == PadKeyLook.noted ? AccessibilityTraits.isSelected : AccessibilityTraits())
     }
 
     /// Wide keys (only the iPhone 3×3 grid) put the count beside the digit; all other keys stack them.
@@ -79,21 +83,24 @@ struct PadButton: View {
     }
 
     @ViewBuilder
-    private func keyLabel(remaining: Int, exhausted: Bool, isBold: Bool) -> some View {
+    private func keyLabel(remaining: Int, exhausted: Bool, isBold: Bool, look: PadKeyLook) -> some View {
+        let ink: Color = digitColor(look)
+        let countColor: Color = look == PadKeyLook.noted ? Color.white.opacity(0.85) : Color.secondary
         let digitWeight: Font.Weight = isBold ? Font.Weight.bold : Font.Weight.medium
         let countWeight: Font.Weight = isBold ? Font.Weight.semibold : Font.Weight.regular
         if isWideKey {
-            let digitSize: CGFloat = min(height * 0.5, 36)
-            let countSize: CGFloat = max(countFloor, digitSize * 0.45)
+            let fullSize: CGFloat = min(height * 0.5, 36)
+            let digitSize: CGFloat = fullSize * look.digitScale
+            let countSize: CGFloat = max(countFloor, fullSize * 0.45)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(verbatim: String(digit))
                     .font(.system(size: digitSize, weight: digitWeight, design: .rounded))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(ink)
                 // Fixed-width slot: an exhausted key keeps an invisible "0", so the digit never shifts.
                 Text(verbatim: String(remaining))
                     .font(.system(size: countSize, weight: countWeight, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(countColor)
                     .contentTransition(BoardMotion.countTransition(motion, remaining: remaining))
                     .opacity(exhausted ? 0 : 1)
             }
@@ -102,14 +109,27 @@ struct PadButton: View {
                                                                               countFloor: countFloor)
             VStack(spacing: 0) {
                 Text(verbatim: String(digit))
-                    .font(.system(size: sizes.digit, weight: digitWeight, design: .rounded))
-                    .foregroundStyle(Color.accentColor)
+                    .font(.system(size: sizes.digit * look.digitScale, weight: digitWeight, design: .rounded))
+                    .foregroundStyle(ink)
                 Text(verbatim: exhausted ? " " : String(remaining))
                     .font(.system(size: sizes.count, weight: countWeight, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(countColor)
                     .contentTransition(BoardMotion.countTransition(motion, remaining: remaining))
             }
+        }
+    }
+
+    /// Digit colour: accent as a digit key; the pencil colour of the board's notes in note mode; white on the tinted
+    /// glass of a noted digit (as the selected 笔记 key, `ActionButton`).
+    private func digitColor(_ look: PadKeyLook) -> Color {
+        switch look {
+        case .digit:
+            return Color.accentColor
+        case .pencil:
+            return Theme.noteText(dark: colorScheme == ColorScheme.dark)
+        case .noted:
+            return Color.white
         }
     }
 
@@ -129,5 +149,25 @@ struct PadButton: View {
             count = available * 0.4
         }
         return (digit: max(1, digit), count: max(1, count))
+    }
+}
+
+/// How a number-pad key is drawn (improvement plan A2-1).
+enum PadKeyLook: Equatable {
+    /// 笔记 off: the accent digit, as before.
+    case digit
+    /// 笔记 on: the pencil style (smaller, the notes' colour).
+    case pencil
+    /// 笔记 on and this digit is noted in the selected cell: the pencil size on the selected tint.
+    case noted
+
+    static func make(noteMode: Bool, noted: Bool) -> PadKeyLook {
+        if !noteMode { return PadKeyLook.digit }
+        return noted ? PadKeyLook.noted : PadKeyLook.pencil
+    }
+
+    /// Digit font size relative to the digit key's (the remaining count keeps its size).
+    var digitScale: CGFloat {
+        return self == PadKeyLook.digit ? 1 : 0.76
     }
 }

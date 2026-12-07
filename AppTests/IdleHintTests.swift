@@ -375,6 +375,7 @@ final class IdleHintTests: XCTestCase {
             ("digit", { (g: GameModel) -> Void in g.input(digit: 7) }),
             ("erase", { (g: GameModel) -> Void in g.erase() }),
             ("undo", { (g: GameModel) -> Void in g.undo() }),
+            ("auto notes", { (g: GameModel) -> Void in g.autoNotes() }),
             ("restart", { (g: GameModel) -> Void in g.restart() }),
         ]
         for (name, action) in inputs {

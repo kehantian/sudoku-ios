@@ -663,6 +663,14 @@ struct GameContent: View {
             Toggle(isOn: errorBinding) {
                 Label(S.errorHighlight, systemImage: "exclamationmark.triangle")
             }
+            // 自动笔记 (improvement plan A4-1): candidates of every empty cell, one undo entry; not help (K12).
+            Button {
+                model.autoNotes()
+            } label: {
+                Label(S.autoNotes, systemImage: "square.grid.3x3")
+            }
+            .disabled(!model.canAutoNote)
+            .accessibilityIdentifier("game_auto_notes")
             Button(role: .destructive) {
                 confirmsRestart = true
             } label: {

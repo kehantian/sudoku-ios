@@ -5419,6 +5419,30 @@
         }
       }
     },
+    "game.autoNotes" : {
+      "comment" : "App/Support/Strings.swift · autoNotes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auto Notes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动笔记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動筆記"
+          }
+        }
+      }
+    },
     "game.generating" : {
       "comment" : "App/Support/Strings.swift · generating",
       "extractionState" : "manual",

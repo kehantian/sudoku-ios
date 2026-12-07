@@ -179,6 +179,44 @@ public struct GameState: Codable, Hashable, Sendable {
         return true
     }
 
+    /// 自动笔记 (improvement plan A4-1): sets the notes of every editable, empty cell to its candidates
+    /// (`candidates(at:)`: the digits not shown in its row, column and box, and cage in killer), replacing the notes
+    /// that were there. Only the cells whose notes change are recorded, all in ONE undo entry, `primary` first if it
+    /// is one of them (so undo selects it), the rest in index order. Values, hints and counters are untouched.
+    /// Returns false, with no undo entry, when no cell changes.
+    @discardableResult
+    public mutating func fillAllNotes(primary: Int? = nil) -> Bool {
+        guard cells.count == 81 else { return false }
+        let owners = puzzle.cageIndexByCell()
+        var order: [Int] = []
+        order.reserveCapacity(81)
+        if let p = primary, isIndex(p) {
+            order.append(p)
+        }
+        for i in 0..<81 where i != primary {
+            order.append(i)
+        }
+        var changes: [CellChange] = []
+        var filled: [(index: Int, mask: UInt16)] = []
+        for i in order where isEditable(i) && cells[i].value == 0 {
+            var used: UInt16 = 0
+            for q in related(i, owners: owners) {
+                used |= Board.bit(cells[q].value)
+            }
+            let mask: UInt16 = ~used & Board.allDigits
+            if mask != cells[i].notes {
+                changes.append(CellChange(index: i, oldValue: cells[i].value, oldNotes: cells[i].notes))
+                filled.append((index: i, mask: mask))
+            }
+        }
+        if changes.isEmpty { return false }
+        for item in filled {
+            cells[item.index].notes = item.mask
+        }
+        pushUndo(UndoEntry(changes: changes))
+        return true
+    }
+
     /// Reverts the last user action (hinted and given cells are left untouched).
     /// Returns the primary cell of the reverted action, or nil if there is nothing to undo.
     public mutating func undo() -> Int? {

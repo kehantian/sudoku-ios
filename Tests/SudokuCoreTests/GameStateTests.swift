@@ -399,6 +399,109 @@ final class GameStateTests: XCTestCase {
         XCTAssertFalse(c.conflictMask()[b])
     }
 
+    // MARK: - Auto notes (improvement plan A4-1)
+
+    /// Every empty cell gets exactly its candidates, in ONE undo entry; values and counters are untouched; one undo
+    /// brings back the notes that were there (the player's own marks included).
+    func testFillAllNotesIsOneUndoEntryAndUndoRestores() throws {
+        let p = classic
+        var s = GameState(puzzle: p)
+        let empties = emptyCells(p)
+        let a = try XCTUnwrap(empties.first)
+        let b = try XCTUnwrap(empties.last)
+        s.toggleNote(1, at: a)
+        s.toggleNote(2, at: a)
+        s.setValue(wrongDigit(p, b), at: b, countMistake: true)
+        let before = s
+        let depth = s.undoStack.count
+
+        XCTAssertTrue(s.fillAllNotes())
+        XCTAssertEqual(s.undoStack.count, depth + 1, "one undo entry")
+        for i in 0..<81 {
+            XCTAssertEqual(s.cells[i].value, before.cells[i].value, "value of cell \(i)")
+            XCTAssertEqual(s.cells[i].isGiven, before.cells[i].isGiven)
+            XCTAssertEqual(s.cells[i].isHinted, before.cells[i].isHinted)
+            if s.cells[i].value == 0 {
+                XCTAssertEqual(s.cells[i].notes, s.candidates(at: i), "notes of cell \(i)")
+                XCTAssertNotEqual(s.cells[i].notes, 0, "an empty cell of this board has a candidate")
+            } else {
+                XCTAssertEqual(s.cells[i].notes, 0, "a cell with a digit gets no notes")
+            }
+        }
+        XCTAssertEqual(s.cells[b].value, wrongDigit(p, b), "a wrong digit stays")
+        XCTAssertEqual(s.mistakes, before.mistakes)
+        XCTAssertEqual(s.hintsUsed, 0)
+        // The wrong digit on the board is used like any other: nothing of the solution is revealed.
+        for q in Board.peers[b] where s.cells[q].value == 0 {
+            XCTAssertEqual(s.cells[q].notes & bit(wrongDigit(p, b)), 0)
+        }
+        let entry = try XCTUnwrap(s.undoStack.last)
+        XCTAssertEqual(entry.changes.count, empties.count - 1, "every empty cell changed (b holds a digit)")
+        XCTAssertEqual(entry.changes.first?.index, a, "index order without a primary cell")
+
+        XCTAssertEqual(s.undo(), a)
+        XCTAssertEqual(s, before, "undo restores the notes and the undo stack")
+    }
+
+    /// Nothing to change: no undo entry, false. The primary cell comes first when it changes.
+    func testFillAllNotesNoChangeAndPrimary() throws {
+        let p = classic
+        var s = GameState(puzzle: p)
+        let empties = emptyCells(p)
+        let last = try XCTUnwrap(empties.last)
+        XCTAssertTrue(s.fillAllNotes(primary: last))
+        XCTAssertEqual(s.undoStack.count, 1)
+        XCTAssertEqual(s.undoStack.last?.changes.first?.index, last, "primary cell first")
+        XCTAssertEqual(s.undoStack.last?.changes.count, empties.count)
+        let filled = s
+        XCTAssertFalse(s.fillAllNotes(), "already the candidates")
+        XCTAssertFalse(s.fillAllNotes(primary: last))
+        XCTAssertEqual(s, filled, "no undo entry, nothing changed")
+
+        // Only the cells whose notes differ are recorded; a given or out-of-range primary cell is ignored.
+        s.toggleNote(p.solution[last], at: last)
+        XCTAssertTrue(s.fillAllNotes(primary: firstGiven(p)))
+        XCTAssertEqual(s.undoStack.last?.changes.map { (c: CellChange) -> Int in c.index }, [last])
+        XCTAssertFalse(s.fillAllNotes(primary: 99))
+        XCTAssertFalse(s.fillAllNotes(primary: -1))
+
+        // A full board has nothing to fill.
+        var full = GameState(puzzle: p)
+        full.fillCorrect(empties)
+        XCTAssertFalse(full.fillAllNotes())
+        XCTAssertTrue(full.undoStack.isEmpty)
+    }
+
+    /// Killer: a digit shown in the cage is no candidate of a cage mate that is not a row / column / box peer.
+    func testFillAllNotesUsesTheCageRule() throws {
+        let p = SamplePuzzles.killerFixture
+        var s = GameState(puzzle: p)
+        let (a, b) = try XCTUnwrap(cageOnlyPair(p))
+        s.setValue(6, at: a, countMistake: false)
+        XCTAssertTrue(s.fillAllNotes())
+        XCTAssertEqual(s.cells[b].notes & bit(6), 0, "cage digits are not candidates")
+        XCTAssertEqual(s.cells[b].notes, s.candidates(at: b))
+        XCTAssertEqual(s.cells[a].notes, 0)
+    }
+
+    /// A hint after auto notes rebases the big undo entry too (fix-review M4): undo cannot bring the digit back.
+    func testHintAfterFillAllNotesThenUndo() throws {
+        let p = classic
+        var s = GameState(puzzle: p)
+        let empties = emptyCells(p)
+        let a = try XCTUnwrap(empties.first)
+        s.toggleNote(p.solution[a], at: empties[1])
+        XCTAssertTrue(s.fillAllNotes())
+        let hinted = try XCTUnwrap(s.hint(preferred: a))
+        XCTAssertEqual(hinted, a)
+        _ = s.undo()
+        XCTAssertTrue(s.cells[a].isHinted)
+        XCTAssertEqual(s.cells[a].value, p.solution[a], "the hinted cell is untouched by undo")
+        for q in Board.peers[a] where s.cells[q].value == 0 {
+            XCTAssertEqual(s.cells[q].notes & bit(p.solution[a]), 0, "cell \(q)")
+        }
+    }
+
     // MARK: - Completion and restart
 
     func testCompleteAfterFillCorrect() {

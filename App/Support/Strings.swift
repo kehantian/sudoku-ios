@@ -37,6 +37,8 @@ enum S {
     static var mistakes: String { L10n.string("stat.mistakes", "错误") }
     static var errorHighlight: String { L10n.string("settings.errorHighlight", "错误提示") }
     static var restart: String { L10n.string("game.restart", "重新开始") }
+    /// ⋯ menu of the game: fill the candidates of every empty cell (improvement plan A4-1).
+    static var autoNotes: String { L10n.string("game.autoNotes", "自动笔记") }
     static var random: String { L10n.string("difficulty.random", "随机") }
     static var customClues: String { L10n.string("custom.clues", "提示数") }
     static var customTechnique: String { L10n.string("custom.technique", "最高技巧") }

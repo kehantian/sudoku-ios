@@ -85,7 +85,42 @@ final class ScreenshotTests: XCTestCase {
             tap(app, "pad_1")
             waitFor(app, "cell_5_5")
             snap("07-classic-notes", appearance: appearance)
+            if appearance == "light" {
+                checkNoteModeKeys(app)
+            }
             app.terminate()
+        }
+    }
+
+    /// Improvement plan A2-1 (slice I3): while 笔记 is on, the pad digits are drawn in the pencil style and the digits
+    /// noted in the selected cell carry the selected tint (and the selected trait). The `classic-notes` fixture
+    /// starts with 笔记 on, so `action_notes` is tapped only if it is off. r4c3 holds its candidates 1, 3, 6, 7 as
+    /// notes (row 4 has 8, 4, 2; column 3 has 9, 4, 5): its keys are selected, the key of 8 is not. Shot:
+    /// `light-43-note-mode`.
+    @MainActor
+    private func checkNoteModeKeys(_ app: XCUIApplication) {
+        let notes: XCUIElement = waitFor(app, "action_notes")
+        if !notes.isSelected {
+            notes.tap()
+        }
+        waitForSelected(app, "action_notes", true)
+        tap(app, "cell_4_3")
+        for digit in [1, 3, 6, 7] {
+            waitForSelected(app, "pad_\(digit)", true)
+        }
+        waitForSelected(app, "pad_8", false)
+        snap("43-note-mode", appearance: "light")
+    }
+
+    /// Waits until the element's selected trait is `selected`; fails the test otherwise.
+    @MainActor
+    private func waitForSelected(_ app: XCUIApplication, _ identifier: String, _ selected: Bool) {
+        let el: XCUIElement = element(app, identifier)
+        let predicate = NSPredicate(format: selected ? "selected == true" : "selected == false")
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        let result = XCTWaiter().wait(for: [expectation], timeout: UITestSupport.defaultTimeout)
+        if result != XCTWaiter.Result.completed {
+            XCTFail(identifier + " selected trait is not " + String(selected))
         }
     }
 

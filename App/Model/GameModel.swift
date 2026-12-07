@@ -508,6 +508,36 @@ final class GameModel {
         save()
     }
 
+    /// Notes of the selected cell (bit d-1 = digit d); 0 with no selection or a cell that shows a digit. In note
+    /// mode the number pad tints the keys of these digits (improvement plan A2-1).
+    var selectedNotes: UInt16 {
+        guard let i = selected, i >= 0, i < state.cells.count else { return 0 }
+        let cell: CellState = state.cells[i]
+        return cell.value == 0 ? cell.notes : 0
+    }
+
+    /// Digit `digit` is pencilled in the selected cell.
+    func isNotedInSelection(_ digit: Int) -> Bool {
+        guard digit >= 1, digit <= 9 else { return false }
+        return selectedNotes & (UInt16(1) << UInt16(digit - 1)) != 0
+    }
+
+    /// 自动笔记 can do something now: not after completion and not in explain mode (which shows its own board).
+    var canAutoNote: Bool {
+        return !isCompleted && explain == nil
+    }
+
+    /// ⋯ → 「自动笔记」 (improvement plan A4-1, K12): the candidates of every empty cell by the row / column / box /
+    /// cage rule, as one undo entry. It shows nothing the board does not, so it is not help: `assisted`, the hint
+    /// count, the mistakes, the selection and note mode are untouched (the 「无提示」 star and the streak stay).
+    func autoNotes() {
+        noteActivity()
+        guard canAutoNote else { return }
+        if state.fillAllNotes(primary: selected) {
+            afterMutation()
+        }
+    }
+
     func restart() {
         noteActivity()
         closeExplainLesson()
