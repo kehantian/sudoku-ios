@@ -15,6 +15,8 @@ public struct SyncKnownDocument: Codable, Hashable, Sendable {
     public var tag: Data?
     /// `SyncDocuments.fingerprint` of this build's own encoding of that copy's value.
     public var hash: String
+    /// Fingerprint of this month's applied local history when all of it was covered by the server copy.
+    var localHistoryHash: String?
 
     public init(tag: Data?, hash: String) {
         self.tag = tag
@@ -38,7 +40,7 @@ public struct SyncHeldDocument: Codable, Hashable, Sendable {
 
 /// The sync bookkeeping of one device (`sync/state.json`, sync plan B2). Never uploaded.
 ///
-/// For the app (Y3): persist the state a pass returns only **after** its snapshot has been applied to the stores;
+/// For the app (Y3): persist pass bookkeeping with `SyncPassResult.stateForPersistence(current:)`;
 /// a state file that is unreadable or newer (`decode` returns nil) is not a fresh state — it may hide a halt, so
 /// that session does not sync.
 public struct SyncState: Codable, Hashable, Sendable {
@@ -61,11 +63,15 @@ public struct SyncState: Codable, Hashable, Sendable {
     public var held: [String: SyncHeldDocument]
     /// Slot key → unix seconds when the slot was emptied.
     public var tombstones: [String: Int]
+    /// Local history displaced by the retention cap before the server confirmed it.
+    public var historyBacklog: [HistoryRecord]
     /// Hash of the account this device syncs with.
     public var userHash: String?
     public var halt: SyncHalt?
     /// Unix seconds before which no pass runs (a server retry-after).
     public var retryNotBefore: Int?
+    /// Survives a cleared token and a zone with no documents.
+    private var hasFetchedZone: Bool
 
     public init() {
         self.schemaVersion = SyncState.currentVersion
@@ -76,14 +82,16 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.blocked = [:]
         self.held = [:]
         self.tombstones = [:]
+        self.historyBacklog = []
         self.userHash = nil
         self.halt = nil
         self.retryNotBefore = nil
+        self.hasFetchedZone = false
     }
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, documentSchema, token, known, pending, blocked, held, tombstones, userHash, halt
-        case retryNotBefore
+        case retryNotBefore, hasFetchedZone, historyBacklog
     }
 
     /// Missing keys default; a wrong type or an unknown `halt` fails the whole file.
@@ -97,9 +105,11 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.blocked = try c.decodeIfPresent([String: Int].self, forKey: .blocked) ?? [:]
         self.held = try c.decodeIfPresent([String: SyncHeldDocument].self, forKey: .held) ?? [:]
         self.tombstones = try c.decodeIfPresent([String: Int].self, forKey: .tombstones) ?? [:]
+        self.historyBacklog = try c.decodeIfPresent([HistoryRecord].self, forKey: .historyBacklog) ?? []
         self.userHash = try c.decodeIfPresent(String.self, forKey: .userHash)
         self.halt = try c.decodeIfPresent(SyncHalt.self, forKey: .halt)
         self.retryNotBefore = try c.decodeIfPresent(Int.self, forKey: .retryNotBefore)
+        self.hasFetchedZone = try c.decodeIfPresent(Bool.self, forKey: .hasFetchedZone) ?? false
     }
 
     /// nil for corrupt data and for a `schemaVersion` newer than `currentVersion`.
@@ -116,15 +126,20 @@ public struct SyncState: Codable, Hashable, Sendable {
         return try? encoder.encode(self)
     }
 
-    /// True once this device has exchanged anything with the server.
+    /// True once this device has fetched the zone. Older states may only have token or document evidence.
     public var hasSynced: Bool {
-        return token != nil || !known.isEmpty
+        return hasFetchedZone || token != nil || !known.isEmpty || !blocked.isEmpty || !held.isEmpty
+    }
+
+    mutating func recordZoneFetch() {
+        hasFetchedZone = true
     }
 
     /// The user turned sync on (again): forget the account, the token and everything known about the server, and
     /// clear a halt. The next pass is a first sync that merges this device's data into whatever the account holds.
-    /// The slot tombstones are local facts and stay.
+    /// The slot tombstones and history backlog are local data and stay.
     public mutating func resetForEnable() {
+        hasFetchedZone = false
         token = nil
         known = [:]
         pending = []
@@ -141,6 +156,7 @@ public struct SyncState: Codable, Hashable, Sendable {
     /// this the fetch would return nothing new and the thinner local value would be uploaded over the server's
     /// copy. The app (Y3) calls it whenever a synced file was quarantined or could not be loaded.
     public mutating func requireFullFetch() {
+        hasFetchedZone = hasSynced
         token = nil
     }
 

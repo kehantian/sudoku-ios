@@ -4,7 +4,7 @@ import Foundation
 /// one account. It can be scripted to be offline, fail once, report a full quota, lose its zone, expire its
 /// tokens, change the account, and have "another device" write just before a save (a conflict).
 ///
-/// The zone does not exist until the first `changes(since: nil)` (or `put`), as on a real account.
+/// The zone does not exist until a fetch permits creation (or a test calls `put`).
 public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
 
     public enum Call: Hashable, Sendable {
@@ -125,8 +125,9 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
         }
     }
 
-    public func changes(since token: Data?) async throws -> (changed: [SyncDocument], deleted: [String], token: Data?) {
-        return try locked { try changesLocked(since: token) }
+    public func changes(since token: Data?, allowZoneCreation: Bool) async throws
+        -> (changed: [SyncDocument], deleted: [String], token: Data?) {
+        return try locked { try changesLocked(since: token, allowZoneCreation: allowZoneCreation) }
     }
 
     public func save(_ document: SyncDocument) async throws -> SyncSaveResult {
@@ -176,18 +177,21 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
         return value
     }
 
-    private func changesLocked(since token: Data?) throws -> (changed: [SyncDocument], deleted: [String], token: Data?) {
+    private func changesLocked(since token: Data?, allowZoneCreation: Bool) throws
+        -> (changed: [SyncDocument], deleted: [String], token: Data?) {
         try count(.changes)
         if offline { throw SyncStoreError.offline(retryAfter: offlineRetryAfter) }
-        guard let token = token else {
+        if !zoneExists {
+            guard token == nil, allowZoneCreation else { throw SyncStoreError.zoneMissing }
             zoneExists = true
+        }
+        guard let token = token else {
             var all: [SyncDocument] = []
             for key in entries.keys.sorted() {
                 if let document = current(key) { all.append(document) }
             }
             return (changed: all, deleted: [], token: tokenData())
         }
-        if !zoneExists { throw SyncStoreError.zoneMissing }
         guard let since = position(of: token) else { throw SyncStoreError.tokenExpired }
         var changed: [SyncDocument] = []
         for key in entries.keys.sorted() {

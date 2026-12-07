@@ -50,11 +50,10 @@ public enum SyncStoreError: Error, Hashable, Sendable {
 /// it; `InMemorySyncStore` is the test fake. An implementation holds no merge logic.
 ///
 /// Contract the engine relies on:
-/// - `changes(since: nil)` returns every document of the zone and **creates the zone when it does not exist**
-///   (first sync of a device, or the user turning sync on again). It handles paging itself and returns one
-///   complete answer.
-/// - `changes(since: token)` with a token throws `.zoneMissing` when the zone is gone (the user deleted the app's
-///   iCloud data) and `.tokenExpired` when the token can no longer be used.
+/// - A nil token returns every document. The store handles paging and returns one complete answer.
+/// - A missing zone throws `.zoneMissing` unless the token is nil and `allowZoneCreation` is true. The engine
+///   grants that permission on first sync or explicit re-enable. A token that can no longer be used throws
+///   `.tokenExpired`.
 /// - `save` writes only if the server's copy still has `document.tag` (nil: only if there is no copy);
 ///   otherwise it returns `.conflict` with the server's copy. It throws `.zoneMissing` when the zone is gone and
 ///   never creates the zone.
@@ -62,7 +61,8 @@ public enum SyncStoreError: Error, Hashable, Sendable {
 ///   document, not a deletion).
 public protocol SyncStore: Sendable {
     func availability() async -> SyncAvailability
-    func changes(since token: Data?) async throws -> (changed: [SyncDocument], deleted: [String], token: Data?)
+    func changes(since token: Data?, allowZoneCreation: Bool) async throws
+        -> (changed: [SyncDocument], deleted: [String], token: Data?)
     func save(_ document: SyncDocument) async throws -> SyncSaveResult
     func delete(key: String, tag: Data?) async throws
 }

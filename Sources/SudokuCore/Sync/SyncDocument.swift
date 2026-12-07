@@ -21,15 +21,14 @@ public struct SyncSnapshot: Hashable, Sendable {
     }
 
     /// The same data with the history in its merged form (unique ids, oldest first, newest `HistoryLog.maxRecords`,
-    /// `seq` 1…n). Everything a pass returns is normalized.
+    /// `seq` 1…n).
     public func normalized() -> SyncSnapshot {
         var copy: SyncSnapshot = self
         copy.history = SyncMerge.history(history, [])
         return copy
     }
 
-    /// The join of two snapshots under the B3 rules (normalized). A pass takes seconds and the player may play
-    /// meanwhile, so the app applies a pass result as `current.merging(result.snapshot)`, never by replacing.
+    /// The join of two snapshots under the B3 rules (normalized).
     public func merging(_ other: SyncSnapshot) -> SyncSnapshot {
         var result: SyncSnapshot = self
         result.progress = SyncMerge.levelProgress(progress, other.progress)
@@ -88,7 +87,7 @@ public struct SyncSnapshot: Hashable, Sendable {
         case .infinite(let remote):
             infinite = SyncMerge.infinite(infinite, remote)
         case .history(let records):
-            history = SyncMerge.history(history, records)
+            history.append(contentsOf: records)
         case .save(let slot, let remote):
             if let ours = saves[slot] {
                 saves[slot] = SyncMerge.saveSlot(ours, remote)
@@ -154,6 +153,24 @@ public enum SyncDocuments {
         return savePrefix + slot
     }
 
+    private static let supportedSlots: Set<String> = {
+        var slots: Set<String> = [SaveSlot.main]
+        let presets = Preset.allCases.map(Difficulty.preset)
+        let classic = ClassicCustom.cluesRange.flatMap { clues in
+            ClassicCustom.techniqueRange.map { Difficulty.customClassic(ClassicCustom(clues: clues, maxTechnique: $0)) }
+        }
+        let killer = KillerCustom.cageRange.flatMap { cageSize in
+            KillerCustom.givensRange.map { Difficulty.customKiller(KillerCustom(maxCageSize: cageSize, givens: $0)) }
+        }
+        for mode in GameMode.allCases {
+            for difficulty in presets + (mode == .classic ? classic : killer) {
+                slots.insert(SaveSlot.key(for: GenerationRequest(mode: mode, difficulty: difficulty,
+                                                               source: .infinite(1))))
+            }
+        }
+        return slots
+    }()
+
     /// Proleptic Gregorian (year, month 1…12) of a unix time in UTC; integer arithmetic only.
     static func utcYearMonth(_ unix: Int) -> (Int, Int) {
         var days: Int = unix / 86_400
@@ -183,8 +200,7 @@ public enum SyncDocuments {
             return nil
         }
         if key.hasPrefix(savePrefix) {
-            let slot: String = String(key.dropFirst(savePrefix.count))
-            if !slot.isEmpty { return .save(slot: slot) }
+            return .save(slot: String(key.dropFirst(savePrefix.count)))
         }
         return nil
     }
@@ -192,10 +208,6 @@ public enum SyncDocuments {
     // MARK: - Payloads
 
     /// The documents this snapshot stands for, by key. Empty data makes no document.
-    ///
-    /// History: once the local list is at the retention cap, the month of its oldest record may have lost records
-    /// to the cap, so that month's document is withheld; a month document is therefore never uploaded with fewer
-    /// records than this device has seen for it.
     public static func payloads(of snapshot: SyncSnapshot) -> [String: Data] {
         var result: [String: Data] = [:]
 
@@ -212,23 +224,21 @@ public enum SyncDocuments {
             result[infiniteKey] = encode(.infinite(snapshot.infinite))
         }
 
-        let history: [HistoryRecord] = canonicalHistory(snapshot.history, limit: HistoryLog.maxRecords)
-        var withheld: String? = nil
-        if history.count >= HistoryLog.maxRecords, let oldest = history.first {
-            withheld = historyKey(endedAt: oldest.endedAt)
+        result.merge(historyPayloads(snapshot.history)) { _, history in history }
+
+        for (slot, save) in snapshot.saves where supportedSlots.contains(slot) {
+            result[saveKey(slot: slot)] = encode(.save(slot: slot, save))
         }
+        return result
+    }
+
+    /// The global retention cap is only for the local view. Uploads keep each month's full union.
+    static func historyPayloads(_ history: [HistoryRecord]) -> [String: Data] {
         var months: [String: [HistoryRecord]] = [:]
         for record in history {
             months[historyKey(endedAt: record.endedAt), default: []].append(record)
         }
-        for (key, records) in months where key != withheld {
-            result[key] = encode(.history(records))
-        }
-
-        for (slot, save) in snapshot.saves where !slot.isEmpty {
-            result[saveKey(slot: slot)] = encode(.save(slot: slot, save))
-        }
-        return result
+        return months.mapValues { encode(.history($0)) }
     }
 
     /// Fingerprint of a payload this build encoded (16 hex digits of FNV-1a 64). The engine only ever compares
@@ -238,8 +248,8 @@ public enum SyncDocuments {
     }
 
     /// Unique ids, oldest first, `seq` 0.
-    static func canonicalHistory(_ records: [HistoryRecord], limit: Int) -> [HistoryRecord] {
-        var result: [HistoryRecord] = SyncMerge.history(records, [], limit: limit)
+    static func canonicalHistory(_ records: [HistoryRecord]) -> [HistoryRecord] {
+        var result: [HistoryRecord] = SyncMerge.history(records, [], limit: Int.max)
         for i in result.indices {
             result[i].seq = 0
         }
@@ -257,16 +267,18 @@ public enum SyncDocuments {
             }
             return .progress(records)
         case .infinite:
-            guard let progress = InfiniteProgress.decode(payload) else { return nil }
-            return .infinite(progress)
+            guard let progress = try? JSONDecoder().decode(InfinitePayload.self, from: payload),
+                  progress.schemaVersion == InfiniteProgress.currentVersion else { return nil }
+            return .infinite(progress.value)
         case .history:
             guard let records = try? JSONDecoder().decode([HistoryRecord].self, from: payload) else { return nil }
             for record in records where historyKey(endedAt: record.endedAt) != key {
                 return nil
             }
-            return .history(canonicalHistory(records, limit: Int.max))
+            return .history(canonicalHistory(records))
         case .save(let slot):
-            guard let save = SyncedSave.decode(payload) else { return nil }
+            guard supportedSlots.contains(slot), let save = SyncedSave.decode(payload) else { return nil }
+            if let request = save.save?.request, SaveSlot.key(for: request) != slot { return nil }
             return .save(slot: slot, save)
         }
     }
@@ -281,9 +293,37 @@ public enum SyncDocuments {
         case .history(let records):
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
-            return (try? encoder.encode(canonicalHistory(records, limit: Int.max))) ?? Data()
+            return (try? encoder.encode(canonicalHistory(records))) ?? Data()
         case .save(_, let save):
             return save.encoded() ?? Data()
+        }
+    }
+}
+
+/// Sync requires all fields written by the current encoder. The local file readers remain tolerant of old files.
+private struct InfinitePayload: Decodable {
+    var schemaVersion: Int
+    var stats: [String: Stats]
+    var cursors: [String: Int]
+
+    var value: InfiniteProgress {
+        var progress = InfiniteProgress()
+        progress.stats = stats.mapValues { $0.value }
+        progress.cursors = cursors
+        return progress
+    }
+
+    struct Stats: Decodable {
+        var completed: Int
+        var currentStreak: Int
+        var bestStreak: Int
+        var bestSeconds: Int
+        var totalSeconds: Int
+        var streakAt: Int?
+
+        var value: InfiniteStats {
+            return InfiniteStats(completed: completed, currentStreak: currentStreak, bestStreak: bestStreak,
+                                 bestSeconds: bestSeconds, totalSeconds: totalSeconds, streakAt: streakAt)
         }
     }
 }
