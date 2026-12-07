@@ -205,9 +205,14 @@ public enum SyncDocuments {
     }
 
     /// Encodes all valid documents and reports any document keys whose local values are out of range.
-    static func encodedPayloads(of snapshot: SyncSnapshot) -> (payloads: [String: Data], invalidKeys: Set<String>) {
+    /// Out-of-range infinite entries are omitted or replaced with their last readable server value so other
+    /// streams and buckets continue syncing.
+    static func encodedPayloads(of snapshot: SyncSnapshot,
+                                preservingInfinite serverInfinite: InfiniteProgress? = nil)
+        -> (payloads: [String: Data], invalidKeys: Set<String>, infinite: InfiniteProgress?) {
         var result: [String: Data] = [:]
         var invalidKeys: Set<String> = []
+        var sanitizedInfinite: InfiniteProgress? = nil
 
         for mode in GameMode.allCases {
             for preset in Preset.allCases {
@@ -224,10 +229,13 @@ public enum SyncDocuments {
         }
 
         if !snapshot.infinite.stats.isEmpty || !snapshot.infinite.cursors.isEmpty {
-            if isValid(snapshot.infinite) {
-                result[infiniteKey] = encode(.infinite(snapshot.infinite))
-            } else {
+            let filtered = syncableInfinite(snapshot.infinite, preserving: serverInfinite)
+            if filtered.hasInvalid {
                 invalidKeys.insert(infiniteKey)
+            }
+            if !filtered.value.stats.isEmpty || !filtered.value.cursors.isEmpty {
+                result[infiniteKey] = encode(.infinite(filtered.value))
+                sanitizedInfinite = filtered.value
             }
         }
 
@@ -247,7 +255,7 @@ public enum SyncDocuments {
                 invalidKeys.insert(key)
             }
         }
-        return (payloads: result, invalidKeys: invalidKeys)
+        return (payloads: result, invalidKeys: invalidKeys, infinite: sanitizedInfinite)
     }
 
     /// Each month keeps its newest records as ordered by `SyncMerge.history`. The local view caps all months together.
@@ -282,7 +290,7 @@ public enum SyncDocuments {
 
     /// nil when the payload cannot be read completely by this build. Strict on purpose: a document that is only
     /// partly readable must not be merged and written back, which would delete the unread part.
-    static func decode(_ kind: SyncDocumentKind, key: String, payload: Data) -> SyncContent? {
+    static func decode(_ kind: SyncDocumentKind, key: String, payload: Data, now: Int? = nil) -> SyncContent? {
         switch kind {
         case .progress(let recordPrefix):
             guard let records = try? JSONDecoder().decode([String: LevelRecord].self, from: payload) else { return nil }
@@ -302,7 +310,7 @@ public enum SyncDocuments {
             }
             return .history(canonicalHistory(records))
         case .save(let slot):
-            guard let save = SyncedSave.decode(payload), isValid(save, slot: slot) else { return nil }
+            guard let save = SyncedSave.decode(payload), isValid(save, slot: slot, now: now) else { return nil }
             return .save(slot: slot, save)
         }
     }
@@ -311,13 +319,43 @@ public enum SyncDocuments {
         return playValues.contains(record.bestSeconds) && playValues.contains(record.hints)
     }
 
+    private static func isValid(_ stats: InfiniteStats) -> Bool {
+        return [stats.completed, stats.currentStreak, stats.bestStreak, stats.bestSeconds, stats.totalSeconds]
+            .allSatisfy { playValues.contains($0) }
+            && (stats.streakAt.map(SyncedSave.isValidStamp) ?? true)
+    }
+
     private static func isValid(_ progress: InfiniteProgress) -> Bool {
         return progress.cursors.values.allSatisfy { infiniteIndices.contains($0) }
-            && progress.stats.values.allSatisfy { stats in
-                [stats.completed, stats.currentStreak, stats.bestStreak, stats.bestSeconds, stats.totalSeconds]
-                    .allSatisfy { playValues.contains($0) }
-                && (stats.streakAt.map(SyncedSave.isValidStamp) ?? true)
+            && progress.stats.values.allSatisfy(isValid)
+    }
+
+    private static func syncableInfinite(_ local: InfiniteProgress,
+                                         preserving server: InfiniteProgress?)
+        -> (value: InfiniteProgress, hasInvalid: Bool) {
+        var result = InfiniteProgress()
+        var hasInvalid = local.schemaVersion != InfiniteProgress.currentVersion
+        for (stream, cursor) in local.cursors {
+            if infiniteIndices.contains(cursor) {
+                result.cursors[stream] = cursor
+            } else {
+                hasInvalid = true
+                if let preserved = server?.cursors[stream], infiniteIndices.contains(preserved) {
+                    result.cursors[stream] = preserved
+                }
             }
+        }
+        for (bucket, stats) in local.stats {
+            if isValid(stats) {
+                result.stats[bucket] = stats
+            } else {
+                hasInvalid = true
+                if let preserved = server?.stats[bucket], isValid(preserved) {
+                    result.stats[bucket] = preserved
+                }
+            }
+        }
+        return (value: result, hasInvalid: hasInvalid)
     }
 
     private static func isValid(_ record: HistoryRecord) -> Bool {
@@ -327,8 +365,13 @@ public enum SyncDocuments {
             && playValues.contains(record.hints) && playValues.contains(record.streak ?? 0)
     }
 
-    private static func isValid(_ entry: SyncedSave, slot: String) -> Bool {
-        guard supportedSlots.contains(slot), SyncedSave.isValidStamp(entry.updatedAt) else { return false }
+    private static func isValid(_ entry: SyncedSave, slot: String, now: Int? = nil) -> Bool {
+        guard supportedSlots.contains(slot) else { return false }
+        if let now {
+            guard SyncedSave.isPlausibleStamp(entry.updatedAt, now: now) else { return false }
+        } else {
+            guard SyncedSave.isValidStamp(entry.updatedAt) else { return false }
+        }
         guard let save = entry.save else { return true }
         if case .infinite(let index) = save.request.source, !infiniteIndices.contains(index) { return false }
         return SaveSlot.key(for: save.request) == slot

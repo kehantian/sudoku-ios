@@ -56,10 +56,19 @@ public struct SyncedSave: Codable, Hashable, Sendable {
 
     /// Maximum representable sync timestamp (1970-01-01 through 9999-12-31 UTC).
     public static let maxStamp: Int = 253_402_300_799
+    /// Maximum future clock skew tolerated on incoming remote save/tombstone stamps (1 day).
+    public static let maxFutureStampSkew: Int = 86_400
 
     /// Sync slot stamps are Unix seconds through the end of year 9999.
     static func isValidStamp(_ stamp: Int) -> Bool {
         return (0...maxStamp).contains(stamp)
+    }
+
+    static func isPlausibleStamp(_ stamp: Int, now: Int) -> Bool {
+        guard isValidStamp(stamp) else { return false }
+        let base = max(0, now)
+        let limit = base <= maxStamp - maxFutureStampSkew ? base + maxFutureStampSkew : maxStamp
+        return stamp <= limit
     }
 
     static func nextStamp(at now: Int, after previous: Int) -> Int? {

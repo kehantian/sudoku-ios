@@ -158,6 +158,7 @@ public struct SyncApplyCheckpoint: Sendable {
     fileprivate let userHash: String?
     fileprivate let zoneIdentity: Data
     fileprivate let recoveryRequest: UUID?
+    fileprivate let resolvedSlots: Set<String>
     fileprivate let session: SyncSession
     fileprivate let passRevision: UUID
     fileprivate let basePassRevision: UUID?
@@ -179,12 +180,18 @@ public struct SyncApplyCheckpoint: Sendable {
         if state.recoveryRequest != recoveryRequest {
             throw SyncRecoveryRequired(snapshot: current, state: state)
         }
+        let resolved = resolvedSlots.filter { slot in
+            (current.saves[slot]?.updatedAt ?? 0) < SyncedSave.maxStamp
+                && (state.tombstones[slot] ?? 0) < SyncedSave.maxStamp
+        }
+        var activeSuspended = state.suspendedSlots
+        activeSuspended.subtract(resolved)
         var before = current
-        let activeTombstones = state.tombstones.filter { !state.suspendedSlots.contains($0.key) }
+        let activeTombstones = state.tombstones.filter { !activeSuspended.contains($0.key) }
         before.saves = SyncSnapshot.saves(live: current.saves, tombstones: activeTombstones)
         let local = current.normalized()
         var incoming = remote
-        for slot in state.suspendedSlots {
+        for slot in activeSuspended {
             incoming.saves[slot] = nil
         }
         var held: Set<String> = []
@@ -206,11 +213,13 @@ public struct SyncApplyCheckpoint: Sendable {
         staged.recordZoneFetch(identity: zoneIdentity)
         staged.userHash = userHash
         staged.historyBacklog = backlog
+        staged.suspendedSlots = activeSuspended
+        staged.suspendedZoneIdentity = activeSuspended.isEmpty ? nil : zoneIdentity
         let committed = try session.commit(pass: passRevision) { try commit(proposed, replaced, staged) }
         let actual = committed.normalized()
         return SyncAppliedCheckpoint(snapshot: actual, held: held, replacedSlots: replaced,
                                      changedLocally: actual != local, historyBacklog: backlog,
-                                     suspendedSlots: state.suspendedSlots)
+                                     suspendedSlots: activeSuspended)
     }
 }
 
@@ -362,6 +371,16 @@ public actor SyncEngine {
         state.recordZoneFetch(identity: fetched.zoneIdentity)
         let beforeFetch = state
 
+        let initialSuspended = state.suspendedSlots
+        var resolvedSlots: Set<String> = []
+        if let suspendedZone = state.suspendedZoneIdentity, suspendedZone != fetched.zoneIdentity {
+            resolvedSlots = initialSuspended
+            state.suspendedSlots = []
+            state.suspendedZoneIdentity = nil
+        } else if !state.suspendedSlots.isEmpty && state.suspendedZoneIdentity == nil {
+            state.suspendedZoneIdentity = fetched.zoneIdentity
+        }
+
         if fullFetch {
             // The answer is the whole zone: what is not in it is not on the server.
             var present: Set<String> = []
@@ -369,16 +388,39 @@ public actor SyncEngine {
             for key in Array(state.known.keys) where !present.contains(key) { state.known[key] = nil }
             for key in Array(state.blocked.keys) where !present.contains(key) { state.blocked[key] = nil }
             for key in Array(state.held.keys) where !present.contains(key) { state.held[key] = nil }
+            if !present.contains(SyncDocuments.infiniteKey) { state.serverInfinite = nil }
         }
         for key in fetched.deleted {
             state.known[key] = nil
             state.blocked[key] = nil
             state.held[key] = nil
+            if key == SyncDocuments.infiniteKey { state.serverInfinite = nil }
         }
 
         var incoming: [String: SyncDocument] = [:]
         for document in fetched.changed {
             incoming[document.key] = document
+        }
+        if !state.suspendedSlots.isEmpty {
+            for slot in state.suspendedSlots {
+                if (local.saves[slot]?.updatedAt ?? 0) >= SyncedSave.maxStamp { continue }
+                let key = SyncDocuments.saveKey(slot: slot)
+                if let document = incoming[key] {
+                    if document.schema == SyncDocuments.currentSchema,
+                       let content = SyncDocuments.decode(.save(slot: slot), key: key, payload: document.payload,
+                                                          now: now),
+                       case .save(_, let entry) = content,
+                       entry.updatedAt < SyncedSave.maxStamp {
+                        resolvedSlots.insert(slot)
+                    }
+                } else if fullFetch || fetched.deleted.contains(key) {
+                    resolvedSlots.insert(slot)
+                }
+            }
+            state.suspendedSlots.subtract(resolvedSlots)
+            if state.suspendedSlots.isEmpty {
+                state.suspendedZoneIdentity = nil
+            }
         }
         state.token = fetched.token
 
@@ -402,7 +444,7 @@ public actor SyncEngine {
             }
             var remote = SyncSnapshot()
             for document in incoming.values {
-                guard let content = read(document, state: &state) else { continue }
+                guard let content = read(document, state: &state, now: now) else { continue }
                 remote.absorb(content)
                 if case .history = content { serverHistory.insert(document.key) }
             }
@@ -414,6 +456,7 @@ public actor SyncEngine {
                                                               userHash: state.userHash,
                                                               zoneIdentity: fetched.zoneIdentity,
                                                               recoveryRequest: state.recoveryRequest,
+                                                              resolvedSlots: round == 0 ? resolvedSlots : [],
                                                               session: session,
                                                               passRevision: passRevision,
                                                               basePassRevision: basePassRevision))
@@ -444,7 +487,9 @@ public actor SyncEngine {
                 // Keep the fetch unacknowledged so unapplied changes are delivered again.
                 var retryState = beforeFetch
                 retryState.tombstones = state.tombstones
-                retryState.suspendedSlots = state.suspendedSlots
+                retryState.suspendedSlots = round == 0 ? beforeFetch.suspendedSlots : state.suspendedSlots
+                retryState.suspendedZoneIdentity = round == 0 ? beforeFetch.suspendedZoneIdentity
+                                                              : state.suspendedZoneIdentity
                 retryState.historyBacklog = state.historyBacklog
                 return SyncPassResult(outcome: .applyFailed, snapshot: work, state: retryState,
                                       changedLocally: changedLocally, replacedSlots: replaced.sorted(),
@@ -463,6 +508,7 @@ public actor SyncEngine {
             for slot in state.suspendedSlots {
                 state.suspendSync(forSlot: slot)
             }
+            state.suspendedZoneIdentity = state.suspendedSlots.isEmpty ? nil : fetched.zoneIdentity
             state.tombstones = work.tombstones.filter { !state.suspendedSlots.contains($0.key) }
             state.historyBacklog = applied.historyBacklog
             changedLocally = changedLocally || applied.changedLocally
@@ -477,7 +523,7 @@ public actor SyncEngine {
             for slot in state.suspendedSlots {
                 upload.saves[slot] = nil
             }
-            let encoded = SyncDocuments.encodedPayloads(of: upload)
+            let encoded = SyncDocuments.encodedPayloads(of: upload, preservingInfinite: state.serverInfinite)
             payloads = encoded.payloads
             invalidKeys = encoded.invalidKeys
             let localHistory = SyncDocuments.historyPayloads(work.history)
@@ -513,6 +559,8 @@ public actor SyncEngine {
                         if isHistory {
                             serverHistory.insert(key)
                             state.known[key]?.localHistoryHash = localHistory[key].map(SyncDocuments.fingerprint)
+                        } else if key == SyncDocuments.infiniteKey, let savedInfinite = encoded.infinite {
+                            state.serverInfinite = savedInfinite
                         }
                         uploaded.append(key)
                     case .conflict(let server):
@@ -607,7 +655,7 @@ public actor SyncEngine {
             upload.saves[slot] = nil
         }
         upload.history.append(contentsOf: state.historyBacklog)
-        let encoded = SyncDocuments.encodedPayloads(of: upload)
+        let encoded = SyncDocuments.encodedPayloads(of: upload, preservingInfinite: state.serverInfinite)
         state.pending = SyncEngine.pendingKeys(encoded.payloads, invalidKeys: encoded.invalidKeys, state: state)
         return SyncPassResult(outcome: .offline, snapshot: local, state: state)
     }
@@ -631,7 +679,7 @@ public actor SyncEngine {
     }
 
     /// A server document either decodes completely or is blocked from future uploads.
-    private func read(_ document: SyncDocument, state: inout SyncState) -> SyncContent? {
+    private func read(_ document: SyncDocument, state: inout SyncState, now: Int) -> SyncContent? {
         let key: String = document.key
         guard let kind = SyncDocuments.kind(of: key) else { return nil }
         if case .save(let slot) = kind, state.suspendedSlots.contains(slot) {
@@ -640,7 +688,7 @@ public actor SyncEngine {
         }
         state.held[key] = nil
         guard document.schema == SyncDocuments.currentSchema,
-              let content = SyncDocuments.decode(kind, key: key, payload: document.payload) else {
+              let content = SyncDocuments.decode(kind, key: key, payload: document.payload, now: now) else {
             state.blocked[key] = document.schema
             state.known[key] = nil
             return nil
@@ -648,6 +696,9 @@ public actor SyncEngine {
         state.blocked[key] = nil
         state.known[key] = SyncKnownDocument(tag: document.tag,
                                              hash: SyncDocuments.fingerprint(SyncDocuments.encode(content)))
+        if case .infinite(let progress) = content {
+            state.serverInfinite = progress
+        }
         return content
     }
 }
