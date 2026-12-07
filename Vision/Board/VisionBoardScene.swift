@@ -223,7 +223,10 @@ struct VisionTopBar: View {
     var body: some View {
         HStack(spacing: 20) {
             Button(action: onBack) {
+                // Arrow only: the title squeezed (「返/回」 stacked) in the bar. The label's title stays the
+                // accessibility label, so VoiceOver still reads 「返回」 / "Back".
                 Label(S.back, systemImage: "chevron.backward")
+                    .labelStyle(.iconOnly)
             }
             .accessibilityIdentifier("vision_board_back")
             if let game = session?.game {
