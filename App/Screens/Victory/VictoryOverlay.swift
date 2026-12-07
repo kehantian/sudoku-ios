@@ -159,13 +159,14 @@ struct VictoryOverlay: View {
 
     // MARK: - Layers
 
-    /// Black scrim (25 % light, 50 % dark) over an ultra-thin material, fading in with the cannons.
+    /// Scrim over an ultra-thin material, fading in with the cannons: black 50 % in dark, white 45 % in light
+    /// (`VictoryPalette.scrim`, improvement plan A3-2).
     private var backdrop: some View {
         let on: Bool = stage >= VictoryStage.cannons
         return ZStack {
             Rectangle()
                 .fill(.ultraThinMaterial)
-            Color.black.opacity(dark ? 0.5 : 0.25)
+            VictoryPalette.scrimColor(dark: dark)
         }
         .ignoresSafeArea()
         .opacity(on ? 1 : 0)
@@ -208,7 +209,8 @@ struct VictoryOverlay: View {
         if motion && confettiOn {
             let pieces: [ConfettiPiece] = confettiPieces
             if !pieces.isEmpty {
-                ConfettiLayer(pieces: pieces, colors: VictoryPalette.confetti(mode: model.request.mode), start: start)
+                ConfettiLayer(pieces: pieces, colors: VictoryPalette.confetti(mode: model.request.mode, dark: dark),
+                              start: start)
                     .ignoresSafeArea()
             }
         }
