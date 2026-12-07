@@ -1,9 +1,22 @@
 import SwiftUI
-import UIKit
 import SudokuCore
 
-/// Builds the victory screen with its motion switch (PLAN-app8 §5.2): the still final frame from the first frame with
-/// Reduce Motion, VoiceOver, or in UI tests unless `-uitest-motion 1` (the same switch as the lesson figures).
+enum VictoryPresentation: Equatable {
+    case waitingForSweep
+    case animated
+    case settled
+
+    static func make(hasActiveSweep: Bool, reduceMotion: Bool, voiceOverEnabled: Bool,
+                     config: UITestConfig) -> VictoryPresentation {
+        if reduceMotion || voiceOverEnabled || (config.isUITest && !config.motion) {
+            return VictoryPresentation.settled
+        }
+        return hasActiveSweep ? VictoryPresentation.waitingForSweep : VictoryPresentation.animated
+    }
+}
+
+/// Animated victory waits for the final sweep. Reduce Motion, VoiceOver and UI tests without `-uitest-motion 1`
+/// get the settled screen immediately while the board manages its sweep independently.
 struct VictoryHost: View {
     let model: GameModel
     /// The board's global frame (`GameContent`, UI-test probe only; `.zero` otherwise).
@@ -11,21 +24,21 @@ struct VictoryHost: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
 
     var body: some View {
-        VictoryOverlay(model: model, motion: motion, probe: VictoryHost.probe(app.config), boardFrame: boardFrame)
+        let presentation: VictoryPresentation = VictoryPresentation.make(
+            hasActiveSweep: !model.unitSweeps.isEmpty, reduceMotion: reduceMotion, voiceOverEnabled: voiceOverEnabled,
+            config: app.config)
+        if presentation != VictoryPresentation.waitingForSweep {
+            VictoryOverlay(model: model, motion: presentation == VictoryPresentation.animated,
+                           probe: VictoryHost.probe(app.config), boardFrame: boardFrame)
+        }
     }
 
     /// The UI-test victory probe (`uitest_victory_probe`): only in UI tests with `-uitest-motion 1`, never otherwise.
     static func probe(_ config: UITestConfig) -> Bool {
         return config.isUITest && config.motion
-    }
-
-    private var motion: Bool {
-        if reduceMotion || UIAccessibility.isVoiceOverRunning {
-            return false
-        }
-        return !(app.config.isUITest && !app.config.motion)
     }
 }
 

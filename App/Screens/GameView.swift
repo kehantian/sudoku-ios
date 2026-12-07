@@ -738,10 +738,9 @@ struct GameContent: View {
         app.skipInfinite(request, record: record, snapshot: snapshot)
     }
 
-    /// Start the victory sequence after the final sweep has played on the solved board.
     @ViewBuilder
     private var victoryOverlay: some View {
-        if model.showsCompletion && shownSweeps.isEmpty {
+        if model.showsCompletion {
             VictoryHost(model: model, boardFrame: boardFrame)
         }
     }
@@ -762,20 +761,26 @@ struct NoticeToast: View {
     }
 }
 
-/// What the game's haptics carrier is keyed on: the entry count and the unit-sweep serial.
+/// Counters for the game's selection, unit completion and warning haptics.
 struct GameHapticKey: Equatable {
     let inputTick: Int
     let sweepSerial: Int
+    let noticeToken: Int
 }
 
 /// The haptic of one change of `GameHapticKey` (improvement plan A1-2, A2-5).
 enum GameHapticKind: Equatable {
     /// A number-pad entry or erase.
     case selection
-    /// The entry finished a row, column or box: one soft impact instead of the selection tick, not both.
+    /// The entry finished a row, column or box.
     case unitComplete
+    /// The entry filled the board with errors in paper mode.
+    case warning
 
     static func make(old: GameHapticKey, new: GameHapticKey) -> GameHapticKind? {
+        if new.noticeToken != old.noticeToken {
+            return GameHapticKind.warning
+        }
         if new.sweepSerial != old.sweepSerial {
             return GameHapticKind.unitComplete
         }
@@ -791,14 +796,14 @@ enum GameHapticKind: Equatable {
             return SensoryFeedback.selection
         case .unitComplete:
             return SensoryFeedback.impact(flexibility: SensoryFeedback.Flexibility.soft, intensity: 0.7)
+        case .warning:
+            return SensoryFeedback.warning
         }
     }
 }
 
-/// Invisible carrier of the game's haptics (present only while the 触感反馈 setting is on):
-/// selection per entry, one soft impact when the entry finishes a row, column or box (A1-2; it replaces that
-/// entry's selection tick), warning with the "还有错误" notice. The completion haptics (one success) belong to the
-/// victory screen (`VictoryHaptics`, APP-8 D10). The sweep's haptic does not depend on motion (Reduce Motion keeps it).
+/// Picks one game haptic per change while 触感反馈 is on. The "还有错误" warning takes priority, followed by the
+/// unit completion impact and the selection tick. Victory success feedback belongs to `VictoryHaptics`.
 struct GameHaptics: View {
     let inputTick: Int
     let noticeToken: Int
@@ -806,11 +811,11 @@ struct GameHaptics: View {
 
     var body: some View {
         Color.clear
-            .sensoryFeedback(trigger: GameHapticKey(inputTick: inputTick, sweepSerial: sweepSerial)) {
+            .sensoryFeedback(trigger: GameHapticKey(inputTick: inputTick, sweepSerial: sweepSerial,
+                                                   noticeToken: noticeToken)) {
                 (old: GameHapticKey, new: GameHapticKey) -> SensoryFeedback? in
                 return GameHapticKind.make(old: old, new: new)?.feedback
             }
-            .sensoryFeedback(SensoryFeedback.warning, trigger: noticeToken)
             .accessibilityHidden(true)
     }
 }

@@ -198,14 +198,36 @@ final class UnitSweepTests: XCTestCase {
         XCTAssertEqual(UnitSweepMode.make(reduceMotion: true, config: config), UnitSweepMode.fade)
     }
 
+    func testVictoryPresentationWithFinalSweep() {
+        var config = UITestConfig()
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: true, reduceMotion: false,
+                                                voiceOverEnabled: false, config: config), .waitingForSweep)
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: false, reduceMotion: false,
+                                                voiceOverEnabled: false, config: config), .animated)
+        config.isUITest = true
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: true, reduceMotion: false,
+                                                voiceOverEnabled: false, config: config), .settled)
+        config.motion = true
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: true, reduceMotion: false,
+                                                voiceOverEnabled: false, config: config), .waitingForSweep)
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: true, reduceMotion: true,
+                                                voiceOverEnabled: false, config: config), .settled)
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: true, reduceMotion: false,
+                                                voiceOverEnabled: true, config: config), .settled)
+    }
+
     func testHapticKind() {
-        let base = GameHapticKey(inputTick: 4, sweepSerial: 1)
+        let base = GameHapticKey(inputTick: 4, sweepSerial: 1, noticeToken: 0)
         XCTAssertNil(GameHapticKind.make(old: base, new: base))
-        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 5, sweepSerial: 1)),
+        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 5, sweepSerial: 1, noticeToken: 0)),
                        GameHapticKind.selection)
-        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 5, sweepSerial: 2)),
+        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 5, sweepSerial: 2, noticeToken: 0)),
                        GameHapticKind.unitComplete, "one haptic for the entry, not two")
-        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 4, sweepSerial: 2)),
+        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 4, sweepSerial: 2, noticeToken: 0)),
                        GameHapticKind.unitComplete, "an explain fill plays the soft impact without an entry tick")
+        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 5, sweepSerial: 1, noticeToken: 1)),
+                       GameHapticKind.warning)
+        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 5, sweepSerial: 2, noticeToken: 1)),
+                       GameHapticKind.warning, "a warning takes priority when the same tap also completes a unit")
     }
 }
