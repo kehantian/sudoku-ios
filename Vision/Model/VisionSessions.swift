@@ -385,6 +385,13 @@ final class VisionSessionStore {
     /// close (`retireBackgroundedBoard`). It is a token, so it can never name a board opened later.
     private(set) var backgroundedBoard: UUID? = nil
 
+    /// The token of the presentation whose game was closed while its scene was in the background
+    /// (`retireBackgroundedBoard`, or its own late disappearance report). If that window's view is still alive it
+    /// sees the route go and asks to be dismissed and to hand back (`VisionBoardScene.sync`); `closeBoard` answers
+    /// that with nothing, so no second hub opens and the window is not marked dismissed. Cleared when a window
+    /// takes the board, or when that window is seen again (it appears or its scene is active).
+    private(set) var retiredBoard: UUID? = nil
+
     /// The owning presentation's scene was active at least once since it took the board.
     @ObservationIgnored private var ownerWasActive: Bool = false
 
@@ -462,6 +469,7 @@ final class VisionSessionStore {
         boardOwner = token
         // A new presentation: it was never active and never backgrounded.
         forgetOwnerPhase()
+        retiredBoard = nil
         // The game route has its window: nothing is left for the hub to open.
         dropBoardRequest()
         return token
@@ -538,6 +546,10 @@ final class VisionSessionStore {
     /// new presentation of a window that kept its state (a view appears again only after it disappeared), so the
     /// dismissed presentation is over even if it never reported gone.
     func boardAppeared(presentation token: UUID?) {
+        if let seen = token, retiredBoard == seen {
+            // The retired window is on screen again: it is an ordinary board window from here on.
+            retiredBoard = nil
+        }
         guard let held = token, dismissedBoards.contains(held) else { return }
         boardPresentationGone(held)
     }
@@ -556,6 +568,12 @@ final class VisionSessionStore {
     /// owner that was in the background when it went away closes its game without handing back: no second hub.
     @discardableResult
     func closeBoard(app: AppModel, presentation token: UUID?, dismiss: Bool) -> VisionBoardClose {
+        if dismiss, let held = token, retiredBoard == held, !ownsBoard(held) {
+            // The backgrounded window whose game was already closed saw its route go. The hub is there (or the
+            // system presents it), and the window is left as it is: asked to go away it could be locked out of
+            // the next 「继续」 if the system brings it back without a new appearance.
+            return VisionBoardClose()
+        }
         var wasDismissed: Bool = false
         if let held = token {
             wasDismissed = dismissedBoards.contains(held)
@@ -568,6 +586,9 @@ final class VisionSessionStore {
             hubComesFromSystem = ownsBoard(held) && backgroundedBoard == held
         }
         let closedGame: Bool = boardClosed(app: app, owner: token)
+        if closedGame && hubComesFromSystem {
+            retiredBoard = token
+        }
         let boardIsFree: Bool = boardOwner == nil
         if dismiss && wasDismissed && boardIsFree {
             // 「返回」 on a dismissed window that is still there: a game route it could not show goes with it, so
@@ -654,6 +675,9 @@ final class VisionSessionStore {
     /// window took the board. Only the owner's phase is kept. Background counts only after the presentation was
     /// active: a window that is still opening is never marked. Inactive changes nothing.
     func boardPhaseChanged(presentation token: UUID?, phase: VisionBoardPhase) {
+        if phase == VisionBoardPhase.active, let seen = token, retiredBoard == seen {
+            retiredBoard = nil
+        }
         guard ownsBoard(token), let owner = boardOwner else { return }
         switch phase {
         case .active:
@@ -687,7 +711,11 @@ final class VisionSessionStore {
         guard options.opensBoardWithOpenWindow, let owner = boardOwner, backgroundedBoard == owner else {
             return false
         }
-        return boardClosed(app: app, owner: owner)
+        let closed: Bool = boardClosed(app: app, owner: owner)
+        if closed {
+            retiredBoard = owner
+        }
+        return closed
     }
 
     private func forgetOwnerPhase() {

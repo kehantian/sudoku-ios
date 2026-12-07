@@ -728,7 +728,15 @@ final class VisionPlayPolicyTests: XCTestCase {
             XCTAssertEqual(files.writeCounts[SaveSlot.mainFileName] ?? 0, writes)
             XCTAssertEqual(files.read(SaveSlot.mainFileName), bytes)
 
-            // 「继续」 resumes the same game, in the old window brought back or in a new one.
+            // The backgrounded window's view, if it is still alive, sees the route go and asks to be dismissed
+            // (`VisionBoardScene.sync`): no hand-back (no second hub), no dismissal, the gate stays open.
+            XCTAssertEqual(store.retiredBoard, token)
+            XCTAssertEqual(store.closeBoard(app: app, presentation: token, dismiss: true), VisionBoardClose())
+            XCTAssertTrue(store.canOpenBoard)
+            XCTAssertTrue(store.dismissedBoards.isEmpty)
+            XCTAssertEqual(store.queuedPlays, 0)
+
+            // 「继续」 resumes the same game at once, in the old window brought back or in a new one.
             XCTAssertEqual(VisionPlayPolicy.action(for: app), VisionPlayAction.resume)
             XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
             XCTAssertEqual(app.path, resume)
@@ -738,6 +746,7 @@ final class VisionPlayPolicyTests: XCTestCase {
             let fresh: UUID = try XCTUnwrap(store.claimBoard(after: held))
             second.setSceneActive(true)
             store.boardPhaseChanged(presentation: fresh, phase: VisionBoardPhase.active)
+            XCTAssertNil(store.retiredBoard)
             XCTAssertFalse(second === session)
             XCTAssertEqual(second.applyCount, 1)
             XCTAssertEqual(second.game?.request, session.game?.request)
@@ -855,6 +864,20 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertTrue(session.isEnded)
         XCTAssertNil(store.backgroundedBoard)
         XCTAssertFalse(store.retireBackgroundedBoard(app: app), "nothing is left to retire")
+        // The same window then sees no route: it does not hand back either.
+        XCTAssertEqual(store.closeBoard(app: app, presentation: token, dismiss: true), VisionBoardClose())
+        XCTAssertTrue(store.canOpenBoard)
+        XCTAssertTrue(store.dismissedBoards.isEmpty)
+        // Seen again (it appears), it is an ordinary window: with no route it dismisses itself and hands back.
+        store.boardAppeared(presentation: token)
+        XCTAssertNil(store.retiredBoard)
+        XCTAssertEqual(store.closeBoard(app: app, presentation: token, dismiss: true),
+                       VisionBoardClose(handsBack: true, dismisses: true))
+        // Control: so does a window that was never backgrounded, after its game was closed.
+        XCTAssertNil(store2.retiredBoard)
+        XCTAssertEqual(store2.closeBoard(app: app2, presentation: token2, dismiss: true),
+                       VisionBoardClose(handsBack: true, dismisses: true))
+        XCTAssertFalse(store2.canOpenBoard)
         XCTAssertNotNil(app.loadSave(SaveSlot.main))
         XCTAssertTrue(app.history.log.records.isEmpty)
         XCTAssertEqual(VisionPlayPolicy.action(for: app), VisionPlayAction.resume)
