@@ -40,8 +40,8 @@ jobs:
     needs: no-edit
     runs-on: macos-26
     # Step timeouts: simulator 30 (a platform download, only if the image has no visionOS runtime) + build 20 +
-    # tests 15 + screenshot 10 = 75, plus setup.
-    timeout-minutes: 85
+    # tests 15 + screenshots 15 = 80, plus setup.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -171,16 +171,25 @@ jobs:
       #   vision-board-corner-*.png      the ring of the empty cell nearest a corner, reaching into the halo
       #   vision-board-openwindow-*.png  the same board opened with openWindow + dismissWindow (plan V4 fallback),
       #                                  so one run shows which way of opening the board works in the simulator
-      # Board launches use the shared `-uitest-fixture` argument plus the Vision-only `-vision-ring` (and
-      # `-vision-window open`). The step fails if a launch or `simctl io screenshot` exits non-zero, or if a file is
-      # not a PNG that decodes: the eight signature bytes, a zero exit of sips, and a non-zero pixelWidth and
-      # pixelHeight. Whether a picture shows the board and the ring is for the reviewer to see: the launch gate is the
-      # hosted unit-test run above (the tests run inside the app).
+      #   vision-board-notes-plain-*.png the `classic-notes` board with the ring closed, so the notes of rows 4-6
+      #                                  are not covered
+      #   vision-board-complete-*.png    the completion card: `classic-almost` finished at load (`-vision-complete 1`
+      #                                  fills r9c1 through the shared model)
+      #   vision-board-ring-centre-en.png the ring on cell 40 (r5c5, empty on `classic-progress`): the same cell as
+      #                                  the entry shot's `auto`, named explicitly, in English
+      #   vision-board-ring-edge-*.png   the ring on cell 76 (r9c5, bottom edge, middle column, empty on
+      #                                  `classic-progress`)
+      # Board launches use the shared `-uitest-fixture` argument plus the Vision-only `-vision-ring`,
+      # `-vision-complete 1` and `-vision-window open`. The step fails if a launch or `simctl io screenshot` exits
+      # non-zero, or if a file is not a PNG that decodes: the eight signature bytes, a zero exit of sips, and a
+      # non-zero pixelWidth and pixelHeight. Whether a picture shows the board, the ring and the card is for the
+      # reviewer to see: the launch gate is the hosted unit-test run above (the tests run inside the app).
       - name: Launch and screenshot
         id: shot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 10
+        # 13 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install.
+        timeout-minutes: 15
         run: |
           xcrun simctl install "$UDID" "$APP" 2>&1 | tee logs/install.log
           test "${PIPESTATUS[0]}" -eq 0
@@ -249,6 +258,13 @@ jobs:
           shoot vision-board-corner-en en -uitest-fixture classic-progress -vision-ring corner
           shoot vision-board-openwindow-zh-Hans zh-Hans -uitest-fixture classic-progress -vision-ring auto \
             -vision-window open
+          shoot vision-board-notes-plain-zh-Hans zh-Hans -uitest-fixture classic-notes
+          shoot vision-board-notes-plain-en en -uitest-fixture classic-notes
+          shoot vision-board-complete-zh-Hans zh-Hans -uitest-fixture classic-almost -vision-complete 1
+          shoot vision-board-complete-en en -uitest-fixture classic-almost -vision-complete 1
+          shoot vision-board-ring-centre-en en -uitest-fixture classic-progress -vision-ring 40
+          shoot vision-board-ring-edge-zh-Hans zh-Hans -uitest-fixture classic-progress -vision-ring 76
+          shoot vision-board-ring-edge-en en -uitest-fixture classic-progress -vision-ring 76
           xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i sudoku | tee -a logs/launch.log || true
           # The slice's board screenshots must exist by name (acceptance S1).
           ls shots/*board*.png > /dev/null 2>&1 || { echo "::error::no board screenshot in shots/"; FAIL=1; }
