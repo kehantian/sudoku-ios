@@ -54,9 +54,12 @@ public struct SyncedSave: Codable, Hashable, Sendable {
         return save == nil
     }
 
+    /// Maximum representable sync timestamp (1970-01-01 through 9999-12-31 UTC).
+    public static let maxStamp: Int = 253_402_300_799
+
     /// Sync slot stamps are Unix seconds through the end of year 9999.
     static func isValidStamp(_ stamp: Int) -> Bool {
-        return (0...253_402_300_799).contains(stamp)
+        return (0...maxStamp).contains(stamp)
     }
 
     static func nextStamp(at now: Int, after previous: Int) -> Int? {

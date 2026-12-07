@@ -58,6 +58,8 @@ public struct SyncState: Codable, Hashable, Sendable {
     private(set) var recoveryRequest: UUID?
     /// Changes on re-enable so a result from the previous session cannot restore its bookkeeping.
     private(set) var sessionID: UUID?
+    /// Per-pass revision so a delayed result from an earlier pass cannot overwrite a newer pass's bookkeeping.
+    var passRevision: UUID?
     /// By document key.
     public var known: [String: SyncKnownDocument]
     /// Document keys whose local value still has to be uploaded, sorted (informational: every pass recomputes it).
@@ -69,6 +71,8 @@ public struct SyncState: Codable, Hashable, Sendable {
     public var held: [String: SyncHeldDocument]
     /// Slot key → unix seconds when the slot was emptied.
     public var tombstones: [String: Int]
+    /// Slot keys whose sync was suspended after timestamp exhaustion; gameplay continues saving them locally.
+    public private(set) var suspendedSlots: Set<String>
     /// Local history displaced by the retention cap before the server confirmed it.
     public var historyBacklog: [HistoryRecord]
     /// Hash of the account this device syncs with.
@@ -86,11 +90,13 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.zoneIdentity = nil
         self.recoveryRequest = nil
         self.sessionID = nil
+        self.passRevision = nil
         self.known = [:]
         self.pending = []
         self.blocked = [:]
         self.held = [:]
         self.tombstones = [:]
+        self.suspendedSlots = []
         self.historyBacklog = []
         self.userHash = nil
         self.halt = nil
@@ -101,6 +107,7 @@ public struct SyncState: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, documentSchema, token, known, pending, blocked, held, tombstones, userHash, halt
         case retryNotBefore, hasFetchedZone, historyBacklog, zoneIdentity, recoveryRequest, sessionID
+        case passRevision, suspendedSlots
     }
 
     /// Missing keys default; a wrong type or an unknown `halt` fails the whole file.
@@ -112,16 +119,42 @@ public struct SyncState: Codable, Hashable, Sendable {
         self.zoneIdentity = try c.decodeIfPresent(Data.self, forKey: .zoneIdentity)
         self.recoveryRequest = try c.decodeIfPresent(UUID.self, forKey: .recoveryRequest)
         self.sessionID = try c.decodeIfPresent(UUID.self, forKey: .sessionID)
+        self.passRevision = try c.decodeIfPresent(UUID.self, forKey: .passRevision)
         self.known = try c.decodeIfPresent([String: SyncKnownDocument].self, forKey: .known) ?? [:]
         self.pending = try c.decodeIfPresent([String].self, forKey: .pending) ?? []
         self.blocked = try c.decodeIfPresent([String: Int].self, forKey: .blocked) ?? [:]
         self.held = try c.decodeIfPresent([String: SyncHeldDocument].self, forKey: .held) ?? [:]
         self.tombstones = try c.decodeIfPresent([String: Int].self, forKey: .tombstones) ?? [:]
+        self.suspendedSlots = Set(try c.decodeIfPresent([String].self, forKey: .suspendedSlots) ?? [])
         self.historyBacklog = try c.decodeIfPresent([HistoryRecord].self, forKey: .historyBacklog) ?? []
         self.userHash = try c.decodeIfPresent(String.self, forKey: .userHash)
         self.halt = try c.decodeIfPresent(SyncHalt.self, forKey: .halt)
         self.retryNotBefore = try c.decodeIfPresent(Int.self, forKey: .retryNotBefore)
         self.hasFetchedZone = try c.decodeIfPresent(Bool.self, forKey: .hasFetchedZone) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(schemaVersion, forKey: .schemaVersion)
+        try c.encode(documentSchema, forKey: .documentSchema)
+        try c.encodeIfPresent(token, forKey: .token)
+        try c.encodeIfPresent(zoneIdentity, forKey: .zoneIdentity)
+        try c.encodeIfPresent(recoveryRequest, forKey: .recoveryRequest)
+        try c.encodeIfPresent(sessionID, forKey: .sessionID)
+        try c.encodeIfPresent(passRevision, forKey: .passRevision)
+        try c.encode(known, forKey: .known)
+        try c.encode(pending, forKey: .pending)
+        try c.encode(blocked, forKey: .blocked)
+        try c.encode(held, forKey: .held)
+        try c.encode(tombstones, forKey: .tombstones)
+        if !suspendedSlots.isEmpty {
+            try c.encode(suspendedSlots.sorted(), forKey: .suspendedSlots)
+        }
+        try c.encode(historyBacklog, forKey: .historyBacklog)
+        try c.encodeIfPresent(userHash, forKey: .userHash)
+        try c.encodeIfPresent(halt, forKey: .halt)
+        try c.encodeIfPresent(retryNotBefore, forKey: .retryNotBefore)
+        try c.encode(hasFetchedZone, forKey: .hasFetchedZone)
     }
 
     /// nil for corrupt data and for a `schemaVersion` newer than `currentVersion`.
@@ -154,6 +187,7 @@ public struct SyncState: Codable, Hashable, Sendable {
     /// The slot tombstones and history backlog are local data and stay.
     public mutating func resetForEnable() {
         sessionID = UUID()
+        passRevision = nil
         hasFetchedZone = false
         token = nil
         zoneIdentity = nil
@@ -161,6 +195,7 @@ public struct SyncState: Codable, Hashable, Sendable {
         pending = []
         blocked = [:]
         held = [:]
+        suspendedSlots = []
         userHash = nil
         halt = nil
         retryNotBefore = nil
@@ -184,23 +219,52 @@ public struct SyncState: Codable, Hashable, Sendable {
         token = nil
     }
 
-    /// Stamp a new live snapshot before writing it. Keep the existing file if a successor cannot be represented.
-    /// Pass the previous file's effective stamp to preserve ordering across clock changes.
-    public func stampLiveSave(_ save: SaveGame, at now: Int, lastSaveStamp: Int? = nil) -> SaveGame? {
+    mutating func suspendSync(forSlot slot: String) {
+        suspendedSlots.insert(slot)
+        tombstones[slot] = nil
+        let key = SyncDocuments.saveKey(slot: slot)
+        held[key] = nil
+        known[key] = nil
+        blocked[key] = nil
+        pending.removeAll { $0 == key }
+    }
+
+    /// Stamp a new live snapshot before writing it. If the slot's timestamp range is exhausted (or sync for the
+    /// slot is already suspended), suspend sync for that slot and return an unstamped local save so gameplay can
+    /// still save locally. Pass the previous file's effective stamp to preserve ordering across clock changes.
+    public mutating func stampLiveSave(_ save: SaveGame, at now: Int, lastSaveStamp: Int? = nil) -> SaveGame {
         let slot = SaveSlot.key(for: save.request)
+        if suspendedSlots.contains(slot) {
+            tombstones[slot] = nil
+            var local = save
+            local.updatedAt = nil
+            return local
+        }
         let previous = max(lastSaveStamp ?? Int.min, tombstones[slot] ?? Int.min)
-        guard let stamp = SyncedSave.nextStamp(at: now, after: previous) else { return nil }
+        guard let stamp = SyncedSave.nextStamp(at: now, after: previous) else {
+            suspendSync(forSlot: slot)
+            var local = save
+            local.updatedAt = nil
+            return local
+        }
         var stamped = save
         stamped.updatedAt = stamp
         return stamped
     }
 
     /// Record and persist the tombstone before emptying a slot. Pass the local save's effective stamp (including
-    /// the fallback for legacy saves). If this returns false, keep the local save.
+    /// the fallback for legacy saves). Suspends sync for the affected slot if stamps are exhausted.
     @discardableResult
     public mutating func recordSlotEmptied(_ slot: String, at now: Int, lastSaveStamp: Int? = nil) -> Bool {
+        if suspendedSlots.contains(slot) {
+            tombstones[slot] = nil
+            return true
+        }
         let previous = max(lastSaveStamp ?? Int.min, tombstones[slot] ?? Int.min)
-        guard let stamp = SyncedSave.nextStamp(at: now, after: previous) else { return false }
+        guard let stamp = SyncedSave.nextStamp(at: now, after: previous) else {
+            suspendSync(forSlot: slot)
+            return true
+        }
         tombstones[slot] = stamp
         return true
     }

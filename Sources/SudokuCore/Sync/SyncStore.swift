@@ -42,6 +42,8 @@ public enum SyncStoreError: Error, Hashable, Sendable {
     case zoneMissing
     /// The zone has been deleted and recreated since the device last fetched it.
     case zoneReplaced
+    /// The signed-in iCloud account differs from the account that authorized the pass.
+    case accountChanged
     /// The change token is no longer valid; the engine fetches everything again.
     case tokenExpired
     /// Anything else.
@@ -52,6 +54,8 @@ public enum SyncStoreError: Error, Hashable, Sendable {
 /// it; `InMemorySyncStore` is the test fake. An implementation holds no merge logic.
 ///
 /// Contract the engine relies on:
+/// - Both `changes` and `save` verify that the active account still matches `expectedUserHash` and throw
+///   `.accountChanged` if it switched (or `.offline` if unavailable).
 /// - A nil token returns every document. The store handles paging and returns one complete answer with
 ///   the opaque identity of the zone fetched. This identity changes on recreation and survives token expiry.
 /// - A missing zone throws `.zoneMissing` unless the token is nil and `allowZoneCreation` is true. The engine
@@ -65,8 +69,8 @@ public enum SyncStoreError: Error, Hashable, Sendable {
 ///   document, not a deletion).
 public protocol SyncStore: Sendable {
     func availability() async -> SyncAvailability
-    func changes(since token: Data?, allowZoneCreation: Bool) async throws
+    func changes(since token: Data?, allowZoneCreation: Bool, expectedUserHash: String) async throws
         -> (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data)
-    func save(_ document: SyncDocument, zoneIdentity: Data) async throws -> SyncSaveResult
+    func save(_ document: SyncDocument, zoneIdentity: Data, expectedUserHash: String) async throws -> SyncSaveResult
     func delete(key: String, tag: Data?) async throws
 }

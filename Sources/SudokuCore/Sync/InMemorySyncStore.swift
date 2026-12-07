@@ -126,13 +126,18 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
         }
     }
 
-    public func changes(since token: Data?, allowZoneCreation: Bool) async throws
+    public func changes(since token: Data?, allowZoneCreation: Bool, expectedUserHash: String) async throws
         -> (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data) {
-        return try locked { try changesLocked(since: token, allowZoneCreation: allowZoneCreation) }
+        return try locked {
+            try changesLocked(since: token, allowZoneCreation: allowZoneCreation, expectedUserHash: expectedUserHash)
+        }
     }
 
-    public func save(_ document: SyncDocument, zoneIdentity: Data) async throws -> SyncSaveResult {
-        return try locked { try saveLocked(document, zoneIdentity: zoneIdentity) }
+    public func save(_ document: SyncDocument, zoneIdentity: Data, expectedUserHash: String) async throws
+        -> SyncSaveResult {
+        return try locked {
+            try saveLocked(document, zoneIdentity: zoneIdentity, expectedUserHash: expectedUserHash)
+        }
     }
 
     public func delete(key: String, tag: Data?) async throws {
@@ -181,10 +186,20 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
         return value
     }
 
-    private func changesLocked(since token: Data?, allowZoneCreation: Bool) throws
+    private func verifyAccount(_ expectedUserHash: String) throws {
+        switch account {
+        case .unavailable:
+            throw SyncStoreError.offline(retryAfter: nil)
+        case .available(let userHash):
+            guard userHash == expectedUserHash else { throw SyncStoreError.accountChanged }
+        }
+    }
+
+    private func changesLocked(since token: Data?, allowZoneCreation: Bool, expectedUserHash: String) throws
         -> (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data) {
         try count(.changes)
         if offline { throw SyncStoreError.offline(retryAfter: offlineRetryAfter) }
+        try verifyAccount(expectedUserHash)
         if !zoneExists {
             guard token == nil, allowZoneCreation else { throw SyncStoreError.zoneMissing }
             zoneExists = true
@@ -210,10 +225,12 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
         return (changed: changed, deleted: deleted, token: tokenData(), zoneIdentity: Data(zoneIdentity.uuidString.utf8))
     }
 
-    private func saveLocked(_ document: SyncDocument, zoneIdentity expected: Data) throws -> SyncSaveResult {
+    private func saveLocked(_ document: SyncDocument, zoneIdentity expected: Data,
+                            expectedUserHash: String) throws -> SyncSaveResult {
         savedKeyLog.append(document.key)
         try count(.save)
         if offline { throw SyncStoreError.offline(retryAfter: offlineRetryAfter) }
+        try verifyAccount(expectedUserHash)
         if !zoneExists { throw SyncStoreError.zoneMissing }
         guard expected == Data(zoneIdentity.uuidString.utf8) else { throw SyncStoreError.zoneReplaced }
         if quotaFull { throw SyncStoreError.quotaExceeded }

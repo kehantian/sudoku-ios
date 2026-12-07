@@ -8,6 +8,8 @@ public enum SyncPendingReason: String, Hashable, Sendable {
     case quotaExceeded
     /// A document kept changing on the server for `SyncEngine.maxConflictRounds` rounds.
     case conflict
+    /// Local data exceeds the supported sync bounds and cannot be uploaded.
+    case invalidLocalData
 }
 
 public enum SyncOutcome: Hashable, Sendable {
@@ -38,6 +40,7 @@ public struct SyncPassResult: Hashable, Sendable {
     public var snapshot: SyncSnapshot
     private let state: SyncState
     fileprivate var session: SyncSession? = nil
+    fileprivate var basePassRevision: UUID? = nil
     /// True when a successful checkpoint changed the normalized local data.
     public var changedLocally: Bool
     /// Sorted slot keys whose local saves were backed up and replaced at successful checkpoints.
@@ -52,19 +55,27 @@ public struct SyncPassResult: Hashable, Sendable {
         self.outcome = outcome
         self.snapshot = snapshot
         self.state = state
+        self.basePassRevision = state.passRevision
         self.changedLocally = changedLocally
         self.replacedSlots = replacedSlots
         self.uploaded = uploaded
         self.fullFetch = fullFetch
     }
 
-    /// Save this bookkeeping while serializing access to local state. Keep tombstones and recovery requests
-    /// made after the last checkpoint.
+    /// Save this bookkeeping while serializing access to local state. Keep tombstones, slot suspensions and
+    /// recovery requests made after the last checkpoint.
     public func stateForPersistence(current: SyncState) -> SyncState {
-        guard state.sessionID == current.sessionID, session?.isActive != false else { return current }
         if outcome == .busy || outcome == .disabled || outcome == .unavailable { return current }
+        guard state.sessionID == current.sessionID else { return current }
+        if let session, !session.isCurrentPass(state.passRevision) { return current }
+        guard current.passRevision == state.passRevision || current.passRevision == basePassRevision else {
+            return current
+        }
         var result = state
         result.tombstones = current.tombstones
+        for slot in current.suspendedSlots {
+            result.suspendSync(forSlot: slot)
+        }
         let recoveryRequested = state.recoveryRequest != current.recoveryRequest
         if recoveryRequested {
             result.preserveRecoveryRequest(from: current)
@@ -83,6 +94,7 @@ fileprivate final class SyncSession: @unchecked Sendable, Hashable {
     let id: UUID?
     private let lock = NSLock()
     private var active = true
+    private var currentPass: UUID?
 
     init(id: UUID?) { self.id = id }
 
@@ -92,20 +104,38 @@ fileprivate final class SyncSession: @unchecked Sendable, Hashable {
         return active
     }
 
+    func beginPass(_ revision: UUID) {
+        lock.lock()
+        defer { lock.unlock() }
+        currentPass = revision
+    }
+
+    func isCurrentPass(_ revision: UUID?) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return active && revision != nil && currentPass == revision
+    }
+
     func invalidate() {
         lock.lock()
         defer { lock.unlock() }
         active = false
+        currentPass = nil
     }
 
-    func check() throws {
-        guard isActive else { throw SyncSessionEnded() }
-    }
-
-    func commit<T>(_ body: () throws -> T) throws -> T {
+    func check(pass revision: UUID? = nil) throws {
         lock.lock()
         defer { lock.unlock() }
         guard active else { throw SyncSessionEnded() }
+        if let revision, currentPass != revision {
+            throw SyncSessionEnded()
+        }
+    }
+
+    func commit<T>(pass revision: UUID, _ body: () throws -> T) throws -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        guard active, currentPass == revision else { throw SyncSessionEnded() }
         return try body()
     }
 
@@ -129,6 +159,8 @@ public struct SyncApplyCheckpoint: Sendable {
     fileprivate let zoneIdentity: Data
     fileprivate let recoveryRequest: UUID?
     fileprivate let session: SyncSession
+    fileprivate let passRevision: UUID
+    fileprivate let basePassRevision: UUID?
 
     /// Pass the original readable disk saves as `current.saves` so files hidden by tombstones can be backed up.
     /// The synchronous commit must confirm backups of the listed slots before replacing them. Persist the
@@ -139,17 +171,24 @@ public struct SyncApplyCheckpoint: Sendable {
     public func apply(current: SyncSnapshot, state: SyncState, pinnedSlots: Set<String>,
                       commit: (SyncSnapshot, [String], SyncState) throws -> SyncSnapshot)
         throws -> SyncAppliedCheckpoint {
-        try session.check()
-        guard state.sessionID == session.id else { throw SyncSessionEnded() }
+        try session.check(pass: passRevision)
+        guard state.sessionID == session.id,
+              state.passRevision == basePassRevision || state.passRevision == passRevision else {
+            throw SyncSessionEnded()
+        }
         if state.recoveryRequest != recoveryRequest {
             throw SyncRecoveryRequired(snapshot: current, state: state)
         }
         var before = current
-        before.saves = SyncSnapshot.saves(live: current.saves, tombstones: state.tombstones)
+        let activeTombstones = state.tombstones.filter { !state.suspendedSlots.contains($0.key) }
+        before.saves = SyncSnapshot.saves(live: current.saves, tombstones: activeTombstones)
         let local = current.normalized()
         var incoming = remote
+        for slot in state.suspendedSlots {
+            incoming.saves[slot] = nil
+        }
         var held: Set<String> = []
-        for (slot, theirs) in remote.saves where pinnedSlots.contains(slot) {
+        for (slot, theirs) in incoming.saves where pinnedSlots.contains(slot) {
             if let ours = before.saves[slot], SyncMerge.saveSlot(ours, theirs) == ours { continue }
             incoming.saves[slot] = nil
             held.insert(slot)
@@ -163,13 +202,15 @@ public struct SyncApplyCheckpoint: Sendable {
         let retained = Set(proposed.history.map(\.syncID))
         let backlog = SyncDocuments.canonicalHistory(before.history.filter { !retained.contains($0.syncID) })
         var staged = state
+        staged.passRevision = passRevision
         staged.recordZoneFetch(identity: zoneIdentity)
         staged.userHash = userHash
         staged.historyBacklog = backlog
-        let committed = try session.commit { try commit(proposed, replaced, staged) }
+        let committed = try session.commit(pass: passRevision) { try commit(proposed, replaced, staged) }
         let actual = committed.normalized()
         return SyncAppliedCheckpoint(snapshot: actual, held: held, replacedSlots: replaced,
-                                     changedLocally: actual != local, historyBacklog: backlog)
+                                     changedLocally: actual != local, historyBacklog: backlog,
+                                     suspendedSlots: state.suspendedSlots)
     }
 }
 
@@ -180,6 +221,7 @@ public struct SyncAppliedCheckpoint: Sendable {
     fileprivate let replacedSlots: [String]
     fileprivate let changedLocally: Bool
     fileprivate let historyBacklog: [HistoryRecord]
+    fileprivate let suspendedSlots: Set<String>
 }
 
 /// The sync pass of sync plan B4, against any `SyncStore`. The engine reads and writes no files.
@@ -237,10 +279,16 @@ public actor SyncEngine {
         session = active
         running = true
         defer { running = false }
+        let passRevision = UUID()
+        let basePassRevision = state.passRevision
+        active.beginPass(passRevision)
         do {
-            var result = try await pass(local: local, state: state, now: now, session: active, apply: apply)
-            try active.check()
+            var result = try await pass(local: local, state: state, now: now, session: active,
+                                        passRevision: passRevision, basePassRevision: basePassRevision,
+                                        apply: apply)
+            try active.check(pass: passRevision)
             result.session = active
+            result.basePassRevision = basePassRevision
             return result
         } catch {
             return SyncPassResult(outcome: .disabled, snapshot: local, state: state)
@@ -250,14 +298,17 @@ public actor SyncEngine {
     // MARK: - The pass
 
     private func pass(local: SyncSnapshot, state initial: SyncState, now: Int, session: SyncSession,
-                      canRestartForRecovery: Bool = true,
+                      passRevision: UUID, basePassRevision: UUID?, canRestartForRecovery: Bool = true,
                       apply: @Sendable (SyncApplyCheckpoint) async throws -> SyncAppliedCheckpoint) async
         throws -> SyncPassResult {
         var state: SyncState = initial
+        let initialUserHash = initial.userHash
+        state.passRevision = passRevision
 
         // Account.
         let availability = await store.availability()
-        try session.check()
+        try session.check(pass: passRevision)
+        let authorizedUser: String
         switch availability {
         case .unavailable:
             return SyncPassResult(outcome: .unavailable, snapshot: local, state: initial)
@@ -266,6 +317,7 @@ public actor SyncEngine {
                 state.halt = SyncHalt.accountChanged
                 return SyncPassResult(outcome: .halted(.accountChanged), snapshot: local, state: state)
             }
+            authorizedUser = userHash
             state.userHash = userHash
         }
 
@@ -291,17 +343,22 @@ public actor SyncEngine {
         let fetched: (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data)
         let fullFetch: Bool
         do {
-            let answer = try await fetch(token: state.token, allowZoneCreation: !state.hasSynced, session: session)
+            let answer = try await fetch(token: state.token, allowZoneCreation: !state.hasSynced,
+                                         expectedUserHash: authorizedUser, session: session,
+                                         passRevision: passRevision)
             fetched = answer.changes
             fullFetch = answer.full
             if let knownZone = state.zoneIdentity, knownZone != fetched.zoneIdentity {
                 throw SyncStoreError.zoneReplaced
             }
         } catch {
-            try session.check()
+            try session.check(pass: passRevision)
+            if error as? SyncStoreError == .accountChanged {
+                state.userHash = initialUserHash
+            }
             return fetchFailed(error, local: local, state: state, now: now)
         }
-        try session.check()
+        try session.check(pass: passRevision)
         state.recordZoneFetch(identity: fetched.zoneIdentity)
         let beforeFetch = state
 
@@ -333,9 +390,14 @@ public actor SyncEngine {
         var history: [HistoryRecord] = []
         var serverHistory: Set<String> = []
         var payloads: [String: Data] = [:]
+        var invalidKeys: Set<String> = []
         var reason: SyncPendingReason? = nil
         rounds: for round in 0...SyncEngine.maxConflictRounds {
             for (key, held) in state.held where incoming[key] == nil {
+                if case .save(let slot) = SyncDocuments.kind(of: key), state.suspendedSlots.contains(slot) {
+                    state.held[key] = nil
+                    continue
+                }
                 incoming[key] = SyncDocument(key: key, payload: held.payload, schema: held.schema, tag: held.tag)
             }
             var remote = SyncSnapshot()
@@ -346,18 +408,21 @@ public actor SyncEngine {
             }
 
             let applied: SyncAppliedCheckpoint
-            try session.check()
+            try session.check(pass: passRevision)
             do {
                 applied = try await apply(SyncApplyCheckpoint(remote: remote, historyBacklog: state.historyBacklog,
                                                               userHash: state.userHash,
                                                               zoneIdentity: fetched.zoneIdentity,
                                                               recoveryRequest: state.recoveryRequest,
-                                                              session: session))
+                                                              session: session,
+                                                              passRevision: passRevision,
+                                                              basePassRevision: basePassRevision))
             } catch let ended as SyncSessionEnded {
                 throw ended
             } catch let recovery as SyncRecoveryRequired {
-                try session.check()
+                try session.check(pass: passRevision)
                 var restart = recovery.state
+                restart.passRevision = passRevision
                 if restart.zoneIdentity == nil {
                     restart.recordZoneFetch(identity: fetched.zoneIdentity)
                     restart.userHash = state.userHash
@@ -368,6 +433,7 @@ public actor SyncEngine {
                                           uploaded: uploaded, fullFetch: fullFetch)
                 }
                 var result = try await pass(local: recovery.snapshot, state: restart, now: now, session: session,
+                                            passRevision: passRevision, basePassRevision: basePassRevision,
                                             canRestartForRecovery: false, apply: apply)
                 result.changedLocally = changedLocally || result.changedLocally
                 result.replacedSlots = replaced.union(result.replacedSlots).sorted()
@@ -378,6 +444,7 @@ public actor SyncEngine {
                 // Keep the fetch unacknowledged so unapplied changes are delivered again.
                 var retryState = beforeFetch
                 retryState.tombstones = state.tombstones
+                retryState.suspendedSlots = state.suspendedSlots
                 retryState.historyBacklog = state.historyBacklog
                 return SyncPassResult(outcome: .applyFailed, snapshot: work, state: retryState,
                                       changedLocally: changedLocally, replacedSlots: replaced.sorted(),
@@ -392,7 +459,11 @@ public actor SyncEngine {
             }
             incoming = [:]
             work = applied.snapshot
-            state.tombstones = work.tombstones
+            state.suspendedSlots.formUnion(applied.suspendedSlots)
+            for slot in state.suspendedSlots {
+                state.suspendSync(forSlot: slot)
+            }
+            state.tombstones = work.tombstones.filter { !state.suspendedSlots.contains($0.key) }
             state.historyBacklog = applied.historyBacklog
             changedLocally = changedLocally || applied.changedLocally
             replaced.formUnion(applied.replacedSlots)
@@ -403,7 +474,12 @@ public actor SyncEngine {
             history = months.values.flatMap { $0 }
             var upload = work
             upload.history = history
-            payloads = SyncDocuments.payloads(of: upload)
+            for slot in state.suspendedSlots {
+                upload.saves[slot] = nil
+            }
+            let encoded = SyncDocuments.encodedPayloads(of: upload)
+            payloads = encoded.payloads
+            invalidKeys = encoded.invalidKeys
             let localHistory = SyncDocuments.historyPayloads(work.history)
             for (key, payload) in localHistory {
                 if let full = payloads[key], state.known[key]?.hash == SyncDocuments.fingerprint(full) {
@@ -411,15 +487,16 @@ public actor SyncEngine {
                 }
             }
 
+            let pendingUploads = SyncEngine.pendingKeys(payloads, state: state)
             if uploadsBlockedByQuota {
-                reason = .quotaExceeded
+                if !pendingUploads.isEmpty { reason = .quotaExceeded }
                 break
             }
             if round == SyncEngine.maxConflictRounds {
-                reason = .conflict
+                if !pendingUploads.isEmpty { reason = .conflict }
                 break
             }
-            for key in SyncEngine.pendingKeys(payloads, state: state) {
+            for key in pendingUploads {
                 guard let payload = payloads[key] else { continue }
                 let hash = SyncDocuments.fingerprint(payload)
                 // A capped local month may be missing older server rows. Without the full server copy,
@@ -427,9 +504,10 @@ public actor SyncEngine {
                 let isHistory = key.hasPrefix(SyncDocuments.historyPrefix)
                 let tag = isHistory && !serverHistory.contains(key) ? nil : state.known[key]?.tag
                 let document = SyncDocument(key: key, payload: payload, schema: SyncDocuments.currentSchema, tag: tag)
-                try session.check()
+                try session.check(pass: passRevision)
                 do {
-                    switch try await store.save(document, zoneIdentity: fetched.zoneIdentity) {
+                    switch try await store.save(document, zoneIdentity: fetched.zoneIdentity,
+                                                expectedUserHash: authorizedUser) {
                     case .saved(let tag):
                         state.known[key] = SyncKnownDocument(tag: tag, hash: hash)
                         if isHistory {
@@ -441,9 +519,12 @@ public actor SyncEngine {
                         incoming[key] = server
                     }
                 } catch SyncStoreError.quotaExceeded {
-                    try session.check()
+                    try session.check(pass: passRevision)
                     uploadsBlockedByQuota = true
                     reason = .quotaExceeded
+                    break rounds
+                } catch SyncStoreError.accountChanged {
+                    state.halt = .accountChanged
                     break rounds
                 } catch SyncStoreError.zoneMissing, SyncStoreError.zoneReplaced {
                     state.halt = .zoneDeleted
@@ -468,7 +549,7 @@ public actor SyncEngine {
         state.historyBacklog.removeAll { record in
             confirmedMonths.contains(SyncDocuments.historyKey(endedAt: record.endedAt))
         }
-        state.pending = SyncEngine.pendingKeys(payloads, state: state)
+        state.pending = SyncEngine.pendingKeys(payloads, invalidKeys: invalidKeys, state: state)
 
         let outcome: SyncOutcome
         if let halt = state.halt {
@@ -476,7 +557,8 @@ public actor SyncEngine {
         } else if state.pending.isEmpty {
             outcome = SyncOutcome.synced
         } else {
-            outcome = SyncOutcome.pending(reason ?? SyncPendingReason.conflict)
+            let fallback: SyncPendingReason = invalidKeys.isEmpty ? .conflict : .invalidLocalData
+            outcome = SyncOutcome.pending(reason ?? fallback)
         }
         return SyncPassResult(outcome: outcome, snapshot: work, state: state, changedLocally: changedLocally,
                               replacedSlots: replaced.sorted(), uploaded: uploaded, fullFetch: fullFetch)
@@ -484,14 +566,17 @@ public actor SyncEngine {
 
     /// Changes since `token`; an expired token is answered by fetching everything, in the same pass.
     /// `full`: the answer is the whole zone.
-    private func fetch(token: Data?, allowZoneCreation: Bool, session: SyncSession) async throws
+    private func fetch(token: Data?, allowZoneCreation: Bool, expectedUserHash: String,
+                       session: SyncSession, passRevision: UUID) async throws
         -> (changes: (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data), full: Bool) {
         do {
-            let changes = try await store.changes(since: token, allowZoneCreation: allowZoneCreation)
+            let changes = try await store.changes(since: token, allowZoneCreation: allowZoneCreation,
+                                                  expectedUserHash: expectedUserHash)
             return (changes: changes, full: token == nil)
         } catch SyncStoreError.tokenExpired {
-            try session.check()
-            let changes = try await store.changes(since: nil, allowZoneCreation: false)
+            try session.check(pass: passRevision)
+            let changes = try await store.changes(since: nil, allowZoneCreation: false,
+                                                  expectedUserHash: expectedUserHash)
             return (changes: changes, full: true)
         }
     }
@@ -501,6 +586,9 @@ public actor SyncEngine {
         var state: SyncState = current
         if let known = error as? SyncStoreError {
             switch known {
+            case .accountChanged:
+                state.halt = SyncHalt.accountChanged
+                return SyncPassResult(outcome: .halted(.accountChanged), snapshot: local, state: state)
             case .zoneMissing, .zoneReplaced:
                 // Gone after this device had synced: the user deleted the data. No automatic re-upload.
                 // (On a device that never synced, the store creates the zone; a failure there is just a failure.)
@@ -515,8 +603,12 @@ public actor SyncEngine {
             }
         }
         var upload = local
+        for slot in state.suspendedSlots {
+            upload.saves[slot] = nil
+        }
         upload.history.append(contentsOf: state.historyBacklog)
-        state.pending = SyncEngine.pendingKeys(SyncDocuments.payloads(of: upload), state: state)
+        let encoded = SyncDocuments.encodedPayloads(of: upload)
+        state.pending = SyncEngine.pendingKeys(encoded.payloads, invalidKeys: encoded.invalidKeys, state: state)
         return SyncPassResult(outcome: .offline, snapshot: local, state: state)
     }
 
@@ -526,22 +618,26 @@ public actor SyncEngine {
     }
 
     /// Keys whose local value differs from the server's last known copy and may be uploaded.
-    private static func pendingKeys(_ payloads: [String: Data], state: SyncState) -> [String] {
-        var result: [String] = []
+    private static func pendingKeys(_ payloads: [String: Data], invalidKeys: Set<String> = [],
+                                    state: SyncState) -> [String] {
+        var result: Set<String> = invalidKeys
         for (key, payload) in payloads {
             if state.blocked[key] != nil || state.held[key] != nil { continue }
             let hash = SyncDocuments.fingerprint(payload)
             if let known = state.known[key], known.hash == hash || known.localHistoryHash == hash { continue }
-            result.append(key)
+            result.insert(key)
         }
-        result.sort()
-        return result
+        return result.sorted()
     }
 
     /// A server document either decodes completely or is blocked from future uploads.
     private func read(_ document: SyncDocument, state: inout SyncState) -> SyncContent? {
         let key: String = document.key
         guard let kind = SyncDocuments.kind(of: key) else { return nil }
+        if case .save(let slot) = kind, state.suspendedSlots.contains(slot) {
+            state.held[key] = nil
+            return nil
+        }
         state.held[key] = nil
         guard document.schema == SyncDocuments.currentSchema,
               let content = SyncDocuments.decode(kind, key: key, payload: document.payload) else {

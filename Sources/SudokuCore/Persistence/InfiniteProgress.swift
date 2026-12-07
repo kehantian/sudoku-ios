@@ -51,7 +51,8 @@ public struct InfiniteStats: Codable, Hashable, Sendable {
     static func nextStreakStamp(previous: Int?, now: Int?) -> Int? {
         guard let now = now else { return previous }
         guard let previous = previous, previous >= now else { return now }
-        return previous == Int.max ? previous : previous + 1
+        let (next, overflow) = previous.addingReportingOverflow(1)
+        return overflow ? previous : next
     }
 }
 
@@ -217,6 +218,7 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
     private mutating func advanceCursor(mode: GameMode, difficulty: Difficulty, past index: Int) {
         let key = InfiniteProgress.streamKey(mode: mode, difficulty: difficulty)
         let current = max(1, cursors[key] ?? 1)
-        cursors[key] = max(current, max(1, index) + 1)
+        let (next, overflow) = max(1, index).addingReportingOverflow(1)
+        cursors[key] = overflow ? max(current, Int.max) : max(current, next)
     }
 }

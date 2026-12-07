@@ -119,10 +119,12 @@ public enum SyncDocuments {
     static let historyPrefix: String = "history-"
     static let savePrefix: String = "save-"
 
+    /// Supported infinite stream index budget for cold-cache prefix generation.
+    public static let maxInfiniteIndex: Int = 10_000
     // Leave headroom for gameplay increments, duration sums and the clock's TimeInterval conversion.
     private static let playValues = 0...Int(Int32.max)
     // Generating an infinite puzzle also replays its stream prefix.
-    private static let infiniteIndices = 1...1_000_000
+    private static let infiniteIndices = 1...maxInfiniteIndex
 
     // MARK: - Keys
 
@@ -199,27 +201,53 @@ public enum SyncDocuments {
 
     /// The documents this snapshot stands for, by key. Empty data makes no document.
     public static func payloads(of snapshot: SyncSnapshot) -> [String: Data] {
+        return encodedPayloads(of: snapshot).payloads
+    }
+
+    /// Encodes all valid documents and reports any document keys whose local values are out of range.
+    static func encodedPayloads(of snapshot: SyncSnapshot) -> (payloads: [String: Data], invalidKeys: Set<String>) {
         var result: [String: Data] = [:]
+        var invalidKeys: Set<String> = []
 
         for mode in GameMode.allCases {
             for preset in Preset.allCases {
                 let prefix: String = mode.rawValue + "/" + preset.rawValue + "/"
                 let records = snapshot.progress.records.filter { $0.key.hasPrefix(prefix) }
-                if records.isEmpty || !records.values.allSatisfy(isValid) { continue }
-                result[progressKey(mode: mode, preset: preset)] = encode(.progress(records))
+                if records.isEmpty { continue }
+                let key = progressKey(mode: mode, preset: preset)
+                if records.values.allSatisfy(isValid) {
+                    result[key] = encode(.progress(records))
+                } else {
+                    invalidKeys.insert(key)
+                }
             }
         }
 
-        if (!snapshot.infinite.stats.isEmpty || !snapshot.infinite.cursors.isEmpty), isValid(snapshot.infinite) {
-            result[infiniteKey] = encode(.infinite(snapshot.infinite))
+        if !snapshot.infinite.stats.isEmpty || !snapshot.infinite.cursors.isEmpty {
+            if isValid(snapshot.infinite) {
+                result[infiniteKey] = encode(.infinite(snapshot.infinite))
+            } else {
+                invalidKeys.insert(infiniteKey)
+            }
         }
 
-        result.merge(historyPayloads(snapshot.history)) { _, history in history }
-
-        for (slot, save) in snapshot.saves where isValid(save, slot: slot) {
-            result[saveKey(slot: slot)] = encode(.save(slot: slot, save))
+        for (key, records) in retainedHistoryMonths(snapshot.history) {
+            if records.allSatisfy(isValid) {
+                result[key] = encodeHistory(records)
+            } else {
+                invalidKeys.insert(key)
+            }
         }
-        return result
+
+        for (slot, save) in snapshot.saves {
+            let key = saveKey(slot: slot)
+            if isValid(save, slot: slot) {
+                result[key] = encode(.save(slot: slot, save))
+            } else {
+                invalidKeys.insert(key)
+            }
+        }
+        return (payloads: result, invalidKeys: invalidKeys)
     }
 
     /// Each month keeps its newest records as ordered by `SyncMerge.history`. The local view caps all months together.
@@ -288,11 +316,14 @@ public enum SyncDocuments {
             && progress.stats.values.allSatisfy { stats in
                 [stats.completed, stats.currentStreak, stats.bestStreak, stats.bestSeconds, stats.totalSeconds]
                     .allSatisfy { playValues.contains($0) }
+                && (stats.streakAt.map(SyncedSave.isValidStamp) ?? true)
             }
     }
 
     private static func isValid(_ record: HistoryRecord) -> Bool {
-        return playValues.contains(record.seconds) && playValues.contains(record.mistakes)
+        return SyncedSave.isValidStamp(record.endedAt)
+            && (record.startedAt.map(SyncedSave.isValidStamp) ?? true)
+            && playValues.contains(record.seconds) && playValues.contains(record.mistakes)
             && playValues.contains(record.hints) && playValues.contains(record.streak ?? 0)
     }
 
@@ -300,7 +331,9 @@ public enum SyncDocuments {
         guard supportedSlots.contains(slot), SyncedSave.isValidStamp(entry.updatedAt) else { return false }
         guard let save = entry.save else { return true }
         if case .infinite(let index) = save.request.source, !infiniteIndices.contains(index) { return false }
-        return SaveSlot.key(for: save.request) == slot && playValues.contains(save.elapsedSeconds)
+        return SaveSlot.key(for: save.request) == slot
+            && (save.startedAt.map(SyncedSave.isValidStamp) ?? true)
+            && playValues.contains(save.elapsedSeconds)
             && playValues.contains(save.state.mistakes) && playValues.contains(save.state.hintsUsed)
     }
 
