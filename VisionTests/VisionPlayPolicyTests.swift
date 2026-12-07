@@ -301,11 +301,12 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertNil(store.claimBoard(after: old))
         XCTAssertNil(store.boardOwner)
 
-        // The route is left alone, and the old presentation's last act is to ask for a new one.
+        // The route is left alone, and the old presentation's last act is to leave a board request for the hub.
         XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false),
-                       VisionBoardClose(reopensBoard: true))
+                       VisionBoardClose(asksHubForBoard: true))
         XCTAssertEqual(app.path, resume, "the resumed route is still on the path")
         XCTAssertTrue(store.canOpenBoard)
+        XCTAssertTrue(store.boardIsRequested)
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.keepOpen)
         let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         let fresh: UUID = try XCTUnwrap(store.claimBoard(after: nil))
@@ -394,10 +395,13 @@ final class VisionPlayPolicyTests: XCTestCase {
         // The pending dismissal completes.
         let late: VisionBoardClose = store.closeBoard(app: app, presentation: old, dismiss: false)
         XCTAssertEqual(late, VisionBoardClose(closedGame: false, handsBack: false, dismisses: false,
-                                              reopensBoard: true))
+                                              asksHubForBoard: true))
         XCTAssertEqual(app.path, resume, "the resumed game stays open")
         XCTAssertTrue(store.dismissedBoards.isEmpty)
         XCTAssertTrue(store.canOpenBoard)
+        // The hub opens the board for the waiting route (in place of itself); the request is handed out once.
+        XCTAssertTrue(store.takeBoardRequest(app: app))
+        XCTAssertFalse(store.takeBoardRequest(app: app))
 
         // The new presentation (a window with new state) shows the game.
         XCTAssertTrue(store.canAttachBoard(presentation: nil))
@@ -429,7 +433,7 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
         XCTAssertNil(store.claimBoard(after: old))
 
-        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: false).reopensBoard)
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: false).asksHubForBoard)
         XCTAssertTrue(store.canAttachBoard(presentation: old))
         let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         let fresh: UUID = try XCTUnwrap(store.claimBoard(after: old))
@@ -485,7 +489,7 @@ final class VisionPlayPolicyTests: XCTestCase {
         // The hub runs the released tap; the old window is still there and then goes.
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
         XCTAssertNil(store.claimBoard(after: old))
-        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: false).reopensBoard)
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: false).asksHubForBoard)
         XCTAssertEqual(store.queuedPlays, 1)
         XCTAssertEqual(app.path, [Route.game(GameLaunch.resume(SaveSlot.main))])
         store.boardClosed(app: app)
@@ -523,6 +527,213 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertTrue(app.history.log.records.isEmpty)
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume, "the save is still there")
         store.boardClosed(app: app)
+    }
+
+    // MARK: - The board request left for the hub (KT decision D4: the board replaces the hub)
+
+    /// 「继续」 after the timeout reached the window on its way out, and that window then goes. In the push flow
+    /// its going brings the hub back, so nothing but the hub may open the board: the late disappearance only
+    /// leaves one board request in the store. The resumed game stays open, the hub takes the request exactly once,
+    /// and nothing asks for a board a second time.
+    @MainActor
+    func testLateDisappearanceLeavesOneBoardRequestForTheHub() throws {
+        let (app, store, old) = try closeAndTimeOut()
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+        XCTAssertFalse(store.boardIsRequested)
+        XCTAssertFalse(store.takeBoardRequest(app: app), "nothing to take before the late disappearance")
+
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        XCTAssertNil(store.claimBoard(after: old))
+        XCTAssertFalse(store.boardIsRequested, "the old window is still there: no request yet")
+
+        // The pending dismissal completes. The old token asks the hub, and opens no board by itself.
+        let late: VisionBoardClose = store.closeBoard(app: app, presentation: old, dismiss: false)
+        XCTAssertEqual(late, VisionBoardClose(asksHubForBoard: true))
+        XCTAssertFalse(late.handsBack)
+        XCTAssertFalse(late.dismisses)
+        XCTAssertTrue(store.boardIsRequested)
+        XCTAssertEqual(app.path, resume, "the resumed game stays open")
+        XCTAssertNil(store.boardOwner)
+        XCTAssertEqual(store.sessionCount, 0)
+        XCTAssertTrue(store.canAttachBoard(presentation: nil), "a new presentation may show the game")
+        XCTAssertEqual(store.queuedPlays, 0, "the request is not a queued tap")
+
+        // A second report of the same presentation asks for nothing more.
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
+        XCTAssertTrue(store.boardIsRequested)
+
+        // The hub consumes the request: exactly once.
+        XCTAssertTrue(store.takeBoardRequest(app: app))
+        XCTAssertFalse(store.boardIsRequested)
+        XCTAssertFalse(store.takeBoardRequest(app: app))
+        XCTAssertEqual(app.path, resume)
+
+        // The board the hub opened is a new presentation; it shows the resumed game.
+        let second: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let fresh: UUID = try XCTUnwrap(store.claimBoard(after: nil))
+        second.setSceneActive(true)
+        XCTAssertNotNil(second.game)
+        XCTAssertEqual(second.applyCount, 1)
+
+        // Nothing asks for a board again: not another late report, not the timeout of the old token.
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false), VisionBoardClose())
+        store.boardDismissalTimedOut(presentation: old)
+        XCTAssertFalse(store.boardIsRequested)
+        XCTAssertFalse(store.takeBoardRequest(app: app))
+        XCTAssertEqual(store.queuedPlays, 0)
+        XCTAssertEqual(app.path, resume)
+        XCTAssertFalse(second.isEnded)
+        XCTAssertTrue(second.isCheckpointing, "the game was not paused")
+        XCTAssertTrue(store.ownsBoard(fresh))
+        XCTAssertTrue(app.history.log.records.isEmpty)
+        store.boardClosed(app: app)
+    }
+
+    /// A pending board request is dropped as soon as the board is opened, taken or closed some other way, so the
+    /// hub never opens a second board for it.
+    @MainActor
+    func testBoardRequestIsDroppedWhenItNoLongerApplies() throws {
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+
+        // 「继续」 tapped on the hub before it took the request: that tap opens the board.
+        let (app, store, old) = try closeAndTimeOut()
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: false).asksHubForBoard)
+        XCTAssertTrue(store.boardIsRequested)
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.keepOpen)
+        XCTAssertFalse(store.boardIsRequested)
+        XCTAssertFalse(store.takeBoardRequest(app: app))
+        XCTAssertEqual(app.path, resume)
+        store.boardClosed(app: app)
+
+        // A window takes the board before the hub took the request (a window that kept its state shows the game).
+        let (app2, store2, old2) = try closeAndTimeOut()
+        XCTAssertEqual(store2.playFromHub(app2), VisionPlayAction.resume)
+        XCTAssertTrue(store2.closeBoard(app: app2, presentation: old2, dismiss: false).asksHubForBoard)
+        let shown: VisionGameSession = try XCTUnwrap(store2.attach(app: app2))
+        XCTAssertNotNil(store2.claimBoard(after: old2))
+        XCTAssertFalse(store2.boardIsRequested)
+        XCTAssertFalse(store2.takeBoardRequest(app: app2))
+        XCTAssertFalse(shown.isEnded)
+        XCTAssertEqual(app2.path, resume)
+        store2.boardClosed(app: app2)
+
+        // The route is closed before the hub took the request.
+        let (app3, store3, old3) = try closeAndTimeOut()
+        XCTAssertEqual(store3.playFromHub(app3), VisionPlayAction.resume)
+        XCTAssertTrue(store3.closeBoard(app: app3, presentation: old3, dismiss: false).asksHubForBoard)
+        store3.boardClosed(app: app3)
+        XCTAssertTrue(app3.path.isEmpty)
+        XCTAssertFalse(store3.boardIsRequested)
+        XCTAssertFalse(store3.takeBoardRequest(app: app3))
+
+        // A window owns the board when the hub asks (a request set while another window had the game cannot
+        // happen through `closeBoard`; the take refuses it all the same).
+        let (app4, store4, old4) = try closeAndTimeOut()
+        XCTAssertEqual(store4.playFromHub(app4), VisionPlayAction.resume)
+        XCTAssertNotNil(store4.attach(app: app4))
+        let owner: UUID = try XCTUnwrap(store4.claimBoard(after: nil))
+        XCTAssertEqual(store4.closeBoard(app: app4, presentation: old4, dismiss: false), VisionBoardClose())
+        XCTAssertFalse(store4.boardIsRequested, "the game has its window: the late report asks for nothing")
+        XCTAssertTrue(store4.ownsBoard(owner))
+        store4.boardClosed(app: app4)
+    }
+
+    /// A tap still queued when the late disappearance finds the route already on the path (the hub's gate
+    /// bypassed) is not released on top of the board request: one request, no second one through `queuedPlays`.
+    @MainActor
+    func testQueuedTapAndLateDisappearanceAskForOneBoard() throws {
+        let (app, store, _, old) = try openSeededBoard(closingSeconds: 60)
+        let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
+        XCTAssertTrue(store.closeBoard(app: app, presentation: old, dismiss: true).dismisses)
+        XCTAssertNil(store.playFromHub(app), "queued: the gate is closed")
+        XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.resume)
+
+        XCTAssertEqual(store.closeBoard(app: app, presentation: old, dismiss: false),
+                       VisionBoardClose(asksHubForBoard: true))
+        XCTAssertEqual(store.queuedPlays, 0)
+        XCTAssertTrue(store.boardIsRequested)
+        XCTAssertTrue(store.takeBoardRequest(app: app))
+        XCTAssertFalse(store.takeBoardRequest(app: app))
+        store.boardDismissalTimedOut(presentation: old)
+        XCTAssertEqual(store.queuedPlays, 0)
+        XCTAssertEqual(app.path, resume)
+        store.boardClosed(app: app)
+    }
+
+    // MARK: - Ended sessions
+
+    /// The ornament actions and the 「重新开始」 confirmation do nothing on an ended session, like the ring input:
+    /// the game it still holds is not changed and nothing is written to the level slot.
+    @MainActor
+    func testEndedSessionIgnoresOrnamentActions() throws {
+        let directory: URL = VisionTestSupport.temporaryDirectory()
+        var config: UITestConfig = UITestConfig()
+        config.seedSave = true  // main slot: classic 简单 level 12, 312 s
+        let files: FileStore = FileStore(directory: directory)
+        let app: AppModel = AppModel(config: config, files: files)
+        let store: VisionSessionStore = VisionSessionStore()
+        XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
+        let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
+        let game: GameModel = try XCTUnwrap(session.game)
+
+        // A real move first, so that undo, erase and restart all have something to change.
+        let facts: [VisionCellFacts] = VisionGameSession.facts(of: game.state)
+        var target: Int? = nil
+        for i in 0..<facts.count where target == nil {
+            if facts[i].isEditable && facts[i].value == 0 {
+                target = i
+            }
+        }
+        let cell: Int = try XCTUnwrap(target)
+        game.select(cell)
+        var digit: Int = 1
+        while digit <= 9 && game.state.cells[cell].value == 0 {
+            game.input(digit: digit)
+            digit += 1
+        }
+        XCTAssertNotEqual(game.state.cells[cell].value, 0)
+        XCTAssertFalse(game.isCompleted)
+        XCTAssertTrue(game.canUndo)
+        XCTAssertEqual(game.selected, cell)
+
+        // Control: on a live session the actions reach the game.
+        session.undo()
+        XCTAssertEqual(game.state.cells[cell].value, 0)
+        game.select(cell)
+        game.input(digit: digit - 1)
+        XCTAssertNotEqual(game.state.cells[cell].value, 0)
+        XCTAssertTrue(game.canUndo)
+
+        // The board closes (this pauses and saves): the session is ended and keeps its game.
+        store.boardClosed(app: app)
+        XCTAssertTrue(session.isEnded)
+        XCTAssertTrue(session.game === game)
+        let state: GameState = game.state
+        let noteMode: Bool = game.noteMode
+        let writes: Int = files.writeCounts[SaveSlot.mainFileName] ?? 0
+        let bytes: Data = try XCTUnwrap(files.read(SaveSlot.mainFileName))
+
+        session.undo()
+        XCTAssertEqual(game.state, state, "undo")
+        session.erase()
+        XCTAssertEqual(game.state, state, "erase")
+        session.hint()
+        XCTAssertEqual(game.state, state, "hint")
+        session.restart()
+        XCTAssertEqual(game.state, state, "restart, as the confirmation dialog calls it")
+        session.toggleNotes()
+        session.tapCell(cell)
+        session.tapBead(1)
+
+        XCTAssertEqual(game.state, state)
+        XCTAssertEqual(game.noteMode, noteMode)
+        XCTAssertEqual(game.selected, cell)
+        XCTAssertNil(session.ringCell)
+        XCTAssertFalse(session.isCheckpointing)
+        XCTAssertEqual(files.writeCounts[SaveSlot.mainFileName] ?? 0, writes, "nothing was written")
+        XCTAssertEqual(files.read(SaveSlot.mainFileName), bytes)
+        XCTAssertTrue(app.history.log.records.isEmpty)
     }
 
     // MARK: - Elapsed-time checkpoint

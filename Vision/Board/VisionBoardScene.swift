@@ -13,8 +13,8 @@ import SudokuCore
 ///   presentation is confirmed over, this window takes no game, whatever the time
 ///   (`VisionSessionStore.canAttachBoard`); the hub queues 「继续」 until then or for 1 s at most. The signal that
 ///   it is gone comes from `VisionBoardPresence`, which carries the token of the presentation it was installed
-///   for, never the token the window holds by then. If a game route arrived meanwhile, that signal opens the
-///   board again as a new presentation.
+///   for, never the token the window holds by then. If a game route arrived meanwhile, that signal leaves a
+///   board request for the hub (`VisionSessionStore.boardIsRequested`); this window never opens the board.
 ///
 /// The window is a fixed square of `sceneSide` (V9 fallback).
 struct VisionBoardScene: View {
@@ -144,7 +144,9 @@ struct VisionBoardScene: View {
     /// from any other never touches the path or a session. It may still dismiss the board window and bring the
     /// hub back when no window owns the board (a board that appeared with no game route). In the fallback flow
     /// the hub is reopened once per handover. Once dismissed, this window shows no game again until its
-    /// presentation is over; if a game route arrived by then, its disappearance opens the board again.
+    /// presentation is over. If a game route arrived by then, the store keeps a board request and the hub opens
+    /// the board in place of itself (KT decision D4): the push flow brings the hub back when this window goes; in
+    /// the fallback flow the hub was dismissed by the 「继续」 that put the route there, so it is opened here.
     private func close(dismiss: Bool, presentation: UUID?) {
         var mine: UUID? = presentation
         if dismiss && mine == nil {
@@ -154,7 +156,13 @@ struct VisionBoardScene: View {
             mine = minted
         }
         let result: VisionBoardClose = sessions.closeBoard(app: app, presentation: mine, dismiss: dismiss)
-        if result.handsBack && !didClose {
+        var returnsToHub: Bool = result.handsBack && !didClose
+        if result.asksHubForBoard {
+            // Once per dismissed presentation (the store reports it for the first disappearance only), so it does
+            // not depend on `didClose`, which a window on its way out may not have reset.
+            returnsToHub = true
+        }
+        if returnsToHub {
             didClose = true
             if sessions.options.opensBoardWithOpenWindow {
                 // Fallback flow (V4): the hub was dismissed when the board opened.
@@ -163,11 +171,6 @@ struct VisionBoardScene: View {
         }
         if result.dismisses {
             dismissWindow(id: VisionScenes.board)
-        }
-        if result.reopensBoard {
-            // This presentation is gone and a game route waits: a new presentation shows it. From here, not from
-            // the hub, which the fallback flow has dismissed.
-            openWindow(id: VisionScenes.board)
         }
     }
 }

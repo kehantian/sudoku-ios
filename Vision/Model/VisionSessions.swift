@@ -239,26 +239,34 @@ final class VisionGameSession {
                                                        noteMode: current.noteMode)
     }
 
+    // The ornament actions. Like the ring input above, they do nothing once the session ended: a stale ornament or
+    // a confirmation dialog answered after the board closed must not change (and save) the game it still holds.
+
     func undo() {
+        guard let current = game, !isEnded else { return }
         ringCell = VisionRingRules.ringAfterAction()
-        game?.undo()
+        current.undo()
     }
 
     func erase() {
+        guard let current = game, !isEnded else { return }
         ringCell = VisionRingRules.ringAfterAction()
-        game?.erase()
+        current.erase()
     }
 
     /// 「提示」 as a simple fill (KT decision D9): the shared `GameModel.hint()`.
     func hint() {
+        guard let current = game, !isEnded else { return }
         ringCell = VisionRingRules.ringAfterAction()
-        game?.hint()
+        current.hint()
         updateCheckpointing()
     }
 
+    /// 「重新开始」, from the confirmation dialog of the top ornament's menu.
     func restart() {
+        guard let current = game, !isEnded else { return }
         ringCell = VisionRingRules.ringAfterAction()
-        game?.restart()
+        current.restart()
     }
 
     private func facts(_ current: GameModel, _ cell: Int) -> VisionCellFacts {
@@ -315,8 +323,10 @@ struct VisionBoardClose: Equatable {
     /// The board window is dismissed, and the board stays closed to the hub until it is gone.
     var dismisses: Bool = false
     /// A dismissed presentation went away while a game route waits with no window to show it (a 「继续」 that
-    /// landed in the window on its way out): the board is opened again, as a new presentation.
-    var reopensBoard: Bool = false
+    /// landed in the window on its way out). The store now holds a board request for the hub
+    /// (`VisionSessionStore.boardIsRequested`); the board window opens nothing itself. In the fallback flow it
+    /// reopens the hub, which that 「继续」 dismissed, so that a hub exists to take the request.
+    var asksHubForBoard: Bool = false
 }
 
 /// A digit a bead just placed: the bead travels from its slot into `cell` (§5.3).
@@ -334,7 +344,8 @@ final class VisionSessionStore {
     let options: VisionLaunchOptions
     /// The session of the game route on top of the path, as last attached by the board scene.
     private(set) var current: VisionGameSession? = nil
-    /// The hub already opened the board for a route that existed at launch (fixture launches).
+    /// The first hub window of the process looked for a game route that existed at launch (fixture launches) and
+    /// opened the board for it; no later hub window does.
     var didOpenBoardAtLaunch: Bool = false
 
     /// The token of the board window instance that owns the board (`claimBoard`); nil when no board owns it.
@@ -354,6 +365,12 @@ final class VisionSessionStore {
     /// Counts the queued 「继续」 taps released so far (at most one per dismissal). The hub observes it and runs
     /// its `play()` on each change.
     private(set) var queuedPlays: Int = 0
+
+    /// A game route is on top with no board window to show it, because the window that 「继续」 reached was on its
+    /// way out and is now confirmed gone (`closeBoard`). The hub observes this and opens the board the way it
+    /// always does, in place of itself (KT decision D4), after taking the request with `takeBoardRequest`. At most
+    /// one request is pending, and it is dropped as soon as the board is opened, taken or closed some other way.
+    private(set) var boardIsRequested: Bool = false
 
     /// 「继续」 was tapped while the gate was closed; released once when the gate opens.
     @ObservationIgnored private var playIsQueued: Bool = false
@@ -427,6 +444,8 @@ final class VisionSessionStore {
     func claimBoard() -> UUID {
         let token: UUID = UUID()
         boardOwner = token
+        // The game route has its window: nothing is left for the hub to open.
+        dropBoardRequest()
         return token
     }
 
@@ -449,7 +468,26 @@ final class VisionSessionStore {
             playIsQueued = true
             return nil
         }
+        // The hub opens the board right after this call, which is all a pending board request asks for.
+        dropBoardRequest()
         return VisionPlayPolicy.play(app)
+    }
+
+    /// The hub takes the pending board request (`boardIsRequested`). True, once per request: the hub must now open
+    /// the board for the game route on top, in place of itself. False: there is nothing to open, either because no
+    /// request is pending or because it no longer applies (the route left the path, a window owns the board, or a
+    /// newer dismissal closed the gate); a request that no longer applies is dropped.
+    func takeBoardRequest(app: AppModel) -> Bool {
+        guard boardIsRequested else { return false }
+        boardIsRequested = false
+        guard canOpenBoard, boardOwner == nil else { return false }
+        return VisionNavigation.boardLaunch(app.path) != nil
+    }
+
+    private func dropBoardRequest() {
+        if boardIsRequested {
+            boardIsRequested = false
+        }
     }
 
     /// The board window holding `token` (nil: it never held one) may attach to the game on top: the gate is open
@@ -494,7 +532,9 @@ final class VisionSessionStore {
     /// hub's gate is closed. The presentation itself stays out of every game until it reports gone, whatever the
     /// time (`dismissedBoards`). A presentation that went away ends the dismissal pending for its own token, and
     /// no other; if a game route was put on the path meanwhile (a 「继续」 after the timeout, which this window
-    /// could not show), the route is left alone and the result asks for the board to be opened again.
+    /// could not show), the route is left alone and a board request is left for the hub (`boardIsRequested`,
+    /// `VisionBoardClose.asksHubForBoard`). The board is not opened from here: in the push flow the hub comes back
+    /// when this window goes, and a board opened beside it would break KT decision D4.
     @discardableResult
     func closeBoard(app: AppModel, presentation token: UUID?, dismiss: Bool) -> VisionBoardClose {
         var wasDismissed: Bool = false
@@ -514,9 +554,19 @@ final class VisionSessionStore {
         result.dismisses = dismiss && boardIsFree
         if !dismiss {
             if let gone = token {
+                var routeWaits: Bool = false
+                if wasDismissed && boardIsFree {
+                    routeWaits = VisionNavigation.boardLaunch(app.path) != nil
+                }
+                if routeWaits {
+                    // The route is already there: a tap still queued asks for the same board, not for a second.
+                    playIsQueued = false
+                }
                 boardPresentationGone(gone)
-                result.reopensBoard = wasDismissed && boardIsFree
-                    && VisionNavigation.boardLaunch(app.path) != nil
+                if routeWaits {
+                    boardIsRequested = true
+                    result.asksHubForBoard = true
+                }
             }
         } else if result.dismisses, let mine = token {
             boardDismissalRequested(presentation: mine)
@@ -548,7 +598,8 @@ final class VisionSessionStore {
     /// `closingSeconds` passed and presentation `token` did not report gone. The hub's gate opens, so its button
     /// is never dead, and a queued 「继续」 is released. The presentation is not confirmed gone: it stays in
     /// `dismissedBoards` and still cannot attach. If its window is in fact still there, the released 「继续」 only
-    /// puts the route on the path; the board appears when that window goes (`VisionBoardClose.reopensBoard`).
+    /// puts the route on the path; when that window goes, the hub is asked to open the board again
+    /// (`boardIsRequested`).
     func boardDismissalTimedOut(presentation token: UUID) {
         boardDismissalEnded(presentation: token)
     }
@@ -606,6 +657,8 @@ final class VisionSessionStore {
         app.path = VisionNavigation.pathAfterBoardClosed(app.path)
         prune(path: app.path)
         setCurrent(nil)
+        // The route a board request was for is gone.
+        dropBoardRequest()
     }
 
     /// Number of live sessions (tests).

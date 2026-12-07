@@ -47,6 +47,7 @@ struct VisionHubView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             refresh()
+            openRequestedBoard(phase: scenePhase)
         }
         .onChange(of: app.path) { _, _ in
             refresh()
@@ -54,8 +55,13 @@ struct VisionHubView: View {
         .onChange(of: app.recent) { _, _ in
             refresh()
         }
-        .onChange(of: scenePhase) { _, _ in
+        .onChange(of: scenePhase) { _, phase in
             refresh()
+            openRequestedBoard(phase: phase)
+        }
+        .onChange(of: sessions.boardIsRequested) { _, _ in
+            // A game route waits for a board: the window 「继续」 reached was on its way out and is now gone.
+            openRequestedBoard(phase: scenePhase)
         }
         .onChange(of: sessions.queuedPlays) { _, _ in
             // The tap queued while the last board window was going away.
@@ -79,6 +85,18 @@ struct VisionHubView: View {
         refresh()
     }
 
+    /// The board request of the store (`VisionSessionStore.boardIsRequested`): 「继续」 reached a board window that
+    /// was on its way out, and that window is now gone, so the game route on top has no window. The hub opens the
+    /// board for it exactly as for a tap, in place of itself, and only the hub does. The request is taken only
+    /// while this window is active (in the push flow the hub is back once the old board window is gone; in the
+    /// fallback flow the board window reopened it), so it is tried on appearance, on a scene-phase change and
+    /// when the request arrives; the store hands it out once.
+    private func openRequestedBoard(phase: ScenePhase) {
+        guard phase == ScenePhase.active, sessions.takeBoardRequest(app: app) else { return }
+        openBoard()
+        refresh()
+    }
+
     /// Opens the board window in place of the hub (KT decision D4) when a game route is on top of the path. The
     /// board is a single `Window`: opening it while it is open only brings it to the front, so repeated calls
     /// (a double tap, the launch task and a tap) present one board.
@@ -94,10 +112,13 @@ struct VisionHubView: View {
     }
 
     /// A fixture launch (`-uitest-fixture`) starts with a game route already on the path: the hub opens the board
-    /// for it, once, shortly after its own window is up.
+    /// for it, once, shortly after its own window is up. Only the first hub window of the process looks: a hub
+    /// that appears later with a game route on top (reopened to take a board request) opens the board through
+    /// `openRequestedBoard`, and must not open it a second time from here.
     private func openBoardForLaunchRoute() async {
-        guard !sessions.didOpenBoardAtLaunch, VisionNavigation.boardLaunch(app.path) != nil else { return }
+        guard !sessions.didOpenBoardAtLaunch else { return }
         sessions.didOpenBoardAtLaunch = true
+        guard VisionNavigation.boardLaunch(app.path) != nil else { return }
         try? await Task.sleep(for: .milliseconds(600))
         openBoard()
     }
