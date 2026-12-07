@@ -300,7 +300,12 @@ final class SyncMergeTests: XCTestCase {
         let p = try XCTUnwrap(InfiniteProgress.decode(Data(old.utf8)))
         XCTAssertNil(p.stats["classic/easy"]?.streakAt)
         XCTAssertEqual(p.stats["classic/easy"]?.currentStreak, 3)
-        XCTAssertEqual(String(decoding: try XCTUnwrap(p.encoded()), as: UTF8.self), old)
+        // `JSONEncoder` writes "/" as "\/" (no `.withoutEscapingSlashes` in `encoded()`); apart from that the file
+        // is written back unchanged.
+        let written = String(decoding: try XCTUnwrap(p.encoded()), as: UTF8.self)
+        XCTAssertEqual(written.replacingOccurrences(of: "\\/", with: "/"), old)
+        XCTAssertFalse(written.contains("streakAt"))
+        XCTAssertEqual(InfiniteProgress.decode(Data(written.utf8)), p)
 
         // An unreadable stamp does not discard the bucket.
         let odd = #"{"cursors":{},"schemaVersion":1,"stats":{"classic/easy":{"completed":2,"streakAt":"soon"}}}"#
