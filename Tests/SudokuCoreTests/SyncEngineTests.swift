@@ -782,6 +782,32 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(levels(a), ["classic/easy/1"])
     }
 
+    /// B2: "a quarantined local file contributes nothing; the join then restores that data from iCloud". The app
+    /// asks for a full fetch, so the thinner local value is never uploaded over the server's copy.
+    func testLostLocalDataIsRestoredNotUploadedOverTheServer() async {
+        let store = InMemorySyncStore()
+        var a = Device(store)
+        complete(&a, level: 1)
+        complete(&a, level: 2)
+        complete(&a, level: 3)
+        a.data.history = [record(level: 1, endedAt: november)]
+        await a.sync()
+        await a.sync()
+
+        // `progress.json` and `history.json` were quarantined; the player then finishes one more level.
+        a.data = SyncSnapshot()
+        complete(&a, level: 9)
+        a.state.requireFullFetch()
+        let result = await a.sync()
+        XCTAssertEqual(result.outcome, SyncOutcome.synced)
+        XCTAssertTrue(result.fullFetch)
+        let all: [String] = ["classic/easy/1", "classic/easy/2", "classic/easy/3", "classic/easy/9"]
+        XCTAssertEqual(levels(a), all)
+        XCTAssertEqual(serverLevels(store), all)
+        XCTAssertEqual(a.data.history.count, 1)
+        await assertQuiet(&a, store)
+    }
+
     func testStateCoding() {
         XCTAssertEqual(SyncState.decode(Data("{}".utf8)), SyncState(), "missing keys default")
         XCTAssertNil(SyncState.decode(Data("{\"schemaVersion\":2}".utf8)), "a newer state file is not read")

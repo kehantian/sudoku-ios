@@ -136,6 +136,14 @@ public struct SyncState: Codable, Hashable, Sendable {
         documentSchema = SyncDocuments.currentSchema
     }
 
+    /// Local data was lost or reset (a store file was quarantined as unreadable, or restored empty): the next pass
+    /// fetches everything, so the join restores that data from the server before anything is uploaded. Without
+    /// this the fetch would return nothing new and the thinner local value would be uploaded over the server's
+    /// copy. The app (Y3) calls it whenever a synced file was quarantined or could not be loaded.
+    public mutating func requireFullFetch() {
+        token = nil
+    }
+
     /// The app emptied a save slot (game finished or abandoned) at `now`. `lastSaveStamp` is the `updatedAt` of
     /// the save that was in the slot. The tombstone is stamped after both that save and any earlier tombstone,
     /// whatever the clock says, so it wins against the game it ends.
