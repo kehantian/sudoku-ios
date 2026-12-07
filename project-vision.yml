@@ -46,7 +46,10 @@ targets:
     type: application
     platform: visionOS
     sources:
-      # All visionOS UI.
+      # All visionOS UI, and Vision/VisionIcon.xcassets, the visionOS app icon (a Solid Image Stack named AppIcon,
+      # §3.4). XcodeGen adds a folder source's .xcassets to the Resources phase as one catalog, so the icon catalog is
+      # not listed again below (a second entry could add it twice). Keep non-resource files (scripts, previews) out
+      # of Vision/: everything in it ships in the app.
       - path: Vision
       # The 13 files of App/ shared unedited (PLAN-visionos §7.2): the type-reference closure of GameModel.swift
       # plus GameLoader.swift.
@@ -66,7 +69,7 @@ targets:
       # compiled unedited. The Vision app never calls QuickActionCatalog.publish.
       - path: App/Support/QuickActions.swift
       # Shared resources (§7.2): both String Catalogs, the privacy manifest, and the asset catalog, which holds only
-      # the accent colour.
+      # the accent colour (the iOS icon is App/AppIcon.icon, which this target does not use).
       # The folder holds exactly the two catalogs (Localizable.xcstrings, InfoPlist.xcstrings); as a folder source
       # they are found the way the iOS spec finds them under `App`.
       - path: App/Localization
@@ -88,11 +91,11 @@ targets:
         STRING_CATALOG_GENERATE_SYMBOLS: "NO"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        # Empty on purpose. XcodeGen's visionOS application preset
-        # (SettingPresets/Product_Platform/application_visionOS.yml) sets this to AppIcon, and App/Assets.xcassets
-        # holds only AccentColor, so leaving the setting out would make actool look for an icon that does not exist.
-        # The layered visionOS icon comes later (§3.4, risk R10). The quotes matter: a bare value is YAML null.
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        # The visionOS layered icon (§3.4, risk R10): Vision/VisionIcon.xcassets/AppIcon.solidimagestack, Front /
+        # Middle / Back layers rasterized from the iOS Nine Beads artwork by scripts/vision-icon.py. actool writes
+        # CFBundleIcons (CFBundleIconName AppIcon) into the built Info.plist. Same value as XcodeGen's visionOS
+        # application preset, stated so the name and the catalog stay together.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: "NO"
   # Hosted unit tests (they run inside SudokuVision.app, so Bundle.main is the app with its compiled tables),
   # the same arrangement as SudokuAppTests in project.yml.
