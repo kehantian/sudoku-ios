@@ -73,7 +73,9 @@ struct MeshLayer: View, Animatable {
     let style: BackgroundStyle
     let dark: Bool
 
-    var animatableData: Double {
+    /// `Animatable`'s requirement is nonisolated while a `View` is main-actor isolated; this touches only the
+    /// `Double` it stores, so it is declared nonisolated (follow-up F1).
+    nonisolated var animatableData: Double {
         get { return blend }
         set { blend = newValue }
     }

@@ -30,5 +30,31 @@ final class BoardMotionTests: XCTestCase {
         XCTAssertNotNil(BoardMotion.fillAnimation(true))
         XCTAssertNotNil(BoardMotion.arriveAnimation(true))
         XCTAssertNotNil(BoardMotion.keyAnimation(true))
+        // Follow-up F1: notes restored where a digit leaves wait for its fade; closed gate = at once.
+        XCTAssertNil(BoardMotion.notesAnimation(false))
+        XCTAssertNotNil(BoardMotion.notesAnimation(true))
+    }
+
+    /// Follow-up F1: the generating placeholder reserves the controls' space, so its board stands where the game
+    /// board will. Wide (iPad landscape): a board-high column beside the board. Tall iPad: the action row + pad block
+    /// below it. Either way board + gap + reserved space fit the viewport, as the loaded layout does.
+    func testPlaceholderReservesTheControls() {
+        let landscape: GameMetrics = GameMetrics(size: CGSize(width: 1376, height: 938))
+        XCTAssertTrue(landscape.isWide)
+        XCTAssertEqual(landscape.placeholderControls.width, landscape.controlsWidth)
+        XCTAssertEqual(landscape.placeholderControls.height, landscape.boardSide)
+        XCTAssertLessThanOrEqual(landscape.boardSide + landscape.columnGap + landscape.placeholderControls.width,
+                                 1376)
+
+        let portrait: GameMetrics = GameMetrics(size: CGSize(width: 1032, height: 1282))
+        XCTAssertFalse(portrait.isWide)
+        XCTAssertFalse(portrait.topAligned)
+        XCTAssertEqual(portrait.placeholderControls.width, portrait.controlsWidth)
+        XCTAssertEqual(portrait.placeholderControls.height, portrait.controlsHeight)
+        XCTAssertEqual(portrait.controlsHeight,
+                       portrait.actionHeight + portrait.stackSpacing + portrait.padButtonHeight, accuracy: 0.001,
+                       "one action row, the stack spacing, one pad row")
+        XCTAssertLessThanOrEqual(portrait.boardSide + portrait.stackSpacing + portrait.placeholderControls.height,
+                                 1282)
     }
 }

@@ -32,6 +32,14 @@ enum BoardMotion {
         return on ? Animation.easeOut(duration: digitDuration) : nil
     }
 
+    /// Pencil marks that come back where a digit leaves (erase, undo) wait for the digit's fade, then fade in
+    /// (follow-up F1), so the two never show together.
+    static let notesDuration: Double = 0.12
+
+    static func notesAnimation(_ on: Bool) -> Animation? {
+        return on ? Animation.easeOut(duration: notesDuration).delay(digitDuration) : nil
+    }
+
     static func fillAnimation(_ on: Bool) -> Animation? {
         return on ? Animation.easeOut(duration: fillDuration) : nil
     }
@@ -52,6 +60,16 @@ enum BoardMotion {
         }
         let landing: AnyTransition = AnyTransition.scale(scale: digitStartScale).combined(with: AnyTransition.opacity)
         return AnyTransition.asymmetric(insertion: landing, removal: AnyTransition.opacity)
+    }
+
+    /// Pencil marks fade in (only under `notesAnimation`, i.e. when the cell's digit changed; a note toggle carries no
+    /// animation and shows at once) and leave at once.
+    @MainActor
+    static func notesTransition(_ on: Bool) -> AnyTransition {
+        if !on {
+            return AnyTransition.identity
+        }
+        return AnyTransition.asymmetric(insertion: AnyTransition.opacity, removal: AnyTransition.identity)
     }
 
     /// Placeholder and board cross-fade.

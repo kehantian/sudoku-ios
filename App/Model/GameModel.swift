@@ -640,6 +640,13 @@ final class GameModel {
         unitSweeps.removeFirst()
     }
 
+    /// A tap during the final sweep (follow-up F1, `VictoryHost`): every running sweep ends now. Only once the game is
+    /// completed; a sweep during play always runs to its end.
+    func skipUnitSweeps() {
+        guard isCompleted else { return }
+        unitSweeps.removeAll()
+    }
+
     private func complete() {
         closeExplainLesson()
         explain = nil

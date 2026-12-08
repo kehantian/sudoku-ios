@@ -123,6 +123,30 @@ final class UnitSweepTests: XCTestCase {
         XCTAssertEqual(sweep, UnitSweep.make(serial: 1, units: [8, 9, 24], start: sweep.start))
     }
 
+    /// Follow-up F1: a tap during the final sweep ends it (`VictoryHost`); a sweep during play is never cut short.
+    @MainActor
+    func testSkipEndsOnlyTheFinalSweep() {
+        let app: AppModel = UnitSweepTests.makeApp()
+        let playing: GameModel = UITestFixtures.classicIdle(app: app)
+        playing.select(10)
+        playing.input(digit: 7)
+        XCTAssertEqual(playing.unitSweeps.count, 1)
+        playing.skipUnitSweeps()
+        XCTAssertEqual(playing.unitSweeps.count, 1, "the game is not completed")
+
+        let game: GameModel = UITestFixtures.classicAlmost(app: app)
+        game.select(72)
+        game.input(digit: 9)
+        XCTAssertTrue(game.isCompleted)
+        XCTAssertEqual(game.unitSweeps.count, 1)
+        game.skipUnitSweeps()
+        XCTAssertTrue(game.unitSweeps.isEmpty)
+        XCTAssertEqual(game.unitSweepSerial, 1, "the serial (the haptic key) is untouched")
+        XCTAssertTrue(game.showsCompletion)
+        game.skipUnitSweeps()
+        XCTAssertTrue(game.unitSweeps.isEmpty)
+    }
+
     // MARK: - The wave
 
     func testMakeOrdersTheCells() {
@@ -214,6 +238,24 @@ final class UnitSweepTests: XCTestCase {
                                                 voiceOverEnabled: false, config: config), .settled)
         XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: true, reduceMotion: false,
                                                 voiceOverEnabled: true, config: config), .settled)
+    }
+
+    /// Follow-up F1: a tap during the final sweep gives the settled screen, during the sweep and after it has gone
+    /// (the choreography must not start late).
+    func testVictoryPresentationAfterSkippedSweep() {
+        var config = UITestConfig()
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: true, sweepSkipped: false, reduceMotion: false,
+                                                voiceOverEnabled: false, config: config), .waitingForSweep)
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: true, sweepSkipped: true, reduceMotion: false,
+                                                voiceOverEnabled: false, config: config), .settled)
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: false, sweepSkipped: true, reduceMotion: false,
+                                                voiceOverEnabled: false, config: config), .settled)
+        config.isUITest = true
+        config.motion = true
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: false, sweepSkipped: true, reduceMotion: false,
+                                                voiceOverEnabled: false, config: config), .settled)
+        XCTAssertEqual(VictoryPresentation.make(hasActiveSweep: false, sweepSkipped: false, reduceMotion: false,
+                                                voiceOverEnabled: false, config: config), .animated)
     }
 
     func testHapticKind() {

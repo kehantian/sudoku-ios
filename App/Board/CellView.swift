@@ -34,21 +34,30 @@ struct CellView: View {
                 .fill(fillColor)
                 .animation(BoardMotion.fillAnimation(motion), value: display.fill)
             // A1-1: the digit is a new view per value, so a placed digit lands (scale + opacity) and an erased or
-            // undone one fades. Notes never animate.
+            // undone one fades.
             ZStack {
                 if display.value != 0 {
                     digit
                         .id(display.value)
                         .transition(BoardMotion.digitTransition(motion))
-                } else if display.notes != 0 {
-                    NotesView(notes: display.notes, accentDigit: display.accentDigit, side: side,
-                              isKiller: isKiller, hasCageSum: hasCageSum,
-                              bold: legibilityWeight == LegibilityWeight.bold)
-                        .transition(AnyTransition.identity)
                 }
             }
             .frame(width: side, height: side)
             .animation(BoardMotion.digitAnimation(motion), value: display.value)
+            // Notes have their own container and animation, both keyed by the digit: notes that come back where a
+            // digit leaves (erase, undo) fade in after the digit's fade, so the glyphs never overlap (follow-up
+            // F1). A note toggle does not change the digit, so it carries no animation and shows at once; notes
+            // leave at once. Motion off: no animation, identity transition, as before.
+            ZStack {
+                if display.value == 0 && display.notes != 0 {
+                    NotesView(notes: display.notes, accentDigit: display.accentDigit, side: side,
+                              isKiller: isKiller, hasCageSum: hasCageSum,
+                              bold: legibilityWeight == LegibilityWeight.bold)
+                        .transition(BoardMotion.notesTransition(motion))
+                }
+            }
+            .frame(width: side, height: side)
+            .animation(BoardMotion.notesAnimation(motion), value: display.value)
         }
         .frame(width: side, height: side)
         .contentShape(Rectangle())

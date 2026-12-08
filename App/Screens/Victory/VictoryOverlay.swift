@@ -6,9 +6,11 @@ enum VictoryPresentation: Equatable {
     case animated
     case settled
 
-    static func make(hasActiveSweep: Bool, reduceMotion: Bool, voiceOverEnabled: Bool,
+    /// `sweepSkipped`: the player tapped during the final sweep (follow-up F1). The victory screen is then the
+    /// settled one, and stays so after the sweep has gone (the choreography never starts late).
+    static func make(hasActiveSweep: Bool, sweepSkipped: Bool = false, reduceMotion: Bool, voiceOverEnabled: Bool,
                      config: UITestConfig) -> VictoryPresentation {
-        if reduceMotion || voiceOverEnabled || (config.isUITest && !config.motion) {
+        if sweepSkipped || reduceMotion || voiceOverEnabled || (config.isUITest && !config.motion) {
             return VictoryPresentation.settled
         }
         return hasActiveSweep ? VictoryPresentation.waitingForSweep : VictoryPresentation.animated
@@ -16,7 +18,9 @@ enum VictoryPresentation: Equatable {
 }
 
 /// Animated victory waits for the final sweep. Reduce Motion, VoiceOver and UI tests without `-uitest-motion 1`
-/// get the settled screen immediately while the board manages its sweep independently.
+/// get the settled screen immediately while the board manages its sweep independently. A tap during the wait
+/// (follow-up F1) ends the sweep and opens the settled screen with its one success haptic, as a tap during the
+/// choreography jumps to the final frame (`VictoryOverlay.skip`); the game layout takes no taps once completed.
 struct VictoryHost: View {
     let model: GameModel
     /// The board's global frame (`GameContent`, UI-test probe only; `.zero` otherwise).
@@ -25,15 +29,36 @@ struct VictoryHost: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    /// The final sweep was skipped by a tap. This host lives only while the victory screen shows, so 重新开始 or the
+    /// next game starts from false.
+    @State private var sweepSkipped: Bool = false
 
     var body: some View {
         let presentation: VictoryPresentation = VictoryPresentation.make(
-            hasActiveSweep: !model.unitSweeps.isEmpty, reduceMotion: reduceMotion, voiceOverEnabled: voiceOverEnabled,
-            config: app.config)
+            hasActiveSweep: !model.unitSweeps.isEmpty, sweepSkipped: sweepSkipped, reduceMotion: reduceMotion,
+            voiceOverEnabled: voiceOverEnabled, config: app.config)
         if presentation != VictoryPresentation.waitingForSweep {
             VictoryOverlay(model: model, motion: presentation == VictoryPresentation.animated,
                            probe: VictoryHost.probe(app.config), boardFrame: boardFrame)
+        } else {
+            sweepTapCatcher
         }
+    }
+
+    /// Invisible, over the whole game content while the final sweep runs (never with VoiceOver: that presentation is
+    /// settled from the start).
+    private var sweepTapCatcher: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture {
+                skipSweep()
+            }
+            .accessibilityHidden(true)
+    }
+
+    private func skipSweep() {
+        sweepSkipped = true
+        model.skipUnitSweeps()
     }
 
     /// The UI-test victory probe (`uitest_victory_probe`): only in UI tests with `-uitest-motion 1`, never otherwise.

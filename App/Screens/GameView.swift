@@ -1021,18 +1021,42 @@ struct TimerLabel: View {
     }
 }
 
-/// Empty board + glass "生成中" capsule while the puzzle is generated.
+/// Empty board + glass "生成中" capsule while the puzzle is generated. The empty board stands where the game board
+/// will (follow-up F1): the three arrangements of `GameContent.layout`, with empty space of the controls' size
+/// beside (wide) or below (tall iPad) the board, so the two grids coincide during the A1-4 cross-fade.
 struct GeneratingPlaceholder: View {
     var body: some View {
         GeometryReader { geo in
             let metrics = GameMetrics(size: geo.size)
-            ZStack {
-                BoardPlaceholder(boardSide: metrics.boardSide)
-                GeneratingOverlay()
+            arranged(metrics)
+                .frame(width: geo.size.width, height: geo.size.height,
+                       alignment: metrics.topAligned ? Alignment.top : Alignment.center)
+        }
+    }
+
+    @ViewBuilder
+    private func arranged(_ metrics: GameMetrics) -> some View {
+        let controls: CGSize = metrics.placeholderControls
+        if metrics.isWide {
+            HStack(spacing: metrics.columnGap) {
+                board(metrics)
+                Color.clear.frame(width: controls.width, height: controls.height)
             }
-            .padding(.top, metrics.topInset)
-            .frame(width: geo.size.width, height: geo.size.height,
-                   alignment: metrics.topAligned ? Alignment.top : Alignment.center)
+        } else if metrics.topAligned {
+            board(metrics)
+                .padding(.top, metrics.topInset)
+        } else {
+            VStack(spacing: metrics.stackSpacing) {
+                board(metrics)
+                Color.clear.frame(width: controls.width, height: controls.height)
+            }
+        }
+    }
+
+    private func board(_ metrics: GameMetrics) -> some View {
+        ZStack {
+            BoardPlaceholder(boardSide: metrics.boardSide)
+            GeneratingOverlay()
         }
     }
 }
@@ -1086,6 +1110,16 @@ struct GameMetrics {
         let padRows: CGFloat = padColumns >= 9 ? 1 : 3
         return actionRows * actionHeight + (actionRows - 1) * actionSpacing + groupGap
             + padRows * padButtonHeight + (padRows - 1) * padSpacing
+    }
+
+    /// The space the controls take beside the board (wide: the board-high column) or below it (tall iPad: action
+    /// row + pad), which `GeneratingPlaceholder` leaves empty so its board stands where the game board will. Not used
+    /// in the top-aligned (iPhone) layout, whose board is pinned to the top.
+    var placeholderControls: CGSize {
+        if isWide {
+            return CGSize(width: controlsWidth, height: boardSide)
+        }
+        return CGSize(width: controlsWidth, height: controlsHeight)
     }
 
     /// Board → action row distance in the top-aligned (iPhone) layout.

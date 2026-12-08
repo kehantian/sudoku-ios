@@ -104,7 +104,13 @@ final class ScreenshotTests: XCTestCase {
             notes.tap()
         }
         waitForSelected(app, "action_notes", true)
-        tap(app, "cell_4_3")
+        // A dropped cell tap is repeated once (the rule of `completeFixture`; selecting is idempotent).
+        let cell: XCUIElement = waitFor(app, "cell_4_3")
+        cell.tap()
+        if !waitForSelection(cell, timeout: 3) {
+            cell.tap()
+            _ = waitForSelection(cell, timeout: 3)
+        }
         for digit in [1, 3, 6, 7] {
             waitForSelected(app, "pad_\(digit)", true)
         }

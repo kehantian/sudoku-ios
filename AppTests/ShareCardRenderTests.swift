@@ -220,6 +220,91 @@ final class ShareCardRenderTests: XCTestCase {
         XCTAssertGreaterThan(image?.luminanceStats(step: 9).deviation ?? 0, 0.03)
     }
 
+    /// Cage ink on the light card: neutral grey (the dashes are black at 0.55, the sums black at 0.72, on the white
+    /// board) and darker than the thin grid lines (about 0.83). The killer fixture has no givens, so all its digits
+    /// are the blue accent, which is not neutral; a classic given is near-black and neutral, but lies outside the
+    /// windows below.
+    private static func isCageInk(_ p: (r: Double, g: Double, b: Double)) -> Bool {
+        let neutral: Bool = abs(p.r - p.g) < 0.08 && abs(p.g - p.b) < 0.08 && abs(p.r - p.b) < 0.08
+        let luminance: Double = 0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b
+        return neutral && luminance < 0.65
+    }
+
+    /// The most cage-ink pixels in one column of the window (a vertical dashed line fills about 60 % of its column).
+    private static func bestColumnInk(_ image: Pixels, x: ClosedRange<Int>, y: ClosedRange<Int>) -> Int {
+        var best: Int = 0
+        for px in x {
+            var count: Int = 0
+            for py in y where isCageInk(image.rgb(px, py)) {
+                count += 1
+            }
+            best = max(best, count)
+        }
+        return best
+    }
+
+    /// All cage-ink pixels of the window.
+    private static func windowInk(_ image: Pixels, x: ClosedRange<Int>, y: ClosedRange<Int>) -> Int {
+        var count: Int = 0
+        for py in y {
+            for px in x where isCageInk(image.rgb(px, py)) {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    /// Follow-up F1: the killer card really carries its cages. Board origin in pixels (121.5, 151.5), cell 93 px,
+    /// dash inset 0.07 × 31 pt = 6.5 px, dash 3 px wide in a 9 on / 6 off pattern.
+    /// - A cage edge: r2c2 (cell 10, cage of r1c2 + r2c2, sum 12) and r2c3 (cell 11) are in different cages, so a
+    ///   dashed line runs down the right side of r2c2, 6.5 px left of the cell line: x ≈ 121.5 + 186 − 6.5 = 301.
+    ///   The window (x 296...305, y 262...321: four dash periods, clear of the thin cell line at 307.5, of the next
+    ///   cage's dash at 314 and of the digits) holds about 36 ink pixels in its best column.
+    /// - A cage sum: 「12」 at the top-left of r1c2 (cell 1), 8.4 pt semibold, ink from 2.8 pt to 8.7 pt below the
+    ///   board's top. The window (x 224...252, y 161...175) lies inside the sum's patch, where no dash is drawn, and
+    ///   above the cell's digit.
+    /// The classic card has nothing in either window (its digit in r1c2 starts about 4 px below the second one).
+    @MainActor
+    func testKillerCardShowsCageEdgeAndSum() {
+        L10n.use(language: "zh-Hans")
+        let killerFacts: ShareCardFacts = ShareCardRenderTests.killerFacts()
+        // The geometry above, from the fixture itself.
+        XCTAssertTrue(killerFacts.hasCages)
+        XCTAssertEqual(killerFacts.cageOf.count, 81)
+        if killerFacts.cageOf.count != 81 { return }
+        XCTAssertEqual(killerFacts.cageOf[1], killerFacts.cageOf[10], "r1c2 and r2c2 share a cage")
+        XCTAssertNotEqual(killerFacts.cageOf[10], killerFacts.cageOf[11], "a cage edge between r2c2 and r2c3")
+        XCTAssertNotEqual(killerFacts.cageOf[0], killerFacts.cageOf[1])
+        let cage: Cage? = killerFacts.cages.first { (c: Cage) -> Bool in c.cells.contains(1) }
+        XCTAssertEqual(cage?.cells.min(), 1, "r1c2 carries the sum")
+        XCTAssertEqual(cage?.sum, 12)
+
+        guard let killer = ShareCardRenderTests.pixels(ShareCardRenderTests.render(killerFacts, dark: false)),
+              let classic = ShareCardRenderTests.pixels(
+                ShareCardRenderTests.render(ShareCardRenderTests.classicFacts(), dark: false)) else {
+            XCTFail("no pixels")
+            return
+        }
+        for image in [killer, classic] {
+            XCTAssertEqual(image.width, 1080)
+            XCTAssertEqual(image.height, 1350)
+            if image.width != 1080 || image.height != 1350 { return }
+        }
+        let edgeX: ClosedRange<Int> = 296...305
+        let edgeY: ClosedRange<Int> = 262...321
+        let killerEdge: Int = ShareCardRenderTests.bestColumnInk(killer, x: edgeX, y: edgeY)
+        let classicEdge: Int = ShareCardRenderTests.bestColumnInk(classic, x: edgeX, y: edgeY)
+        XCTAssertGreaterThanOrEqual(killerEdge, 15, "the dashed cage edge right of r2c2 (about 36 expected)")
+        XCTAssertLessThanOrEqual(classicEdge, 2, "classic has no cage edge there")
+
+        let sumX: ClosedRange<Int> = 224...252
+        let sumY: ClosedRange<Int> = 161...175
+        let killerSum: Int = ShareCardRenderTests.windowInk(killer, x: sumX, y: sumY)
+        let classicSum: Int = ShareCardRenderTests.windowInk(classic, x: sumX, y: sumY)
+        XCTAssertGreaterThanOrEqual(killerSum, 20, "the cage sum 12 in r1c2")
+        XCTAssertLessThanOrEqual(classicSum, 4, "classic has no cage sum there")
+    }
+
     /// The board holds digits in both colours: the player's accent (#2F6FED on the light card) and the givens'
     /// near-black. Board rectangle in pixels: x 121.5...958.5, y 151.5...988.5 (cell 93 px).
     @MainActor
