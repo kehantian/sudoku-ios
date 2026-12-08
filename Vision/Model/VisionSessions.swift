@@ -24,6 +24,18 @@ final class VisionGameSession {
     private(set) var outcome: VisionOutcomeResult? = nil
     /// The live save this session owns (S1a): nil for a fixture that is not recorded, and before the game loads.
     private(set) var lease: VisionSlotLease? = nil
+    /// 「下一题」 / 「下一关」 or 「跳过」 already replaced this session's game (S1b): every later Next or Skip on it is a
+    /// no-op. Set only by the session store and by `skip`.
+    fileprivate(set) var isHandedOver: Bool = false
+
+    /// The store whose board owner an Infinite generation is bound to (S1b, §3.1.4): the owner token at `start` must
+    /// still own the board when the generation returns. nil for a session made outside a store (tests).
+    @ObservationIgnored weak var ownerSource: VisionSessionStore? = nil
+    /// The board owner token when the Infinite generation started.
+    @ObservationIgnored private var ownerAtStart: UUID? = nil
+    /// The request the picker admitted for this resume route (S1b): the save found at attach must be that request.
+    /// nil for a direct resume, which validates the exact slot and uses its disk request.
+    private let admittedRequest: GenerationRequest?
 
     /// The board scene is active (its clock may run).
     @ObservationIgnored private var sceneActive: Bool = false
@@ -46,8 +58,10 @@ final class VisionGameSession {
     nonisolated static let defaultCheckpointSeconds: Double = 5
 
     init(launch: GameLaunch, ringRequest: VisionRingRequest? = nil, completesAtLoad: Bool = false,
-         checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds, storage: VisionSlotGuard? = nil) {
+         checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds, storage: VisionSlotGuard? = nil,
+         admittedRequest: GenerationRequest? = nil) {
         self.launch = launch
+        self.admittedRequest = admittedRequest
         self.ringRequest = ringRequest
         self.completesAtLoad = completesAtLoad
         self.checkpointSeconds = max(0.05, checkpointSeconds)
@@ -66,12 +80,20 @@ final class VisionGameSession {
     /// freshly validated disk bytes, which must have a preserved copy. A recording fixture publishes its first
     /// snapshot the same way. Without a guard, or when a check fails, the route is popped and the files are left
     /// alone.
+    ///
+    /// S1b: a classic preset Infinite request (`VisionPlayPolicy.infinitePreset`) is generated or resumed through the
+    /// same guard (`startInfinite`, `resumeInfinite`); killer, custom and random requests are still refused, and the
+    /// `infinite-almost` fixture is shown as itself only in a UI-test launch.
     func start(app: AppModel) {
         guard applyCount == 0, !isEnded else { return }
         applyCount = 1
         appModel = app
         switch launch {
         case .generate(let request):
+            if let preset = VisionPlayPolicy.infinitePreset(of: request) {
+                startInfinite(request, preset: preset, app: app)
+                return
+            }
             guard VisionPlayPolicy.isClassicLevel(request), let slots = storage,
                   slots.admitLevel(launch, app: app) == VisionAdmission.generate(request) else {
                 leave(app)
@@ -88,6 +110,10 @@ final class VisionGameSession {
                 session.attachGenerated(result, app: app)
             }
         case .resume(let slot):
+            if let preset = VisionPlayPolicy.infinitePreset(ofSlot: slot) {
+                resumeInfinite(slot, preset: preset, app: app)
+                return
+            }
             guard slot == SaveSlot.main, let slots = storage,
                   case .resume(let save, let data) = slots.admitLevel(launch, app: app),
                   VisionPlayPolicy.isClassicLevel(save.request),
@@ -101,7 +127,7 @@ final class VisionGameSession {
         case .fixture(let name):
             var loaded: GameModel = UITestFixtures.model(named: name, app: app)
                 ?? UITestFixtures.classicProgress(app: app)
-            if loaded.isKiller || loaded.isInfinite {
+            if loaded.isKiller || (loaded.isInfinite && !VisionGameSession.showsInfiniteFixture(loaded, app: app)) {
                 loaded = UITestFixtures.classicProgress(app: app)
             }
             if loaded.persists {
@@ -146,6 +172,82 @@ final class VisionGameSession {
         lease = owned
         game = loaded
         didLoad(loaded)
+    }
+
+    /// An Infinite fixture (`infinite-almost`) is shown as itself only in a UI-test launch, and only for a classic
+    /// preset stream (S1b, §3.1.2).
+    static func showsInfiniteFixture(_ loaded: GameModel, app: AppModel) -> Bool {
+        return app.config.isUITest && VisionPlayPolicy.infinitePreset(of: loaded.request) != nil
+    }
+
+    // MARK: - Infinite attach (S1b, §3.1.4 "Admission and attach")
+
+    /// A new puzzle of the classic stream `preset`: the disk admission must allow exactly this generation now, and
+    /// again after the off-main generation, with the same load ticket, the same route on top and the same board owner
+    /// token as at the start. Any refusal pops the route.
+    private func startInfinite(_ request: GenerationRequest, preset: Preset, app: AppModel) {
+        guard let slots = storage,
+              slots.admitInfinite(preset, app: app) == VisionAdmission.generate(request) else {
+            leave(app)
+            return
+        }
+        ownerAtStart = ownerSource?.boardOwner
+        let ticket: GameLoadGate.Ticket = app.beginGameLoad()
+        let ownLaunch: GameLaunch = launch
+        task = Task { [weak self] in
+            let generated: GeneratedPuzzle? = await GameLoader.generate(request)
+            // An ended session (its route left, or its owner changed and the store removed it), another owner, a
+            // superseded or cancelled load: nothing is published, saved or attached, and the route is left alone.
+            guard let session = self, !session.isEnded, session.game == nil, let result = generated,
+                  session.ownerSource?.boardOwner == session.ownerAtStart,
+                  app.mayApplyGameLoad(ticket, launch: ownLaunch, isCancelled: Task.isCancelled) else { return }
+            session.attachGeneratedInfinite(result, preset: preset, app: app)
+        }
+    }
+
+    /// The generated Infinite puzzle, back on the main actor: admitted again, then its first snapshot is published
+    /// create-only into the vacant live name and registered in the shared cache (`publishFirstSave`; no
+    /// `didStart()`, so no shared replacement write). Only then does the session hold the game.
+    private func attachGeneratedInfinite(_ result: GeneratedPuzzle, preset: Preset, app: AppModel) {
+        guard let slots = storage,
+              slots.admitInfinite(preset, app: app) == VisionAdmission.generate(result.request) else {
+            leave(app)
+            return
+        }
+        let loaded: GameModel = GameModel.fromGenerated(result, app: app)
+        guard let owned = slots.publishFirstSave(loaded, app: app) else {
+            loaded.close()
+            leave(app)
+            return
+        }
+        lease = owned
+        game = loaded
+        didLoad(loaded)
+    }
+
+    /// The in-progress puzzle of the classic stream `preset`: the live bytes are re-read, validated and preserved by
+    /// the admission, must be the save of exactly `slot` (and of the request the picker admitted, if any), and must
+    /// not change before attachment. The model is built from those disk bytes, whatever the shared cache holds.
+    private func resumeInfinite(_ slot: String, preset: Preset, app: AppModel) {
+        guard let slots = storage,
+              case .resume(let save, let data) = slots.admitInfinite(preset, app: app),
+              SaveSlot.key(for: save.request) == slot,
+              admittedRequest == nil || admittedRequest == save.request,
+              let attached = slots.attachResume(save, data: data, app: app) else {
+            leave(app)
+            return
+        }
+        lease = attached.1
+        game = attached.0
+        didLoad(attached.0)
+    }
+
+    /// The session is generating a classic preset Infinite puzzle (its game not attached yet).
+    var isGeneratingInfinite: Bool {
+        guard applyCount == 1, !isEnded, game == nil, task != nil, case .generate(let request) = launch else {
+            return false
+        }
+        return VisionPlayPolicy.infinitePreset(of: request) != nil
     }
 
     /// The generation started by `start`, for tests to await. nil for resume and fixture launches (they load at once).
@@ -268,7 +370,7 @@ final class VisionGameSession {
         let finishes: Bool = !noteMode && VisionGameSession.completes(current) { (state: inout GameState) -> Void in
             _ = state.setValue(UInt8(clamping: digit), at: cell, countMistake: true)
         }
-        act(current, completes: finishes) { () -> Void in
+        act(current, completes: finishes, action: VisionCompletingAction.entry(cell: cell, digit: digit)) { () -> Void in
             current.input(digit: digit)
         }
         if current.isCompleted {
@@ -319,7 +421,7 @@ final class VisionGameSession {
         let finishes: Bool = VisionGameSession.completes(current) { (state: inout GameState) -> Void in
             _ = state.undo()
         }
-        act(current, completes: finishes) { () -> Void in
+        act(current, completes: finishes, action: VisionCompletingAction.undo) { () -> Void in
             current.undo()
         }
     }
@@ -340,7 +442,7 @@ final class VisionGameSession {
         let finishes: Bool = VisionGameSession.completes(current) { (state: inout GameState) -> Void in
             _ = state.hint(preferred: selected)
         }
-        act(current, completes: finishes) { () -> Void in
+        act(current, completes: finishes, action: VisionCompletingAction.hint) { () -> Void in
             current.hint()
         }
         updateCheckpointing()
@@ -360,7 +462,7 @@ final class VisionGameSession {
     /// 「下一关」 may replace this game: it is finished, and a persistent game's completion was verified on disk
     /// and its save archived (`VisionSlotGuard.completeLevel`).
     var canPlayNext: Bool {
-        guard let current = game, current.isCompleted, !isEnded else { return false }
+        guard let current = game, current.isCompleted, !isEnded, !isHandedOver else { return false }
         return !current.persists || outcome == VisionOutcomeResult.retired
     }
 
@@ -392,18 +494,77 @@ final class VisionGameSession {
     /// `write`, for an action that may finish the game: a finishing action of a persistent classic level goes
     /// through the level-completion guard instead. A refused completion changes nothing; an unverified one shows
     /// its card with 「下一关」 blocked.
-    private func act(_ current: GameModel, completes: Bool, _ body: () -> Void) {
-        guard completes, current.persists, VisionPlayPolicy.isClassicLevel(current.request) else {
+    ///
+    /// S1b: a finishing action of a persistent classic preset Infinite game goes through the Infinite hold
+    /// (`VisionSlotGuard.completeInfinite`), which applies `action` itself (`body` is not run). A persistent
+    /// finishing action of any other request is not run at all.
+    private func act(_ current: GameModel, completes: Bool, action: VisionCompletingAction, _ body: () -> Void) {
+        guard completes, current.persists else {
             write(current, body)
             return
         }
         guard let slots = storage, let owned = lease, owned.isWritable, let app = appModel else { return }
-        let result: VisionOutcomeResult = slots.completeLevel(current, lease: owned, app: app, body)
+        let result: VisionOutcomeResult
+        if VisionPlayPolicy.isClassicLevel(current.request) {
+            result = slots.completeLevel(current, lease: owned, app: app, body)
+        } else if VisionPlayPolicy.infinitePreset(of: current.request) != nil {
+            result = slots.completeInfinite(current, lease: owned, app: app, action: action)
+        } else {
+            return
+        }
+        // A successful hold also ends the lease's writability: the finished game is checked first.
         if current.isCompleted {
             outcome = result
             updateCheckpointing()
         } else if !owned.isWritable {
             revoked(current, app: app)
+        }
+    }
+
+    // MARK: - 「跳过」 (S1b, §3.1.5)
+
+    /// 「跳过」 on the unfinished Infinite game of this session. A persistent game goes through the hold
+    /// (`VisionSlotGuard.skipInfinite`: the live save is held, the game closed, the shared `skipInfinite` records the
+    /// outcome and replaces the top route, then both outcomes and the vacant live name are verified). A fixture that
+    /// records nothing is only closed: the store puts the disk-admitted successor on top. Call through
+    /// `VisionSessionStore.skip`, which checks the session, its route and the board owner first.
+    fileprivate func skip(app: AppModel) -> VisionSkipResult {
+        guard let current = game, !isEnded, !isHandedOver, VisionPlayPolicy.infinitePreset(of: current.request) != nil,
+              !current.isCompleted, !current.isClosed, current.explain == nil,
+              app.path.last == Route.game(launch) else {
+            return VisionSkipResult.refused
+        }
+        ringCell = nil
+        guard current.persists else {
+            isHandedOver = true
+            current.close()
+            updateCheckpointing()
+            return VisionSkipResult.closed
+        }
+        guard let slots = storage, let owned = lease, owned.isWritable else { return VisionSkipResult.refused }
+        switch slots.skipInfinite(current, lease: owned, app: app) {
+        case .retired:
+            isHandedOver = true
+            outcome = VisionOutcomeResult.retired
+            updateCheckpointing()
+            return VisionSkipResult.recorded
+        case .unverified:
+            // The predecessor stays held and the store's outcome gate is closed. Either the guard already restored
+            // the old top and popped it, or the shared action never ran and the route is still there: it goes now.
+            isHandedOver = true
+            outcome = VisionOutcomeResult.unverified
+            if !current.isClosed {
+                current.close()
+            }
+            updateCheckpointing()
+            leave(app)
+            return VisionSkipResult.left
+        case .refused:
+            if !owned.isWritable {
+                revoked(current, app: app)
+                return VisionSkipResult.left
+            }
+            return VisionSkipResult.refused
         }
     }
 
@@ -461,7 +622,7 @@ final class VisionGameSession {
             let finishes: Bool = VisionGameSession.completes(loaded) { (state: inout GameState) -> Void in
                 _ = state.setValue(UInt8(clamping: digit), at: i, countMistake: true)
             }
-            act(loaded, completes: finishes) { () -> Void in
+            act(loaded, completes: finishes, action: VisionCompletingAction.entry(cell: i, digit: digit)) { () -> Void in
                 loaded.input(digit: digit)
             }
         }
@@ -519,6 +680,40 @@ enum VisionBoardPhase: Equatable {
     case active
     case inactive
     case background
+}
+
+/// What `VisionGameSession.skip` did (S1b).
+enum VisionSkipResult: Equatable {
+    /// Nothing: the session, game or guard refused before any change.
+    case refused
+    /// A fixture that records nothing was closed; the store puts the successor on top.
+    case closed
+    /// The skip was recorded and verified; the shared action put its successor on top.
+    case recorded
+    /// The game was closed and its route left the path (an unverified or revoked skip).
+    case left
+}
+
+/// A tap made while the hub's gate was closed (S1b, §3.1.5): what it asked for, where and when.
+struct VisionPlayIntent: Equatable {
+    enum Kind: Equatable {
+        /// The hub's 「继续」 / 「开始」.
+        case hub
+        /// A row of the Infinite picker.
+        case infinite(Preset)
+    }
+
+    let kind: Kind
+    /// The hub path (`VisionNavigation.hubPath`) the tap was made on.
+    let origin: [Route]
+    /// The hub navigation revision at the tap (`VisionSessionStore.hubRevision`).
+    let revision: Int
+}
+
+/// What a picker tap asks the hub to do (`VisionSessionStore.playInfinite`).
+enum VisionPickerResult: Equatable {
+    /// Open the board for the game route now on top (just appended, or already waiting for this picker).
+    case openPendingBoard
 }
 
 /// A digit a bead just placed: the bead travels from its slot into `cell` (§5.3).
@@ -580,8 +775,19 @@ final class VisionSessionStore {
     /// The owning presentation's scene was active at least once since it took the board.
     @ObservationIgnored private var ownerWasActive: Bool = false
 
-    /// 「继续」 was tapped while the gate was closed; released once when the gate opens.
-    @ObservationIgnored private var playIsQueued: Bool = false
+    /// The latest tap made while the gate was closed (S1b: a 「继续」 or a picker row), with its origin. The gate
+    /// opening only signals it (`queuedPlays`); the active hub takes it (`takeQueuedIntent`).
+    private(set) var pendingIntent: VisionPlayIntent? = nil
+
+    /// Raised whenever the hub's own navigation changes (the picker is entered or left, by any means): a queued tap
+    /// from an earlier page, or from an earlier visit of an equal page, no longer applies.
+    private(set) var hubRevision: Int = 0
+
+    /// The `-vision-hub` page was entered (or declined) on the first hub appearance.
+    @ObservationIgnored private var didEnterHubPage: Bool = false
+
+    /// The requests the picker admitted for its resume routes, until the route leaves the path (S1b).
+    @ObservationIgnored private var admittedRequests: [GameLaunch: GenerationRequest] = [:]
 
     @ObservationIgnored private var sessions: [GameLaunch: VisionGameSession] = [:]
     /// The one-shot release of `closingBoard` (`boardDismissalRequested`).
@@ -614,7 +820,9 @@ final class VisionSessionStore {
         let created: VisionGameSession = VisionGameSession(launch: launch,
                                                            ringRequest: isUITest ? options.ring : nil,
                                                            completesAtLoad: isUITest && options.completesAtLoad,
-                                                           checkpointSeconds: checkpointSeconds, storage: storage)
+                                                           checkpointSeconds: checkpointSeconds, storage: storage,
+                                                           admittedRequest: admittedRequests[launch])
+        created.ownerSource = self
         sessions[launch] = created
         return created
     }
@@ -647,6 +855,9 @@ final class VisionSessionStore {
             session.end()
             sessions[launch] = nil
         }
+        for launch in admittedRequests.keys where !live.contains(launch) {
+            admittedRequests[launch] = nil
+        }
     }
 
     // MARK: - Board ownership
@@ -655,9 +866,19 @@ final class VisionSessionStore {
     /// stops being one. Ownership is an identity, not a launch: closing a game and continuing it gives an equal
     /// `GameLaunch.resume("main")`, so a launch cannot tell the old window's late close signal from the new
     /// window's own.
+    ///
+    /// S1b: ownership changing while an Infinite puzzle generates ends that unfinished session and removes it, so
+    /// its generation can never publish or attach; the new owner's attach starts a fresh session for the route.
     func claimBoard() -> UUID {
         let token: UUID = UUID()
         boardOwner = token
+        for (launch, session) in sessions where session.isGeneratingInfinite {
+            session.end()
+            sessions[launch] = nil
+            if current === session {
+                setCurrent(nil)
+            }
+        }
         // A new presentation: it was never active and never backgrounded.
         forgetOwnerPhase()
         retiredBoard = nil
@@ -679,27 +900,214 @@ final class VisionSessionStore {
     /// The hub's 「继续」 / 「开始」 (`VisionPlayPolicy.play`). While the previous board window is still going away
     /// the tap is queued (nil, nothing else changes): when the gate opens `queuedPlays` changes once and the hub
     /// plays then.
+    ///
+    /// S1b: the queued tap is the store's single pending intent (`pendingIntent`), replaced by the latest tap; a tap
+    /// made with the gate open supersedes it.
     @discardableResult
     func playFromHub(_ app: AppModel) -> VisionPlayAction? {
         guard canOpenBoard else {
-            playIsQueued = true
+            queue(VisionPlayIntent.Kind.hub, app: app)
             return nil
         }
+        pendingIntent = nil
         // The hub opens the board right after this call, which is all a pending board request asks for.
         dropBoardRequest()
         return VisionPlayPolicy.play(app, storage: storage)
     }
 
-    /// 「下一关」 on the completion card (S1a): only for the current session of the game route on top, once its game
-    /// is finished and, for a persistent game, its completion verified and its save archived
-    /// (`VisionGameSession.canPlayNext`). Then the shared level Next policy replaces the top route. A second tap
-    /// finds the session replaced and does nothing.
+    // MARK: - The Infinite picker (S1b, §3.1.5)
+
+    /// The hub path of the Infinite picker: the classic picker only (KT decision D-I1).
+    static let pickerPath: [Route] = [Route.infinite(GameMode.classic)]
+
+    /// The hub's 「无限」: enters the classic picker, only from the hub's root with no game route and no board owner.
+    /// The picker already showing is a no-op, so rapid taps leave one picker. True when it entered.
     @discardableResult
-    func playNext(app: AppModel, session: VisionGameSession) -> Bool {
-        guard current === session, session.canPlayNext, let game = session.game,
-              VisionNavigation.boardLaunch(app.path) == session.launch else { return false }
+    func openInfinitePicker(app: AppModel) -> Bool {
+        guard VisionNavigation.gameLaunches(app.path).isEmpty, boardOwner == nil,
+              VisionNavigation.hubPath(app.path).isEmpty else { return false }
+        VisionStorage.pinClassic(app)
+        app.openInfinite()
+        guard VisionNavigation.hubPath(app.path) == VisionSessionStore.pickerPath else {
+            // The shared model opened another mode's picker: not a page of this app.
+            app.path = []
+            hubNavigated()
+            return false
+        }
+        hubNavigated()
+        return true
+    }
+
+    /// The hub's navigation stack set its part of the path (a back gesture or button): the hub pages change, every
+    /// game route stays on top (`VisionNavigation.path(_:withHubPath:)`). An equal value changes nothing.
+    func setHubPath(_ hub: [Route], app: AppModel) {
+        let wanted: [Route] = VisionNavigation.hubPath(hub)
+        guard wanted != VisionNavigation.hubPath(app.path) else { return }
+        app.path = VisionNavigation.path(app.path, withHubPath: wanted)
+        hubNavigated()
+    }
+
+    /// `-vision-hub infinite` (UI-test launches only): the first hub appearance enters the picker, once.
+    @discardableResult
+    func enterLaunchHubPage(app: AppModel) -> Bool {
+        guard !didEnterHubPage else { return false }
+        didEnterHubPage = true
+        guard app.config.isUITest, options.hubPage == VisionHubPage.infinite else { return false }
+        return openInfinitePicker(app: app)
+    }
+
+    /// A row of the picker. While the gate is closed the tap is queued (nil). Otherwise, from the picker only:
+    /// with a game route already waiting for this picker and no board owner, that route is to be opened (no second
+    /// route); with no game route, the production disk admission decides, and exactly one admitted
+    /// `.game(launch)` is appended (a resume carries its admitted request to the attach). A refusal appends nothing.
+    /// The shared `startInfinite` is never used: it derives its route from the shared cache and cursor.
+    @discardableResult
+    func playInfinite(_ preset: Preset, app: AppModel) -> VisionPickerResult? {
+        guard canOpenBoard else {
+            queue(VisionPlayIntent.Kind.infinite(preset), app: app)
+            return nil
+        }
+        pendingIntent = nil
+        guard VisionNavigation.hubPath(app.path) == VisionSessionStore.pickerPath, boardOwner == nil else {
+            return nil
+        }
+        if VisionNavigation.boardLaunch(app.path) != nil {
+            dropBoardRequest()
+            return VisionPickerResult.openPendingBoard
+        }
+        guard VisionNavigation.gameLaunches(app.path).isEmpty, let next = admittedLaunch(preset, app: app) else {
+            return nil
+        }
+        app.path.append(Route.game(next))
+        dropBoardRequest()
+        return VisionPickerResult.openPendingBoard
+    }
+
+    /// The light availability of the picker row of `preset` (no disk access, safe to compute in an action): the
+    /// prepared store is real, the migration complete and the live name not refused for this process. A tap still
+    /// runs the full disk admission.
+    func isInfiniteAvailable(_ preset: Preset) -> Bool {
+        guard let slots = storage else { return false }
+        return !slots.prepared.isFallback && slots.levelAttachAllowed
+            && !slots.blockedNames.contains(VisionSlotNames.presetFileName(preset))
+    }
+
+    /// The active hub takes the queued tap (once): nil while the gate is closed or when nothing is queued. A taken
+    /// intent is cleared before it is checked, and returned only if the hub is still on the page and visit it was
+    /// made on, with no game route and no board owner; the hub then dispatches it without queueing it again.
+    func takeQueuedIntent(app: AppModel) -> VisionPlayIntent? {
+        guard canOpenBoard, let intent = pendingIntent else { return nil }
+        pendingIntent = nil
+        guard intent.revision == hubRevision, intent.origin == VisionNavigation.hubPath(app.path),
+              VisionNavigation.gameLaunches(app.path).isEmpty, boardOwner == nil else { return nil }
+        return intent
+    }
+
+    /// Records the latest tap made while the gate is closed. A picker tap counts only on the picker.
+    private func queue(_ kind: VisionPlayIntent.Kind, app: AppModel) {
+        let origin: [Route] = VisionNavigation.hubPath(app.path)
+        if case .infinite = kind, origin != VisionSessionStore.pickerPath {
+            return
+        }
+        pendingIntent = VisionPlayIntent(kind: kind, origin: origin, revision: hubRevision)
+    }
+
+    /// The hub's own pages changed: a new revision, and any queued tap is discarded.
+    private func hubNavigated() {
+        hubRevision += 1
+        pendingIntent = nil
+    }
+
+    /// The disk admission of the classic stream `preset` as a launch: a generation at the disk cursor, or the
+    /// resume of the live save with its admitted request remembered for the attach; nil when refused.
+    private func admittedLaunch(_ preset: Preset, app: AppModel) -> GameLaunch? {
+        guard let slots = storage else { return nil }
+        switch slots.admitInfinite(preset, app: app) {
+        case .generate(let request):
+            return GameLaunch.generate(request)
+        case .resume(let save, _):
+            let launch: GameLaunch = GameLaunch.resume(SaveSlot.key(for: save.request))
+            admittedRequests[launch] = save.request
+            return launch
+        case .refused:
+            return nil
+        }
+    }
+
+    // MARK: - 「下一关」 / 「下一题」 and 「跳过」
+
+    /// 「下一关」 / 「下一题」 on the completion card (S1a, S1b): only for the current session of the game route on top,
+    /// from the current board owner (`owner`; nil only while no board owns, as in hosted tests), once its game is
+    /// finished and, for a persistent game, its completion verified and its save retired
+    /// (`VisionGameSession.canPlayNext`). A level continues through the shared level Next policy; an Infinite game
+    /// is replaced in place by the disk-admitted successor of its stream (`replaceTop`). A second tap finds the
+    /// session handed over and does nothing. False when nothing happened (a refused successor blocks Next).
+    @discardableResult
+    func playNext(app: AppModel, session: VisionGameSession, owner: UUID? = nil) -> Bool {
+        guard current === session, owner == boardOwner, !session.isHandedOver, session.canPlayNext,
+              let game = session.game, VisionNavigation.boardLaunch(app.path) == session.launch else { return false }
+        if let preset = VisionPlayPolicy.infinitePreset(of: game.request) {
+            guard let next = admittedLaunch(preset, app: app) else { return false }
+            session.isHandedOver = true
+            app.replaceTop(with: next)
+            retire(session, app: app)
+            return true
+        }
+        session.isHandedOver = true
         app.playNext(after: game.request)
         return true
+    }
+
+    /// 「跳过」 from the board's menu (S1b): only for the current session of the game route on top and from the current
+    /// board owner. The session records the skip through the hold (or, for a fixture that records nothing, only
+    /// closes the game); then the successor on top must be the disk-admitted one, or it is taken off again. True when
+    /// the skip changed something.
+    @discardableResult
+    func skip(app: AppModel, session: VisionGameSession, owner: UUID?) -> Bool {
+        guard current === session, owner == boardOwner,
+              VisionNavigation.boardLaunch(app.path) == session.launch,
+              let game = session.game, let preset = VisionPlayPolicy.infinitePreset(of: game.request) else {
+            return false
+        }
+        switch session.skip(app: app) {
+        case .refused:
+            return false
+        case .left:
+            prune(path: app.path)
+            return true
+        case .closed:
+            if let next = admittedLaunch(preset, app: app) {
+                app.replaceTop(with: next)
+            } else {
+                app.leaveGame()
+            }
+            retire(session, app: app)
+            return true
+        case .recorded:
+            let successor: GameLaunch? = VisionNavigation.boardLaunch(app.path)
+            if let shown = successor, shown != session.launch, shown == admittedLaunch(preset, app: app) {
+                retire(session, app: app)
+                return true
+            }
+            // The shared action's successor does not agree with the disk admission: it is not attached.
+            if successor != nil {
+                app.leaveGame()
+            }
+            retire(session, app: app)
+            return true
+        }
+    }
+
+    /// A handed-over session ends now, even if an equal launch replaced it, so the board attaches a fresh one.
+    private func retire(_ session: VisionGameSession, app: AppModel) {
+        session.end()
+        if sessions[session.launch] === session {
+            sessions[session.launch] = nil
+        }
+        if current === session {
+            setCurrent(nil)
+        }
+        prune(path: app.path)
     }
 
     /// The hub takes the pending board request (`boardIsRequested`). True, once per request: the hub must now open
@@ -810,7 +1218,7 @@ final class VisionSessionStore {
                 }
                 if routeWaits {
                     // The route is already there: a tap still queued asks for the same board, not for a second.
-                    playIsQueued = false
+                    pendingIntent = nil
                 }
                 boardPresentationGone(gone)
                 if routeWaits {
@@ -860,14 +1268,15 @@ final class VisionSessionStore {
         boardDismissalEnded(presentation: token)
     }
 
-    /// The hub's gate for `token` opens, and a queued 「继续」 is released. Any other token changes nothing.
+    /// The hub's gate for `token` opens, and a queued tap is released (signalled, not consumed). Any other token
+    /// changes nothing.
     func boardDismissalEnded(presentation token: UUID) {
         guard closingBoard == token else { return }
         closingBoard = nil
         closingTask?.cancel()
         closingTask = nil
-        if playIsQueued {
-            playIsQueued = false
+        if pendingIntent != nil {
+            // Signalled once per release; the intent itself is left for the active hub (`takeQueuedIntent`).
             queuedPlays += 1
         }
     }

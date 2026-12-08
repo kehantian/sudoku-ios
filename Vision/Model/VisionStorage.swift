@@ -570,10 +570,18 @@ struct VisionLaunch {
 ///   filled through the shared `GameModel` (`select` + `input`, entry mode), so the game finishes the normal way and
 ///   the board shows its completion card (the victory screenshot, on `classic-almost`). Honoured only in a
 ///   `-uitest*` launch, like `-vision-ring`; any value other than `1` is off.
+/// - `-vision-hub infinite` (S1b): the hub enters the Infinite picker once, on its first appearance (the CI picker
+///   screenshots).
+///
+/// S1b (learn-infinite plan §5): every one of these is a UI-test hook. `fromProcess()` validates the parsed options
+/// against the launch (`validated(isUITest:)`) before the session store or the hub sees them, so a bare
+/// `-vision-window open` (or any other `-vision-*` argument) on a real-store launch changes nothing.
 struct VisionLaunchOptions: Equatable {
     var ring: VisionRingRequest? = nil
     var opensBoardWithOpenWindow: Bool = false
     var completesAtLoad: Bool = false
+    /// `-vision-hub infinite`: the hub page the first hub appearance enters.
+    var hubPage: VisionHubPage? = nil
 
     init() {}
 
@@ -593,14 +601,38 @@ struct VisionLaunchOptions: Equatable {
         if let value = VisionLaunchOptions.value(after: "-vision-complete", in: args) {
             completesAtLoad = value == "1"
         }
+        if let value = VisionLaunchOptions.value(after: "-vision-hub", in: args) {
+            hubPage = VisionHubPage(rawValue: value)
+        }
     }
 
+    /// The options a launch may use: all of them in a UI-test launch (hermetic store), none otherwise.
+    func validated(isUITest: Bool) -> VisionLaunchOptions {
+        return isUITest ? self : VisionLaunchOptions()
+    }
+
+    /// The options of `args`, validated against the same arguments' UI-test flag (`UITestConfig.isUITest`: some
+    /// argument starts with `-uitest`).
+    static func launch(arguments args: [String]) -> VisionLaunchOptions {
+        return VisionLaunchOptions(arguments: args).validated(isUITest: UITestConfig(arguments: args).isUITest)
+    }
+
+    /// The process's options, validated against the configuration the store was chosen with
+    /// (`VisionStorage.launchConfig`: a `-uitest*` launch, or the app hosting unit tests).
+    @MainActor
     static func fromProcess() -> VisionLaunchOptions {
-        return VisionLaunchOptions(arguments: ProcessInfo.processInfo.arguments)
+        let parsed: VisionLaunchOptions = VisionLaunchOptions(arguments: ProcessInfo.processInfo.arguments)
+        return parsed.validated(isUITest: VisionStorage.launchConfig().isUITest)
     }
 
     private static func value(after flag: String, in args: [String]) -> String? {
         guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
         return args[i + 1]
     }
+}
+
+/// A hub page a UI-test launch may enter at its first hub appearance (`-vision-hub`).
+enum VisionHubPage: String, Equatable {
+    /// The Infinite picker.
+    case infinite
 }

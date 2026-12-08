@@ -123,35 +123,68 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertTrue(app.history.log.records.isEmpty)
     }
 
-    /// The board boundary: an infinite request or an infinite slot never becomes a game, whoever put its route on
-    /// the path. The route is popped; the save is not read, written or removed.
+    /// The board boundary (rewritten in S1b for the excluded requests, learn-infinite plan §5): classic preset
+    /// Infinite games are playable now, but a killer or custom request, a legacy random one, and a killer or
+    /// custom slot never become a game, whoever put its route on the path, on a guarded store. The route is popped;
+    /// no file is read, written or removed (only the five live names ever reach admission). The killer fixture,
+    /// and the infinite fixture outside a UI-test launch, show the classic fixture.
     @MainActor
     func testBoardRefusesInfiniteLaunches() throws {
         let directory: URL = VisionTestSupport.temporaryDirectory()
         var config: UITestConfig = UITestConfig()
-        config.seedInfinite = true
-        let app: AppModel = AppModel(config: config, files: FileStore(directory: directory))
-        let slot: String = try XCTUnwrap(app.newestSlot(mode: GameMode.classic))
-        let slotFile: URL = directory.appendingPathComponent(SaveSlot.fileName(slot))
-        let bytes: Data = try Data(contentsOf: slotFile)
-        let store: VisionSessionStore = VisionSessionStore()
-
-        app.path = [Route.game(GameLaunch.generate(classicStream))]
-        XCTAssertNil(store.attach(app: app))
-        XCTAssertTrue(app.path.isEmpty)
-
-        app.path = [Route.game(GameLaunch.resume(slot))]
-        XCTAssertNil(store.attach(app: app))
-        XCTAssertTrue(app.path.isEmpty)
+        config.seedInfinite = true  // classic 中等 #4 in progress, cursors for classic custom and killer streams
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: config, files: FileStore(directory: directory))
+        let app: AppModel = launch.app
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
+        let before: [String: Data?] = VisionSlotFixtures.snapshot(directory)
+        let custom: Difficulty = Difficulty.customClassic(ClassicCustom())
+        let excluded: [GenerationRequest] = [
+            GenerationRequest(mode: GameMode.killer, difficulty: Difficulty.preset(Preset.easy),
+                              source: SeedSource.level(1)),
+            GenerationRequest(mode: GameMode.killer, difficulty: Difficulty.preset(Preset.easy),
+                              source: SeedSource.infinite(3)),
+            GenerationRequest(mode: GameMode.classic, difficulty: custom, source: SeedSource.infinite(6)),
+            GenerationRequest(mode: GameMode.classic, difficulty: Difficulty.preset(Preset.easy),
+                              source: SeedSource.random(7)),
+        ]
+        for request in excluded {
+            XCTAssertFalse(VisionPlayPolicy.isVisionPlayable(request))
+            app.path = [Route.game(GameLaunch.generate(request))]
+            XCTAssertNil(store.attach(app: app))
+            XCTAssertTrue(app.path.isEmpty)
+        }
+        XCTAssertTrue(VisionPlayPolicy.isVisionPlayable(classicStream))
+        let excludedSlots: [String] = [
+            AppModel.infiniteSlot(mode: GameMode.classic, difficulty: custom),
+            AppModel.infiniteSlot(mode: GameMode.killer, difficulty: Difficulty.preset(Preset.easy)),
+        ]
+        for slot in excludedSlots {
+            XCTAssertNil(VisionPlayPolicy.infinitePreset(ofSlot: slot))
+            app.path = [Route.game(GameLaunch.resume(slot))]
+            XCTAssertNil(store.attach(app: app))
+            XCTAssertTrue(app.path.isEmpty)
+        }
         XCTAssertEqual(store.sessionCount, 0)
-        XCTAssertTrue(app.slotKeys.contains(slot))
-        XCTAssertEqual(try Data(contentsOf: slotFile), bytes)
+        XCTAssertEqual(VisionSlotFixtures.snapshot(directory), before, "nothing was read into a write")
+        XCTAssertTrue(app.history.log.records.isEmpty)
         XCTAssertFalse(app.slotKeys.contains(SaveSlot.main), "nothing was started in the level slot")
 
-        // The infinite fixture name shows the classic fixture.
+        // Outside a UI-test launch the infinite fixture name shows the classic fixture.
+        let plainApp: AppModel = AppModel(config: UITestConfig(),
+                                          files: FileStore(directory: VisionTestSupport.temporaryDirectory()))
+        plainApp.path = [Route.game(GameLaunch.fixture("infinite-almost"))]
+        let plainSession: VisionGameSession = try XCTUnwrap(VisionSessionStore().attach(app: plainApp))
+        XCTAssertEqual(plainSession.game?.isInfinite, false)
+        // The killer fixture shows the classic fixture in a UI-test launch too.
+        let (killerApp, killerStore) = VisionTestSupport.fixtureApp("killer-progress")
+        let killerSession: VisionGameSession = try XCTUnwrap(killerStore.attach(app: killerApp))
+        XCTAssertEqual(killerSession.game?.isKiller, false)
+        // In a UI-test launch the infinite fixture is itself: classic 简单 #13, not recorded.
         let (fixtureApp, fixtureStore) = VisionTestSupport.fixtureApp("infinite-almost")
         let session: VisionGameSession = try XCTUnwrap(fixtureStore.attach(app: fixtureApp))
-        XCTAssertEqual(session.game?.isInfinite, false)
+        XCTAssertEqual(session.game?.request, VisionSlotNames.presetRequest(Preset.easy, index: 13))
+        XCTAssertEqual(session.game?.persists, false)
+        XCTAssertNil(session.lease)
     }
 
     // MARK: - Board ownership

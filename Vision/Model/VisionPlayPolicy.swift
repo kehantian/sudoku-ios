@@ -45,6 +45,41 @@ enum VisionPlayPolicy {
         return false
     }
 
+    /// S1b (learn-infinite plan §3.1.1): what the Vision board plays. A classic level, or a classic preset Infinite
+    /// stream (简单 / 中等 / 困难 / 专家). Killer, custom difficulty and legacy random games stay excluded
+    /// (KT decisions D-I1, D-I2).
+    nonisolated static func isVisionPlayable(_ request: GenerationRequest) -> Bool {
+        return isClassicLevel(request) || infinitePreset(of: request) != nil
+    }
+
+    /// The preset of a classic preset Infinite request; nil for anything else.
+    nonisolated static func infinitePreset(of request: GenerationRequest) -> Preset? {
+        guard request.mode == GameMode.classic, case .infinite = request.source else { return nil }
+        return request.difficulty.preset
+    }
+
+    /// The preset whose classic Infinite stream owns the slot key `slot`; nil for the level slot and for every
+    /// excluded slot (killer, custom).
+    nonisolated static func infinitePreset(ofSlot slot: String) -> Preset? {
+        for preset in Preset.allCases where visionInfiniteSlot(preset) == slot {
+            return preset
+        }
+        return nil
+    }
+
+    /// The shared slot key of the classic stream of `preset` (`AppModel.infiniteSlot`).
+    nonisolated static func visionInfiniteSlot(_ preset: Preset) -> String {
+        let request: GenerationRequest = GenerationRequest(mode: GameMode.classic,
+                                                           difficulty: Difficulty.preset(preset),
+                                                           source: SeedSource.infinite(1))
+        return SaveSlot.key(for: request)
+    }
+
+    /// The four slot keys the Vision board may play Infinite games from, in preset order.
+    nonisolated static var visionInfiniteSlots: [String] {
+        return Preset.allCases.map { (preset: Preset) -> String in visionInfiniteSlot(preset) }
+    }
+
     /// The decision, as a pure function:
     /// 1. a game route on top stays (a second tap while a game generates starts nothing);
     /// 2. an occupied level slot is resumed when it holds a classic level, and blocks everything otherwise

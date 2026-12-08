@@ -4,6 +4,12 @@ import SudokuCore
 /// The slice's minimal hub (PLAN-visionos §11): one glass window with a single 「继续」 / 「开始」 button. What it
 /// continues or starts is decided by `VisionPlayPolicy` (classic levels only; the shared `playMode(.classic)` would
 /// also reach infinite play, which the slice excludes). No tabs yet. Existing strings only.
+///
+/// S1b (learn-infinite plan §3.1.5, §4.1–4.2): a second, bordered button 「无限」 enters the Infinite picker, pushed in
+/// the hub's own navigation stack. The stack is bound to the hub's part of `AppModel.path`
+/// (`VisionNavigation.hubPath`); its setter never drops or moves a game route. A tap made while the last board is
+/// going away is queued in the store, and this hub drains it when it is active (on appearance, activation, the
+/// store's release signal and a board request), after handling a pending board request first.
 struct VisionHubView: View {
     @Environment(AppModel.self) private var app: AppModel
     @Environment(VisionSessionStore.self) private var sessions: VisionSessionStore
@@ -21,6 +27,62 @@ struct VisionHubView: View {
     @State private var canPlay: Bool = true
 
     var body: some View {
+        NavigationStack(path: hubPath) {
+            root
+                .navigationDestination(for: Route.self) { (route: Route) in
+                    destination(route)
+                }
+        }
+        .onAppear {
+            retireBackgroundedBoard(phase: scenePhase)
+            refresh()
+            drain(phase: scenePhase)
+            sessions.enterLaunchHubPage(app: app)
+        }
+        .onChange(of: app.path) { _, _ in
+            refresh()
+        }
+        .onChange(of: app.recent) { _, _ in
+            refresh()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            retireBackgroundedBoard(phase: phase)
+            refresh()
+            drain(phase: phase)
+        }
+        .onChange(of: sessions.boardIsRequested) { _, _ in
+            // A game route waits for a board: the window 「继续」 reached was on its way out and is now gone.
+            drain(phase: scenePhase)
+        }
+        .onChange(of: sessions.queuedPlays) { _, _ in
+            // The tap queued while the last board window was going away.
+            drain(phase: scenePhase)
+        }
+        .task {
+            await openBoardForLaunchRoute()
+        }
+    }
+
+    /// The hub's part of the path, for its navigation stack (S1b).
+    private var hubPath: Binding<[Route]> {
+        return Binding<[Route]>(
+            get: { VisionNavigation.hubPath(app.path) },
+            set: { (value: [Route]) in sessions.setHubPath(value, app: app) })
+    }
+
+    @ViewBuilder
+    private func destination(_ route: Route) -> some View {
+        switch route {
+        case .infinite(let mode):
+            if mode == GameMode.classic {
+                VisionInfiniteView(onPlay: { (preset: Preset) in playInfinite(preset) })
+            }
+        case .levels, .game:
+            EmptyView()
+        }
+    }
+
+    private var root: some View {
         VStack(spacing: 28) {
             Text(S.appTitle)
                 .font(.extraLargeTitle)
@@ -42,35 +104,41 @@ struct VisionHubView: View {
             // (`VisionSessionStore.playFromHub`).
             .disabled(!canPlay)
             .accessibilityIdentifier("vision_hub_play")
+            // S1b, §4.1: the Infinite picker (classic only, KT decision D-I1), a bordered 152 × 60 button.
+            Button {
+                _ = sessions.openInfinitePicker(app: app)
+            } label: {
+                Text(S.infinite)
+                    .font(.title3)
+                    .lineLimit(1)
+                    .frame(width: 152, height: 60)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("vision_hub_infinite")
         }
         .padding(48)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear {
-            retireBackgroundedBoard(phase: scenePhase)
-            refresh()
-            openRequestedBoard(phase: scenePhase)
-        }
-        .onChange(of: app.path) { _, _ in
-            refresh()
-        }
-        .onChange(of: app.recent) { _, _ in
-            refresh()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            retireBackgroundedBoard(phase: phase)
-            refresh()
-            openRequestedBoard(phase: phase)
-        }
-        .onChange(of: sessions.boardIsRequested) { _, _ in
-            // A game route waits for a board: the window 「继续」 reached was on its way out and is now gone.
-            openRequestedBoard(phase: scenePhase)
-        }
-        .onChange(of: sessions.queuedPlays) { _, _ in
-            // The tap queued while the last board window was going away.
+    }
+
+    /// A row of the picker: the store admits the stream from disk and appends at most one game route; the board
+    /// opens for it in place of the hub. While the last board is going away the tap is only queued.
+    private func playInfinite(_ preset: Preset) {
+        guard sessions.playInfinite(preset, app: app) == VisionPickerResult.openPendingBoard else { return }
+        openBoard()
+        refresh()
+    }
+
+    /// The active hub's drain (S1b, §3.1.5): a pending board request first (it opens the route already waiting, and
+    /// no other), then the queued tap, which the store hands out once and only while it still applies.
+    private func drain(phase: ScenePhase) {
+        guard phase == ScenePhase.active else { return }
+        openRequestedBoard(phase: phase)
+        guard let intent = sessions.takeQueuedIntent(app: app) else { return }
+        switch intent.kind {
+        case .hub:
             play()
-        }
-        .task {
-            await openBoardForLaunchRoute()
+        case .infinite(let preset):
+            playInfinite(preset)
         }
     }
 

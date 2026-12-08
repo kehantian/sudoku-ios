@@ -34,6 +34,9 @@ struct VisionBoardScene: View {
     /// This window already handed control back to the hub (so two close signals do not open two hubs).
     @State private var didClose: Bool = false
     @State private var confirmsRestart: Bool = false
+    /// The session 「跳过」 was chosen for (S1b): the confirmation acts on that session only, never on one that
+    /// replaced it while the dialog was up.
+    @State private var skipTarget: VisionGameSession? = nil
 
     var body: some View {
         let metrics: VisionMetrics = tuning.metrics
@@ -69,7 +72,8 @@ struct VisionBoardScene: View {
         .ornament(attachmentAnchor: .scene(metrics.topOrnamentAnchor), contentAlignment: Alignment.bottom) {
             VisionTopBar(app: app, session: session, tuning: tuning,
                          onBack: { close(dismiss: true, presentation: token) },
-                         onRestart: { confirmsRestart = true })
+                         onRestart: { confirmsRestart = true },
+                         onSkip: { skipTarget = session })
         }
         .ornament(attachmentAnchor: .scene(metrics.bottomOrnamentAnchor), contentAlignment: Alignment.top) {
             VisionBottomBar(session: session)
@@ -82,6 +86,25 @@ struct VisionBoardScene: View {
             Button(S.cancel, role: .cancel) {}
         } message: {
             Text(S.restartConfirmMessage)
+        }
+        .confirmationDialog(S.skipConfirmTitle, isPresented: Binding<Bool>(
+            get: { skipTarget != nil },
+            set: { (shown: Bool) in
+                if !shown {
+                    skipTarget = nil
+                }
+            }), titleVisibility: .visible) {
+            Button(S.skip, role: .destructive) {
+                if let target = skipTarget {
+                    sessions.skip(app: app, session: target, owner: token)
+                }
+                skipTarget = nil
+            }
+            Button(S.cancel, role: .cancel) {
+                skipTarget = nil
+            }
+        } message: {
+            Text(S.skipConfirmMessage)
         }
         .onChange(of: launch, initial: true) { _, _ in
             sync()
@@ -124,16 +147,19 @@ struct VisionBoardScene: View {
             }
             return
         }
+        if VisionNavigation.boardLaunch(app.path) != nil && !sessions.ownsBoard(token) {
+            // A window that never owned the board, or whose ownership ended, takes it, before the game of the route
+            // is attached (S1b: an Infinite generation is bound to the owner it started under). One that lost it to
+            // another live window stays out: it shows nothing and none of its signals reach the game.
+            if let fresh = sessions.claimBoard(after: token) {
+                token = fresh
+            }
+        }
         guard let session = sessions.attach(app: app) else {
             close(dismiss: true, presentation: token)
             return
         }
-        if !sessions.ownsBoard(token) {
-            // A window that never owned the board, or whose ownership ended, takes it. One that lost it to
-            // another live window stays out: it shows nothing and none of its signals reach the game.
-            guard let fresh = sessions.claimBoard(after: token) else { return }
-            token = fresh
-        }
+        guard sessions.ownsBoard(token) else { return }
         didClose = false
         session.setSceneActive(scenePhase == ScenePhase.active)
         // A window that takes the board while it is already active sees no later phase change.
@@ -151,11 +177,12 @@ struct VisionBoardScene: View {
         return VisionBoardPhase.inactive
     }
 
-    /// 「下一关」 on the completion card: the shared model replaces the top route, the board stays open (§4.4). S1a: only
+    /// 「下一关」 / 「下一题」 on the completion card: the top route is replaced, the board stays open (§4.4). S1a: only
     /// through the session store's guard, after the finished game's outcome was verified on disk
-    /// (`VisionSessionStore.playNext`).
+    /// (`VisionSessionStore.playNext`). S1b: from this window's owner token, and an Infinite game is replaced by the
+    /// disk-admitted successor of its stream.
     private func playNext(_ session: VisionGameSession) {
-        sessions.playNext(app: app, session: session)
+        sessions.playNext(app: app, session: session, owner: token)
     }
 
     /// The board is closing (§4.4 rule 3): 「返回」, the completion card's 「返回」, no game route (`dismiss` true),
@@ -222,6 +249,8 @@ struct VisionTopBar: View {
     let tuning: VisionTuning
     let onBack: () -> Void
     let onRestart: () -> Void
+    /// 「跳过」 (S1b): Infinite games only, before they are finished.
+    var onSkip: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 20) {
@@ -251,6 +280,10 @@ struct VisionTopBar: View {
                         set: { (value: Bool) in app.settings.setHighlightErrors(value) }))
                     Button(S.restart, role: .destructive, action: onRestart)
                         .disabled(game.isCompleted)
+                    if game.isInfinite && !game.isCompleted {
+                        Button(S.skip, action: onSkip)
+                            .accessibilityIdentifier("vision_board_skip")
+                    }
                 } label: {
                     Image(systemName: "ellipsis")
                         .accessibilityLabel(S.more)

@@ -65,8 +65,8 @@ jobs:
     needs: no-edit
     runs-on: macos-26
     # Step timeouts: simulator 30 (a platform download, only if the image has no visionOS runtime) + build 20 +
-    # tests 15 + screenshots 15 = 80, plus setup.
-    timeout-minutes: 90
+    # tests 15 + screenshots 25 = 90, plus setup headroom (learn-infinite plan §7.3, raised 90 -> 110 in S1b).
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -108,7 +108,7 @@ jobs:
                    VisionSessions VisionStorage VisionHubView VisionBoardScene SpatialBoardView VisionCellView \
                    VisionTuningPanel VisionRingGeometryTests VisionRingRulesTests VisionNavigationTests \
                    VisionStorageTests VisionRuleSpotCheckTests VisionPlayPolicy VisionPlayPolicyTests \
-                   VisionSlotRecovery VisionSlotRecoveryTests; do
+                   VisionSlotRecovery VisionSlotRecoveryTests VisionInfiniteView VisionInfiniteTests; do
             # Exact build-file comment, so that one name cannot pass as a substring of another.
             grep -qF "/* $S.swift in Sources */" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
           done
@@ -260,6 +260,12 @@ jobs:
       #                                  the entry shot's `auto`, named explicitly, in English
       #   vision-board-ring-edge-*.png   the ring on cell 76 (r9c5, bottom edge, middle column, empty on
       #                                  `classic-progress`)
+      #   vision-infinite-<lang>.png     the Infinite picker (S1b): seeded figures, ↻ on 中等 (`-uitest-infinite 1`),
+      #                                  entered once at the first hub appearance (`-vision-hub infinite`)
+      #   vision-board-infinite-zh-Hans.png the board on the `infinite-almost` fixture (classic 简单 #13, not
+      #                                  recorded), title 「简单 · ∞」, the ring open
+      #   vision-board-infinite-complete-en.png the same fixture finished at load: the card's button reads
+      #                                  "Next Puzzle"
       # Board launches use the shared `-uitest-fixture` argument plus the Vision-only `-vision-ring`,
       # `-vision-complete 1` and `-vision-window open`. The step fails if a launch or `simctl io screenshot` exits
       # non-zero, or if a file is not a PNG that decodes: the eight signature bytes, a zero exit of sips, and a
@@ -269,8 +275,9 @@ jobs:
         id: shot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        # 13 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install.
-        timeout-minutes: 15
+        # 17 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install; the cap leaves
+        # room for the 32 launches of the later learn-infinite slices (plan §7.3).
+        timeout-minutes: 25
         run: |
           xcrun simctl install "$UDID" "$APP" 2>&1 | tee logs/install.log
           test "${PIPESTATUS[0]}" -eq 0
@@ -346,6 +353,10 @@ jobs:
           shoot vision-board-ring-centre-en en -uitest-fixture classic-progress -vision-ring 40
           shoot vision-board-ring-edge-zh-Hans zh-Hans -uitest-fixture classic-progress -vision-ring 76
           shoot vision-board-ring-edge-en en -uitest-fixture classic-progress -vision-ring 76
+          shoot vision-infinite-zh-Hans zh-Hans -uitest-infinite 1 -vision-hub infinite
+          shoot vision-infinite-en en -uitest-infinite 1 -vision-hub infinite
+          shoot vision-board-infinite-zh-Hans zh-Hans -uitest-infinite 1 -uitest-fixture infinite-almost -vision-ring auto
+          shoot vision-board-infinite-complete-en en -uitest-infinite 1 -uitest-fixture infinite-almost -vision-complete 1
           xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i sudoku | tee -a logs/launch.log || true
           # The slice's board screenshots must exist by name (acceptance S1).
           ls shots/*board*.png > /dev/null 2>&1 || { echo "::error::no board screenshot in shots/"; FAIL=1; }
@@ -354,7 +365,9 @@ jobs:
           for NAME in vision-hub-zh-Hans vision-hub-en vision-board-entry-zh-Hans vision-board-notes-zh-Hans \
                       vision-board-corner-en vision-board-openwindow-zh-Hans vision-board-notes-plain-zh-Hans \
                       vision-board-notes-plain-en vision-board-complete-zh-Hans vision-board-complete-en \
-                      vision-board-ring-centre-en vision-board-ring-edge-zh-Hans vision-board-ring-edge-en; do
+                      vision-board-ring-centre-en vision-board-ring-edge-zh-Hans vision-board-ring-edge-en \
+                      vision-infinite-zh-Hans vision-infinite-en vision-board-infinite-zh-Hans \
+                      vision-board-infinite-complete-en; do
             [ -s "shots/$NAME.png" ] || { echo "::error::expected screenshot shots/$NAME.png is missing or empty"; FAIL=1; }
           done
           exit $FAIL

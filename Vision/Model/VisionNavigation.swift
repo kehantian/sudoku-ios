@@ -30,6 +30,19 @@ enum VisionNavigation {
         return list
     }
 
+    /// The path after the hub's navigation stack set its own part to `hub` (S1b, §3.1.5): the hub pages are
+    /// replaced and every game route of `path` stays, on top and in order, so a back gesture in the hub can never
+    /// drop or move the active game route.
+    static func path(_ path: [Route], withHubPath hub: [Route]) -> [Route] {
+        var result: [Route] = hubPath(hub)
+        for route in path {
+            if case .game = route {
+                result.append(route)
+            }
+        }
+        return result
+    }
+
     /// The path after the board window closed: the game route on top is popped (§4.4 rule 3); any other top is left
     /// alone, so a second close signal changes nothing.
     static func pathAfterBoardClosed(_ path: [Route]) -> [Route] {
