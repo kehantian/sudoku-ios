@@ -52,7 +52,7 @@ targets:
       # of Vision/: everything in it ships in the app.
       - path: Vision
       # The 13 files of App/ shared unedited (PLAN-visionos §7.2): the type-reference closure of GameModel.swift
-      # plus GameLoader.swift.
+      # plus GameLoader.swift. S3 adds the three Learn files below them (16 in all).
       - path: App/Model/GameModel.swift
       - path: App/Model/AppModel.swift
       - path: App/Model/Stores.swift
@@ -68,6 +68,13 @@ targets:
       # Probe item of §7.2: every UIKit symbol it uses is listed for visionOS 1.0 in Apple's documentation, so it is
       # compiled unedited. The Vision app never calls QuickActionCatalog.publish.
       - path: App/Support/QuickActions.swift
+      # Learn (learn-infinite plan v2 §3.2.1, slice S3, KT decision D-L4): the lesson model, its copy and the
+      # hand-built board figures, compiled unedited. The declarations LessonModel needs from iOS files this target
+      # cannot compile (FigureSegment, FigureMarks, DrawnFigure, CageExplorerChange) are byte-for-byte copies in
+      # Vision/Learn/VisionLessonShim.swift, checked by scripts/vision-lesson-shim-check.sh.
+      - path: App/Learn/LessonModel.swift
+      - path: App/Learn/LessonCopy.swift
+      - path: App/Learn/Figures/BoardFigures.swift
       # Shared resources (§7.2): both String Catalogs, the privacy manifest, and the asset catalog, which holds only
       # the accent colour (the iOS icon is App/AppIcon.icon, which this target does not use).
       # The folder holds exactly the two catalogs (Localizable.xcstrings, InfoPlist.xcstrings); as a folder source

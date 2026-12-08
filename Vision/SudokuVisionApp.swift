@@ -23,7 +23,11 @@ struct SudokuVisionApp: App {
 
     var body: some Scene {
         // The hub (§4.4): a standard glass window. It is the first scene, so it is what a launch shows.
-        WindowGroup(id: VisionScenes.hub) {
+        //
+        // S3 (learn-infinite plan §3.2.4): a singleton `Window`, no longer a `WindowGroup`, so that an explicit open
+        // (the Learn window's 「游戏」, the fallback board flow) brings the one hub forward instead of adding a second.
+        // The title is never shown; it is the app's existing name.
+        Window(S.appTitle, id: VisionScenes.hub) {
             VisionHubView()
                 .environment(app)
                 .environment(sessions)
@@ -55,6 +59,21 @@ struct SudokuVisionApp: App {
         // the system closed it, it is only backgrounded, and opening the app again must show the hub, whose
         // 「继续」 resumes the save (§4.4 rule 3; `VisionSessionStore.retireBackgroundedBoard`).
         .defaultLaunchBehavior(.suppressed)
+
+        // The Learn window (S3, learn-infinite plan §3.2.4, §4.3, KT decision D-L1): a standard glass window, one
+        // instance, opened from the hub's 「教学」 (always on its list). One two-column layout from its content minimum
+        // of 960 × 740 (`VisionLearnWindow`), so it may grow but never shrink below it. Like the board it is never
+        // restored and never presented by the system on its own: a launch shows the hub, and the Learn window's
+        // 「游戏」 brings the hub back while Learn stays open.
+        Window(S.tabLearn, id: VisionScenes.learn) {
+            VisionLearnWindow()
+                .environment(app)
+                .environment(sessions)
+        }
+        .defaultSize(width: VisionLearnWindow.defaultWidth, height: VisionLearnWindow.defaultHeight)
+        .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
     }
 }
 
@@ -62,6 +81,8 @@ struct SudokuVisionApp: App {
 enum VisionScenes {
     static let hub: String = "hub"
     static let board: String = "board"
+    /// S3: the Learn window.
+    static let learn: String = "learn"
     static let hubWidth: CGFloat = 640
     static let hubHeight: CGFloat = 480
 }

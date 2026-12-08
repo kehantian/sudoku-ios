@@ -710,6 +710,24 @@ struct VisionPlayIntent: Equatable {
     let revision: Int
 }
 
+/// The one-shot Learn-to-hub return probe of a UI-test launch (S3, learn-infinite plan §3.2.4,
+/// `-vision-learn-return 1`): the Learn root asks the hub to go away, the hub's disappearance is reported, the Learn
+/// root runs the guarded 「游戏」 return action, and the hub's next appearance writes the marker the CI step requires.
+enum VisionLearnReturnProbe: Equatable {
+    /// Not started (or not asked for).
+    case idle
+    /// The Learn root requested `dismissWindow(id: hub)`.
+    case dismissingHub
+    /// The hub's root disappeared.
+    case hubGone
+    /// The Learn root ran the guarded return action and opened the hub.
+    case reopening
+    /// The hub appeared again and wrote the marker.
+    case done
+    /// The guarded return action refused (a board owned or pending): no marker.
+    case refused
+}
+
 /// What a picker tap asks the hub to do (`VisionSessionStore.playInfinite`).
 enum VisionPickerResult: Equatable {
     /// Open the board for the game route now on top (just appended, or already waiting for this picker).
@@ -788,6 +806,15 @@ final class VisionSessionStore {
 
     /// The requests the picker admitted for its resume routes, until the route leaves the path (S1b).
     @ObservationIgnored private var admittedRequests: [GameLaunch: GenerationRequest] = [:]
+
+    /// S3 (learn-infinite plan §3.2.4): the first hub appearance looked at `-uitest-tab learn` and opened the Learn
+    /// window for it, once per process (`takeLearnAtLaunch`).
+    @ObservationIgnored private(set) var didOpenLearnAtLaunch: Bool = false
+    /// S3: the `-vision-lesson` selector was consumed, once per process, when the Learn window first appeared
+    /// (`takeLaunchLesson`).
+    @ObservationIgnored private(set) var didApplyLaunchLesson: Bool = false
+    /// S3: the one-shot Learn-to-hub return probe (`-vision-learn-return 1`). The Learn root observes it.
+    private(set) var learnReturnProbe: VisionLearnReturnProbe = VisionLearnReturnProbe.idle
 
     @ObservationIgnored private var sessions: [GameLaunch: VisionGameSession] = [:]
     /// The one-shot release of `closingBoard` (`boardDismissalRequested`).
@@ -1375,6 +1402,74 @@ final class VisionSessionStore {
         setCurrent(nil)
         // The route a board request was for is gone.
         dropBoardRequest()
+    }
+
+    // MARK: - Learn (S3, learn-infinite plan §3.2.4)
+
+    /// The hub's first appearance opens the Learn window when the launch asked for it (`-uitest-tab learn` in a
+    /// UI-test launch). True once per process; every later call is false.
+    func takeLearnAtLaunch(app: AppModel) -> Bool {
+        guard !didOpenLearnAtLaunch else { return false }
+        didOpenLearnAtLaunch = true
+        return app.config.isUITest && app.config.initialTab == AppTab.learn
+    }
+
+    /// The lesson card of `-vision-lesson` (UI-test launches only), validated against the shipped groups and the
+    /// lesson's deck (`VisionLearnCatalog.link(selector:groups:)`). Consumed on the first call: later calls, and an
+    /// invalid selector, give nil (the Learn window then shows its list).
+    func takeLaunchLesson(app: AppModel) -> LessonLink? {
+        guard !didApplyLaunchLesson else { return nil }
+        didApplyLaunchLesson = true
+        guard app.config.isUITest else { return nil }
+        return VisionLearnCatalog.link(selector: options.lesson)
+    }
+
+    /// The Learn window's 「游戏」 return may bring the hub forward: no board window owns the board, no game route is
+    /// on the path, no board request is pending and the board's dismissal gate is open. Any of those means a board
+    /// is shown or about to be shown in place of the hub (KT decision D4), so the hub must not be opened beside it.
+    func canReturnToHub(app: AppModel) -> Bool {
+        return boardOwner == nil && VisionNavigation.gameLaunches(app.path).isEmpty && !boardIsRequested
+            && canOpenBoard
+    }
+
+    /// The Learn root's first appearance starts the return probe: only with `-vision-learn-return 1` in a UI-test
+    /// launch that opened Learn through `-uitest-tab learn`, and only from `idle`. True: the root now asks the hub
+    /// window to go away.
+    func beginLearnReturnProbe(app: AppModel) -> Bool {
+        guard learnReturnProbe == VisionLearnReturnProbe.idle, options.learnReturn, app.config.isUITest,
+              app.config.initialTab == AppTab.learn else { return false }
+        learnReturnProbe = VisionLearnReturnProbe.dismissingHub
+        return true
+    }
+
+    /// The hub's root disappeared. Advances the probe only after the probe asked the hub to go away.
+    func hubDisappeared() {
+        if learnReturnProbe == VisionLearnReturnProbe.dismissingHub {
+            learnReturnProbe = VisionLearnReturnProbe.hubGone
+        }
+    }
+
+    /// The still-mounted Learn root takes the probe's return step (once): true when the hub is gone and the root
+    /// must now run the guarded return action.
+    func takeLearnReturnStep() -> Bool {
+        guard learnReturnProbe == VisionLearnReturnProbe.hubGone else { return false }
+        learnReturnProbe = VisionLearnReturnProbe.reopening
+        return true
+    }
+
+    /// The guarded return action refused the probe's request: the probe ends without a marker.
+    func learnReturnRefused() {
+        if learnReturnProbe == VisionLearnReturnProbe.reopening {
+            learnReturnProbe = VisionLearnReturnProbe.refused
+        }
+    }
+
+    /// The hub's root appeared. True exactly once: the first appearance after the probe's return request, which is
+    /// the one that writes the completion marker (`VisionLearnLaunch.writeReturnMarker`).
+    func hubAppeared() -> Bool {
+        guard learnReturnProbe == VisionLearnReturnProbe.reopening else { return false }
+        learnReturnProbe = VisionLearnReturnProbe.done
+        return true
     }
 
     /// Number of live sessions (tests).

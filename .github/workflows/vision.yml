@@ -1,7 +1,8 @@
 name: Vision
 
-# visionOS app (PLAN-visionos): the no-edit check, then build, unit tests and hub and board screenshots on the
-# visionOS simulator; alongside, a check and flat preview of the layered visionOS app icon.
+# visionOS app (PLAN-visionos): the no-edit check and the lesson shim drift check, then build, unit tests and hub,
+# board and Learn screenshots on the visionOS simulator; alongside, a check and flat preview of the layered visionOS
+# app icon.
 # Runs on pushes to the `vision` branch only (ci.yml runs on `main` and pull requests, so the two never overlap).
 # Uses no secrets, signs nothing and uploads nothing but run artifacts.
 
@@ -34,6 +35,12 @@ jobs:
           git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
           echo "HEAD $(git rev-parse HEAD), origin/main $(git rev-parse origin/main)"
           ./scripts/vision-no-edit-check.sh origin/main
+      # Learn (learn-infinite plan v2 §3.2.2, §7.4, slice S3): the lesson shim's copies of iOS declarations match their
+      # sources byte for byte, and the check itself catches every mutation of its self-test.
+      - name: Lesson shim drift check
+        run: |
+          ./scripts/vision-lesson-shim-check.sh .
+          ./scripts/vision-lesson-shim-check.sh --self-test .
 
   # The visionOS app icon (§3.4, risk R10): the three Solid Image Stack layers in Vision/VisionIcon.xcassets must be
   # 1024x1024 PNGs, Back fully opaque, Front and Middle transparent outside the beads and inside the circular mask.
@@ -108,9 +115,21 @@ jobs:
                    VisionSessions VisionStorage VisionHubView VisionBoardScene SpatialBoardView VisionCellView \
                    VisionTuningPanel VisionRingGeometryTests VisionRingRulesTests VisionNavigationTests \
                    VisionStorageTests VisionRuleSpotCheckTests VisionPlayPolicy VisionPlayPolicyTests \
-                   VisionSlotRecovery VisionSlotRecoveryTests VisionInfiniteView VisionInfiniteTests; do
+                   VisionSlotRecovery VisionSlotRecoveryTests VisionInfiniteView VisionInfiniteTests \
+                   LessonModel LessonCopy BoardFigures VisionLessonShim VisionLearnCatalog VisionLearnWindow \
+                   VisionLearnListView VisionLessonView VisionFigureBoard VisionFigureFrame VisionLearnPalette \
+                   VisionLearnTests; do
             # Exact build-file comment, so that one name cannot pass as a substring of another.
             grep -qF "/* $S.swift in Sources */" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
+          done
+          # S3 (learn-infinite plan §3.2.2): the iOS files the lesson shim copies from, and the iOS theme and glass
+          # styles, are not compiled into the visionOS project (exact names, so VisionMathFigures.swift of S5 can
+          # neither satisfy nor trip these).
+          for S in BoardAnimation MathFigures CageExplorerView Theme GlassStyles; do
+            if grep -qF "/* $S.swift in Sources */" "$P"; then
+              echo "::error::$S.swift must not be in a Sources phase of the visionOS project"
+              FAIL=1
+            fi
           done
           # The visionOS app icon (§3.4): the app names AppIcon, every icon name in the project is AppIcon, the icon
           # catalog Vision/VisionIcon.xcassets is built once (from the Vision folder source), the iOS AppIcon.icon is
@@ -266,6 +285,13 @@ jobs:
       #                                  recorded), title 「简单 · ∞」, the ring open
       #   vision-board-infinite-complete-en.png the same fixture finished at load: the card's button reads
       #                                  "Next Puzzle"
+      #   vision-learn-<lang>.png        the Learn window's list (S3), opened at the first hub appearance
+      #                                  (`-uitest-tab learn`)
+      #   vision-lesson-<lang>.png       one lesson card, still figure (`-vision-lesson id:card`): zh-Hans and zh-Hant
+      #                                  最后一个数 card 1 (zh-Hant: the long-copy check), en 数独是什么 card 0
+      #   vision-learn-return-hub-en.png the in-app return (`-vision-learn-return 1`): Learn dismissed the hub, then
+      #                                  its guarded 「游戏」 action reopened it; the reopened hub wrote
+      #                                  tmp/vision-learn-return-ok in the app's data container, which must exist
       # Board launches use the shared `-uitest-fixture` argument plus the Vision-only `-vision-ring`,
       # `-vision-complete 1` and `-vision-window open`. The step fails if a launch or `simctl io screenshot` exits
       # non-zero, or if a file is not a PNG that decodes: the eight signature bytes, a zero exit of sips, and a
@@ -275,7 +301,7 @@ jobs:
         id: shot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        # 17 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install; the cap leaves
+        # 23 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install; the cap leaves
         # room for the 32 launches of the later learn-infinite slices (plan §7.3).
         timeout-minutes: 25
         run: |
@@ -357,6 +383,33 @@ jobs:
           shoot vision-infinite-en en -uitest-infinite 1 -vision-hub infinite
           shoot vision-board-infinite-zh-Hans zh-Hans -uitest-infinite 1 -uitest-fixture infinite-almost -vision-ring auto
           shoot vision-board-infinite-complete-en en -uitest-infinite 1 -uitest-fixture infinite-almost -vision-complete 1
+          # S3, Learn (plan §5): every Learn launch is a hermetic UI-test launch on the Learn tab.
+          shoot vision-learn-zh-Hans zh-Hans -uitest 1 -uitest-tab learn
+          shoot vision-learn-en en -uitest 1 -uitest-tab learn
+          shoot vision-lesson-zh-Hans zh-Hans -uitest 1 -uitest-tab learn -vision-lesson singles:1
+          shoot vision-lesson-en en -uitest 1 -uitest-tab learn -vision-lesson rules:0
+          shoot vision-lesson-zh-Hant zh-Hant -uitest 1 -uitest-tab learn -vision-lesson singles:1
+          # The Learn-to-hub return (plan §3.2.4): the marker is removed first and required afterwards, in the
+          # installed app's data container.
+          DATA=$(xcrun simctl get_app_container "$UDID" com.kehantian.sudoku data 2>>logs/launch.log || true)
+          echo "App data container: ${DATA:-not found}" | tee -a logs/launch.log
+          MARKER=""
+          if [ -n "$DATA" ]; then
+            MARKER="$DATA/tmp/vision-learn-return-ok"
+            rm -f "$MARKER"
+          else
+            echo "::error::no data container for com.kehantian.sudoku (Learn return marker)"
+            FAIL=1
+          fi
+          shoot vision-learn-return-hub-en en -uitest 1 -uitest-tab learn -vision-learn-return 1
+          if [ -n "$MARKER" ]; then
+            if [ -f "$MARKER" ]; then
+              echo "Learn return marker present: $MARKER"
+            else
+              echo "::error::the Learn window did not bring the hub back (no $MARKER)"
+              FAIL=1
+            fi
+          fi
           xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i sudoku | tee -a logs/launch.log || true
           # The slice's board screenshots must exist by name (acceptance S1).
           ls shots/*board*.png > /dev/null 2>&1 || { echo "::error::no board screenshot in shots/"; FAIL=1; }
@@ -367,7 +420,8 @@ jobs:
                       vision-board-notes-plain-en vision-board-complete-zh-Hans vision-board-complete-en \
                       vision-board-ring-centre-en vision-board-ring-edge-zh-Hans vision-board-ring-edge-en \
                       vision-infinite-zh-Hans vision-infinite-en vision-board-infinite-zh-Hans \
-                      vision-board-infinite-complete-en; do
+                      vision-board-infinite-complete-en vision-learn-zh-Hans vision-learn-en vision-lesson-zh-Hans \
+                      vision-lesson-en vision-lesson-zh-Hant vision-learn-return-hub-en; do
             [ -s "shots/$NAME.png" ] || { echo "::error::expected screenshot shots/$NAME.png is missing or empty"; FAIL=1; }
           done
           exit $FAIL

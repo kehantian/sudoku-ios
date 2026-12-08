@@ -10,6 +10,11 @@ import SudokuCore
 /// (`VisionNavigation.hubPath`); its setter never drops or moves a game route. A tap made while the last board is
 /// going away is queued in the store, and this hub drains it when it is active (on appearance, activation, the
 /// store's release signal and a board request), after handling a pending board request first.
+///
+/// S3 (learn-infinite plan §3.2.4, §4.1): a second bordered button 「教学」 beside 「无限」 opens the Learn window
+/// (`VisionLearnLaunch.open`: always on its list). `-uitest-tab learn` opens it once at the first appearance. For the
+/// one-shot return probe (`-vision-learn-return 1`) the hub reports its disappearance to the store, and its next
+/// appearance after the Learn window's return request writes the completion marker.
 struct VisionHubView: View {
     @Environment(AppModel.self) private var app: AppModel
     @Environment(VisionSessionStore.self) private var sessions: VisionSessionStore
@@ -38,6 +43,13 @@ struct VisionHubView: View {
             refresh()
             drain(phase: scenePhase)
             sessions.enterLaunchHubPage(app: app)
+            if sessions.hubAppeared() {
+                // S3 return probe: this is the hub the Learn window's 「游戏」 brought back.
+                VisionLearnLaunch.writeReturnMarker()
+            }
+        }
+        .onDisappear {
+            sessions.hubDisappeared()
         }
         .onChange(of: app.path) { _, _ in
             refresh()
@@ -60,6 +72,7 @@ struct VisionHubView: View {
         }
         .task {
             await openBoardForLaunchRoute()
+            await openLearnAtLaunch()
         }
     }
 
@@ -104,17 +117,30 @@ struct VisionHubView: View {
             // (`VisionSessionStore.playFromHub`).
             .disabled(!canPlay)
             .accessibilityIdentifier("vision_hub_play")
-            // S1b, §4.1: the Infinite picker (classic only, KT decision D-I1), a bordered 152 × 60 button.
-            Button {
-                _ = sessions.openInfinitePicker(app: app)
-            } label: {
-                Text(S.infinite)
-                    .font(.title3)
-                    .lineLimit(1)
-                    .frame(width: 152, height: 60)
+            HStack(spacing: 16) {
+                // S1b, §4.1: the Infinite picker (classic only, KT decision D-I1), a bordered 152 × 60 button.
+                Button {
+                    _ = sessions.openInfinitePicker(app: app)
+                } label: {
+                    Text(S.infinite)
+                        .font(.title3)
+                        .lineLimit(1)
+                        .frame(width: 152, height: 60)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("vision_hub_infinite")
+                // S3, §4.1: the Learn window (KT decision D-L1), always opened on its list.
+                Button {
+                    openLearn()
+                } label: {
+                    Text(S.tabLearn)
+                        .font(.title3)
+                        .lineLimit(1)
+                        .frame(width: 152, height: 60)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("vision_hub_learn")
             }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("vision_hub_infinite")
         }
         .padding(48)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -200,6 +226,21 @@ struct VisionHubView: View {
         guard VisionNavigation.boardLaunch(app.path) != nil else { return }
         try? await Task.sleep(for: .milliseconds(600))
         openBoard()
+    }
+
+    /// 「教学」: the Learn stack goes back to its list, then the single Learn window opens or comes forward.
+    private func openLearn() {
+        VisionLearnLaunch.open(app) {
+            openWindow(id: VisionScenes.learn)
+        }
+    }
+
+    /// `-uitest-tab learn` (UI-test launches): the first hub appearance of the process opens the Learn window, once,
+    /// shortly after its own window is up.
+    private func openLearnAtLaunch() async {
+        guard sessions.takeLearnAtLaunch(app: app) else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        openLearn()
     }
 
     private func refresh() {

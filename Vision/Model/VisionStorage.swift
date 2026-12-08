@@ -572,6 +572,11 @@ struct VisionLaunch {
 ///   `-uitest*` launch, like `-vision-ring`; any value other than `1` is off.
 /// - `-vision-hub infinite` (S1b): the hub enters the Infinite picker once, on its first appearance (the CI picker
 ///   screenshots).
+/// - `-vision-lesson <id>[:<card>]` (S3, learn-infinite plan §3.2.4): the Learn window opens on that lesson card the
+///   first time it appears (the CI lesson screenshots). Parsed here, validated against the shipped groups and the
+///   lesson's deck by `VisionLearnCatalog.link(selector:groups:)`; an invalid selector shows the list.
+/// - `-vision-learn-return 1` (S3): the one-shot in-app Learn-to-hub return probe, honoured only together with
+///   `-uitest-tab learn` (`VisionSessionStore.beginLearnReturnProbe`).
 ///
 /// S1b (learn-infinite plan §5): every one of these is a UI-test hook. `fromProcess()` validates the parsed options
 /// against the launch (`validated(isUITest:)`) before the session store or the hub sees them, so a bare
@@ -582,6 +587,10 @@ struct VisionLaunchOptions: Equatable {
     var completesAtLoad: Bool = false
     /// `-vision-hub infinite`: the hub page the first hub appearance enters.
     var hubPage: VisionHubPage? = nil
+    /// `-vision-lesson <id>[:<card>]` (S3): the lesson card the Learn window opens on, once; not yet validated.
+    var lesson: VisionLessonSelector? = nil
+    /// `-vision-learn-return 1` (S3): run the one-shot Learn-to-hub return probe.
+    var learnReturn: Bool = false
 
     init() {}
 
@@ -603,6 +612,12 @@ struct VisionLaunchOptions: Equatable {
         }
         if let value = VisionLaunchOptions.value(after: "-vision-hub", in: args) {
             hubPage = VisionHubPage(rawValue: value)
+        }
+        if let value = VisionLaunchOptions.value(after: "-vision-lesson", in: args) {
+            lesson = VisionLessonSelector(value)
+        }
+        if let value = VisionLaunchOptions.value(after: "-vision-learn-return", in: args) {
+            learnReturn = value == "1"
         }
     }
 
@@ -635,4 +650,30 @@ struct VisionLaunchOptions: Equatable {
 enum VisionHubPage: String, Equatable {
     /// The Infinite picker.
     case infinite
+}
+
+/// The value of `-vision-lesson <id>[:<card>]` (S3), as written: a lesson identifier and a card index (0 when the
+/// card is left out). Only the syntax is checked here; `VisionLearnCatalog.link(selector:groups:)` decides whether it
+/// names a shown card.
+struct VisionLessonSelector: Equatable {
+    let id: String
+    let card: Int
+
+    init(id: String, card: Int) {
+        self.id = id
+        self.card = card
+    }
+
+    /// nil for an empty identifier, more than one `:` or a card that is not an integer.
+    init?(_ text: String) {
+        let parts: [Substring] = text.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 1 || parts.count == 2, let name = parts.first, !name.isEmpty else { return nil }
+        var index: Int = 0
+        if parts.count == 2 {
+            guard let parsed = Int(parts[1]) else { return nil }
+            index = parsed
+        }
+        id = String(name)
+        card = index
+    }
 }
