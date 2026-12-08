@@ -1,493 +1,348 @@
 import Foundation
 
-/// The local data one sync pass works on (sync plan B2): level progress, infinite progress, the history records and
-/// the synced copy of every save slot. Settings are not synced (K5).
-///
-/// `saves` is keyed by slot key (`SaveSlot.key(for:)`) and holds live saves and tombstones alike. Supply the
-/// original disk saves to the apply checkpoint so it can back up files that lost to tombstones.
-public struct SyncSnapshot: Hashable, Sendable {
-    public var progress: LevelProgress
-    public var infinite: InfiniteProgress
-    /// Any order, any `seq`; `normalized()` sorts, de-duplicates and renumbers.
-    public var history: [HistoryRecord]
-    public var saves: [String: SyncedSave]
+// MARK: - The local side of a pass
 
-    public init(progress: LevelProgress = LevelProgress(), infinite: InfiniteProgress = InfiniteProgress(),
-                history: [HistoryRecord] = [], saves: [String: SyncedSave] = [:]) {
+/// One local document as the app reads it at the start of the exchange step (Y2 redesign §3.6, invariant S3).
+public enum SyncLocalDoc<T: Sendable>: Sendable {
+    /// The value, read completely. A missing (or quarantined) file is `.value` of the empty value.
+    case value(T)
+    /// A non-empty file that was not read completely (and could not be quarantined), or the store's last write
+    /// failed: sync neither overwrites this document nor uploads from it.
+    case unreadable
+
+    /// The value, or nil when `.unreadable`.
+    public var readable: T? {
+        if case .value(let value) = self { return value }
+        return nil
+    }
+}
+
+extension SyncLocalDoc: Equatable where T: Equatable {}
+extension SyncLocalDoc: Hashable where T: Hashable {}
+
+/// The local data of one pass (Y2 redesign §3.6), built from the stores as they are at that moment. Settings are not
+/// synced (K5).
+public struct SyncLocal: Hashable, Sendable {
+    public var progress: SyncLocalDoc<LevelProgress>
+    public var infinite: SyncLocalDoc<InfiniteProgress>
+    /// Any order, any `seq` (the local log as it is).
+    public var history: SyncLocalDoc<[HistoryRecord]>
+    /// By slot key (`SaveSlot.key(for:)`): the full saves on disk, each carrying its effective `updatedAt` (a save
+    /// written before sync existed gets its file's modification date), or `.unreadable`. An empty slot has no entry.
+    public var saves: [String: SyncLocalDoc<SaveGame>]
+
+    public init(progress: SyncLocalDoc<LevelProgress> = .value(LevelProgress()),
+                infinite: SyncLocalDoc<InfiniteProgress> = .value(InfiniteProgress()),
+                history: SyncLocalDoc<[HistoryRecord]> = .value([]),
+                saves: [String: SyncLocalDoc<SaveGame>] = [:]) {
         self.progress = progress
         self.infinite = infinite
         self.history = history
         self.saves = saves
     }
-
-    /// The same data with the history in its merged form (unique ids, oldest first, newest `HistoryLog.maxRecords`,
-    /// `seq` 1…n).
-    public func normalized() -> SyncSnapshot {
-        var copy: SyncSnapshot = self
-        copy.history = SyncMerge.history(history, [])
-        return copy
-    }
-
-    /// The join of two snapshots under the B3 rules (normalized).
-    public func merging(_ other: SyncSnapshot) -> SyncSnapshot {
-        var result: SyncSnapshot = self
-        result.progress = SyncMerge.levelProgress(progress, other.progress)
-        result.infinite = SyncMerge.infinite(infinite, other.infinite)
-        result.history = SyncMerge.history(history, other.history)
-        for (slot, theirs) in other.saves {
-            if let ours = result.saves[slot] {
-                result.saves[slot] = SyncMerge.saveSlot(ours, theirs)
-            } else {
-                result.saves[slot] = theirs
-            }
-        }
-        return result
-    }
-
-    /// Slot key → `updatedAt` of every tombstone in `saves`.
-    public var tombstones: [String: Int] {
-        var result: [String: Int] = [:]
-        for (slot, entry) in saves where entry.isTombstone {
-            result[slot] = entry.updatedAt
-        }
-        return result
-    }
-
-    /// Reconcile the saves on disk with durable local tombstones. A tombstone at least as recent as the file
-    /// means the clear may have been interrupted. Stamp new files with `SyncState.stampLiveSave` before writing.
-    public static func saves(live: [String: SyncedSave], tombstones: [String: Int]) -> [String: SyncedSave] {
-        var result = live
-        for (slot, stamp) in tombstones where SyncedSave.isValidStamp(stamp) {
-            if let entry = live[slot], entry.updatedAt > stamp { continue }
-            result[slot] = SyncedSave.tombstone(at: stamp)
-        }
-        return result
-    }
-
-    /// Merges the decoded value of one remote document into this snapshot (B3 rules).
-    mutating func absorb(_ content: SyncContent) {
-        switch content {
-        case .progress(let records):
-            progress.records = SyncMerge.levelRecords(progress.records, records)
-        case .infinite(let remote):
-            infinite = SyncMerge.infinite(infinite, remote)
-        case .history(let records):
-            history.append(contentsOf: records)
-        case .save(let slot, let remote):
-            if let ours = saves[slot] {
-                saves[slot] = SyncMerge.saveSlot(ours, remote)
-            } else {
-                saves[slot] = remote
-            }
-        }
-    }
 }
 
+// MARK: - Documents
+
 /// What a document key stands for.
-enum SyncDocumentKind: Hashable, Sendable {
-    /// `recordPrefix`: "<mode>/<preset>/", the prefix of the `LevelProgress` keys the document holds.
-    case progress(recordPrefix: String)
+public enum SyncDocumentKind: Hashable, Sendable {
+    case progress
     case infinite
     case history
     case save(slot: String)
 }
 
 /// The decoded value of one document.
-enum SyncContent: Hashable, Sendable {
-    case progress([String: LevelRecord])
+public enum SyncContent: Hashable, Sendable {
+    case progress(LevelProgress)
     case infinite(InfiniteProgress)
-    /// Unique ids, oldest first, `seq` 0.
+    /// As decoded: unique sync ids, oldest first, `seq` 0, at most `HistoryLog.maxRecords`. `SyncDocuments.encode`
+    /// accepts any list and encodes its canonical form.
     case history([HistoryRecord])
     case save(slot: String, SyncedSave)
+
+    public var kind: SyncDocumentKind {
+        switch self {
+        case .progress:
+            return SyncDocumentKind.progress
+        case .infinite:
+            return SyncDocumentKind.infinite
+        case .history:
+            return SyncDocumentKind.history
+        case .save(let slot, _):
+            return SyncDocumentKind.save(slot: slot)
+        }
+    }
+
+    public var key: String {
+        return SyncDocuments.key(of: kind)
+    }
 }
 
-/// Outcome of decoding a remote document at a given pass clock.
-enum SyncDecodeResult: Hashable, Sendable {
-    case decoded(SyncContent)
-    /// Structurally valid document whose future timestamps exceed `now + maxFutureStampSkew`;
-    /// refetch once `now >= retryAt`.
-    case deferred(retryAt: Int)
-    case invalid
-}
-
-/// The mapping between local data and synced documents (sync plan B2).
+/// The mapping between local data and synced documents (Y2 redesign §3.2), and the one codec both directions use.
 ///
-/// | Key | Payload (sorted-keys JSON) |
+/// | Key | Payload (sorted-keys JSON, this build's encoder) |
 /// |---|---|
-/// | `progress-<mode>-<preset>` | `[String: LevelRecord]` of the keys "<mode>/<preset>/…" |
+/// | `progress` | `[String: LevelRecord]`, the exact shape of `progress.json` |
 /// | `infinite` | `InfiniteProgress` |
-/// | `history-<YYYYMM>` (UTC month of `endedAt`) | `[HistoryRecord]` of that month, by sync id, `seq` 0 |
-/// | `save-<slotKey>` | `SyncedSave` |
+/// | `history` | `[HistoryRecord]`: unique sync ids, oldest first, `seq` 0, at most `HistoryLog.maxRecords` |
+/// | `save-<slotKey>` | `SyncedSave` (`save: null` = empty slot) |
+///
+/// Decoding is strict: a payload that this build cannot read completely, or that holds a number outside the ranges
+/// of §6, decodes to nil ("unreadable server"), so it is never merged and never overwritten. Encoding refuses
+/// (returns nil for) a value outside those ranges or above its byte cap ("invalid local"). Equality between two sides
+/// is always between this build's encodings of decoded values, never against server bytes.
 public enum SyncDocuments {
-    /// Document schema this build writes and the newest it reads. A remote document with a larger `schema` is
-    /// ignored (never merged, never overwritten).
+    /// Document schema this build writes and the newest it reads. A document with a larger `schema` is skipped (never
+    /// merged, never overwritten). Stays 1: no build ever uploaded a document.
     public static let currentSchema: Int = 1
 
+    public static let progressKey: String = "progress"
     public static let infiniteKey: String = "infinite"
-    static let progressPrefix: String = "progress-"
-    static let historyPrefix: String = "history-"
-    static let savePrefix: String = "save-"
+    public static let historyKey: String = "history"
+    public static let savePrefix: String = "save-"
 
-    /// Supported infinite stream index budget for cold-cache prefix generation.
-    public static let maxInfiniteIndex: Int = 10_000
-    // Leave headroom for gameplay increments, duration sums and the clock's TimeInterval conversion.
-    private static let playValues = 0...Int(Int32.max)
-    // Generating an infinite puzzle also replays its stream prefix.
-    private static let infiniteIndices = 1...maxInfiniteIndex
+    /// Byte cap of the `progress`, `infinite` and `history` payloads. Their measured worst cases (2 400 level records,
+    /// 1 000 history records) stay below it; a save is capped by `SyncedSave.maxEncodedBytes`.
+    public static let maxPayloadBytes: Int = 700_000
+
+    /// §6: every counter and duration. Leaves headroom for gameplay increments, duration sums and the clock's
+    /// `TimeInterval` conversion.
+    public static let playValues: ClosedRange<Int> = 0...Int(Int32.max)
+    /// §6: cursors and indices (infinite and level numbers), so `index + 1` cannot overflow.
+    public static let indices: ClosedRange<Int> = 1...Int(Int32.max)
+    /// §6: every stamp (unix seconds through 9999-12-31 UTC).
+    public static let stamps: ClosedRange<Int> = 0...SyncedSave.maxStamp
 
     // MARK: - Keys
-
-    public static func progressKey(mode: GameMode, preset: Preset) -> String {
-        return progressPrefix + mode.rawValue + "-" + preset.rawValue
-    }
-
-    /// "history-YYYYMM" for the UTC month of `endedAt` (unix seconds). Years outside 0…9999 are clamped.
-    public static func historyKey(endedAt: Int) -> String {
-        let (year, month) = utcYearMonth(endedAt)
-        let y: String = String(min(max(year, 0), 9999))
-        let m: String = String(month)
-        return historyPrefix + String(repeating: "0", count: max(0, 4 - y.count)) + y
-            + String(repeating: "0", count: max(0, 2 - m.count)) + m
-    }
 
     public static func saveKey(slot: String) -> String {
         return savePrefix + slot
     }
 
+    public static func key(of kind: SyncDocumentKind) -> String {
+        switch kind {
+        case .progress:
+            return progressKey
+        case .infinite:
+            return infiniteKey
+        case .history:
+            return historyKey
+        case .save(let slot):
+            return saveKey(slot: slot)
+        }
+    }
+
+    /// nil for a key this build does not know (a future document type): such a document is left alone. A save key
+    /// of a slot this build does not support is a `.save` kind; it fails to decode (unreadable).
+    public static func kind(of key: String) -> SyncDocumentKind? {
+        if key == progressKey { return SyncDocumentKind.progress }
+        if key == infiniteKey { return SyncDocumentKind.infinite }
+        if key == historyKey { return SyncDocumentKind.history }
+        if key.hasPrefix(savePrefix) {
+            return SyncDocumentKind.save(slot: String(key.dropFirst(savePrefix.count)))
+        }
+        return nil
+    }
+
+    /// Byte cap of a payload of `kind`.
+    public static func maxBytes(of kind: SyncDocumentKind) -> Int {
+        if case .save = kind { return SyncedSave.maxEncodedBytes }
+        return maxPayloadBytes
+    }
+
+    /// The main slot and one slot per infinite stream (every preset and every custom parameter set of both modes).
+    public static func isSupportedSlot(_ slot: String) -> Bool {
+        return supportedSlots.contains(slot)
+    }
+
     private static let supportedSlots: Set<String> = {
         var slots: Set<String> = [SaveSlot.main]
-        let presets = Preset.allCases.map(Difficulty.preset)
-        let classic = ClassicCustom.cluesRange.flatMap { clues in
-            ClassicCustom.techniqueRange.map { Difficulty.customClassic(ClassicCustom(clues: clues, maxTechnique: $0)) }
+        let presets: [Difficulty] = Preset.allCases.map { Difficulty.preset($0) }
+        var classic: [Difficulty] = []
+        for clues in ClassicCustom.cluesRange {
+            for technique in ClassicCustom.techniqueRange {
+                classic.append(Difficulty.customClassic(ClassicCustom(clues: clues, maxTechnique: technique)))
+            }
         }
-        let killer = KillerCustom.cageRange.flatMap { cageSize in
-            KillerCustom.givensRange.map { Difficulty.customKiller(KillerCustom(maxCageSize: cageSize, givens: $0)) }
+        var killer: [Difficulty] = []
+        for cageSize in KillerCustom.cageRange {
+            for givens in KillerCustom.givensRange {
+                killer.append(Difficulty.customKiller(KillerCustom(maxCageSize: cageSize, givens: givens)))
+            }
         }
         for mode in GameMode.allCases {
             for difficulty in presets + (mode == .classic ? classic : killer) {
-                slots.insert(SaveSlot.key(for: GenerationRequest(mode: mode, difficulty: difficulty,
-                                                               source: .infinite(1))))
+                let request = GenerationRequest(mode: mode, difficulty: difficulty, source: .infinite(1))
+                slots.insert(SaveSlot.key(for: request))
             }
         }
         return slots
     }()
 
-    /// Proleptic Gregorian (year, month 1…12) of a unix time in UTC; integer arithmetic only.
-    static func utcYearMonth(_ unix: Int) -> (Int, Int) {
-        var days: Int = unix / 86_400
-        if unix % 86_400 < 0 { days -= 1 }
-        let z: Int = days + 719_468
-        let era: Int = (z >= 0 ? z : z - 146_096) / 146_097
-        let doe: Int = z - era * 146_097
-        let yoe: Int = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365
-        let doy: Int = doe - (365 * yoe + yoe / 4 - yoe / 100)
-        let mp: Int = (5 * doy + 2) / 153
-        let month: Int = mp < 10 ? mp + 3 : mp - 9
-        let year: Int = yoe + era * 400 + (month <= 2 ? 1 : 0)
-        return (year, month)
+    // MARK: - Decoding
+
+    /// The value of a server document; nil when it is unreadable to this build: unknown key, `schema` outside
+    /// `1...currentSchema`, or a payload `decode(_:payload:)` rejects.
+    public static func decode(_ document: SyncDocument) -> SyncContent? {
+        guard document.schema >= 1, document.schema <= currentSchema,
+              let documentKind = kind(of: document.key) else { return nil }
+        return decode(documentKind, payload: document.payload)
     }
 
-    /// nil for a key this build does not know (a future document type): such a document is left alone.
-    static func kind(of key: String) -> SyncDocumentKind? {
-        if key == infiniteKey { return .infinite }
-        for mode in GameMode.allCases {
-            for preset in Preset.allCases where key == progressKey(mode: mode, preset: preset) {
-                return .progress(recordPrefix: mode.rawValue + "/" + preset.rawValue + "/")
+    /// nil when the payload is not read completely by this build: above its byte cap, not of the strict shape (every
+    /// field this build writes is required; one bad record fails the whole document), a number outside §6, an
+    /// unsupported slot, a save whose request belongs to another slot, or a history list with a repeated sync id or
+    /// more than `HistoryLog.maxRecords` records. Strict on purpose: a document that is only partly readable must not
+    /// be merged and written back, which would delete the unread part.
+    public static func decode(_ kind: SyncDocumentKind, payload: Data) -> SyncContent? {
+        guard payload.count <= maxBytes(of: kind) else { return nil }
+        let decoder = JSONDecoder()
+        let content: SyncContent
+        switch kind {
+        case .progress:
+            guard let records = try? decoder.decode([String: StrictLevelRecord].self, from: payload) else {
+                return nil
             }
+            content = SyncContent.progress(LevelProgress(records: records.mapValues { $0.value }))
+        case .infinite:
+            guard let strict = try? decoder.decode(StrictInfiniteProgress.self, from: payload) else { return nil }
+            content = SyncContent.infinite(strict.value)
+        case .history:
+            guard let records = try? decoder.decode([HistoryRecord].self, from: payload),
+                  records.count <= HistoryLog.maxRecords else { return nil }
+            let ids: Set<HistorySyncID> = Set(records.map { $0.syncID })
+            guard ids.count == records.count else { return nil }
+            content = SyncContent.history(canonicalHistory(records))
+        case .save(let slot):
+            guard let entry = SyncedSave.decode(payload) else { return nil }
+            content = SyncContent.save(slot: slot, entry)
         }
-        if key.hasPrefix(historyPrefix) {
-            let rest = key.dropFirst(historyPrefix.count)
-            if rest.count == 6 && rest.allSatisfy({ $0.isASCII && $0.isNumber }) { return .history }
-            return nil
-        }
-        if key.hasPrefix(savePrefix) {
-            return .save(slot: String(key.dropFirst(savePrefix.count)))
-        }
-        return nil
+        return isValid(content) ? content : nil
     }
 
-    // MARK: - Payloads
+    // MARK: - Encoding
 
-    /// The documents this snapshot stands for, by key. Empty data makes no document.
-    public static func payloads(of snapshot: SyncSnapshot) -> [String: Data] {
-        return encodedPayloads(of: snapshot).payloads
+    /// This build's payload of a value (sorted keys; a history list in its canonical form); nil when the value is
+    /// not `isValid` or the payload exceeds its byte cap ("invalid local": not uploaded).
+    /// `decode(kind, payload: encode(x)!)` is `x` (history: its canonical form).
+    public static func encode(_ content: SyncContent) -> Data? {
+        let value: SyncContent
+        if case .history(let records) = content {
+            value = SyncContent.history(canonicalHistory(records))
+        } else {
+            value = content
+        }
+        guard isValid(value) else { return nil }
+        let data: Data?
+        switch value {
+        case .progress(let progress):
+            data = progress.encoded()
+        case .infinite(let progress):
+            data = progress.encoded()
+        case .history(let records):
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            data = try? encoder.encode(records)
+        case .save(_, let entry):
+            data = entry.encoded()
+        }
+        guard let payload = data, payload.count <= maxBytes(of: value.kind) else { return nil }
+        return payload
     }
 
-    /// Encodes all valid documents and reports any document keys whose local values are out of range.
-    /// Infinite uploads preserve the last readable server values. Out-of-range local data is left pending so
-    /// other streams and buckets can continue syncing.
-    static func encodedPayloads(of snapshot: SyncSnapshot,
-                                preservingInfinite serverInfinite: InfiniteProgress? = nil,
-                                now: Int? = nil)
-        -> (payloads: [String: Data], invalidKeys: Set<String>, infinite: InfiniteProgress?) {
-        var result: [String: Data] = [:]
-        var invalidKeys: Set<String> = []
-        var sanitizedInfinite: InfiniteProgress? = nil
-
-        for mode in GameMode.allCases {
-            for preset in Preset.allCases {
-                let prefix: String = mode.rawValue + "/" + preset.rawValue + "/"
-                let records = snapshot.progress.records.filter { $0.key.hasPrefix(prefix) }
-                if records.isEmpty { continue }
-                let key = progressKey(mode: mode, preset: preset)
-                if records.values.allSatisfy(isValid) {
-                    result[key] = encode(.progress(records))
-                } else {
-                    invalidKeys.insert(key)
-                }
-            }
-        }
-
-        if !snapshot.infinite.stats.isEmpty || !snapshot.infinite.cursors.isEmpty {
-            let filtered = syncableInfinite(snapshot.infinite, preserving: serverInfinite, now: now)
-            if filtered.hasInvalid {
-                invalidKeys.insert(infiniteKey)
-            }
-            if !filtered.value.stats.isEmpty || !filtered.value.cursors.isEmpty {
-                result[infiniteKey] = encode(.infinite(filtered.value))
-                sanitizedInfinite = filtered.value
-            }
-        }
-
-        for (key, records) in retainedHistoryMonths(snapshot.history) {
-            if records.allSatisfy({ isValid($0, now: now) }) {
-                result[key] = encodeHistory(records)
-            } else {
-                invalidKeys.insert(key)
-            }
-        }
-
-        for (slot, save) in snapshot.saves {
-            let key = saveKey(slot: slot)
-            if isValid(save, slot: slot) {
-                result[key] = encode(.save(slot: slot, save))
-            } else {
-                invalidKeys.insert(key)
-            }
-        }
-        return (payloads: result, invalidKeys: invalidKeys, infinite: sanitizedInfinite)
-    }
-
-    /// Each month keeps its newest records as ordered by `SyncMerge.history`. The local view caps all months together.
-    static func retainedHistoryMonths(_ history: [HistoryRecord]) -> [String: [HistoryRecord]] {
-        var months: [String: [HistoryRecord]] = [:]
-        for record in history {
-            months[historyKey(endedAt: record.endedAt), default: []].append(record)
-        }
-        return months.mapValues { canonicalHistory($0, limit: HistoryLog.maxRecords) }
-    }
-
-    static func historyPayloads(_ history: [HistoryRecord], now: Int? = nil) -> [String: Data] {
-        return retainedHistoryMonths(history).compactMapValues { records in
-            records.allSatisfy({ isValid($0, now: now) }) ? encodeHistory(records) : nil
-        }
-    }
-
-    /// Fingerprint of a payload this build encoded (16 hex digits of FNV-1a 64). The engine only ever compares
-    /// fingerprints of its own encodings, never of server bytes.
-    public static func fingerprint(_ payload: Data) -> String {
-        return SaveGame.hex(Hashing.fnv1a64([UInt8](payload)))
-    }
-
-    /// Unique ids, oldest first, `seq` 0.
-    static func canonicalHistory(_ records: [HistoryRecord], limit: Int = Int.max) -> [HistoryRecord] {
-        var result: [HistoryRecord] = SyncMerge.history(records, [], limit: limit)
+    /// Unique sync ids, oldest first, the newest `HistoryLog.maxRecords`, `seq` 0 (as `SyncMerge.history` picks).
+    public static func canonicalHistory(_ records: [HistoryRecord]) -> [HistoryRecord] {
+        var result: [HistoryRecord] = SyncMerge.history(records, [], limit: HistoryLog.maxRecords)
         for i in result.indices {
             result[i].seq = 0
         }
         return result
     }
 
-    /// nil when the payload cannot be read completely by this build. Strict on purpose: a document that is only
-    /// partly readable must not be merged and written back, which would delete the unread part.
-    static func decode(_ kind: SyncDocumentKind, key: String, payload: Data, now: Int? = nil) -> SyncContent? {
-        if case .decoded(let content) = decodeResult(kind, key: key, payload: payload, now: now) {
-            return content
-        }
-        return nil
-    }
+    // MARK: - Ranges (§6)
 
-    static func decodeResult(_ kind: SyncDocumentKind, key: String, payload: Data,
-                             now: Int? = nil) -> SyncDecodeResult {
-        switch kind {
-        case .progress(let recordPrefix):
-            guard let records = try? JSONDecoder().decode([String: LevelRecord].self, from: payload) else {
-                return .invalid
-            }
-            for (name, record) in records where !name.hasPrefix(recordPrefix) || !isValid(record) {
-                return .invalid
-            }
-            return .decoded(.progress(records))
-        case .infinite:
-            guard let progress = try? JSONDecoder().decode(InfinitePayload.self, from: payload),
-                  progress.schemaVersion == InfiniteProgress.currentVersion else { return .invalid }
-            let value = progress.value
-            guard isValid(value, now: nil) else { return .invalid }
-            if let now, !isValid(value, now: now) {
-                let futureStamps = value.stats.values.compactMap(\.streakAt).filter {
-                    !SyncedSave.isPlausibleStamp($0, now: now)
-                }
-                if let maxFuture = futureStamps.max() {
-                    return .deferred(retryAt: retryAt(forFutureStamp: maxFuture))
-                }
-                return .invalid
-            }
-            return .decoded(.infinite(value))
-        case .history:
-            guard let records = try? JSONDecoder().decode([HistoryRecord].self, from: payload) else {
-                return .invalid
-            }
-            for record in records where historyKey(endedAt: record.endedAt) != key || !isValid(record, now: nil) {
-                return .invalid
-            }
-            if let now {
-                var futureStamps: [Int] = []
-                for record in records {
-                    if !SyncedSave.isPlausibleStamp(record.endedAt, now: now) {
-                        futureStamps.append(record.endedAt)
-                    }
-                    if let startedAt = record.startedAt, !SyncedSave.isPlausibleStamp(startedAt, now: now) {
-                        futureStamps.append(startedAt)
-                    }
-                }
-                if let maxFuture = futureStamps.max() {
-                    return .deferred(retryAt: retryAt(forFutureStamp: maxFuture))
-                }
-            }
-            return .decoded(.history(canonicalHistory(records)))
-        case .save(let slot):
-            guard let save = SyncedSave.decode(payload), isValid(save, slot: slot, now: nil) else { return .invalid }
-            if let now, !isValid(save, slot: slot, now: now) {
-                return .deferred(retryAt: retryAt(forFutureStamp: save.updatedAt))
-            }
-            return .decoded(.save(slot: slot, save))
-        }
-    }
-
-    private static func retryAt(forFutureStamp stamp: Int) -> Int {
-        return max(0, stamp - SyncedSave.maxFutureStampSkew)
-    }
-
-    private static func isValidStamp(_ stamp: Int, now: Int?) -> Bool {
-        if let now {
-            return SyncedSave.isPlausibleStamp(stamp, now: now)
-        }
-        return SyncedSave.isValidStamp(stamp)
-    }
-
-    private static func isValid(_ record: LevelRecord) -> Bool {
-        return playValues.contains(record.bestSeconds) && playValues.contains(record.hints)
-    }
-
-    private static func isValid(_ stats: InfiniteStats, now: Int? = nil) -> Bool {
-        return [stats.completed, stats.currentStreak, stats.bestStreak, stats.bestSeconds, stats.totalSeconds]
-            .allSatisfy { playValues.contains($0) }
-            && (stats.streakAt.map { isValidStamp($0, now: now) } ?? true)
-    }
-
-    private static func isValid(_ progress: InfiniteProgress, now: Int? = nil) -> Bool {
-        return progress.cursors.values.allSatisfy { infiniteIndices.contains($0) }
-            && progress.stats.values.allSatisfy { isValid($0, now: now) }
-    }
-
-    private static func syncableInfinite(_ local: InfiniteProgress,
-                                         preserving server: InfiniteProgress?,
-                                         now: Int? = nil)
-        -> (value: InfiniteProgress, hasInvalid: Bool) {
-        // The local disk decoder can return a partial value. Keep all server entries in the upload projection.
-        var result = server ?? InfiniteProgress()
-        var hasInvalid = local.schemaVersion != InfiniteProgress.currentVersion
-        for (stream, cursor) in local.cursors {
-            if infiniteIndices.contains(cursor) {
-                result.cursors[stream] = max(cursor, result.cursors[stream] ?? cursor)
-            } else {
-                hasInvalid = true
-            }
-        }
-        for (bucket, stats) in local.stats {
-            let projected = projectStats(stats, preserving: server?.stats[bucket], now: now)
-            if projected.hasInvalid {
-                hasInvalid = true
-            }
-            if let value = projected.stats {
-                result.stats[bucket] = value
-            }
-        }
-        return (value: result, hasInvalid: hasInvalid)
-    }
-
-    private static func projectStats(_ local: InfiniteStats,
-                                     preserving server: InfiniteStats?,
-                                     now: Int?) -> (stats: InfiniteStats?, hasInvalid: Bool) {
-        if isValid(local, now: now) {
-            return (server.map { SyncMerge.infiniteStats(local, $0) } ?? local, false)
-        }
-        // The cached server bucket passed structural validation when read. A local clock rollback does not
-        // invalidate its streak for uploads. Without that fallback, defer the whole invalid local bucket.
-        guard let server else { return (nil, true) }
-        var projected = local
-        if !playValues.contains(local.currentStreak) || !(local.streakAt.map { isValidStamp($0, now: now) } ?? true) {
-            projected.currentStreak = server.currentStreak
-            projected.streakAt = server.streakAt
-        }
-        if !playValues.contains(local.completed) { projected.completed = server.completed }
-        if !playValues.contains(local.bestStreak) { projected.bestStreak = server.bestStreak }
-        if !playValues.contains(local.bestSeconds) { projected.bestSeconds = server.bestSeconds }
-        if !playValues.contains(local.totalSeconds) { projected.totalSeconds = server.totalSeconds }
-        return (SyncMerge.infiniteStats(projected, server), true)
-    }
-
-    private static func isValid(_ record: HistoryRecord, now: Int? = nil) -> Bool {
-        return isValidStamp(record.endedAt, now: now)
-            && (record.startedAt.map { isValidStamp($0, now: now) } ?? true)
-            && playValues.contains(record.seconds) && playValues.contains(record.mistakes)
-            && playValues.contains(record.hints) && playValues.contains(record.streak ?? 0)
-    }
-
-    private static func isValid(_ entry: SyncedSave, slot: String, now: Int? = nil) -> Bool {
-        guard supportedSlots.contains(slot) else { return false }
-        if let now {
-            guard SyncedSave.isPlausibleStamp(entry.updatedAt, now: now) else { return false }
-        } else {
-            guard SyncedSave.isValidStamp(entry.updatedAt) else { return false }
-        }
-        guard let save = entry.save else { return true }
-        if case .infinite(let index) = save.request.source, !infiniteIndices.contains(index) { return false }
-        return SaveSlot.key(for: save.request) == slot
-            && (save.startedAt.map(SyncedSave.isValidStamp) ?? true)
-            && playValues.contains(save.elapsedSeconds)
-            && playValues.contains(save.state.mistakes) && playValues.contains(save.state.hintsUsed)
-    }
-
-    /// This build's encoding of a value (sorted keys).
-    static func encode(_ content: SyncContent) -> Data {
+    /// Every number within §6, and for a save: a supported slot, the request's own slot, and the envelope form that
+    /// `SyncedSave(syncing:fallbackUpdatedAt:)` produces (the save carries the envelope's stamp and the current save
+    /// schema). Says nothing about the byte cap (see `encode`).
+    public static func isValid(_ content: SyncContent) -> Bool {
         switch content {
-        case .progress(let records):
-            return LevelProgress(records: records).encoded() ?? Data()
+        case .progress(let progress):
+            return progress.records.values.allSatisfy { record in
+                playValues.contains(record.bestSeconds) && playValues.contains(record.hints)
+            }
         case .infinite(let progress):
-            return progress.encoded() ?? Data()
+            return progress.schemaVersion == InfiniteProgress.currentVersion
+                && progress.cursors.values.allSatisfy { indices.contains($0) }
+                && progress.stats.values.allSatisfy { isValidStats($0) }
         case .history(let records):
-            return encodeHistory(canonicalHistory(records))
-        case .save(_, let save):
-            return save.encoded() ?? Data()
+            return records.allSatisfy { isValidRecord($0) }
+        case .save(let slot, let entry):
+            return isValidSave(entry, slot: slot)
         }
     }
 
-    private static func encodeHistory(_ records: [HistoryRecord]) -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return (try? encoder.encode(records)) ?? Data()
+    private static func isValidSource(_ source: SeedSource) -> Bool {
+        switch source {
+        case .level(let n):
+            return indices.contains(n)
+        case .infinite(let n):
+            return indices.contains(n)
+        case .random:
+            return true
+        }
+    }
+
+    private static func isValidStats(_ stats: InfiniteStats) -> Bool {
+        let counters: [Int] = [stats.completed, stats.currentStreak, stats.bestStreak, stats.bestSeconds,
+                               stats.totalSeconds]
+        return counters.allSatisfy { playValues.contains($0) }
+            && (stats.streakAt.map { stamps.contains($0) } ?? true)
+    }
+
+    private static func isValidRecord(_ record: HistoryRecord) -> Bool {
+        let counters: [Int] = [record.seconds, record.mistakes, record.hints, record.streak ?? 0]
+        return stamps.contains(record.endedAt)
+            && (record.startedAt.map { stamps.contains($0) } ?? true)
+            && counters.allSatisfy { playValues.contains($0) }
+            && isValidSource(record.request.source)
+    }
+
+    private static func isValidSave(_ entry: SyncedSave, slot: String) -> Bool {
+        guard supportedSlots.contains(slot), stamps.contains(entry.updatedAt) else { return false }
+        guard let save = entry.save else { return true }
+        guard save.updatedAt == entry.updatedAt, save.schemaVersion == SaveCodec.currentVersion,
+              SaveCodec.isValid(save), SaveSlot.key(for: save.request) == slot,
+              isValidSource(save.request.source) else { return false }
+        let counters: [Int] = [save.elapsedSeconds, save.state.mistakes, save.state.hintsUsed]
+        return (save.startedAt.map { stamps.contains($0) } ?? true)
+            && counters.allSatisfy { playValues.contains($0) }
     }
 }
 
-/// Sync requires all fields written by the current encoder. The local file readers remain tolerant of old files.
-private struct InfinitePayload: Decodable {
+// MARK: - Strict payload shapes
+
+/// A level record as synced: every field required (the local `LevelRecord` decoder defaults missing ones).
+private struct StrictLevelRecord: Decodable {
+    var completed: Bool
+    var bestSeconds: Int
+    var hints: Int
+
+    var value: LevelRecord {
+        return LevelRecord(completed: completed, bestSeconds: bestSeconds, hints: hints)
+    }
+}
+
+/// `InfiniteProgress` as synced: every field the current encoder writes is required, and the schema must be the
+/// current one. The local file reader (`InfiniteProgress.init(from:)`) stays tolerant of old and partial files.
+private struct StrictInfiniteProgress: Decodable {
     var schemaVersion: Int
     var stats: [String: Stats]
     var cursors: [String: Int]
 
     var value: InfiniteProgress {
         var progress = InfiniteProgress()
+        progress.schemaVersion = schemaVersion
         progress.stats = stats.mapValues { $0.value }
         progress.cursors = cursors
         return progress

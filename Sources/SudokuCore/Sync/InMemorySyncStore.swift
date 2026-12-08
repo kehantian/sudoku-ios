@@ -1,118 +1,113 @@
 import Foundation
 
-/// A `SyncStore` in memory: the test fake (sync plan B6). Two engines that share one instance are two devices on
-/// one account. It can be scripted to be offline, fail once, report a full quota, lose its zone, expire its
-/// tokens, change the account, and have "another device" write just before a save (a conflict).
+/// A `SyncStore` in memory: the test fake (sync plan B6, Y2 redesign §3.5). Every instance made with
+/// `init(sharingServerWith:)` talks to the same in-memory server, so several instances are several devices on one
+/// account, or the store the app recreates after `SyncState.resetForEnable()`. The scripting calls (`setAccount`,
+/// `setOffline`, `deleteZone`, …) act on that shared server; `callCount` and `savedKeys` belong to the instance.
 ///
-/// The zone does not exist until a fetch permits creation (or a test calls `put`).
+/// Like the real store, an instance serves one account: it binds to the first account it sees available, and once
+/// the server's account differs, `fetchAll` and `save` throw `.accountChanged` for good (a new instance is needed).
+/// The zone does not exist until a fetch may create it (or a test calls `put`).
 public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
 
     public enum Call: Hashable, Sendable {
-        case availability, changes, save, delete
+        case availability, fetchAll, save
     }
 
-    private struct Entry {
-        var payload: Data
-        var schema: Int
-        var version: Int
-    }
-
-    private let lock = NSLock()
-    private var entries: [String: Entry] = [:]
-    /// Key → change counter of its deletion.
-    private var deletions: [String: Int] = [:]
-    private var counter: Int = 0
-    /// Bumped when tokens expire; a token of another epoch is expired.
-    private var epoch: Int = 0
-    private var zoneIdentity = UUID()
-    private var zoneExists: Bool = false
-    private var account: SyncAvailability = SyncAvailability.available(userHash: "user-1")
-    private var offline: Bool = false
-    private var offlineRetryAfter: Int? = nil
-    private var quotaFull: Bool = false
-    private var failures: [Call: [SyncStoreError]] = [:]
-    private var interleaved: [String: [SyncDocument]] = [:]
+    private let server: InMemorySyncServer
+    // The instance's own state; guarded by the server's lock, like everything else.
+    private var boundUser: String? = nil
+    private var accountSwitched: Bool = false
     private var calls: [Call: Int] = [:]
     private var savedKeyLog: [String] = []
 
-    public init() {}
+    /// A new, empty server (no zone, account "user-1").
+    public init() {
+        self.server = InMemorySyncServer()
+    }
+
+    /// A new store instance on `other`'s server: another device on the account, or a recreated store.
+    public init(sharingServerWith other: InMemorySyncStore) {
+        self.server = other.server
+    }
 
     private func locked<T>(_ body: () throws -> T) rethrows -> T {
-        lock.lock()
-        defer { lock.unlock() }
+        server.lock.lock()
+        defer { server.lock.unlock() }
         return try body()
     }
 
-    // MARK: - Scripting
+    // MARK: - Scripting (shared server)
 
-    /// What `availability()` answers from now on.
+    /// What `availability()` answers from now on, on every instance.
     public func setAccount(_ availability: SyncAvailability) {
-        locked { account = availability }
+        locked { server.account = availability }
     }
 
-    /// While on, `changes` and `save` throw `.offline(retryAfter:)`.
+    /// While on, `fetchAll` and `save` throw `.offline(retryAfter:)`.
     public func setOffline(_ on: Bool, retryAfter: Int? = nil) {
         locked {
-            offline = on
-            offlineRetryAfter = on ? retryAfter : nil
+            server.offline = on
+            server.offlineRetryAfter = on ? retryAfter : nil
         }
     }
 
-    /// While on, `save` throws `.quotaExceeded`; `changes` still works.
+    /// While on, `save` throws `.quotaExceeded`; `fetchAll` still works.
     public func setQuotaFull(_ on: Bool) {
-        locked { quotaFull = on }
+        locked { server.quotaFull = on }
     }
 
-    /// The next call of `operation` throws `error` (queued, first in first out).
+    /// The next `fetchAll` or `save` (whichever `operation` names) on any instance throws `error` (queued, first in
+    /// first out). `availability()` never throws, so `.availability` entries are never used.
     public func failNext(_ operation: Call, with error: SyncStoreError) {
-        locked { failures[operation, default: []].append(error) }
-    }
-
-    /// Every token handed out so far is expired.
-    public func expireTokens() {
-        locked { epoch += 1 }
+        locked { server.failures[operation, default: []].append(error) }
     }
 
     /// The user deleted the app's iCloud data: all documents and the zone are gone.
     public func deleteZone() {
         locked {
-            entries = [:]
-            deletions = [:]
-            zoneExists = false
-            zoneIdentity = UUID()
+            server.entries = [:]
+            server.zoneExists = false
         }
     }
 
     /// Another device writes `document` (its tag is ignored) immediately before the next `save` of the same key,
     /// one queued write per save call. That save then meets a changed server copy.
     public func writeBeforeNextSave(_ document: SyncDocument) {
-        locked { interleaved[document.key, default: []].append(document) }
+        locked { server.interleaved[document.key, default: []].append(document) }
     }
 
     /// Writes a document as another device would, whatever is there; creates the zone. Returns the new tag.
     @discardableResult
     public func put(key: String, payload: Data, schema: Int) -> Data {
         return locked {
-            zoneExists = true
-            return write(key: key, payload: payload, schema: schema)
+            server.zoneExists = true
+            return server.write(key: key, payload: payload, schema: schema)
         }
     }
 
     // MARK: - Inspection
 
+    /// The server's copy of `key`, with its tag.
     public func document(_ key: String) -> SyncDocument? {
-        return locked { current(key) }
+        return locked { server.current(key) }
     }
 
+    /// The server's document keys, sorted.
     public var keys: [String] {
-        return locked { entries.keys.sorted() }
+        return locked { server.entries.keys.sorted() }
     }
 
+    public var zoneExists: Bool {
+        return locked { server.zoneExists }
+    }
+
+    /// Calls of `operation` on this instance (for "never called" checks; plan N6: no exact counts otherwise).
     public func callCount(_ operation: Call) -> Int {
         return locked { calls[operation] ?? 0 }
     }
 
-    /// Keys of the `save` calls so far, in order (successful or not).
+    /// Keys of the `save` calls on this instance so far, in order (successful or not).
     public var savedKeys: [String] {
         return locked { savedKeyLog }
     }
@@ -120,142 +115,125 @@ public final class InMemorySyncStore: SyncStore, @unchecked Sendable {
     // MARK: - SyncStore
 
     public func availability() async -> SyncAvailability {
-        return locked {
-            calls[.availability, default: 0] += 1
-            return account
-        }
+        return locked { availabilityLocked() }
     }
 
-    public func changes(since token: Data?, allowZoneCreation: Bool, expectedUserHash: String) async throws
-        -> (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data) {
-        return try locked {
-            try changesLocked(since: token, allowZoneCreation: allowZoneCreation, expectedUserHash: expectedUserHash)
-        }
+    public func fetchAll(createZone: Bool) async throws -> [SyncDocument] {
+        return try locked { try fetchAllLocked(createZone: createZone) }
     }
 
-    public func save(_ document: SyncDocument, zoneIdentity: Data, expectedUserHash: String) async throws
-        -> SyncSaveResult {
-        return try locked {
-            try saveLocked(document, zoneIdentity: zoneIdentity, expectedUserHash: expectedUserHash)
-        }
-    }
-
-    public func delete(key: String, tag: Data?) async throws {
-        try locked { try deleteLocked(key: key, tag: tag) }
+    public func save(_ document: SyncDocument) async throws -> SyncSaveResult {
+        return try locked { try saveLocked(document) }
     }
 
     // MARK: - Under the lock
 
-    private func count(_ operation: Call) throws {
-        calls[operation, default: 0] += 1
-        if var queue = failures[operation], !queue.isEmpty {
-            let error: SyncStoreError = queue.removeFirst()
-            failures[operation] = queue
-            throw error
+    private func availabilityLocked() -> SyncAvailability {
+        calls[.availability, default: 0] += 1
+        let account: SyncAvailability = server.account
+        if case .available(let userHash) = account {
+            if let bound = boundUser {
+                if bound != userHash { accountSwitched = true }
+            } else {
+                boundUser = userHash
+            }
         }
+        return account
     }
 
-    private func tag(_ version: Int) -> Data {
+    /// Counts the call, then throws a queued failure, an account switch, or the offline state.
+    private func begin(_ operation: Call) throws {
+        calls[operation, default: 0] += 1
+        if var queue = server.failures[operation], !queue.isEmpty {
+            let error: SyncStoreError = queue.removeFirst()
+            server.failures[operation] = queue
+            throw error
+        }
+        if accountSwitched { throw SyncStoreError.accountChanged }
+        switch server.account {
+        case .unavailable:
+            throw SyncStoreError.offline(retryAfter: nil)
+        case .available(let userHash):
+            if let bound = boundUser {
+                if bound != userHash {
+                    accountSwitched = true
+                    throw SyncStoreError.accountChanged
+                }
+            } else {
+                boundUser = userHash
+            }
+        }
+        if server.offline { throw SyncStoreError.offline(retryAfter: server.offlineRetryAfter) }
+    }
+
+    private func fetchAllLocked(createZone: Bool) throws -> [SyncDocument] {
+        try begin(.fetchAll)
+        if !server.zoneExists {
+            guard createZone else { throw SyncStoreError.zoneMissing }
+            server.zoneExists = true
+        }
+        var all: [SyncDocument] = []
+        for key in server.entries.keys.sorted() {
+            if let document = server.current(key) { all.append(document) }
+        }
+        return all
+    }
+
+    private func saveLocked(_ document: SyncDocument) throws -> SyncSaveResult {
+        savedKeyLog.append(document.key)
+        try begin(.save)
+        if !server.zoneExists { throw SyncStoreError.zoneMissing }
+        if server.quotaFull { throw SyncStoreError.quotaExceeded }
+        if var queue = server.interleaved[document.key], !queue.isEmpty {
+            let other: SyncDocument = queue.removeFirst()
+            server.interleaved[document.key] = queue
+            _ = server.write(key: other.key, payload: other.payload, schema: other.schema)
+        }
+        if let existing = server.current(document.key) {
+            if existing.tag != document.tag { return SyncSaveResult.conflict(server: existing) }
+        } else if document.tag != nil {
+            // A tag for a copy that no longer exists: not something this fake's zone can produce short of
+            // `deleteZone` (which throws `.zoneMissing` above); fail the call rather than guess.
+            throw SyncStoreError.failed
+        }
+        let newTag: Data = server.write(key: document.key, payload: document.payload, schema: document.schema)
+        return SyncSaveResult.saved(tag: newTag)
+    }
+}
+
+/// The server behind one or more `InMemorySyncStore` instances. Every access holds `lock`.
+private final class InMemorySyncServer: @unchecked Sendable {
+
+    struct Entry {
+        var payload: Data
+        var schema: Int
+        var version: Int
+    }
+
+    let lock = NSLock()
+    var entries: [String: Entry] = [:]
+    /// Never reset (not even by `deleteZone`), so a tag is never handed out twice.
+    var counter: Int = 0
+    var zoneExists: Bool = false
+    var account: SyncAvailability = SyncAvailability.available(userHash: "user-1")
+    var offline: Bool = false
+    var offlineRetryAfter: Int? = nil
+    var quotaFull: Bool = false
+    var failures: [InMemorySyncStore.Call: [SyncStoreError]] = [:]
+    var interleaved: [String: [SyncDocument]] = [:]
+
+    func tag(_ version: Int) -> Data {
         return Data(String(version).utf8)
     }
 
-    private func current(_ key: String) -> SyncDocument? {
+    func current(_ key: String) -> SyncDocument? {
         guard let entry = entries[key] else { return nil }
         return SyncDocument(key: key, payload: entry.payload, schema: entry.schema, tag: tag(entry.version))
     }
 
-    private func write(key: String, payload: Data, schema: Int) -> Data {
+    func write(key: String, payload: Data, schema: Int) -> Data {
         counter += 1
         entries[key] = Entry(payload: payload, schema: schema, version: counter)
-        deletions[key] = nil
         return tag(counter)
-    }
-
-    private func tokenData() -> Data {
-        return Data("\(zoneIdentity.uuidString):\(epoch):\(counter)".utf8)
-    }
-
-    private func position(of token: Data) throws -> Int {
-        let parts = String(decoding: token, as: UTF8.self).split(separator: ":")
-        guard parts.count == 3, let identity = UUID(uuidString: String(parts[0])),
-              let tokenEpoch = Int(parts[1]), let value = Int(parts[2]) else {
-            throw SyncStoreError.tokenExpired
-        }
-        guard identity == zoneIdentity else { throw SyncStoreError.zoneReplaced }
-        guard tokenEpoch == epoch else { throw SyncStoreError.tokenExpired }
-        return value
-    }
-
-    private func verifyAccount(_ expectedUserHash: String) throws {
-        switch account {
-        case .unavailable:
-            throw SyncStoreError.offline(retryAfter: nil)
-        case .available(let userHash):
-            guard userHash == expectedUserHash else { throw SyncStoreError.accountChanged }
-        }
-    }
-
-    private func changesLocked(since token: Data?, allowZoneCreation: Bool, expectedUserHash: String) throws
-        -> (changed: [SyncDocument], deleted: [String], token: Data?, zoneIdentity: Data) {
-        try count(.changes)
-        if offline { throw SyncStoreError.offline(retryAfter: offlineRetryAfter) }
-        try verifyAccount(expectedUserHash)
-        if !zoneExists {
-            guard token == nil, allowZoneCreation else { throw SyncStoreError.zoneMissing }
-            zoneExists = true
-        }
-        guard let token = token else {
-            var all: [SyncDocument] = []
-            for key in entries.keys.sorted() {
-                if let document = current(key) { all.append(document) }
-            }
-            return (changed: all, deleted: [], token: tokenData(), zoneIdentity: Data(zoneIdentity.uuidString.utf8))
-        }
-        let since = try position(of: token)
-        var changed: [SyncDocument] = []
-        for key in entries.keys.sorted() {
-            if let entry = entries[key], entry.version > since, let document = current(key) {
-                changed.append(document)
-            }
-        }
-        var deleted: [String] = []
-        for key in deletions.keys.sorted() {
-            if let at = deletions[key], at > since { deleted.append(key) }
-        }
-        return (changed: changed, deleted: deleted, token: tokenData(), zoneIdentity: Data(zoneIdentity.uuidString.utf8))
-    }
-
-    private func saveLocked(_ document: SyncDocument, zoneIdentity expected: Data,
-                            expectedUserHash: String) throws -> SyncSaveResult {
-        savedKeyLog.append(document.key)
-        try count(.save)
-        if offline { throw SyncStoreError.offline(retryAfter: offlineRetryAfter) }
-        try verifyAccount(expectedUserHash)
-        if !zoneExists { throw SyncStoreError.zoneMissing }
-        guard expected == Data(zoneIdentity.uuidString.utf8) else { throw SyncStoreError.zoneReplaced }
-        if quotaFull { throw SyncStoreError.quotaExceeded }
-        if var queue = interleaved[document.key], !queue.isEmpty {
-            let other: SyncDocument = queue.removeFirst()
-            interleaved[document.key] = queue
-            _ = write(key: other.key, payload: other.payload, schema: other.schema)
-        }
-        if let server = current(document.key) {
-            if server.tag != document.tag { return .conflict(server: server) }
-        } else if document.tag != nil {
-            throw SyncStoreError.failed
-        }
-        let newTag: Data = write(key: document.key, payload: document.payload, schema: document.schema)
-        return SyncSaveResult.saved(tag: newTag)
-    }
-
-    private func deleteLocked(key: String, tag: Data?) throws {
-        try count(.delete)
-        if offline { throw SyncStoreError.offline(retryAfter: offlineRetryAfter) }
-        if !zoneExists { throw SyncStoreError.zoneMissing }
-        guard let server = current(key) else { return }
-        if let tag = tag, tag != server.tag { throw SyncStoreError.failed }
-        counter += 1
-        entries[key] = nil
-        deletions[key] = counter
     }
 }

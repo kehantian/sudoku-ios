@@ -46,13 +46,18 @@ public struct InfiniteStats: Codable, Hashable, Sendable {
     }
 
     /// The stamp of a streak set at `now`: `now`, or one second after the previous stamp when the clock has not
-    /// moved past it (a clock set back must not make this device's newer streak lose to its own older upload).
-    /// `now == nil` (an unstamped caller) keeps the previous stamp.
+    /// moved past it (a clock set back must not make this device's newer streak lose to its own older upload),
+    /// kept within `0...SyncedSave.maxStamp` (Y2 redesign §6: a written stamp never leaves the range sync accepts;
+    /// at the ceiling the merge's tie-break, the lower streak, decides). `now == nil` (an unstamped caller) keeps
+    /// the previous stamp.
     static func nextStreakStamp(previous: Int?, now: Int?) -> Int? {
         guard let now = now else { return previous }
-        guard let previous = previous, previous >= now else { return now }
-        let (next, overflow) = previous.addingReportingOverflow(1)
-        return overflow ? previous : next
+        var stamp: Int = now
+        if let previous = previous, previous >= now {
+            let (next, overflow) = previous.addingReportingOverflow(1)
+            stamp = overflow ? previous : next
+        }
+        return min(SyncedSave.maxStamp, max(0, stamp))
     }
 }
 

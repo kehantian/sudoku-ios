@@ -293,6 +293,28 @@ final class SyncMergeTests: XCTestCase {
         XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("\"streakAt\":2001"))
     }
 
+    /// Y2 redesign §6: a written streak stamp never leaves `0...SyncedSave.maxStamp`, whatever the clock says.
+    func testStreakStampStaysWithinTheSyncRange() throws {
+        var p = InfiniteProgress()
+        let hard: Difficulty = Difficulty.preset(Preset.hard)
+        p.recordCompleted(mode: .classic, difficulty: easy, index: 1, seconds: 100, assisted: false,
+                          now: SyncedSave.maxStamp + 10)
+        XCTAssertEqual(p.stats(mode: .classic, difficulty: easy).streakAt, SyncedSave.maxStamp)
+        // At the ceiling "one second after the previous stamp" stays at the ceiling.
+        p.recordCompleted(mode: .classic, difficulty: easy, index: 2, seconds: 100, assisted: false,
+                          now: SyncedSave.maxStamp - 5)
+        XCTAssertEqual(p.stats(mode: .classic, difficulty: easy).streakAt, SyncedSave.maxStamp)
+        p.recordSkipped(mode: .classic, difficulty: easy, index: 3, now: Int.max)
+        XCTAssertEqual(p.stats(mode: .classic, difficulty: easy).streakAt, SyncedSave.maxStamp)
+        // A clock before 1970 writes 0.
+        p.recordSkipped(mode: .classic, difficulty: hard, index: 1, now: -100)
+        XCTAssertEqual(p.stats(mode: .classic, difficulty: hard).streakAt, 0)
+        p.recordSkipped(mode: .classic, difficulty: hard, index: 2, now: -50)
+        XCTAssertEqual(p.stats(mode: .classic, difficulty: hard).streakAt, 1)
+        // So the document stays uploadable.
+        XCTAssertNotNil(SyncDocuments.encode(.infinite(p)))
+    }
+
     // MARK: - Old files (written before the optional fields existed)
 
     func testOldInfiniteFileDecodesAndReencodesUnchanged() throws {
@@ -604,7 +626,8 @@ final class SyncMergeTests: XCTestCase {
         XCTAssertEqual(copy.cells, original.cells)
     }
 
-    /// Plan B1's other worst cases, measured: 2 400 level records and 1 000 history records.
+    /// Plan B1's other worst cases, measured: 2 400 level records and 1 000 history records. Y2 redesign §12 (T5):
+    /// each file stays below the 700 KB document cap (`SyncDocumentsTests` checks the payloads themselves).
     func testWorstCaseProgressAndHistorySizes() throws {
         var progress = LevelProgress()
         for mode in GameMode.allCases {
@@ -615,7 +638,7 @@ final class SyncMergeTests: XCTestCase {
             }
         }
         let progressData = try XCTUnwrap(progress.encoded())
-        XCTAssertLessThan(progressData.count, 1_000_000, "progress \(progressData.count)")
+        XCTAssertLessThan(progressData.count, SyncDocuments.maxPayloadBytes, "progress \(progressData.count)")
 
         let request = GenerationRequest(mode: .killer, difficulty: .customKiller(KillerCustom(maxCageSize: 5, givens: 20)),
                                         source: .infinite(123_456))
@@ -629,6 +652,6 @@ final class SyncMergeTests: XCTestCase {
         let merged = SyncMerge.history(records, [])
         XCTAssertEqual(merged.count, HistoryLog.maxRecords)
         let historyData = try XCTUnwrap(HistoryLog(records: merged).encoded())
-        XCTAssertLessThan(historyData.count, 1_000_000, "history \(historyData.count)")
+        XCTAssertLessThan(historyData.count, SyncDocuments.maxPayloadBytes, "history \(historyData.count)")
     }
 }
