@@ -10,7 +10,9 @@ import SudokuCore
 /// - `marks`, `progress`, `revealFrom`, `last`: what the copied `FigureMarks.draw` / `drawPlaces` draw on top;
 /// - `tag`: 「第 n 个答案」 above the board (至少 17 个数), exactly when `marks.stageTags` is non-empty.
 ///
-/// S3 draws every figure still, at progress 1 (the last key frame: the last stage with its marks). Animation is S4.
+/// A still figure is the frame at progress 1 (the last key frame: the last stage with its marks); a playing figure
+/// (`VisionFigurePlayer`, slice S4) asks for one frame per display update while its play runs. A practice board
+/// (`VisionPracticeLayer`) is a one-stage frame without marks.
 struct VisionFigureFrame: Equatable {
     let base: ExplainScene
     let next: ExplainScene?

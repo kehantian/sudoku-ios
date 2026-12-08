@@ -7,14 +7,19 @@ import SudokuCore
 /// truncated, at least 332 pt wide at the 960 pt minimum); below, ‹ and › (60 × 60) step the cards. The title is
 /// `LessonCopy.title`, the counter 「3 / 7」 (`S.lessonCounter`, `lesson_counter`) sits in the navigation bar.
 ///
-/// S3 draws every figure still, at its last key frame (progress 1): trace figures once the lesson's traces are
-/// loaded (an empty grid until then), a practice card as its puzzle's start, an exercise card as an empty grid.
-/// Animation, demo stepping, practice taps and the exercises come in S4; the 60 pt row under the figure is kept
-/// empty for them so the layout does not move.
+/// Slice S4: board and trace figures play (`VisionFigurePlayer`, frozen at the last key frame with Reduce Motion,
+/// VoiceOver or a UI-test launch without `-uitest-motion 1`); trace figures draw an empty grid until the lesson's
+/// traces are loaded. The 60 pt row under the figure holds, on a demo card, ‹ 「4/51」 › stepping the real trace
+/// (`S.explainCounter`); on a practice card (`VisionPracticeLayer`, 60 pt cells) and on the mini exercise
+/// (`VisionMiniExerciseView`) the status line and 「重来」 (`S.miniReset`). Every state lives in the shared
+/// `LessonModel`: nothing is saved and no game is touched.
 struct VisionLessonView: View {
     let link: LessonLink
 
     @State private var model: LessonModel
+    @Environment(AppModel.self) private var app: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver: Bool
 
     /// §4.3 measures.
     static let padding: CGFloat = 28
@@ -24,7 +29,7 @@ struct VisionLessonView: View {
     static let figureRowHeight: CGFloat = 60
     static let stepperHeight: CGFloat = 76
     static let keySide: CGFloat = 60
-    /// The progress every S3 figure is drawn at: the last key frame.
+    /// The progress of a still figure: the last key frame (the frozen rule, `VisionFigurePlayback.isFrozen`).
     static let stillProgress: Double = 1
 
     init(link: LessonLink) {
@@ -40,7 +45,7 @@ struct VisionLessonView: View {
                     VStack(spacing: 0) {
                         figure(card, side: side)
                             .frame(width: side, height: side)
-                        Color.clear
+                        figureRow(card)
                             .frame(width: side, height: VisionLessonView.figureRowHeight)
                     }
                     ScrollView {
@@ -115,10 +120,132 @@ struct VisionLessonView: View {
         return model.figure(for: card).spokenCaption ?? S.lessonFigure
     }
 
+    /// The frozen rule of this window (§4.3).
+    private var frozen: Bool {
+        return VisionFigurePlayback.isFrozen(reduceMotion: reduceMotion, voiceOver: voiceOver, config: app.config)
+    }
+
+    /// The figure square: the mini exercise, the practice board, or the playing board / trace figure. Cards without a
+    /// figure in the shipped groups (drawn 数学 figures and the other exercises, S5) draw the empty grid.
+    @ViewBuilder
     private func figure(_ card: DeckCard, side: CGFloat) -> some View {
-        return VisionFigureBoard(figure: VisionLessonView.stillFrame(card, model: model), side: side,
-                                 label: VisionLessonView.figureLabel(card, model: model))
+        switch card.card.kind {
+        case .exercise(let name):
+            if LatinExercise.named(name) != nil {
+                VisionMiniExerciseView(exercise: model.exercise, selected: model.miniSelected, side: side,
+                                       select: { (cell: Int) -> Void in model.selectMini(cell) },
+                                       enter: { (digit: Int) -> Void in model.enterMini(digit) })
+            } else {
+                emptyFigure(card, side: side)
+            }
+        case .practice:
+            if let practice = model.practice(for: card), let puzzle = model.practicePuzzle(for: card) {
+                VisionPracticeLayer(practice: practice, scene: VisionPracticeLayer.scene(practice, puzzle: puzzle),
+                                    side: side, tap: { (cell: Int) -> Void in model.tapPractice(card, cell: cell) })
+            } else {
+                emptyFigure(card, side: side)
+            }
+        case .board, .pattern, .demo:
+            if model.drawing(for: card) != nil {
+                emptyFigure(card, side: side)
+            } else {
+                player(card, side: side)
+            }
+        case .figure:
+            emptyFigure(card, side: side)
+        }
+    }
+
+    /// The figure player; a new identity per card, demo step, loaded state and stage count, so its play starts afresh.
+    private func player(_ card: DeckCard, side: CGFloat) -> some View {
+        let shown: LessonFigure = model.figure(for: card)
+        let identity: String = VisionLessonView.playerIdentity(card, figure: shown, loaded: model.isLoaded)
+        return VisionFigurePlayer(stages: shown.stages, marks: shown.marks, side: side,
+                                  label: VisionLessonView.figureLabel(card, model: model), frozen: frozen)
+            .id(identity)
+    }
+
+    /// The player's identity: card index, demo step, loaded state and stage count.
+    static func playerIdentity(_ card: DeckCard, figure: LessonFigure, loaded: Bool) -> String {
+        return String(card.index) + "-" + String(figure.demoStep ?? 0) + "-" + String(loaded) + "-"
+            + String(figure.stages.count)
+    }
+
+    private func emptyFigure(_ card: DeckCard, side: CGFloat) -> some View {
+        return VisionFigureBoard(figure: nil, side: side, label: VisionLessonView.figureLabel(card, model: model))
             .id(String(card.index) + "-" + String(model.isLoaded))
+    }
+
+    // MARK: - The 60 pt row under the figure
+
+    @ViewBuilder
+    private func figureRow(_ card: DeckCard) -> some View {
+        switch card.card.kind {
+        case .demo:
+            demoRow(card)
+        case .practice:
+            if let practice = model.practice(for: card) {
+                VisionLessonStatusRow(status: VisionPracticeLayer.status(practice), done: practice.isDone,
+                                      statusIdentifier: "practice_status", resetIdentifier: "practice_reset",
+                                      reset: { () -> Void in model.resetPractice(card) })
+            } else {
+                Color.clear
+            }
+        case .exercise(let name):
+            if LatinExercise.named(name) != nil {
+                VisionLessonStatusRow(status: VisionMiniExerciseView.status(model.exercise),
+                                      done: model.exercise.isSolved, statusIdentifier: "mini_status",
+                                      resetIdentifier: "mini_reset", reset: { () -> Void in model.resetMini() })
+            } else {
+                Color.clear
+            }
+        case .board, .pattern, .figure:
+            Color.clear
+        }
+    }
+
+    /// ‹ 「4/51」 › on a demo card: steps the real trace (`LessonModel.stepDemoBack` / `stepDemoForward`); a spinner
+    /// until the trace is loaded.
+    private func demoRow(_ card: DeckCard) -> some View {
+        let shown: LessonFigure = model.figure(for: card)
+        return HStack(spacing: 16) {
+            key(icon: "chevron.left", label: S.explainPrev, identifier: "lesson_demo_prev",
+                enabled: model.canStepDemoBack) {
+                model.stepDemoBack()
+            }
+            if let counter = VisionLessonView.demoCounter(shown) {
+                Text(verbatim: counter)
+                    .font(.title3.monospacedDigit())
+                    .foregroundStyle(Color.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minWidth: 96)
+                    .accessibilityLabel(VisionLessonView.demoCounterSpoken(shown) ?? counter)
+                    .accessibilityIdentifier("lesson_demo_counter")
+            } else {
+                ProgressView()
+                    .frame(minWidth: 96)
+            }
+            key(icon: "chevron.right", label: S.explainNext, identifier: "lesson_demo_next",
+                enabled: model.canStepDemoForward) {
+                model.stepDemoForward()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("lesson_demo")
+    }
+
+    /// 「4/51」 of a demo figure (`S.explainCounter`); nil before the trace is loaded or off a demo card.
+    static func demoCounter(_ figure: LessonFigure) -> String? {
+        guard let step = figure.demoStep, let count = figure.demoCount else { return nil }
+        return S.explainCounter(step, of: count)
+    }
+
+    /// The spoken counter (`S.explainCounterSpoken`).
+    static func demoCounterSpoken(_ figure: LessonFigure) -> String? {
+        guard let step = figure.demoStep, let count = figure.demoCount else { return nil }
+        return S.explainCounterSpoken(step, of: count)
     }
 
     private var stepper: some View {

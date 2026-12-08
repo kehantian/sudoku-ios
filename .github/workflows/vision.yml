@@ -118,7 +118,7 @@ jobs:
                    VisionSlotRecovery VisionSlotRecoveryTests VisionInfiniteView VisionInfiniteTests \
                    LessonModel LessonCopy BoardFigures VisionLessonShim VisionLearnCatalog VisionLearnWindow \
                    VisionLearnListView VisionLessonView VisionFigureBoard VisionFigureFrame VisionLearnPalette \
-                   VisionLearnTests; do
+                   VisionLearnTests VisionFigurePlayer VisionPracticeLayer VisionMiniExerciseView; do
             # Exact build-file comment, so that one name cannot pass as a substring of another.
             grep -qF "/* $S.swift in Sources */" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
           done
@@ -292,6 +292,11 @@ jobs:
       #   vision-learn-return-hub-en.png the in-app return (`-vision-learn-return 1`): Learn dismissed the hub, then
       #                                  its guarded 「游戏」 action reopened it; the reopened hub wrote
       #                                  tmp/vision-learn-return-ok in the app's data container, which must exist
+      #   vision-lesson-practice-zh-Hans.png 最后一个数 card 3 (S4): the 540 pt practice board, 60 pt cells, the
+      #                                  status line and 「重来」 under it
+      #   vision-lesson-demo-en.png      最后一个数 card 2 (S4): the demo card, frozen (no `-uitest-motion`), with
+      #                                  ‹ n/m › under the figure
+      #   vision-lesson-exercise-zh-Hans.png 数独是什么 card 4 (S4): the rules4 mini board, keys 1–4, status and 「重来」
       # Board launches use the shared `-uitest-fixture` argument plus the Vision-only `-vision-ring`,
       # `-vision-complete 1` and `-vision-window open`. The step fails if a launch or `simctl io screenshot` exits
       # non-zero, or if a file is not a PNG that decodes: the eight signature bytes, a zero exit of sips, and a
@@ -301,7 +306,7 @@ jobs:
         id: shot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        # 23 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install; the cap leaves
+        # 26 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install; the cap leaves
         # room for the 32 launches of the later learn-infinite slices (plan §7.3).
         timeout-minutes: 25
         run: |
@@ -389,6 +394,10 @@ jobs:
           shoot vision-lesson-zh-Hans zh-Hans -uitest 1 -uitest-tab learn -vision-lesson singles:1
           shoot vision-lesson-en en -uitest 1 -uitest-tab learn -vision-lesson rules:0
           shoot vision-lesson-zh-Hant zh-Hant -uitest 1 -uitest-tab learn -vision-lesson singles:1
+          # S4 (plan §5): practice, demo (frozen: no -uitest-motion) and the rules4 mini exercise.
+          shoot vision-lesson-practice-zh-Hans zh-Hans -uitest 1 -uitest-tab learn -vision-lesson singles:3
+          shoot vision-lesson-demo-en en -uitest 1 -uitest-tab learn -vision-lesson singles:2
+          shoot vision-lesson-exercise-zh-Hans zh-Hans -uitest 1 -uitest-tab learn -vision-lesson rules:4
           # The Learn-to-hub return (plan §3.2.4): the marker is removed first and required afterwards, in the
           # installed app's data container.
           DATA=$(xcrun simctl get_app_container "$UDID" com.kehantian.sudoku data 2>>logs/launch.log || true)
@@ -421,7 +430,8 @@ jobs:
                       vision-board-ring-centre-en vision-board-ring-edge-zh-Hans vision-board-ring-edge-en \
                       vision-infinite-zh-Hans vision-infinite-en vision-board-infinite-zh-Hans \
                       vision-board-infinite-complete-en vision-learn-zh-Hans vision-learn-en vision-lesson-zh-Hans \
-                      vision-lesson-en vision-lesson-zh-Hant vision-learn-return-hub-en; do
+                      vision-lesson-en vision-lesson-zh-Hant vision-learn-return-hub-en \
+                      vision-lesson-practice-zh-Hans vision-lesson-demo-en vision-lesson-exercise-zh-Hans; do
             [ -s "shots/$NAME.png" ] || { echo "::error::expected screenshot shots/$NAME.png is missing or empty"; FAIL=1; }
           done
           exit $FAIL

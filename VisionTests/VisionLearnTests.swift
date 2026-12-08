@@ -416,4 +416,429 @@ final class VisionLearnTests: XCTestCase {
         XCTAssertEqual(store4.learnReturnProbe, VisionLearnReturnProbe.refused)
         XCTAssertFalse(store4.hubAppeared())
     }
+
+    // MARK: - S4: timing tables, frames and the frozen rule
+
+    /// Key frames, reveal start and the cross-fade layers of iOS `BoardAnimationView` (copied into
+    /// `VisionFigureTiming`) for 1, 2, 3 and 5 stages.
+    @MainActor
+    func testTimingTablesForOneTwoThreeAndFiveStages() {
+        XCTAssertEqual(VisionFigureTiming.keyFrames(1), [1.0])
+        XCTAssertEqual(VisionFigureTiming.keyFrames(2), [0.5, 1.0])
+        XCTAssertEqual(VisionFigureTiming.keyFrames(3), [0.35, 0.70, 1.0])
+        let five: [Double] = VisionFigureTiming.keyFrames(5)
+        XCTAssertEqual(five.count, 5)
+        for (k, frame) in five.enumerated() {
+            XCTAssertEqual(frame, Double(k + 1) / 5, accuracy: 1e-12)
+        }
+        XCTAssertEqual(VisionFigureTiming.revealFrom(1), 0.7)
+        XCTAssertEqual(VisionFigureTiming.revealFrom(2), 0.5)
+        XCTAssertEqual(VisionFigureTiming.revealFrom(3), 0.70)
+        XCTAssertEqual(VisionFigureTiming.revealFrom(5), 0.8, accuracy: 1e-12)
+
+        // One stage: always the stage itself, nothing fading in.
+        for p in [0.0, 0.5, 1.0] {
+            let one: (base: Int, next: Int?, opacity: Double) = VisionFigureTiming.layers(count: 1, progress: p)
+            XCTAssertEqual(one.base, 0)
+            XCTAssertNil(one.next)
+            XCTAssertEqual(one.opacity, 0)
+        }
+        // Two stages: the second fades in from 0.5 to 1.0.
+        let two: (base: Int, next: Int?, opacity: Double) = VisionFigureTiming.layers(count: 2, progress: 0.75)
+        XCTAssertEqual(two.base, 0)
+        XCTAssertEqual(two.next, 1)
+        XCTAssertEqual(two.opacity, 0.5, accuracy: 1e-9)
+        // Three stages (0.35 / 0.70 / 1.0): before the first key frame, between the first two, at the end.
+        let early: (base: Int, next: Int?, opacity: Double) = VisionFigureTiming.layers(count: 3, progress: 0.2)
+        XCTAssertEqual(early.base, 0)
+        XCTAssertNil(early.next)
+        let mid: (base: Int, next: Int?, opacity: Double) = VisionFigureTiming.layers(count: 3, progress: 0.5)
+        XCTAssertEqual(mid.base, 0)
+        XCTAssertEqual(mid.next, 1)
+        XCTAssertEqual(mid.opacity, (0.5 - 0.35) / 0.35, accuracy: 1e-9)
+        let end: (base: Int, next: Int?, opacity: Double) = VisionFigureTiming.layers(count: 3, progress: 1)
+        XCTAssertEqual(end.base, 2)
+        XCTAssertNil(end.next)
+        // Five stages at 0.5: stage 1 (0.4) below, stage 2 half faded in.
+        let fifth: (base: Int, next: Int?, opacity: Double) = VisionFigureTiming.layers(count: 5, progress: 0.5)
+        XCTAssertEqual(fifth.base, 1)
+        XCTAssertEqual(fifth.next, 2)
+        XCTAssertEqual(fifth.opacity, 0.5, accuracy: 1e-9)
+
+        // The reveal window: only with strikes or places, after the last but one key frame, never at 1.
+        var marks: FigureMarks = FigureMarks()
+        marks.strikes = [10]
+        XCTAssertFalse(VisionFigureTiming.isRevealing(count: 3, marks: FigureMarks.none, progress: 0.9))
+        XCTAssertFalse(VisionFigureTiming.isRevealing(count: 3, marks: marks, progress: 0.69))
+        XCTAssertTrue(VisionFigureTiming.isRevealing(count: 3, marks: marks, progress: 0.71))
+        XCTAssertFalse(VisionFigureTiming.isRevealing(count: 3, marks: marks, progress: 1))
+        XCTAssertFalse(VisionFigureTiming.isRevealing(count: 2, marks: marks, progress: 0.5))
+        XCTAssertTrue(VisionFigureTiming.isRevealing(count: 2, marks: marks, progress: 0.6))
+        XCTAssertTrue(VisionFigureTiming.isRevealing(count: 1, marks: marks, progress: 0))
+        XCTAssertFalse(VisionFigureTiming.isRevealing(count: 1, marks: marks, progress: 1))
+        XCTAssertTrue(VisionFigureTiming.isRevealing(count: 5, marks: marks, progress: 0.81))
+        XCTAssertFalse(VisionFigureTiming.isRevealing(count: 5, marks: marks, progress: 0.79))
+    }
+
+    /// An empty 81-cell scene with struck candidates: cell 10 strikes 1 and 2, cell 20 strikes 4.
+    private func struckScene() -> ExplainScene {
+        var scene: ExplainScene = ExplainScene.plain(values: [UInt8](repeating: 0, count: 81),
+                                                     givens: [Bool](repeating: false, count: 81), wrong: [],
+                                                     wrongValues: [])
+        scene.cells[10].candidates = 0b1011
+        scene.cells[10].struck = 0b0011
+        scene.cells[20].candidates = 0b1001
+        scene.cells[20].struck = 0b1000
+        return scene
+    }
+
+    /// The revealed last stage shows the struck candidates one by one, each at its own slot boundary (cell 10's two
+    /// strikes in the first slot, cell 20's in the second), and is the last stage itself at progress 1.
+    @MainActor
+    func testRevealedShowsStrikesOneByOneAtTheSlotBoundaries() {
+        let last: ExplainScene = struckScene()
+        var marks: FigureMarks = FigureMarks()
+        marks.strikes = [10, 20]
+        let from: Double = VisionFigureTiming.revealFrom(3)
+        // The boundaries as `revealed` computes them: slot start + slot × (j + 1) / (bits + 1).
+        let slot: Double = FigureMarks.slotLength(count: 2, from: from)
+        let first: Double = FigureMarks.slotStart(0, count: 2, from: from)
+        let second: Double = FigureMarks.slotStart(1, count: 2, from: from)
+        let a: Double = first + slot * Double(1) / Double(3)
+        let b: Double = first + slot * Double(2) / Double(3)
+        let c: Double = second + slot * Double(1) / Double(2)
+        XCTAssertLessThan(a, b)
+        XCTAssertLessThan(b, c)
+        XCTAssertLessThan(c, 1)
+        func struck(_ p: Double) -> [UInt16] {
+            let scene: ExplainScene = VisionFigureTiming.revealed(last, before: nil, marks: marks, progress: p,
+                                                                  from: from)
+            return [scene.cells[10].struck, scene.cells[20].struck]
+        }
+        XCTAssertEqual(struck(from), [0, 0])
+        XCTAssertEqual(struck(a - 1e-9), [0, 0])
+        XCTAssertEqual(struck(a), [0b0001, 0])
+        XCTAssertEqual(struck(b - 1e-9), [0b0001, 0])
+        XCTAssertEqual(struck(b), [0b0011, 0])
+        XCTAssertEqual(struck(c - 1e-9), [0b0011, 0])
+        XCTAssertEqual(struck(c), [0b0011, 0b1000])
+        XCTAssertEqual(VisionFigureTiming.revealed(last, before: nil, marks: marks, progress: 1, from: from), last)
+    }
+
+    /// The frame draws the revealing scene inside the reveal window only: the stage cross-fade before it, the last
+    /// stage (never revealing) at progress 1. Checked on a hand-made figure and on 最后一个数 card 0, whose trace marks
+    /// place a digit.
+    @MainActor
+    func testFrameRevealsInsideTheWindowAndNeverAtOne() async throws {
+        let last: ExplainScene = struckScene()
+        let blank: ExplainScene = ExplainScene.plain(values: [UInt8](repeating: 0, count: 81),
+                                                     givens: [Bool](repeating: false, count: 81), wrong: [],
+                                                     wrongValues: [])
+        let stages: [ExplainScene] = [blank, blank, last]
+        var marks: FigureMarks = FigureMarks()
+        marks.strikes = [10, 20]
+        let before: VisionFigureFrame = try XCTUnwrap(VisionFigureFrame.make(stages: stages, marks: marks,
+                                                                             progress: 0.5))
+        XCTAssertNil(before.revealing)
+        XCTAssertEqual(before.next, blank)
+        XCTAssertEqual(before.opacity, (0.5 - 0.35) / 0.35, accuracy: 1e-9)
+        let inside: VisionFigureFrame = try XCTUnwrap(VisionFigureFrame.make(stages: stages, marks: marks,
+                                                                             progress: 0.9))
+        let expected: ExplainScene = VisionFigureTiming.revealed(last, before: blank, marks: marks, progress: 0.9,
+                                                                 from: VisionFigureTiming.revealFrom(3))
+        XCTAssertEqual(inside.revealing, expected)
+        XCTAssertEqual(inside.shownScene, expected)
+        XCTAssertNotEqual(inside.shownScene, last, "only part of the result is shown inside the window")
+        let end: VisionFigureFrame = try XCTUnwrap(VisionFigureFrame.make(stages: stages, marks: marks, progress: 1))
+        XCTAssertNil(end.revealing)
+        XCTAssertEqual(end.shownScene, last)
+
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.singles, card: 0))
+        await load(model)
+        let card: DeckCard = try XCTUnwrap(model.currentCard)
+        let figure: LessonFigure = model.figure(for: card)
+        XCTAssertTrue(figure.marks.reveals)
+        let count: Int = figure.stages.count
+        let from: Double = VisionFigureTiming.revealFrom(count)
+        let window: VisionFigureFrame = try XCTUnwrap(VisionFigureFrame.make(stages: figure.stages,
+                                                                             marks: figure.marks,
+                                                                             progress: (from + 1) / 2))
+        XCTAssertNotNil(window.revealing)
+        XCTAssertTrue(window.drawsOverlay)
+        let still: VisionFigureFrame = try XCTUnwrap(VisionFigureFrame.make(stages: figure.stages,
+                                                                            marks: figure.marks, progress: 1))
+        XCTAssertNil(still.revealing)
+        XCTAssertEqual(still.shownScene, figure.stages.last)
+    }
+
+    /// The frozen rule (§4.3): Reduce Motion, VoiceOver, or a UI-test launch without `-uitest-motion 1` freeze the
+    /// figure at its last key frame (progress 1); a plain launch and a `-uitest-motion 1` launch play.
+    @MainActor
+    func testFrozenRuleShowsTheLastKeyFrame() {
+        XCTAssertTrue(VisionFigurePlayback.isFrozen(reduceMotion: true, voiceOver: false, isUITest: false,
+                                                    motion: false))
+        XCTAssertTrue(VisionFigurePlayback.isFrozen(reduceMotion: false, voiceOver: true, isUITest: false,
+                                                    motion: false))
+        XCTAssertTrue(VisionFigurePlayback.isFrozen(reduceMotion: false, voiceOver: false, isUITest: true,
+                                                    motion: false))
+        XCTAssertTrue(VisionFigurePlayback.isFrozen(reduceMotion: true, voiceOver: false, isUITest: true,
+                                                    motion: true))
+        XCTAssertTrue(VisionFigurePlayback.isFrozen(reduceMotion: false, voiceOver: true, isUITest: true,
+                                                    motion: true))
+        XCTAssertFalse(VisionFigurePlayback.isFrozen(reduceMotion: false, voiceOver: false, isUITest: true,
+                                                     motion: true))
+        XCTAssertFalse(VisionFigurePlayback.isFrozen(reduceMotion: false, voiceOver: false, isUITest: false,
+                                                     motion: false))
+        // The launch arguments of the screenshots: `-uitest 1` freezes, `-uitest-motion 1` plays.
+        let shot: UITestConfig = UITestConfig(arguments: ["app", "-uitest", "1", "-uitest-tab", "learn"])
+        XCTAssertTrue(VisionFigurePlayback.isFrozen(reduceMotion: false, voiceOver: false, config: shot))
+        let moving: UITestConfig = UITestConfig(arguments: ["app", "-uitest", "1", "-uitest-motion", "1"])
+        XCTAssertFalse(VisionFigurePlayback.isFrozen(reduceMotion: false, voiceOver: false, config: moving))
+        XCTAssertFalse(VisionFigurePlayback.isFrozen(reduceMotion: false, voiceOver: false, config: UITestConfig()))
+
+        // Frozen: the first key shown is the last one, at progress 1, for every stage count.
+        var marks: FigureMarks = FigureMarks()
+        marks.pulses = [3]
+        for count in [1, 2, 3, 5] {
+            let frames: [Double] = VisionFigurePlayback.frames(stageCount: count)
+            let key: Int = VisionFigurePlayback.initialKey(stageCount: count, marks: marks, frozen: true)
+            XCTAssertEqual(key, frames.count - 1)
+            XCTAssertFalse(VisionFigurePlayback.animates(stageCount: count, marks: marks, frozen: true))
+            XCTAssertEqual(VisionFigurePlayback.stillProgress(frozen: true, animates: false, key: key,
+                                                              frames: frames), 1)
+        }
+    }
+
+    /// The time path: plays when there is something to play, starts at progress 0 and ends at 1 over
+    /// `VisionFigurePlayback.duration`; a tap replays it. On the frozen path a tap steps the key frames round.
+    @MainActor
+    func testPlayerTimePathAndTaps() {
+        var marks: FigureMarks = FigureMarks()
+        marks.pulses = [3]
+        XCTAssertTrue(VisionFigurePlayback.animates(stageCount: 3, marks: FigureMarks.none, frozen: false))
+        XCTAssertTrue(VisionFigurePlayback.animates(stageCount: 1, marks: marks, frozen: false))
+        XCTAssertFalse(VisionFigurePlayback.animates(stageCount: 1, marks: FigureMarks.none, frozen: false),
+                       "a demo step's single stage without marks stays still")
+        XCTAssertFalse(VisionFigurePlayback.animates(stageCount: 0, marks: marks, frozen: false))
+        let frames: [Double] = VisionFigurePlayback.frames(stageCount: 3)
+        let key: Int = VisionFigurePlayback.initialKey(stageCount: 3, marks: marks, frozen: false)
+        XCTAssertEqual(key, 0)
+        XCTAssertEqual(VisionFigurePlayback.stillProgress(frozen: false, animates: true, key: key, frames: frames), 0)
+        XCTAssertEqual(VisionFigurePlayback.stillProgress(frozen: false, animates: true, key: 2, frames: frames), 1)
+        XCTAssertEqual(VisionFigurePlayback.progress(elapsed: -1), 0)
+        XCTAssertEqual(VisionFigurePlayback.progress(elapsed: 0), 0)
+        XCTAssertEqual(VisionFigurePlayback.progress(elapsed: VisionFigurePlayback.duration / 2), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(VisionFigurePlayback.progress(elapsed: 100), 1)
+        XCTAssertEqual(VisionFigurePlayback.tap(frozen: false, animates: true, key: 2, frames: frames),
+                       VisionFigureTap.replay)
+        XCTAssertEqual(VisionFigurePlayback.tap(frozen: false, animates: false, key: 0, frames: [1.0]),
+                       VisionFigureTap.none)
+        XCTAssertEqual(VisionFigurePlayback.tap(frozen: true, animates: false, key: 2, frames: frames),
+                       VisionFigureTap.step(0))
+        XCTAssertEqual(VisionFigurePlayback.tap(frozen: true, animates: false, key: 0, frames: frames),
+                       VisionFigureTap.step(1))
+        XCTAssertEqual(VisionFigurePlayback.tap(frozen: true, animates: false, key: 0, frames: [1.0]),
+                       VisionFigureTap.none)
+        XCTAssertEqual(VisionFigurePlayback.stillProgress(frozen: true, animates: false, key: 1, frames: frames),
+                       0.70)
+    }
+
+    // MARK: - S4: card kinds, demo stepping, practice and the mini exercise
+
+    /// The pinned S4 capture selectors, by `DeckCard.index`: `singles:3` practice, `singles:2` demo, `rules:4` the
+    /// `rules4` exercise; each opens on that card.
+    @MainActor
+    func testCaptureSelectorsHaveTheirCardKinds() throws {
+        let singles: [DeckCard] = LessonDeck.cards(for: LessonID.singles)
+        let practice: DeckCard = try XCTUnwrap(singles.first { (c: DeckCard) -> Bool in c.index == 3 })
+        guard case .practice = practice.card.kind else {
+            return XCTFail("singles:3 is not a practice card")
+        }
+        let demo: DeckCard = try XCTUnwrap(singles.first { (c: DeckCard) -> Bool in c.index == 2 })
+        guard case .demo = demo.card.kind else {
+            return XCTFail("singles:2 is not a demo card")
+        }
+        let rules: [DeckCard] = LessonDeck.cards(for: LessonID.rules)
+        let exercise: DeckCard = try XCTUnwrap(rules.first { (c: DeckCard) -> Bool in c.index == 4 })
+        XCTAssertEqual(exercise.card.kind, LessonCardKind.exercise("rules4"))
+        for selector in ["singles:3", "singles:2", "rules:4"] {
+            XCTAssertNotNil(VisionLearnCatalog.link(selector: VisionLessonSelector(selector)), selector)
+        }
+        XCTAssertEqual(VisionLessonView.figureSide(practice.card.kind), 540)
+        XCTAssertEqual(VisionLessonView.figureSide(demo.card.kind), 440)
+        XCTAssertEqual(VisionLessonView.figureSide(exercise.card.kind), 440)
+    }
+
+    /// The demo card steps the real trace through `LessonModel`: ‹ n / m › with `S.explainCounter`, a new player
+    /// identity per step, a still single stage (nothing to play).
+    @MainActor
+    func testDemoCardStepsTheTrace() async throws {
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.singles, card: 2))
+        await load(model)
+        let card: DeckCard = try XCTUnwrap(model.currentCard)
+        XCTAssertEqual(card.index, 2)
+        XCTAssertTrue(model.isDemoCard)
+        let start: Int = try XCTUnwrap(model.demoPosition)
+        let figure: LessonFigure = model.figure(for: card)
+        XCTAssertEqual(figure.demoStep, start + 1)
+        let count: Int = try XCTUnwrap(figure.demoCount)
+        XCTAssertGreaterThan(count, 1)
+        XCTAssertEqual(VisionLessonView.demoCounter(figure), S.explainCounter(start + 1, of: count))
+        XCTAssertEqual(VisionLessonView.demoCounterSpoken(figure), S.explainCounterSpoken(start + 1, of: count))
+        XCTAssertFalse(VisionFigurePlayback.animates(stageCount: figure.stages.count, marks: figure.marks,
+                                                     frozen: false))
+        let before: String = VisionLessonView.playerIdentity(card, figure: figure, loaded: model.isLoaded)
+        if model.canStepDemoForward {
+            model.stepDemoForward()
+            XCTAssertEqual(model.demoPosition, start + 1)
+        } else {
+            model.stepDemoBack()
+            XCTAssertEqual(model.demoPosition, start - 1)
+        }
+        let moved: LessonFigure = model.figure(for: card)
+        XCTAssertNotEqual(moved.demoStep, figure.demoStep)
+        let movedStep: Int = try XCTUnwrap(moved.demoStep)
+        XCTAssertEqual(VisionLessonView.demoCounter(moved), S.explainCounter(movedStep, of: count))
+        XCTAssertNotEqual(VisionLessonView.playerIdentity(card, figure: moved, loaded: model.isLoaded), before)
+        XCTAssertFalse(moved.stages.isEmpty)
+        // Off a demo card there is no counter.
+        XCTAssertNil(VisionLessonView.demoCounter(LessonFigure.empty))
+    }
+
+    /// A practice card through `LessonModel`: the start status, a wrong tap (wrong fill, 「不是这一格。」), every target
+    /// (target fill, found, the selected trait's label, 「找到了。」), and 「重来」 back to the start.
+    @MainActor
+    func testPracticeTapStatusAndReset() async throws {
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.singles, card: 3))
+        await load(model)
+        let card: DeckCard = try XCTUnwrap(model.currentCard)
+        XCTAssertEqual(card.index, 3)
+        let puzzle: Puzzle = try XCTUnwrap(model.practicePuzzle(for: card))
+        var practice: LessonPractice = try XCTUnwrap(model.practice(for: card))
+        XCTAssertEqual(VisionPracticeLayer.status(practice), S.practiceStart)
+        let answers: Set<Int> = practice.answers.reduce(into: Set<Int>()) { (all: inout Set<Int>, a: Set<Int>) in
+            all.formUnion(a)
+        }
+        let miss: Int = try XCTUnwrap((0..<81).first { (i: Int) -> Bool in !answers.contains(i) })
+        model.tapPractice(card, cell: miss)
+        practice = try XCTUnwrap(model.practice(for: card))
+        XCTAssertEqual(practice.lastMiss, miss)
+        XCTAssertEqual(VisionPracticeLayer.status(practice), S.practiceWrong)
+        XCTAssertEqual(VisionPracticeLayer.scene(practice, puzzle: puzzle).cells[miss].fill, ExplainFill.wrong)
+
+        let targets: [Int] = practice.targets.sorted()
+        XCTAssertFalse(targets.isEmpty)
+        for (k, cell) in targets.enumerated() {
+            model.tapPractice(card, cell: cell)
+            practice = try XCTUnwrap(model.practice(for: card))
+            XCTAssertTrue(practice.found.contains(cell))
+            if k < targets.count - 1 {
+                XCTAssertEqual(VisionPracticeLayer.status(practice), S.practicePartial(practice.remaining))
+            }
+        }
+        XCTAssertTrue(practice.isDone)
+        XCTAssertEqual(VisionPracticeLayer.status(practice), S.practiceDone)
+        let scene: ExplainScene = VisionPracticeLayer.scene(practice, puzzle: puzzle)
+        for cell in targets {
+            XCTAssertEqual(scene.cells[cell].fill, ExplainFill.target)
+            XCTAssertEqual(VisionPracticeLayer.cellLabel(practice, cell),
+                           S.practiceCellLabel(cell, value: practice.board.values[cell], found: true))
+        }
+        XCTAssertNotEqual(scene.cells[miss].fill, ExplainFill.wrong, "a hit clears the miss")
+        // Done: further taps change nothing.
+        model.tapPractice(card, cell: miss)
+        XCTAssertEqual(model.practice(for: card), practice)
+
+        model.resetPractice(card)
+        practice = try XCTUnwrap(model.practice(for: card))
+        XCTAssertTrue(practice.found.isEmpty)
+        XCTAssertNil(practice.lastMiss)
+        XCTAssertEqual(VisionPracticeLayer.status(practice), S.practiceStart)
+    }
+
+    /// The practice board: 60 pt cells on the 540 pt figure, 81 cell labels from `S.practiceCellLabel`, the board
+    /// before the step with its givens, drawn as one still frame without marks.
+    @MainActor
+    func testPracticeBoardHasSixtyPointCellsAndSharedLabels() async throws {
+        XCTAssertEqual(VisionPracticeLayer.cellSide(VisionLessonView.practiceFigure), 60)
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.singles, card: 3))
+        await load(model)
+        let card: DeckCard = try XCTUnwrap(model.currentCard)
+        let puzzle: Puzzle = try XCTUnwrap(model.practicePuzzle(for: card))
+        let practice: LessonPractice = try XCTUnwrap(model.practice(for: card))
+        let scene: ExplainScene = VisionPracticeLayer.scene(practice, puzzle: puzzle)
+        XCTAssertEqual(scene.cells.count, 81)
+        let givens: [Bool] = BoardFigures.givenFlags(puzzle)
+        var labels: Set<String> = []
+        for i in 0..<81 {
+            XCTAssertEqual(scene.cells[i].value, practice.board.values[i])
+            XCTAssertEqual(scene.cells[i].isGiven, givens[i])
+            XCTAssertEqual(scene.cells[i].fill, ExplainFill.none)
+            let label: String = VisionPracticeLayer.cellLabel(practice, i)
+            XCTAssertEqual(label, S.practiceCellLabel(i, value: practice.board.values[i], found: false))
+            labels.insert(label)
+        }
+        XCTAssertEqual(labels.count, 81, "every cell button speaks its own name")
+        let frame: VisionFigureFrame = try XCTUnwrap(VisionPracticeLayer.frame(scene))
+        XCTAssertEqual(frame.shownScene, scene)
+        XCTAssertEqual(frame.marks, FigureMarks.none)
+        XCTAssertFalse(frame.drawsOverlay)
+    }
+
+    /// The `rules4` mini exercise through `LessonModel`: givens cannot be selected, a repeated digit names its house,
+    /// the same digit again clears the cell, the solution reads 「填好了。」, and 「重来」 returns to the givens.
+    @MainActor
+    func testMiniExerciseSelectionAndCompletion() throws {
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.rules, card: 4))
+        let card: DeckCard = try XCTUnwrap(model.currentCard)
+        XCTAssertEqual(card.card.kind, LessonCardKind.exercise("rules4"))
+        XCTAssertEqual(model.exercise, LatinExercise.rules4)
+        XCTAssertEqual(VisionMiniExerciseView.status(model.exercise), S.miniStart)
+        XCTAssertNil(model.miniSelected)
+
+        model.selectMini(1)
+        XCTAssertNil(model.miniSelected, "a given cannot be selected")
+        model.selectMini(0)
+        XCTAssertEqual(model.miniSelected, 0)
+        model.enterMini(2)
+        XCTAssertEqual(model.exercise.values[0], 2)
+        let conflict: LatinConflict = try XCTUnwrap(model.exercise.firstConflict)
+        XCTAssertEqual(conflict.digit, 2)
+        XCTAssertEqual(VisionMiniExerciseView.status(model.exercise),
+                       S.miniConflict(house: conflict.house, digit: 2))
+        XCTAssertTrue(model.exercise.conflicts.contains(0))
+        model.enterMini(2)
+        XCTAssertEqual(model.exercise.values[0], 0, "the same digit again clears the cell")
+        XCTAssertEqual(VisionMiniExerciseView.status(model.exercise), S.miniStart)
+
+        let solution: [UInt8] = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1]
+        for cell in 0..<16 where !model.exercise.isGiven(cell) {
+            model.selectMini(cell)
+            model.enterMini(Int(solution[cell]))
+        }
+        XCTAssertEqual(model.exercise.values, solution)
+        XCTAssertTrue(model.exercise.isSolved)
+        XCTAssertEqual(VisionMiniExerciseView.status(model.exercise), S.miniSolved)
+
+        model.resetMini()
+        XCTAssertEqual(model.exercise.values, LatinExercise.rules4.givens)
+        XCTAssertNil(model.miniSelected)
+        XCTAssertEqual(VisionMiniExerciseView.status(model.exercise), S.miniStart)
+    }
+
+    /// The mini board in the 440 pt square: a 364 pt board of 91 pt cells over a 60 pt key row; repeated cells take
+    /// the wrong role's fill, the selected cell the target role's.
+    @MainActor
+    func testMiniBoardMeasuresAndFills() {
+        let board: CGFloat = VisionMiniExerciseView.boardSide(VisionLessonView.boardFigure)
+        XCTAssertEqual(board, 364)
+        XCTAssertEqual(VisionMiniExerciseView.cellSide(board, size: 4), 91)
+        XCTAssertGreaterThanOrEqual(VisionMiniExerciseView.keyHeight, 60)
+        XCTAssertEqual(board + VisionMiniExerciseView.gap + VisionMiniExerciseView.keyHeight,
+                       VisionLessonView.boardFigure)
+        XCTAssertEqual(VisionMiniBoardGrid.fillRole(repeated: true, selected: true), ExplainFill.wrong)
+        XCTAssertEqual(VisionMiniBoardGrid.fillRole(repeated: true, selected: false), ExplainFill.wrong)
+        XCTAssertEqual(VisionMiniBoardGrid.fillRole(repeated: false, selected: true), ExplainFill.target)
+        XCTAssertEqual(VisionMiniBoardGrid.fillRole(repeated: false, selected: false), ExplainFill.none)
+    }
 }

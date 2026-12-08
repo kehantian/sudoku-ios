@@ -7,14 +7,28 @@ import SudokuCore
 /// candidates, then the overlay marks through the copied `FigureMarks.draw` / `drawPlaces`. With an answer tag
 /// (`figure.tag`) the board shrinks as on iOS to leave `VisionFigureTiming.tagHeight` above it.
 ///
-/// `figure` nil (a trace figure whose trace is still loading, or a card S3 draws as a still board without stages)
-/// draws the empty grid. One accessibility element (`lesson_figure`) labelled `label`.
+/// `figure` nil (a trace figure whose trace is still loading, or a card without a board figure in the shipped
+/// groups) draws the empty grid. One accessibility element (`lesson_figure`) labelled `label`; with `labelled` false
+/// (S4) the owner gives the element instead: `VisionFigurePlayer` (a button with the key frame as its value) or
+/// `VisionPracticeLayer` (hidden under its 81 cell buttons).
 struct VisionFigureBoard: View {
     let figure: VisionFigureFrame?
     let side: CGFloat
     let label: String
+    var labelled: Bool = true
 
     var body: some View {
+        if labelled {
+            drawing
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+                .accessibilityIdentifier("lesson_figure")
+        } else {
+            drawing
+        }
+    }
+
+    private var drawing: some View {
         Group {
             if let tag = figure?.tag {
                 VStack(spacing: 6) {
@@ -30,9 +44,6 @@ struct VisionFigureBoard: View {
                 board(side: side)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier("lesson_figure")
     }
 
     private func board(side boardSide: CGFloat) -> some View {
