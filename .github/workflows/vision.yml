@@ -119,7 +119,8 @@ jobs:
                    LessonModel LessonCopy BoardFigures VisionLessonShim VisionLearnCatalog VisionLearnWindow \
                    VisionLearnListView VisionLessonView VisionFigureBoard VisionFigureFrame VisionLearnPalette \
                    VisionLearnTests VisionFigurePlayer VisionPracticeLayer VisionMiniExerciseView \
-                   VisionMathFigures VisionSymmetryExerciseView; do
+                   VisionMathFigures VisionSymmetryExerciseView VisionExplainPanel VisionExplainCells \
+                   VisionExplainTests; do
             # Exact build-file comment, so that one name cannot pass as a substring of another.
             grep -qF "/* $S.swift in Sources */" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
           done
@@ -302,17 +303,23 @@ jobs:
       #                                  at its final picture, in the 数学 lesson
       #   vision-lesson-math-en.png      1 加到 9 card 2 (S5): the gauss.houses board, a row, a column and a box swept
       #                                  by the copied `FigureMarks`
-      # Board launches use the shared `-uitest-fixture` argument plus the Vision-only `-vision-ring`,
-      # `-vision-complete 1` and `-vision-window open`. The step fails if a launch or `simctl io screenshot` exits
-      # non-zero, or if a file is not a PNG that decodes: the eight signature bytes, a zero exit of sips, and a
+      #   vision-board-explain-<lang>.png 讲解 on the board (S6): `classic-progress` opened as 「提示」 does, focused on
+      #                                  a hidden single (`-uitest-explain hiddenSingle`): the slab draws the explain
+      #                                  scene (target ring, dimmed cells) and the trailing panel shows the step
+      #                                  sentence; zh-Hans, en and zh-Hant (the long-copy check)
+      #   vision-board-explain-lesson-zh-Hans.png the same board with `-vision-explain-lesson 1`: the lesson sheet of
+      #                                  最后一个数 (card 2) presented over the board, the clock paused
+      # Board launches use the shared `-uitest-fixture` argument (S6: and `-uitest-explain`) plus the Vision-only
+      # `-vision-ring`, `-vision-complete 1`, `-vision-window open` and (S6) `-vision-explain-lesson 1`. The step fails
+      # if a launch or `simctl io screenshot` exits non-zero, or if a file is not a PNG that decodes: the eight signature bytes, a zero exit of sips, and a
       # non-zero pixelWidth and pixelHeight. Whether a picture shows the board, the ring and the card is for the
       # reviewer to see: the launch gate is the hosted unit-test run above (the tests run inside the app).
       - name: Launch and screenshot
         id: shot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        # 28 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install; the cap leaves
-        # room for the 32 launches of the later learn-infinite slices (plan §7.3).
+        # 32 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install, within the
+        # 25-minute cap of the learn-infinite plan (§7.3).
         timeout-minutes: 25
         run: |
           xcrun simctl install "$UDID" "$APP" 2>&1 | tee logs/install.log
@@ -406,6 +413,12 @@ jobs:
           # S5 (plan §5): the 数学 group, a drawn figure and a 数学 board with its marks (both frozen).
           shoot vision-lesson-math-zh-Hans zh-Hans -uitest 1 -uitest-tab learn -vision-lesson latin:0
           shoot vision-lesson-math-en en -uitest 1 -uitest-tab learn -vision-lesson gauss:2
+          # S6 (plan §5): 讲解 on the board, and the board-hosted lesson sheet opened from it.
+          shoot vision-board-explain-zh-Hans zh-Hans -uitest-fixture classic-progress -uitest-explain hiddenSingle
+          shoot vision-board-explain-en en -uitest-fixture classic-progress -uitest-explain hiddenSingle
+          shoot vision-board-explain-zh-Hant zh-Hant -uitest-fixture classic-progress -uitest-explain hiddenSingle
+          shoot vision-board-explain-lesson-zh-Hans zh-Hans -uitest-fixture classic-progress \
+            -uitest-explain hiddenSingle -vision-explain-lesson 1
           # The Learn-to-hub return (plan §3.2.4): the marker is removed first and required afterwards, in the
           # installed app's data container.
           DATA=$(xcrun simctl get_app_container "$UDID" com.kehantian.sudoku data 2>>logs/launch.log || true)
@@ -440,7 +453,8 @@ jobs:
                       vision-board-infinite-complete-en vision-learn-zh-Hans vision-learn-en vision-lesson-zh-Hans \
                       vision-lesson-en vision-lesson-zh-Hant vision-learn-return-hub-en \
                       vision-lesson-practice-zh-Hans vision-lesson-demo-en vision-lesson-exercise-zh-Hans \
-                      vision-lesson-math-zh-Hans vision-lesson-math-en; do
+                      vision-lesson-math-zh-Hans vision-lesson-math-en vision-board-explain-zh-Hans \
+                      vision-board-explain-en vision-board-explain-zh-Hant vision-board-explain-lesson-zh-Hans; do
             [ -s "shots/$NAME.png" ] || { echo "::error::expected screenshot shots/$NAME.png is missing or empty"; FAIL=1; }
           done
           exit $FAIL

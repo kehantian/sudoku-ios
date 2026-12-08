@@ -888,6 +888,9 @@ enum VisionCompletingAction: Equatable {
     /// The pre-S6 `hint()`.
     case hint
     case undo
+    /// 「填入」 of 讲解 (S6): the shared `applyExplainedStep()`, which fills the current chapter's cell
+    /// (`GameModel.explainApplyCell`) as a counted hint and marks the game assisted.
+    case explainApply
 }
 
 // MARK: - The prepared store's guard
@@ -1393,6 +1396,9 @@ final class VisionSlotGuard {
         case .undo:
             guard copy.undo() != nil else { return nil }
             return (state: copy, assisted: game.assisted)
+        case .explainApply:
+            guard let target = game.explainApplyCell, copy.hint(preferred: target) != nil else { return nil }
+            return (state: copy, assisted: true)
         }
     }
 
@@ -1406,6 +1412,8 @@ final class VisionSlotGuard {
             game.hint()
         case .undo:
             game.undo()
+        case .explainApply:
+            game.applyExplainedStep()
         }
     }
 

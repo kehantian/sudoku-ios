@@ -23,6 +23,11 @@ struct SpatialBoardView: View {
         let game: GameModel? = session.game
         let finished: Bool = game?.showsCompletion ?? false
         let completed: Bool = finished && revealsCompletion
+        // 讲解 (S6, learn-infinite plan v2 §3.3.0): the explain scene, computed once per board update; nil = closed.
+        let explainLooks: [VisionExplainCellLook]? = game.flatMap { (live: GameModel) -> [VisionExplainCellLook]? in
+            VisionExplainCells.looks(for: live)
+        }
+        let explaining: Bool = explainLooks != nil
         ZStack(alignment: .topLeading) {
             // The transparent halo (§4.2). A pinch on empty space closes the ring (§5.3, V15).
             Color.clear
@@ -36,17 +41,18 @@ struct SpatialBoardView: View {
                 slab
                 plates
                 if let live = game {
-                    cells(live)
+                    cells(live, explain: explainLooks)
                 }
             }
             .opacity(completed ? 0.45 : 1)
 
             if let live = game {
-                if let commit = session.lastCommit, !reduceMotion, !completed {
+                if let commit = session.lastCommit, !reduceMotion, !completed, !explaining {
                     VisionCommitGhost(commit: commit, metrics: metrics)
                         .id(commit.serial)
                 }
-                if let cell = session.ringCell, !completed {
+                // The bead ring is hidden while 讲解 is open (the session also keeps it closed).
+                if let cell = session.ringCell, !completed, !explaining {
                     VisionRingView(game: live, session: session, cell: cell, metrics: metrics,
                                    reduceMotion: reduceMotion)
                         .transition(AnyTransition.opacity)
@@ -111,19 +117,32 @@ struct SpatialBoardView: View {
     }
 
     /// The 81 cells, on the plates. Each reads the shared model's `CellDisplay` (the iOS highlights exactly, §5.1).
-    private func cells(_ game: GameModel) -> some View {
+    /// While 讲解 is open (`explain`, S6) each cell draws its look of the explain scene instead, and taps are ignored.
+    private func cells(_ game: GameModel, explain: [VisionExplainCellLook]?) -> some View {
         let displays: [CellDisplay] = game.displays(highlightErrors: highlightErrors)
         let noteMode: Bool = game.noteMode
         let motionOff: Bool = reduceMotion
         return ForEach(displays, id: \.index) { (display: CellDisplay) in
             let origin: CGPoint = VisionRingGeometry.cellOrigin(display.index, metrics: metrics)
+            let look: VisionExplainCellLook? = SpatialBoardView.look(explain, at: display.index)
             VisionCellView(display: display, metrics: metrics, noteMode: noteMode, reduceMotion: motionOff,
-                           action: { session.tapCell(display.index) })
+                           explain: look,
+                           action: {
+                               if look == nil {
+                                   session.tapCell(display.index)
+                               }
+                           })
                 .equatable()
                 .frame(width: metrics.cellSide, height: metrics.cellSide)
                 .offset(x: origin.x, y: origin.y)
                 .offset(z: metrics.depth(metrics.zPlates))
         }
+    }
+
+    /// The explain look of cell `index` (nil while 讲解 is closed).
+    static func look(_ looks: [VisionExplainCellLook]?, at index: Int) -> VisionExplainCellLook? {
+        guard let list = looks, index >= 0, index < list.count else { return nil }
+        return list[index]
     }
 
     // MARK: - L5

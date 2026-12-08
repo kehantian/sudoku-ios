@@ -26,6 +26,9 @@ struct VisionCellView: View, Equatable {
     /// Note mode is on: the selected cell's rim takes the pencil tint (§5.4).
     let noteMode: Bool
     let reduceMotion: Bool
+    /// 讲解 is open (learn-infinite plan v2 §3.3.0, slice S6): the cell draws this look of the explain scene instead of
+    /// the game's own pieces, and the board ignores its taps. nil: the ordinary cell.
+    var explain: VisionExplainCellLook? = nil
     let action: () -> Void
 
     /// Advances by one per shake of a wrong entry (§5.5).
@@ -33,10 +36,19 @@ struct VisionCellView: View, Equatable {
 
     nonisolated static func == (a: VisionCellView, b: VisionCellView) -> Bool {
         return a.display == b.display && a.metrics == b.metrics && a.noteMode == b.noteMode
-            && a.reduceMotion == b.reduceMotion
+            && a.reduceMotion == b.reduceMotion && a.explain == b.explain
     }
 
     var body: some View {
+        if let look = explain {
+            explainBody(look)
+        } else {
+            playBody
+        }
+    }
+
+    /// The ordinary cell.
+    private var playBody: some View {
         Button(action: action) {
             ZStack {
                 Rectangle()
@@ -70,6 +82,104 @@ struct VisionCellView: View, Equatable {
                     shakes += 1
                 }
             }
+        }
+    }
+
+    // MARK: - 讲解 (S6)
+
+    /// The cell while 讲解 is open: flat on its plate, no button (the board ignores taps), the explain look's wash,
+    /// digit, wrong digit (the red chip of the error treatment), placing digit, candidate marks and the 3 pt accent
+    /// ring of a target cell. A cell the step does not involve is dimmed.
+    private func explainBody(_ look: VisionExplainCellLook) -> some View {
+        ZStack {
+            Rectangle()
+                .strokeBorder(VisionPalette.hairline, lineWidth: 0.5)
+            Rectangle()
+                .fill(VisionExplainCells.washColor(look.wash))
+                .offset(z: metrics.depth(metrics.zPeerWash - metrics.zPlates))
+            explainContent(look)
+                .opacity(look.dimmed ? VisionExplainCells.dimOpacity : 1)
+            if look.ringed {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(VisionPalette.accent, lineWidth: VisionExplainCells.ringWidth)
+                    .padding(2)
+                    .offset(z: metrics.depth(metrics.zSelection - metrics.zPlates))
+            }
+        }
+        .frame(width: metrics.cellSide, height: metrics.cellSide)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(VisionExplainCells.accessibilityLabel(row: display.row, col: display.col, look: look))
+        .accessibilityIdentifier("vision_cell_" + String(display.index))
+    }
+
+    @ViewBuilder
+    private func explainContent(_ look: VisionExplainCellLook) -> some View {
+        if look.errorDigit != 0 {
+            // The slab's error treatment: the red chip.
+            Text(verbatim: String(look.errorDigit))
+                .font(.system(size: metrics.cellSide * 0.5, weight: .medium, design: .rounded))
+                .foregroundStyle(Color.white)
+                .frame(width: metrics.cellSide - 14, height: metrics.cellSide - 14)
+                .background {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(VisionPalette.error.opacity(0.88))
+                        .shadow(color: VisionPalette.error.opacity(0.75), radius: 9)
+                }
+                .offset(z: metrics.depth(metrics.zEntries + metrics.zEntryLift / 2 - metrics.zPlates))
+        } else if look.placing != 0 {
+            Text(verbatim: String(look.placing))
+                .font(.system(size: metrics.cellSide * 0.56, weight: .bold, design: .rounded))
+                .foregroundStyle(VisionPalette.accent)
+                .offset(z: metrics.depth(metrics.zEntries - metrics.zPlates))
+        } else if look.digit != 0 {
+            Text(verbatim: String(look.digit))
+                .font(.system(size: metrics.cellSide * 0.52, weight: look.isGiven ? .bold : .medium,
+                              design: .rounded))
+                .foregroundStyle(.primary)
+        } else if look.hasMarks {
+            explainMarks(look)
+        }
+    }
+
+    /// The candidate marks in the fixed 3 x 3 grid: kept in the accent colour and bold, struck in red with a line
+    /// through, the others small and secondary.
+    private func explainMarks(_ look: VisionExplainCellLook) -> some View {
+        let side: CGFloat = (metrics.cellSide - 10) / 3
+        return VStack(spacing: 0) {
+            ForEach(0..<3, id: \.self) { (row: Int) in
+                HStack(spacing: 0) {
+                    ForEach(0..<3, id: \.self) { (col: Int) in
+                        let digit: Int = row * 3 + col + 1
+                        markText(digit: digit, mark: look.marks[digit - 1], side: side)
+                            .frame(width: side, height: side)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func markText(digit: Int, mark: VisionExplainCellLook.Mark?, side: CGFloat) -> some View {
+        if let kind = mark {
+            switch kind {
+            case .kept:
+                Text(verbatim: String(digit))
+                    .font(.system(size: side * 0.78, weight: .bold, design: .rounded))
+                    .foregroundStyle(VisionPalette.accent)
+            case .struck:
+                Text(verbatim: String(digit))
+                    .font(.system(size: side * 0.72, weight: .regular, design: .rounded))
+                    .strikethrough(true, color: VisionPalette.error)
+                    .foregroundStyle(VisionPalette.error)
+            case .plain:
+                Text(verbatim: String(digit))
+                    .font(.system(size: side * 0.72, weight: .light, design: .rounded))
+                    .foregroundStyle(HierarchicalShapeStyle.secondary)
+            }
+        } else {
+            Text(verbatim: " ")
+                .font(.system(size: side * 0.72, weight: .light, design: .rounded))
         }
     }
 

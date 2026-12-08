@@ -1070,9 +1070,9 @@ final class VisionPlayPolicyTests: XCTestCase {
     // MARK: - The winning bead
 
     /// The bead that completes the game still publishes its commit, so its animation plays before the completion
-    /// card. A hint that completes the game is not a bead.
+    /// card. A hint that completes the game is not a bead: since S6 「提示」 opens 讲解 and 「填入」 completes it.
     @MainActor
-    func testWinningBeadPublishesItsCommit() throws {
+    func testWinningBeadPublishesItsCommit() async throws {
         // `classic-almost`: everything correct except r9c1 (index 72, solution 9).
         let (app, store) = VisionTestSupport.fixtureApp("classic-almost")
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
@@ -1088,8 +1088,16 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertTrue(session.completedByBead)
 
         let (hintApp, hintStore) = VisionTestSupport.fixtureApp("classic-almost")
+        defer { withExtendedLifetime(hintStore) {} }
+        _ = hintStore.claimBoard()
         let hinted: VisionGameSession = try XCTUnwrap(hintStore.attach(app: hintApp))
+        let hintedGame: GameModel = try XCTUnwrap(hinted.game)
         hinted.hint()
+        XCTAssertNotNil(hintedGame.explain, "「提示」 opens 讲解")
+        await awaitExplainTask(hinted)
+        XCTAssertFalse(hintedGame.isCompleted)
+        XCTAssertEqual(hintedGame.explainApplyCell, 72)
+        hinted.explainApply()
         XCTAssertEqual(hinted.game?.isCompleted, true)
         XCTAssertNil(hinted.lastCommit)
         XCTAssertFalse(hinted.completedByBead)

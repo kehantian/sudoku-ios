@@ -4,13 +4,17 @@ import SwiftUI
 /// layer gaps live on the device and reports the numbers. It edits `VisionTuning.metrics`, a copy of the one
 /// metrics file (`VisionMetrics`). Closed at launch; the slider button in the top ornament opens it. Its labels are
 /// developer text, not user-facing copy, and do not exist in release builds.
+///
+/// S6 (learn-infinite plan v2 §3.3.4): the 讲解 panel owns the trailing edge. While it shows (`suppressed`) the tuning
+/// panel is hidden; its toggle state is kept, so it comes back when 讲解 closes.
 struct VisionTuningOrnament: ViewModifier {
     let tuning: VisionTuning
+    var suppressed: Bool = false
 
     func body(content: Content) -> some View {
         #if DEBUG
         return content
-            .ornament(visibility: tuning.showsPanel ? Visibility.visible : Visibility.hidden,
+            .ornament(visibility: tuning.showsPanel && !suppressed ? Visibility.visible : Visibility.hidden,
                       attachmentAnchor: .scene(UnitPoint.trailing)) {
                 VisionTuningPanel(tuning: tuning)
             }

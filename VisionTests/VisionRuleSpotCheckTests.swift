@@ -169,24 +169,41 @@ final class VisionRuleSpotCheckTests: XCTestCase {
         XCTAssertEqual(game.state.cells[cells.b].notes, bit | otherBit)
     }
 
-    /// 「提示」 as a simple fill (`GameModel.hint()`): the selected cell gets its solution digit, the hint is counted,
-    /// the game is marked assisted, and undo does not take it back.
+    /// 「提示」 opens 讲解 (S6, KT decision D-L7, learn-infinite plan v2 §5): on an owned board, 「提示」 closes the ring
+    /// and opens 讲解 with the board and the hint count unchanged. From the mistake card one step forward makes cell 10
+    /// the Apply target; 「填入」 then fills it with its solution digit, counts the hint, marks the game assisted and
+    /// selects the cell. After 讲解 closes, Undo does not take the hint back and the hinted cell never gets a ring.
     @MainActor
-    func testHintFillsTheSelectedCell() throws {
+    func testHintFillsTheSelectedCell() async throws {
         let (app, store) = VisionTestSupport.fixtureApp("classic-progress")
+        // The session reaches its board owner through a weak reference to the store.
+        defer { withExtendedLifetime(store) {} }
+        _ = store.claimBoard()
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         let game: GameModel = try XCTUnwrap(session.game)
         XCTAssertFalse(game.assisted)
         let hints: Int = game.state.hintsUsed
+        let before: GameState = game.state
         session.tapCell(10)
         XCTAssertEqual(session.ringCell, 10)
         session.hint()
         XCTAssertNil(session.ringCell, "a hint closes the ring")
+        let explain: ExplainModel = try XCTUnwrap(game.explain, "「提示」 opens 讲解")
+        XCTAssertEqual(game.state, before, "opening 讲解 changes no cell")
+        XCTAssertEqual(game.state.hintsUsed, hints)
+        await awaitExplainTask(session)
+        XCTAssertTrue(explain.isMistakeCard)
+        XCTAssertNil(game.explainApplyCell)
+        session.explainGoForward()
+        XCTAssertEqual(game.explainApplyCell, 10)
+        session.explainApply()
         XCTAssertEqual(game.state.cells[10].value, game.state.puzzle.solution[10])
         XCTAssertTrue(game.state.cells[10].isHinted)
         XCTAssertEqual(game.state.hintsUsed, hints + 1)
         XCTAssertTrue(game.assisted)
         XCTAssertEqual(game.selected, 10)
+        session.closeExplain()
+        XCTAssertNil(game.explain)
         session.undo()
         XCTAssertEqual(game.state.cells[10].value, game.state.puzzle.solution[10])
         // A hinted cell never gets a ring.

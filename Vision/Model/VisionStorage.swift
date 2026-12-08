@@ -591,6 +591,9 @@ struct VisionLaunchOptions: Equatable {
     var lesson: VisionLessonSelector? = nil
     /// `-vision-learn-return 1` (S3): run the one-shot Learn-to-hub return probe.
     var learnReturn: Bool = false
+    /// `-vision-explain-lesson 1` (S6): the first valid load of the launch fixture's 讲解 (`-uitest-explain`) opens the
+    /// lesson sheet of its card, once, when that card has a lesson.
+    var explainLesson: Bool = false
 
     init() {}
 
@@ -618,6 +621,9 @@ struct VisionLaunchOptions: Equatable {
         }
         if let value = VisionLaunchOptions.value(after: "-vision-learn-return", in: args) {
             learnReturn = value == "1"
+        }
+        if let value = VisionLaunchOptions.value(after: "-vision-explain-lesson", in: args) {
+            explainLesson = value == "1"
         }
     }
 

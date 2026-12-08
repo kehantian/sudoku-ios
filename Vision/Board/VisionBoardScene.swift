@@ -42,6 +42,9 @@ struct VisionBoardScene: View {
         let metrics: VisionMetrics = tuning.metrics
         let launch: GameLaunch? = VisionNavigation.boardLaunch(app.path)
         let session: VisionGameSession? = currentSession(launch)
+        // 讲解 (S6, learn-infinite plan v2 §3.3, §4.4): the panel's ornament shows while it is open.
+        let explaining: Bool = session?.game?.explain != nil
+        let observed: VisionExplainObservation = VisionExplainObservation.of(session, owner: sessions.boardOwner)
         return ZStack {
             if let live = session {
                 // One view identity per session: the board's own state (the delayed completion card, the
@@ -66,6 +69,11 @@ struct VisionBoardScene: View {
                 })
                 .id(installed)
             }
+            // S6 (§3.3.3): the lesson sheet opened from 讲解, hosted by this board and bound to one presentation.
+            if let live = session, let shown = live.lessonPresentation {
+                VisionLessonSheetHost(session: live, presentation: shown, app: app, sessions: sessions)
+                    .id(shown.id)
+            }
         }
         // The bars sit `ornamentGap` (80 pt) from the slab, over the halo: the top bar's bottom edge and the bottom
         // bar's top edge are on the anchors. They are never hidden; 80 pt clears an outer-row ring.
@@ -78,7 +86,16 @@ struct VisionBoardScene: View {
         .ornament(attachmentAnchor: .scene(metrics.bottomOrnamentAnchor), contentAlignment: Alignment.top) {
             VisionBottomBar(session: session)
         }
-        .modifier(VisionTuningOrnament(tuning: tuning))
+        // S6 (§3.3.4, §4.4): the 讲解 panel owns the trailing edge; the debug tuning panel steps aside while it shows.
+        .ornament(visibility: explaining ? Visibility.visible : Visibility.hidden,
+                  attachmentAnchor: .scene(UnitPoint.trailing), contentAlignment: Alignment.leading) {
+            if let live = session, let game = live.game, let explain = game.explain {
+                VisionExplainPanel(session: live, game: game, explain: explain, onLesson: {
+                    _ = live.openExplainLesson(owner: token)
+                })
+            }
+        }
+        .modifier(VisionTuningOrnament(tuning: tuning, suppressed: explaining))
         .confirmationDialog(S.restartConfirmTitle, isPresented: $confirmsRestart, titleVisibility: .visible) {
             Button(S.restart, role: .destructive) {
                 session?.restart()
@@ -108,6 +125,10 @@ struct VisionBoardScene: View {
         }
         .onChange(of: launch, initial: true) { _, _ in
             sync()
+        }
+        .onChange(of: observed, initial: true) { _, _ in
+            // S6 (§3.3.1): the session's Explain task follows the model, its trace key and the board owner.
+            currentSession(VisionNavigation.boardLaunch(app.path))?.syncExplain()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             // Only the owning window drives the game's clock. The store also hears the owner's phase: a board
@@ -279,9 +300,10 @@ struct VisionTopBar: View {
                         get: { app.settings.highlightErrors },
                         set: { (value: Bool) in app.settings.setHighlightErrors(value) }))
                     Button(S.restart, role: .destructive, action: onRestart)
-                        .disabled(game.isCompleted)
+                        .disabled(game.isCompleted || game.explain != nil)
                     if game.isInfinite && !game.isCompleted {
                         Button(S.skip, action: onSkip)
+                            .disabled(game.explain != nil)
                             .accessibilityIdentifier("vision_board_skip")
                     }
                 } label: {
@@ -316,14 +338,16 @@ struct VisionBottomBar: View {
 
     var body: some View {
         let game: GameModel? = session?.game
-        let playable: Bool = game != nil && game?.isCompleted == false
+        // S6 (§3.3.2): while 讲解 is open the live controls, 「提示」 included, are disabled (the session guards them too).
+        let explaining: Bool = game?.explain != nil
+        let playable: Bool = game != nil && game?.isCompleted == false && !explaining
         HStack(spacing: 20) {
             Button {
                 session?.undo()
             } label: {
                 Label(S.undo, systemImage: "arrow.uturn.backward")
             }
-            .disabled(!(game?.canUndo ?? false))
+            .disabled(!(game?.canUndo ?? false) || explaining)
             .accessibilityIdentifier("vision_board_undo")
             Button {
                 session?.erase()
@@ -346,6 +370,7 @@ struct VisionBottomBar: View {
             .disabled(!playable)
             .accessibilityIdentifier("vision_board_notes")
             Button {
+                // 「提示」 opens 讲解 (S6, KT decision D-L7).
                 session?.hint()
             } label: {
                 Label(S.hint, systemImage: "lightbulb")

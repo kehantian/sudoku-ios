@@ -54,6 +54,22 @@ final class VisionGameSession {
     /// The model the session was started with (for the write guard's readback).
     @ObservationIgnored private weak var appModel: AppModel? = nil
 
+    /// The lesson sheet opened from 讲解 on this session's game (S6, learn-infinite plan v2 §3.3.3), bound to the board
+    /// owner that opened it; nil = no sheet. Only a matching dismissal or a teardown clears it.
+    private(set) var lessonPresentation: VisionLessonPresentation? = nil
+    /// The Explain trace load (S6, §3.3.1), owned here and not by a view, keyed by `explainLoadKey`.
+    @ObservationIgnored private var explainLoadTask: Task<Void, Never>? = nil
+    @ObservationIgnored private var explainLoadKey: VisionExplainTaskKey? = nil
+    /// The Explain model a launch fixture opened (`-uitest-explain`): only its own valid load may consume the one-shot
+    /// `-vision-explain-lesson` option (`VisionSessionStore.takeLaunchExplainLesson`).
+    @ObservationIgnored private weak var launchExplain: ExplainModel? = nil
+    /// How the Explain task loads a trace: the shared `ExplainModel.load()`. Tests replace it with a controllable
+    /// suspension in front of that call.
+    @ObservationIgnored var explainLoad: @MainActor (ExplainModel) async -> Void = {
+        (model: ExplainModel) async -> Void in
+        await model.load()
+    }
+
     /// Seconds between two elapsed-time checkpoints while the board is active.
     nonisolated static let defaultCheckpointSeconds: Double = 5
 
@@ -141,6 +157,7 @@ final class VisionGameSession {
             }
             game = loaded
             didLoad(loaded)
+            openLaunchExplain(loaded, app: app)
         }
     }
 
@@ -332,10 +349,13 @@ final class VisionGameSession {
     /// (and so saves) the game first; see `VisionSessionStore.boardClosed`.
     func end() {
         guard !isEnded else { return }
+        // S6: a lesson sheet of this session's game closes first, its clock left paused (§3.3.3).
+        invalidateLesson()
         isEnded = true
         ringCell = nil
         task?.cancel()
         task = nil
+        cancelExplainTask()
         updateCheckpointing()
     }
 
@@ -343,7 +363,8 @@ final class VisionGameSession {
 
     /// A pinch on a cell (§5.1, §5.3).
     func tapCell(_ cell: Int) {
-        guard let current = game, !isEnded, !current.isCompleted, cell >= 0, cell < current.state.cells.count else {
+        guard let current = game, !isEnded, !current.isCompleted, current.explain == nil, cell >= 0,
+              cell < current.state.cells.count else {
             return
         }
         let result: VisionCellTapResult = VisionRingRules.tapCell(cell, facts: facts(current, cell),
@@ -359,7 +380,7 @@ final class VisionGameSession {
 
     /// A pinch on the bead of `digit` (§5.3, §5.4). The model changes at once; animations never block input.
     func tapBead(_ digit: Int) {
-        guard let current = game, !isEnded, let cell = ringCell, current.selected == cell else {
+        guard let current = game, !isEnded, current.explain == nil, let cell = ringCell, current.selected == cell else {
             ringCell = nil
             return
         }
@@ -400,7 +421,7 @@ final class VisionGameSession {
 
     /// 「笔记」 in the bottom ornament and the clasp on the ring: the same shared state (§5.4, §6).
     func toggleNotes() {
-        guard let current = game, !isEnded, !current.isCompleted else { return }
+        guard let current = game, !isEnded, !current.isCompleted, current.explain == nil else { return }
         write(current) { () -> Void in
             current.toggleNotes()
         }
@@ -416,7 +437,7 @@ final class VisionGameSession {
     // a confirmation dialog answered after the board closed must not change (and save) the game it still holds.
 
     func undo() {
-        guard let current = game, !isEnded else { return }
+        guard let current = game, !isEnded, current.explain == nil else { return }
         ringCell = VisionRingRules.ringAfterAction()
         let finishes: Bool = VisionGameSession.completes(current) { (state: inout GameState) -> Void in
             _ = state.undo()
@@ -427,33 +448,230 @@ final class VisionGameSession {
     }
 
     func erase() {
-        guard let current = game, !isEnded else { return }
+        guard let current = game, !isEnded, current.explain == nil else { return }
         ringCell = VisionRingRules.ringAfterAction()
         write(current) { () -> Void in
             current.erase()
         }
     }
 
-    /// 「提示」 as a simple fill (KT decision D9): the shared `GameModel.hint()`.
+    /// 「提示」 opens 讲解 like iOS (S6, KT decisions D9 and D-L7): the shared `GameModel.openExplain()` builds the
+    /// explanation of the board as it is, sets the sticky `assisted` flag and saves (through the write guard); the
+    /// board, the notes and the hint count are unchanged, and only 「填入」 fills a cell. The ring closes and the
+    /// session's Explain task loads the trace (`syncExplain`).
     func hint() {
-        guard let current = game, !isEnded else { return }
+        guard let current = game, !isEnded, !current.isCompleted, !current.isClosed, current.explain == nil,
+              lessonPresentation == nil else { return }
         ringCell = VisionRingRules.ringAfterAction()
-        let selected: Int? = current.selected
-        let finishes: Bool = VisionGameSession.completes(current) { (state: inout GameState) -> Void in
-            _ = state.hint(preferred: selected)
+        write(current) { () -> Void in
+            current.openExplain()
         }
-        act(current, completes: finishes, action: VisionCompletingAction.hint) { () -> Void in
-            current.hint()
-        }
-        updateCheckpointing()
+        syncExplain()
     }
 
     /// 「重新开始」, from the confirmation dialog of the top ornament's menu.
     func restart() {
-        guard let current = game, !isEnded else { return }
+        guard let current = game, !isEnded, current.explain == nil else { return }
         ringCell = VisionRingRules.ringAfterAction()
         write(current) { () -> Void in
             current.restart()
+        }
+    }
+
+    // MARK: - 讲解 (S6, learn-infinite plan v2 §3.3)
+
+    /// 讲解 is open on this session's game: the live controls are frozen (§3.3.2).
+    var isExplaining: Bool {
+        return game?.explain != nil
+    }
+
+    /// The Explain trace load of the current Explain model (tests await it); nil when none is wanted.
+    var explainTask: Task<Void, Never>? {
+        return explainLoadTask
+    }
+
+    /// Starts, keeps or cancels the session-owned Explain task (§3.3.1). It is keyed by the Explain model's identity,
+    /// its `loadKey`, the game and the board owner token: an equal key keeps the running (or finished) task; any other
+    /// state cancels it. Called after every Explain action and when the board sees the model, key or owner change.
+    /// No task without an open Explain model of a live game, or without a board owner.
+    func syncExplain() {
+        guard !isEnded, let current = game, !current.isClosed, !current.isCompleted, let model = current.explain,
+              let owner = ownerSource?.boardOwner else {
+            cancelExplainTask()
+            return
+        }
+        let key: VisionExplainTaskKey = VisionExplainTaskKey(model: ObjectIdentifier(model), loadKey: model.loadKey,
+                                                             owner: owner, game: ObjectIdentifier(current))
+        if explainLoadKey == key && explainLoadTask != nil {
+            return
+        }
+        cancelExplainTask()
+        explainLoadKey = key
+        let load: @MainActor (ExplainModel) async -> Void = explainLoad
+        explainLoadTask = Task { [weak self] in
+            await load(model)
+            let cancelled: Bool = Task.isCancelled
+            self?.explainLoadFinished(model: model, key: key, game: current, cancelled: cancelled)
+        }
+    }
+
+    private func cancelExplainTask() {
+        explainLoadTask?.cancel()
+        explainLoadTask = nil
+        explainLoadKey = nil
+    }
+
+    /// After `await load`: only an uncancelled task that is still this session's task, of the unended current session
+    /// of the same game and top route, whose captured owner still owns the board and whose Explain model and key are
+    /// still the game's, may act. Then the one-shot launch lesson option is consumed, once, by the load of the launch
+    /// fixture's own Explain model only; it opens the lesson only when the loaded card has a lesson.
+    private func explainLoadFinished(model: ExplainModel, key: VisionExplainTaskKey, game loaded: GameModel,
+                                     cancelled: Bool) {
+        guard !cancelled, explainLoadKey == key, !isEnded, let source = ownerSource, source.current === self,
+              let current = game, current === loaded, ObjectIdentifier(current) == key.game,
+              let app = appModel, app.path.last == Route.game(launch), source.boardOwner == key.owner,
+              let shown = current.explain, shown === model, model.loadKey == key.loadKey, !model.isLoading else {
+            return
+        }
+        guard let launched = launchExplain, launched === model else { return }
+        launchExplain = nil
+        guard source.takeLaunchExplainLesson(app: app) else { return }
+        if model.lessonEntry != nil {
+            openExplainLesson(owner: key.owner)
+        }
+    }
+
+    /// `-uitest-explain` (UI-test launches only): once the fixture is loaded and its board has claimed ownership,
+    /// 讲解 opens as 「提示」 does, focused on `config.explainFocus` (nil for `open`).
+    private func openLaunchExplain(_ loaded: GameModel, app: AppModel) {
+        guard app.config.isUITest, app.config.explain != nil, !isEnded, game === loaded, !loaded.isCompleted,
+              !loaded.isClosed, loaded.explain == nil, ownerSource?.boardOwner != nil else { return }
+        ringCell = nil
+        write(loaded) { () -> Void in
+            loaded.openExplain(focus: app.config.explainFocus)
+        }
+        launchExplain = loaded.explain
+        syncExplain()
+    }
+
+    /// The game an Explain control may act on: 讲解 open on a live game and no lesson sheet presented (§3.3.2).
+    private func explainGame() -> GameModel? {
+        guard let current = game, !isEnded, !current.isClosed, current.explain != nil,
+              lessonPresentation == nil else { return nil }
+        return current
+    }
+
+    /// ‹ of the panel.
+    func explainGoBack() {
+        explainGame()?.explainGoBack()
+    }
+
+    /// › of the panel.
+    func explainGoForward() {
+        explainGame()?.explainGoForward()
+    }
+
+    /// ⏭ of the panel: the next digit's first card.
+    func explainNextDigit() {
+        explainGame()?.explainNextDigit()
+    }
+
+    /// 「从头讲」 / 「从当前讲」 (iOS's own source control): a new trace, loaded by the session's task.
+    func explainToggleSource() {
+        guard let current = explainGame() else { return }
+        current.toggleExplainSource()
+        syncExplain()
+    }
+
+    /// ✕ of the panel: back to the normal controls; the board and notes were never touched. The task is cancelled.
+    func closeExplain() {
+        guard let current = explainGame() else { return }
+        current.closeExplain()
+        ringCell = nil
+        syncExplain()
+    }
+
+    /// 「填入」: the only Explain action that changes cells. The shared `applyExplainedStep()` fills the chapter's cell
+    /// as a counted hint (not undoable) and moves to the next chapter, through the write guard; an action that
+    /// finishes the game goes through the level-completion guard or the Infinite hold (`act`, §3.1.4), with the
+    /// predicted post-action state (`assisted`, hints + 1) in the hold's `.tx`.
+    func explainApply() {
+        guard let current = explainGame(), let cell = current.explainApplyCell else { return }
+        ringCell = nil
+        let finishes: Bool = VisionGameSession.completes(current) { (state: inout GameState) -> Void in
+            _ = state.hint(preferred: cell)
+        }
+        act(current, completes: finishes, action: VisionCompletingAction.explainApply) { () -> Void in
+            current.applyExplainedStep()
+        }
+        syncExplain()
+        updateCheckpointing()
+    }
+
+    /// 「教学 ›」 (`explain_lesson`, §3.3.3): from the current board owner `owner`, for the current session of the
+    /// game route on top, while the loaded card has a lesson. The shared `openExplainLesson()` pauses the clock and
+    /// saves (through the write guard); then a presentation with a fresh identity, the owner and the lesson is kept
+    /// until a matching dismissal or a teardown. True when the sheet is to be presented.
+    @discardableResult
+    func openExplainLesson(owner: UUID?) -> Bool {
+        guard lessonPresentation == nil, !isEnded, let current = game, !current.isClosed, !current.isCompleted,
+              let model = current.explain, !model.isLoading, model.lessonEntry != nil, current.explainLesson == nil,
+              let source = ownerSource, source.current === self, let mine = owner, source.boardOwner == mine,
+              let app = appModel, app.path.last == Route.game(launch) else { return false }
+        ringCell = nil
+        write(current) { () -> Void in
+            current.openExplainLesson()
+        }
+        guard let link = current.explainLesson else { return false }
+        guard !current.isClosed, !isEnded, app.path.last == Route.game(launch) else {
+            // The write was refused and the route went: the lesson closes with the clock left paused.
+            current.closeLessonSheet(isActiveDestination: false, sceneActive: false)
+            return false
+        }
+        lessonPresentation = VisionLessonPresentation(id: UUID(), owner: mine, link: link,
+                                                      game: ObjectIdentifier(current))
+        return true
+    }
+
+    /// Every dismissal of the lesson sheet (its binding's nil setter, `onDismiss`, its ✕) with the presentation
+    /// identity and owner it captured. Only the matching live presentation of the current session, game, top route
+    /// and board owner is closed, and it is consumed before the shared clock code runs; a duplicate or stale call
+    /// does nothing. The owning board's latest reported phase decides: active, the shared lesson close runs the clock
+    /// again (and `resume()` restores the scene flag, as iOS does); otherwise the clock stays paused until the board
+    /// reports an active phase. True when this call closed the lesson.
+    @discardableResult
+    func dismissLesson(_ id: UUID, owner: UUID?) -> Bool {
+        guard let shown = lessonPresentation, shown.id == id, let mine = owner, shown.owner == mine, !isEnded,
+              let source = ownerSource, source.current === self, source.boardOwner == mine,
+              let current = game, ObjectIdentifier(current) == shown.game,
+              let app = appModel, app.path.last == Route.game(launch) else { return false }
+        lessonPresentation = nil
+        guard current.explainLesson != nil else { return false }
+        let active: Bool = source.ownerPhase == VisionBoardPhase.active
+        current.closeLessonSheet(isActiveDestination: true, sceneActive: active)
+        if active {
+            current.resume()
+        }
+        return true
+    }
+
+    /// Teardown of the lesson sheet (board closed, route or session replaced, owner lost): the presentation is
+    /// invalidated (which also clears the sheet's binding) and the shared lesson closes with destination and scene
+    /// both false, so the clock stays paused. Idempotent.
+    func invalidateLesson() {
+        guard lessonPresentation != nil else { return }
+        lessonPresentation = nil
+        game?.closeLessonSheet(isActiveDestination: false, sceneActive: false)
+    }
+
+    /// The board was taken by the window holding `owner` (`VisionSessionStore.claimBoard`): a lesson sheet or an
+    /// Explain task of another owner goes. The new owner's board syncs the task again.
+    func boardOwnerChanged(to owner: UUID) {
+        if let shown = lessonPresentation, shown.owner != owner {
+            invalidateLesson()
+        }
+        if let key = explainLoadKey, key.owner != owner {
+            cancelExplainTask()
         }
     }
 
@@ -597,7 +815,7 @@ final class VisionGameSession {
     /// The `-vision-ring` debug argument (UI-test launches only): select an empty editable cell and open the ring on
     /// it. Does nothing without the argument, on a finished game, or while the ring is open.
     private func applyRingRequest(_ loaded: GameModel) {
-        guard let request = ringRequest, ringCell == nil, !loaded.isCompleted else { return }
+        guard let request = ringRequest, ringCell == nil, !loaded.isCompleted, loaded.explain == nil else { return }
         let facts: [VisionCellFacts] = VisionGameSession.facts(of: loaded.state)
         if let cell = VisionRingRules.debugRingCell(request, selected: loaded.selected, facts: facts) {
             loaded.select(cell)
@@ -741,6 +959,24 @@ struct VisionCommit: Equatable {
     let cell: Int
 }
 
+/// The key of a session's Explain task (S6, §3.3.1): the Explain model's identity, its trace key, the board owner token
+/// and the game it belongs to.
+struct VisionExplainTaskKey: Equatable {
+    let model: ObjectIdentifier
+    let loadKey: Int
+    let owner: UUID
+    let game: ObjectIdentifier
+}
+
+/// The lesson sheet opened from 讲解 (S6, §3.3.3): a fresh identity per opening, the board owner that opened it, the
+/// lesson card and the game it belongs to. The sheet is bound to exactly this value.
+struct VisionLessonPresentation: Identifiable, Equatable {
+    let id: UUID
+    let owner: UUID
+    let link: LessonLink
+    let game: ObjectIdentifier
+}
+
 /// The app-level owner of game sessions, keyed by launch (§4.4 rule 1). One per app, shared by the hub and the
 /// board scene through the environment.
 @MainActor
@@ -792,6 +1028,11 @@ final class VisionSessionStore {
 
     /// The owning presentation's scene was active at least once since it took the board.
     @ObservationIgnored private var ownerWasActive: Bool = false
+    /// S6 (§3.3.3): the owning presentation's latest reported scene phase (nil before its first report). A lesson
+    /// sheet's dismissal reads it, never the sheet's own phase.
+    @ObservationIgnored private(set) var ownerPhase: VisionBoardPhase? = nil
+    /// S6: the `-vision-explain-lesson` option was consumed (`takeLaunchExplainLesson`), once per process.
+    @ObservationIgnored private(set) var didTakeLaunchExplainLesson: Bool = false
 
     /// The latest tap made while the gate was closed (S1b: a 「继续」 or a picker row), with its origin. The gate
     /// opening only signals it (`queuedPlays`); the active hub takes it (`takeQueuedIntent`).
@@ -899,6 +1140,10 @@ final class VisionSessionStore {
     func claimBoard() -> UUID {
         let token: UUID = UUID()
         boardOwner = token
+        // S6 (§3.3.1, §3.3.3): a lesson sheet or an Explain task of the previous owner goes.
+        for (_, session) in sessions {
+            session.boardOwnerChanged(to: token)
+        }
         for (launch, session) in sessions where session.isGeneratingInfinite {
             session.end()
             sessions[launch] = nil
@@ -1318,6 +1563,7 @@ final class VisionSessionStore {
             retiredBoard = nil
         }
         guard ownsBoard(token), let owner = boardOwner else { return }
+        ownerPhase = phase
         switch phase {
         case .active:
             ownerWasActive = true
@@ -1359,6 +1605,7 @@ final class VisionSessionStore {
 
     private func forgetOwnerPhase() {
         ownerWasActive = false
+        ownerPhase = nil
         if backgroundedBoard != nil {
             backgroundedBoard = nil
         }
@@ -1395,6 +1642,8 @@ final class VisionSessionStore {
             return
         }
         if let session = sessions[launch] {
+            // S6 (§3.3.3): a lesson sheet of this game closes first, with its clock paused.
+            session.invalidateLesson()
             session.setSceneActive(false)
         }
         app.path = VisionNavigation.pathAfterBoardClosed(app.path)
@@ -1402,6 +1651,16 @@ final class VisionSessionStore {
         setCurrent(nil)
         // The route a board request was for is gone.
         dropBoardRequest()
+    }
+
+    // MARK: - 讲解 (S6, learn-infinite plan §3.3.3)
+
+    /// The `-vision-explain-lesson 1` option (UI-test launches only), consumed on the first call: true once, when the
+    /// option was given. Only a launch fixture's valid Explain load calls it (`VisionGameSession`).
+    func takeLaunchExplainLesson(app: AppModel) -> Bool {
+        guard !didTakeLaunchExplainLesson else { return false }
+        didTakeLaunchExplainLesson = true
+        return app.config.isUITest && options.explainLesson
     }
 
     // MARK: - Learn (S3, learn-infinite plan §3.2.4)
