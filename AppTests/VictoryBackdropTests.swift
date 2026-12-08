@@ -76,7 +76,7 @@ final class VictoryBackdropTests: XCTestCase {
     /// The ends of the blend are exactly the static meshes (so settled screens are pixel-identical to before); the
     /// middle is the per-colour midpoint.
     func testBlendedMesh() {
-        let styles: [BackgroundStyle] = [BackgroundStyle.home, BackgroundStyle.list, BackgroundStyle.game]
+        let styles: [Sudoku.BackgroundStyle] = [.home, .list, .game]
         for style in styles {
             for dark in [false, true] {
                 let classic: [MeshPalette.RGB] = MeshPalette.meshRGB(mode: GameMode.classic, style: style, dark: dark)
