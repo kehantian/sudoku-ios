@@ -1073,7 +1073,7 @@ final class VisionLearnTests: XCTestCase {
         XCTAssertEqual(model.symmetry.lastMove, SymmetryMove.mirror)
         XCTAssertTrue(VisionSymmetryExerciseView.isMoved(5, size: 4, move: SymmetryMove.mirror))
         XCTAssertFalse(VisionSymmetryExerciseView.isMoved(1, size: 4, move: SymmetryMove.mirror))
-        XCTAssertTrue(VisionSymmetryExerciseView.isMoved(2, size: 4, move: SymmetryMove.swapColumns))
+        XCTAssertTrue(VisionSymmetryExerciseView.isMoved(1, size: 4, move: SymmetryMove.swapColumns))
         XCTAssertFalse(VisionSymmetryExerciseView.isMoved(3, size: 4, move: SymmetryMove.swapColumns))
         XCTAssertFalse(VisionSymmetryExerciseView.isMoved(0, size: 4, move: nil))
 
