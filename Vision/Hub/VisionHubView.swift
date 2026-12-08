@@ -135,7 +135,7 @@ struct VisionHubView: View {
     }
 
     private func refresh() {
-        let action: VisionPlayAction = VisionPlayPolicy.action(for: app)
+        let action: VisionPlayAction = VisionPlayPolicy.action(for: app, storage: sessions.storage)
         let request: GenerationRequest? = VisionPlayPolicy.request(of: action, app: app)
         let saved: Bool = action == VisionPlayAction.resume || action == VisionPlayAction.keepOpen
         let playable: Bool = action != VisionPlayAction.nothing

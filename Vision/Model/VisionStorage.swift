@@ -122,14 +122,21 @@ enum VisionStorage {
         return list.sorted()
     }
 
-    /// Parks every infinite slot file by rename (used only when `FileStore.protectedNames` cannot protect them,
+    /// The infinite slot files the Vision app does not play (Killer streams and classic custom streams): every
+    /// `save-*.json` except the four classic preset slots, which `prepareStore` preflights by their own rules (S1a).
+    nonisolated static func excludedSlotFiles(in directory: URL) -> [String] {
+        let presets: Set<String> = Set(VisionSlotNames.presetFileNames)
+        return infiniteSlotFiles(in: directory).filter { (name: String) -> Bool in !presets.contains(name) }
+    }
+
+    /// Parks every excluded slot file by rename (used only when `FileStore.protectedNames` cannot protect them,
     /// see `prepareStore`). Returns the parked names, nil as soon as one move fails (files parked before it stay
     /// parked; the others are where they were).
     nonisolated static func parkInfiniteSlots(in directory: URL, now: Date = Date(),
                                               move: (URL, URL) throws -> Void = VisionStorage.moveItem) -> [String]? {
         var parked: [String] = []
         let stem: String = parkedSlotPrefix + String(Int(now.timeIntervalSince1970))
-        for name in infiniteSlotFiles(in: directory) {
+        for name in excludedSlotFiles(in: directory) {
             let source: URL = directory.appendingPathComponent(name, isDirectory: false)
             guard let target = park(source, in: directory, stem: stem, tail: "-" + name, move: move) else {
                 return nil
@@ -182,37 +189,48 @@ enum VisionStorage {
         return names.filter { (name: String) -> Bool in name.hasPrefix(parkedSlotPrefix) }.sorted()
     }
 
-    /// Everything that must happen to a store before the shared `AppModel` opens it (§7.4 rule 2), in this order:
+    /// Everything that must happen to a store before the shared `AppModel` opens it (§7.4 rule 2; S1a, plan
+    /// learn-infinite v2 §3.1.3), in this order:
     ///
-    /// 1. A killer game in the level slot is parked by rename. If it cannot be parked, the directory is not opened
-    ///    at all: the shared model would read the killer game as the current one and classic play would overwrite
-    ///    it and record it as abandoned.
-    ///    A legacy v0.1 random game in the level slot is parked by rename in the same way and with the same failure
-    ///    rule (`parkLegacyRandomLevelSlot`): left in the slot it would leave the hub with nothing to play. It is
-    ///    parked before the migration, so a failed park leaves the directory byte for byte; the parked file is the
-    ///    untouched original, which is what the migration's backup copy would have been.
-    ///
-    ///    After this step the level slot holds a classic level or nothing the shared model keeps: every other file
-    ///    there (unreadable, or a save whose slot is not the level slot) is dropped from the slot by the shared
-    ///    scan (renamed to `.unreadable` where the shared rule renames; an empty or protected file only leaves
-    ///    memory) and the slot is free. So a classic level can always be started or resumed.
-    /// 2. The shared v0.1 migration runs here first (`StoreMigration.migrate`, idempotent; `AppModel.init` runs it
-    ///    again and then finds it done).
-    /// 3. The infinite slot files of both modes are shielded from the shared launch scan, which deletes a stale
-    ///    one and renames an unreadable one before any mode filter runs:
-    ///    - migration complete: their names go into `FileStore.protectedNames`, which makes the shared store's
-    ///      write, delete, rename and quarantine of them no-ops. The files keep their names.
-    ///    - migration incomplete: `AppModel.init` replaces `protectedNames` with the legacy file names, so the
-    ///      protection would be lost. The files are parked by rename instead. If one cannot be parked, the
-    ///      directory is not opened.
+    /// 1. The level slot is probed without following a link: an entry that is not a readable regular file is moved
+    ///    aside by exclusive rename (`parked-slot-<unique>-current.json`) before anything reads it. A killer game in
+    ///    the level slot, then a legacy v0.1 random game, is parked by rename as before (`parked-killer-*`,
+    ///    `parked-legacy-*`). If a park fails the directory is not opened at all; these steps write nothing else,
+    ///    so a failed park leaves the directory byte for byte.
+    /// 2. The shared v0.1 migration runs here first (`StoreMigration.migrate`, idempotent).
+    /// 3. `progress.json`, `infinite.json` and `history.json` (with their `.unreadable` companions) are validated
+    ///    without side effects: a malformed, out-of-range or newer file, or a missing file whose `.unreadable`
+    ///    exists, means the directory is not opened (the shared stores would quarantine over an existing
+    ///    quarantine or default the file).
+    /// 4. Pending Infinite holds are reconciled (`VisionHoldReconciler`; no writes while the migration is
+    ///    incomplete). A hold that stays pending blocks its stream and starts the outcome gate closed.
+    /// 5. The five live names: an unsafe or ineligible entry is parked by exclusive rename; an eligible one stays and
+    ///    gets a verified immutable `original-slot-*` copy (or reuses an identical one). While the migration is
+    ///    incomplete every live preset entry is parked and the four preset streams are unavailable. A failed
+    ///    preservation means the directory is not opened.
+    /// 6. After a complete migration, a vacant available preset slot with exactly one eligible parked candidate gets
+    ///    a create-only copy of it (two or more distinct candidates block the stream). Every live name is then
+    ///    checked again before the shared scan.
+    /// 7. The excluded infinite slot files (Killer, custom) are shielded from the shared launch scan as before:
+    ///    protected in place after a complete migration, parked by rename while it is incomplete.
     ///
     /// "Not opened" means the session runs on a fresh temporary store (`isFallback`): the game is playable, nothing
     /// in the real directory is read, written, renamed or deleted by the shared model, and nothing of the session
     /// is kept. The next launch tries again.
     static func prepareStore(_ store: FileStore, now: Date = Date(),
-                             move: (URL, URL) throws -> Void = VisionStorage.moveItem) -> VisionPreparedStore {
+                             move: (URL, URL) throws -> Void = VisionStorage.moveItem,
+                             ops: VisionFileOps = VisionFileOps.standard) -> VisionPreparedStore {
         let directory: URL = store.directory
         var prepared: VisionPreparedStore = VisionPreparedStore(store: store)
+        prepared.isFreshDirectory = VisionSlotRules.directoryNames(directory).isEmpty
+        let main: String = SaveSlot.mainFileName
+        if ops.probe(VisionSlotRules.url(main, in: directory)) == VisionEntry.unsafe {
+            guard let name = VisionPublish.move(main, prefix: VisionSlotNames.parkedPrefix, expected: nil,
+                                                in: directory, now: now, ops: ops) else {
+                return fallback(prepared, reason: "the level slot is not a regular file and could not be moved aside")
+            }
+            prepared.parkedLive.append(name)
+        }
         let level: VisionParkOutcome = parkKillerLevelSlot(in: directory, now: now, move: move)
         switch level {
         case .nothingToPark:
@@ -232,7 +250,92 @@ enum VisionStorage {
             return fallback(prepared, reason: "the legacy random game in the level slot could not be parked")
         }
         let migration: StoreMigrationResult = StoreMigration.migrate(directory: directory)
-        let slots: [String] = infiniteSlotFiles(in: directory)
+        prepared.migrationIncomplete = migration.isIncomplete
+
+        switch VisionSlotRules.readProgress(directory, ops: ops) {
+        case .absent:
+            prepared.progressState = VisionProgressDisk.absent
+        case .valid(let progress, let data):
+            prepared.progressState = VisionProgressDisk.verified(data, progress)
+        case .unsafe:
+            return fallback(prepared, reason: "progress.json is not safe to open")
+        }
+        guard VisionSlotRules.readOutcomes(directory, ops: ops) != nil else {
+            return fallback(prepared, reason: "infinite.json or history.json is not safe to open")
+        }
+        let reconciliation: VisionReconciliation = VisionHoldReconciler.reconcile(store,
+                                                                                  writes: !migration.isIncomplete,
+                                                                                  ops: ops)
+        prepared.reconciliation = reconciliation
+        prepared.pendingHolds = reconciliation.pending
+        guard let outcomes = VisionSlotRules.readOutcomes(directory, ops: ops) else {
+            return fallback(prepared, reason: "an outcome file is not safe to open after reconciliation")
+        }
+        var pendingSlots: Set<String> = []
+        for name in reconciliation.pending {
+            if let hold = VisionHoldName.parse(name) {
+                pendingSlots.insert(hold.live)
+            }
+        }
+
+        var expected: [String: VisionEntry] = [:]
+        guard let mainEntry = preflightMain(&prepared, now: now, ops: ops) else {
+            return fallback(prepared, reason: "the level save could not be preserved")
+        }
+        expected[main] = mainEntry
+        var facts: [Preset: VisionStreamFacts] = [:]
+        for preset in Preset.allCases {
+            let live: String = VisionSlotNames.presetFileName(preset)
+            let streamFacts: VisionStreamFacts = VisionSlotRules.streamFacts(preset, directory: directory,
+                                                                               infinite: outcomes.infinite,
+                                                                               infiniteExists: outcomes.infiniteExists,
+                                                                               history: outcomes.history, ops: ops)
+            facts[preset] = streamFacts
+            if migration.isIncomplete || streamFacts.isBlocked || pendingSlots.contains(live) {
+                prepared.blockedPresets.insert(preset)
+            }
+            guard let entry = preflightPreset(preset, facts: streamFacts, history: outcomes.history,
+                                              prepared: &prepared, now: now, ops: ops) else {
+                return fallback(prepared, reason: "a preset save could not be preserved")
+            }
+            expected[live] = entry
+        }
+        if !migration.isIncomplete {
+            for preset in Preset.allCases where !prepared.blockedPresets.contains(preset) {
+                let live: String = VisionSlotNames.presetFileName(preset)
+                guard expected[live] == VisionEntry.absent, let streamFacts = facts[preset] else { continue }
+                let candidates: [Data] = eligibleCandidates(preset, facts: streamFacts, history: outcomes.history,
+                                                            directory: directory, ops: ops)
+                if candidates.count == 1,
+                   VisionPublish.exclusive(candidates[0], as: live, in: directory, ops: ops) {
+                    expected[live] = VisionEntry.file(candidates[0])
+                    prepared.restored.append(live)
+                } else if !candidates.isEmpty {
+                    // Ambiguous, or the copy could not be published: everything stays parked, the stream is
+                    // unavailable.
+                    // A competing entry that took the live name meanwhile is preflighted below.
+                    prepared.blockedPresets.insert(preset)
+                }
+            }
+        }
+        // A live entry that appeared during the preflight is preserved before the shared scan sees it.
+        for name in VisionSlotNames.liveNames {
+            let seen: VisionEntry = ops.probe(VisionSlotRules.url(name, in: directory))
+            if seen == expected[name] { continue }
+            var entry: VisionEntry? = nil
+            if name == main {
+                entry = preflightMain(&prepared, now: now, ops: ops)
+            } else if let preset = VisionSlotNames.preset(ofFileName: name), let streamFacts = facts[preset] {
+                prepared.blockedPresets.insert(preset)
+                entry = preflightPreset(preset, facts: streamFacts, history: outcomes.history,
+                                        prepared: &prepared, now: now, ops: ops)
+            }
+            guard entry != nil, ops.probe(VisionSlotRules.url(name, in: directory)) == entry else {
+                return fallback(prepared, reason: "a live save changed during the preflight")
+            }
+        }
+
+        let slots: [String] = excludedSlotFiles(in: directory)
         if slots.isEmpty {
             return prepared
         }
@@ -249,11 +352,98 @@ enum VisionStorage {
         return prepared
     }
 
+    /// The level slot (§3.1.3 (2)): an unfinished classic level in range stays and is preserved; anything else is
+    /// parked by exclusive rename. The entry left in the slot, nil when preservation failed.
+    private static func preflightMain(_ prepared: inout VisionPreparedStore, now: Date,
+                                      ops: VisionFileOps) -> VisionEntry? {
+        let directory: URL = prepared.store.directory
+        let main: String = SaveSlot.mainFileName
+        switch ops.probe(VisionSlotRules.url(main, in: directory)) {
+        case .absent:
+            return VisionEntry.absent
+        case .file(let data):
+            if let save = VisionSlotRules.checkedSave(data), VisionSlotRules.isEligibleLevel(save) {
+                guard let copy = VisionPublish.preserve(data, live: main, in: directory, now: now, ops: ops) else {
+                    return nil
+                }
+                prepared.archivedLive.append(copy)
+                return VisionEntry.file(data)
+            }
+            guard let name = VisionPublish.move(main, prefix: VisionSlotNames.parkedPrefix, expected: data,
+                                                in: directory, now: now, ops: ops) else { return nil }
+            prepared.parkedLive.append(name)
+            return VisionEntry.absent
+        case .unsafe:
+            guard let name = VisionPublish.move(main, prefix: VisionSlotNames.parkedPrefix, expected: nil,
+                                                in: directory, now: now, ops: ops) else { return nil }
+            prepared.parkedLive.append(name)
+            return VisionEntry.absent
+        }
+    }
+
+    /// One preset slot (§3.1.3 (1), (4)): an eligible save of an available stream stays and is preserved; an unsafe
+    /// or ineligible entry, and every entry while the stream is unavailable, is parked by exclusive rename. The
+    /// entry left in the slot, nil when preservation failed.
+    private static func preflightPreset(_ preset: Preset, facts: VisionStreamFacts, history: HistoryLog,
+                                        prepared: inout VisionPreparedStore, now: Date,
+                                        ops: VisionFileOps) -> VisionEntry? {
+        let directory: URL = prepared.store.directory
+        let live: String = VisionSlotNames.presetFileName(preset)
+        switch ops.probe(VisionSlotRules.url(live, in: directory)) {
+        case .absent:
+            return VisionEntry.absent
+        case .file(let data):
+            if !prepared.blockedPresets.contains(preset), let save = VisionSlotRules.checkedSave(data),
+               VisionSlotRules.isEligibleStreamSave(save, preset: preset, live: live, facts: facts, history: history) {
+                guard let copy = VisionPublish.preserve(data, live: live, in: directory, now: now, ops: ops) else {
+                    return nil
+                }
+                prepared.archivedLive.append(copy)
+                return VisionEntry.file(data)
+            }
+            guard let name = VisionPublish.move(live, prefix: VisionSlotNames.parkedPrefix, expected: data,
+                                                in: directory, now: now, ops: ops) else { return nil }
+            prepared.parkedLive.append(name)
+            return VisionEntry.absent
+        case .unsafe:
+            guard let name = VisionPublish.move(live, prefix: VisionSlotNames.parkedPrefix, expected: nil,
+                                                in: directory, now: now, ops: ops) else { return nil }
+            prepared.parkedLive.append(name)
+            return VisionEntry.absent
+        }
+    }
+
+    /// The distinct eligible saves among the parked copies of `preset`'s slot (any `parked-slot-*` name ending in
+    /// the exact slot file name, the earlier timestamp format included).
+    private static func eligibleCandidates(_ preset: Preset, facts: VisionStreamFacts, history: HistoryLog,
+                                           directory: URL, ops: VisionFileOps) -> [Data] {
+        let live: String = VisionSlotNames.presetFileName(preset)
+        var found: [Data] = []
+        for name in VisionSlotRules.directoryNames(directory)
+        where name.hasPrefix(VisionSlotNames.parkedPrefix) && name.hasSuffix("-" + live) {
+            guard case .file(let data) = ops.probe(VisionSlotRules.url(name, in: directory)),
+                  let save = VisionSlotRules.checkedSave(data),
+                  VisionSlotRules.isEligibleStreamSave(save, preset: preset, live: live, facts: facts,
+                                                       history: history) else { continue }
+            if !found.contains(data) {
+                found.append(data)
+            }
+        }
+        return found
+    }
+
     private static func fallback(_ prepared: VisionPreparedStore, reason: String) -> VisionPreparedStore {
         NSLog("VisionStorage: %@; this session uses a temporary store and leaves the saved games untouched", reason)
         var result: VisionPreparedStore = prepared
         result.store = FileStore.temporary()
         result.isFallback = true
+        result.fallbackReason = reason
+        // A fresh temporary directory: no holds, no progress, no Infinite stream to offer.
+        result.isFreshDirectory = true
+        result.migrationIncomplete = false
+        result.pendingHolds = []
+        result.progressState = VisionProgressDisk.absent
+        result.blockedPresets = Set(Preset.allCases)
         return result
     }
 
@@ -265,21 +455,36 @@ enum VisionStorage {
         }
     }
 
-    /// The app's model on `store`: the store is prepared first (`prepareStore`), then the shared `AppModel` opens
-    /// the prepared store, then the mode is pinned to classic.
-    static func makeAppModel(config: UITestConfig, files store: FileStore) -> AppModel {
-        let prepared: VisionPreparedStore = prepareStore(store)
+    /// The app's model on `store` and the guard of its prepared store (S1a): the store is prepared first
+    /// (`prepareStore`), the owned live names are protected (after the shared initializer in a fresh directory, so
+    /// UI-test fixtures can seed it), then the shared `AppModel` opens the prepared store, the guard records what
+    /// it seeded, and the mode is pinned to classic. Production and every test that drives a persistent Vision
+    /// session use this pair.
+    static func makeLaunch(config: UITestConfig, files store: FileStore, now: Date = Date(),
+                           move: (URL, URL) throws -> Void = VisionStorage.moveItem,
+                           ops: VisionFileOps = VisionFileOps.standard) -> VisionLaunch {
+        let prepared: VisionPreparedStore = prepareStore(store, now: now, move: move, ops: ops)
+        let slots: VisionSlotGuard = VisionSlotGuard(prepared: prepared, ops: ops)
+        if !prepared.isFreshDirectory {
+            slots.protectOwnedNames()
+        }
         let app: AppModel = AppModel(config: config, files: prepared.store)
+        slots.didOpen(app: app)
         pinClassic(app)
-        return app
+        return VisionLaunch(app: app, storage: slots)
     }
 
-    /// The store of this launch: the standard `Application Support/Sudoku/`, or a fresh temporary directory for a
+    /// `makeLaunch` without its guard, for hosted tests that only read the model.
+    static func makeAppModel(config: UITestConfig, files store: FileStore) -> AppModel {
+        return makeLaunch(config: config, files: store).app
+    }
+
+    /// The launch of the app: the standard `Application Support/Sudoku/`, or a fresh temporary directory for a
     /// `-uitest*` launch and whenever the app is only hosting unit tests.
-    static func makeAppModel() -> AppModel {
+    static func makeLaunch() -> VisionLaunch {
         let config: UITestConfig = launchConfig()
         let store: FileStore = config.isUITest ? FileStore.temporary() : FileStore.standard()
-        return makeAppModel(config: config, files: store)
+        return makeLaunch(config: config, files: store)
     }
 
     /// Launch arguments as on iOS (`UITestConfig`). Under XCTest the store is always hermetic.
@@ -316,18 +521,44 @@ struct VisionPreparedStore {
     var store: FileStore
     /// The given directory could not be made safe and is not opened in this session.
     var isFallback: Bool = false
+    /// Why the directory was not opened (logged).
+    var fallbackReason: String? = nil
     /// Name of the parked killer level save, if one was parked.
     var parkedLevelSave: String? = nil
     /// Name of the parked legacy random save, if one was parked.
     var parkedLegacySave: String? = nil
-    /// Infinite slot files protected in place through `FileStore.protectedNames`.
+    /// Excluded infinite slot files protected in place through `FileStore.protectedNames`.
     var protectedSlots: [String] = []
-    /// Infinite slot files parked by rename (their new names).
+    /// Excluded infinite slot files parked by rename (their new names).
     var parkedSlots: [String] = []
+    /// The directory had no entry at all: the shared initializer may seed it (UI-test fixtures) before the owned
+    /// names are protected.
+    var isFreshDirectory: Bool = false
+    /// The v0.1 migration is incomplete: no persistent level attachment, no preset stream, no reconciliation.
+    var migrationIncomplete: Bool = false
+    /// The last verified `progress.json`.
+    var progressState: VisionProgressDisk = VisionProgressDisk.absent
+    /// Live entries parked by this preflight (their new names).
+    var parkedLive: [String] = []
+    /// Verified copies of the live saves kept in place (created or reused).
+    var archivedLive: [String] = []
+    /// Live preset names restored from a parked candidate.
+    var restored: [String] = []
+    /// Preset streams unavailable for this launch.
+    var blockedPresets: Set<Preset> = []
+    /// Holds still pending after launch reconciliation (the outcome gate starts closed).
+    var pendingHolds: [String] = []
+    var reconciliation: VisionReconciliation = VisionReconciliation()
 
     init(store: FileStore) {
         self.store = store
     }
+}
+
+/// The app's model and the guard of the store it opened (`VisionStorage.makeLaunch`).
+struct VisionLaunch {
+    let app: AppModel
+    let storage: VisionSlotGuard
 }
 
 /// Vision-only debug launch arguments, used by the CI board screenshots (`.github/workflows/vision.yml`):

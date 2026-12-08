@@ -301,6 +301,15 @@ enum VisionTestSupport {
         return (AppModel(config: config), VisionSessionStore(options: options))
     }
 
+    /// A hermetic launch through the paired factory (S1a): a fresh directory prepared by `VisionStorage`, the model
+    /// and the guard of its prepared store. Tests that drive a persistent Vision session pass `storage` to their
+    /// `VisionSessionStore`.
+    static func hermeticLaunch(_ config: UITestConfig? = nil) -> VisionLaunch {
+        var used: UITestConfig = config ?? UITestConfig()
+        used.isUITest = true
+        return VisionStorage.makeLaunch(config: used, files: FileStore(directory: temporaryDirectory()))
+    }
+
     /// A fresh directory for a store that is reopened within a test.
     nonisolated static func temporaryDirectory() -> URL {
         let url: URL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)

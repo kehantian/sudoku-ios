@@ -93,8 +93,9 @@ final class VisionStorageTests: XCTestCase {
         let unprotected: AppModel = AppModel(config: UITestConfig(), files: FileStore(directory: probe))
         XCTAssertEqual(unprotected.mainRequest?.mode, GameMode.killer)
 
-        let app: AppModel = VisionStorage.makeAppModel(config: UITestConfig(),
-                                                       files: FileStore(directory: directory))
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: UITestConfig(),
+                                                            files: FileStore(directory: directory))
+        let app: AppModel = launch.app
         let parked: [String] = VisionStorage.parkedFiles(in: directory)
         XCTAssertEqual(parked.count, 1)
         XCTAssertFalse(app.slotKeys.contains(SaveSlot.main))
@@ -107,7 +108,7 @@ final class VisionStorageTests: XCTestCase {
                                                                 level: 1)
         XCTAssertEqual(app.path, [Route.game(GameLaunch.generate(levelOne))],
                        "a game, not the level grid the shared model opens over another mode's save")
-        let store: VisionSessionStore = VisionSessionStore()
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         _ = await session.loadTask?.value
         XCTAssertEqual(session.game?.request, levelOne)
@@ -154,9 +155,11 @@ final class VisionStorageTests: XCTestCase {
 
     // MARK: - Infinite slots and the shared launch scan
 
-    /// Inherited infinite saves (the slice has no infinite play): a stale killer slot, which the shared launch scan
-    /// deletes, and an unreadable killer slot, which it renames, keep their names and bytes under the Vision
-    /// model, through launch, a classic level played beside them, and a relaunch.
+    /// Inherited infinite saves under the separate rules of S1a. The excluded slots (a stale killer slot, which the
+    /// shared launch scan deletes, and an unreadable killer slot, which it renames) keep their names and bytes in
+    /// place. The classic preset slots are preflighted by the preset rules: an eligible 简单 #1 stays live with a
+    /// verified original copy; a 中等 #3 below its cursor 5 is parked by exclusive rename. Through launch, a classic
+    /// level played beside them, and a relaunch that reuses the copy and restores nothing stale.
     @MainActor
     func testInfiniteSlotsSurviveTheSharedLaunchScan() async throws {
         // What the shared model alone does to this directory.
@@ -171,35 +174,65 @@ final class VisionStorageTests: XCTestCase {
 
         let directory: URL = VisionTestSupport.temporaryDirectory()
         let files: [String: Data] = try VisionStorageTests.seedInfiniteSlots(in: directory)
-        let prepared: VisionPreparedStore = VisionStorage.prepareStore(FileStore(directory: directory))
+        let easyName: String = VisionSlotNames.presetFileName(Preset.easy)
+        let mediumName: String = VisionSlotNames.presetFileName(Preset.medium)
+        let easy: Data = try SaveCodec.encode(VisionSlotFixtures.streamSave(Preset.easy, 1))
+        let medium: Data = try SaveCodec.encode(VisionSlotFixtures.streamSave(Preset.medium, 3))
+        try easy.write(to: directory.appendingPathComponent(easyName))
+        try medium.write(to: directory.appendingPathComponent(mediumName))
+        let infiniteURL: URL = directory.appendingPathComponent(VisionSlotNames.infiniteFile)
+        var progress: InfiniteProgress = try XCTUnwrap(InfiniteProgress.decode(Data(contentsOf: infiniteURL)))
+        progress.cursors[VisionSlotNames.streamKey(Preset.medium)] = 5
+        try XCTUnwrap(progress.encoded()).write(to: infiniteURL)
+
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: UITestConfig(),
+                                                            files: FileStore(directory: directory))
+        let prepared: VisionPreparedStore = launch.storage.prepared
+        let app: AppModel = launch.app
         XCTAssertFalse(prepared.isFallback)
-        XCTAssertEqual(prepared.protectedSlots, files.keys.sorted())
-        XCTAssertTrue(prepared.parkedSlots.isEmpty, "a complete migration protects in place")
+        XCTAssertEqual(prepared.protectedSlots, files.keys.sorted(), "the excluded slots are protected in place")
+        XCTAssertTrue(prepared.parkedSlots.isEmpty, "a complete migration protects excluded slots in place")
         XCTAssertEqual(prepared.store.directory, directory)
-        let app: AppModel = AppModel(config: UITestConfig(), files: prepared.store)
-        VisionStorage.pinClassic(app)
         VisionStorageTests.assertFiles(files, in: directory)
+        XCTAssertEqual(VisionSlotFixtures.read(easyName, in: directory), easy, "the eligible preset save stays")
+        XCTAssertEqual(VisionSlotFixtures.copies(of: easyName, prefix: VisionSlotNames.originalPrefix,
+                                                 in: directory).map { $0.1 }, [easy])
+        XCTAssertNil(VisionSlotFixtures.read(mediumName, in: directory), "the stale preset save left the live name")
+        XCTAssertEqual(VisionSlotFixtures.copies(of: mediumName, prefix: VisionSlotNames.parkedPrefix,
+                                                 in: directory).map { $0.1 }, [medium])
+        XCTAssertTrue(app.slotKeys.contains(SaveSlot.key(for: VisionSlotNames.presetRequest(Preset.easy, index: 1))))
 
         // A classic level is played and closed beside them.
         let levelOne: VisionLevelRef = VisionLevelRef(preset: Preset.easy, level: 1)
-        XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.start(levelOne))
-        let store: VisionSessionStore = VisionSessionStore()
+        XCTAssertEqual(VisionPlayPolicy.play(app, storage: launch.storage), VisionPlayAction.start(levelOne))
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         _ = await session.loadTask?.value
         XCTAssertNotNil(session.game)
         store.boardClosed(app: app)
         VisionStorageTests.assertFiles(files, in: directory)
+        XCTAssertEqual(VisionSlotFixtures.read(easyName, in: directory), easy)
 
-        // The next launch protects them again.
-        let relaunched: AppModel = VisionStorage.makeAppModel(config: UITestConfig(),
-                                                              files: FileStore(directory: directory))
-        XCTAssertEqual(VisionPlayPolicy.action(for: relaunched), VisionPlayAction.resume)
+        // The next launch protects the excluded slots again, reuses the preset copy and restores nothing stale.
+        let relaunched: VisionLaunch = VisionStorage.makeLaunch(config: UITestConfig(),
+                                                                files: FileStore(directory: directory))
+        XCTAssertEqual(VisionPlayPolicy.action(for: relaunched.app, storage: relaunched.storage),
+                       VisionPlayAction.resume)
         VisionStorageTests.assertFiles(files, in: directory)
-        XCTAssertTrue(VisionStorage.parkedSlotFiles(in: directory).isEmpty)
+        XCTAssertEqual(VisionSlotFixtures.read(easyName, in: directory), easy)
+        XCTAssertEqual(VisionSlotFixtures.copies(of: easyName, prefix: VisionSlotNames.originalPrefix,
+                                                 in: directory).count, 1, "the identical copy is reused")
+        XCTAssertNil(VisionSlotFixtures.read(mediumName, in: directory))
+        XCTAssertTrue(relaunched.storage.prepared.restored.isEmpty)
+        XCTAssertEqual(VisionSlotFixtures.copies(of: mediumName, prefix: VisionSlotNames.parkedPrefix,
+                                                 in: directory).map { $0.1 }, [medium])
     }
 
     /// While the v0.1 migration is incomplete the shared model replaces `FileStore.protectedNames` with the legacy
-    /// file names, so the infinite slots cannot be protected in place: they are parked by rename, bytes untouched.
+    /// file names. The excluded slots are parked by rename under their existing names; every live preset entry,
+    /// an eligible one included, is parked by exclusive rename, the four preset streams are unavailable and no
+    /// persistent level attachment is allowed. The legacy level save stays where it is, with a verified copy. Once
+    /// the migration completes, the one eligible parked preset save is copied back into its vacant live name.
     @MainActor
     func testInfiniteSlotsAreParkedWhileTheMigrationIsIncomplete() throws {
         let probe: URL = VisionTestSupport.temporaryDirectory()
@@ -214,18 +247,20 @@ final class VisionStorageTests: XCTestCase {
 
         let directory: URL = VisionTestSupport.temporaryDirectory()
         let files: [String: Data] = try VisionStorageTests.seedInfiniteSlots(in: directory)
+        let easyName: String = VisionSlotNames.presetFileName(Preset.easy)
+        let easy: Data = try SaveCodec.encode(VisionSlotFixtures.streamSave(Preset.easy, 1))
+        try easy.write(to: directory.appendingPathComponent(easyName))
         try VisionStorageTests.makeMigrationIncomplete(in: directory)
         let levelSave: Data = try Data(contentsOf: directory.appendingPathComponent(SaveSlot.mainFileName))
         let now: Date = Date(timeIntervalSince1970: 1_800_000_000)
         let prepared: VisionPreparedStore = VisionStorage.prepareStore(FileStore(directory: directory), now: now)
         XCTAssertFalse(prepared.isFallback)
+        XCTAssertTrue(prepared.migrationIncomplete)
         XCTAssertTrue(prepared.protectedSlots.isEmpty)
         XCTAssertEqual(prepared.parkedSlots.count, files.count)
-        XCTAssertEqual(VisionStorage.parkedSlotFiles(in: directory), prepared.parkedSlots.sorted())
+        XCTAssertTrue(VisionStorage.excludedSlotFiles(in: directory).isEmpty)
         XCTAssertTrue(VisionStorage.infiniteSlotFiles(in: directory).isEmpty)
-
-        let app: AppModel = AppModel(config: UITestConfig(), files: prepared.store)
-        VisionStorage.pinClassic(app)
+        XCTAssertEqual(prepared.blockedPresets, Set(Preset.allCases))
         for (name, data) in files {
             let parkedName: String = "parked-slot-1800000000-" + name
             XCTAssertTrue(prepared.parkedSlots.contains(parkedName))
@@ -234,8 +269,38 @@ final class VisionStorageTests: XCTestCase {
             XCTAssertFalse(FileManager.default.fileExists(
                 atPath: directory.appendingPathComponent(name + StoreMigration.unreadableSuffix).path))
         }
+        XCTAssertNil(VisionSlotFixtures.read(easyName, in: directory), "the eligible preset save is parked too")
+        XCTAssertEqual(VisionSlotFixtures.copies(of: easyName, prefix: VisionSlotNames.parkedPrefix,
+                                                 in: directory).map { $0.1 }, [easy])
+
+        let slots: VisionSlotGuard = VisionSlotGuard(prepared: prepared)
+        slots.protectOwnedNames()
+        let app: AppModel = AppModel(config: UITestConfig(), files: prepared.store)
+        slots.didOpen(app: app)
+        VisionStorage.pinClassic(app)
+        XCTAssertFalse(slots.levelAttachAllowed)
+        XCTAssertEqual(VisionPlayPolicy.action(for: app, storage: slots), VisionPlayAction.nothing)
+        XCTAssertEqual(slots.admitInfinite(Preset.easy, app: app), VisionAdmission.refused)
         XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(SaveSlot.mainFileName)), levelSave,
                        "the legacy level save is untouched too")
+        XCTAssertEqual(VisionSlotFixtures.copies(of: SaveSlot.mainFileName, prefix: VisionSlotNames.originalPrefix,
+                                                 in: directory).map { $0.1 }, [levelSave])
+
+        // The migration can complete (the obstacle is gone): the parked preset save is restored by a copy.
+        try FileManager.default.removeItem(at: directory.appendingPathComponent(StoreMigration.backupDirectoryName))
+        let later: VisionLaunch = VisionStorage.makeLaunch(config: UITestConfig(),
+                                                           files: FileStore(directory: directory))
+        XCTAssertFalse(later.storage.prepared.migrationIncomplete)
+        XCTAssertEqual(later.storage.prepared.restored, [easyName])
+        XCTAssertEqual(VisionSlotFixtures.read(easyName, in: directory), easy)
+        XCTAssertEqual(VisionSlotFixtures.copies(of: easyName, prefix: VisionSlotNames.parkedPrefix,
+                                                 in: directory).map { $0.1 }, [easy], "the parked original stays")
+        let request: GenerationRequest = VisionSlotNames.presetRequest(Preset.easy, index: 1)
+        guard case .resume(let save, let data) = later.storage.admitInfinite(Preset.easy, app: later.app) else {
+            return XCTFail("the restored save is admitted as a resume")
+        }
+        XCTAssertEqual(save.request, request)
+        XCTAssertEqual(data, easy)
     }
 
     /// An infinite slot that cannot be parked while the migration is incomplete: the directory is not opened.
@@ -278,12 +343,14 @@ final class VisionStorageTests: XCTestCase {
         XCTAssertNotEqual(prepared.store.directory, directory)
 
         // A whole classic game on the fallback store: started, played, closed.
-        let app: AppModel = AppModel(config: UITestConfig(), files: prepared.store)
-        VisionStorage.pinClassic(app)
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: UITestConfig(),
+                                                            files: FileStore(directory: directory), move: refuse)
+        XCTAssertTrue(launch.storage.prepared.isFallback)
+        let app: AppModel = launch.app
         XCTAssertNil(app.mainRequest, "the killer game is not the current game of this session")
         let levelOne: VisionLevelRef = VisionLevelRef(preset: Preset.easy, level: 1)
         XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.start(levelOne))
-        let store: VisionSessionStore = VisionSessionStore()
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         _ = await session.loadTask?.value
         XCTAssertNotNil(session.game)
@@ -321,8 +388,9 @@ final class VisionStorageTests: XCTestCase {
         XCTAssertTrue(unprotected.slotKeys.contains(SaveSlot.main))
         XCTAssertEqual(VisionPlayPolicy.action(for: unprotected), VisionPlayAction.nothing)
 
-        let app: AppModel = VisionStorage.makeAppModel(config: UITestConfig(),
-                                                       files: FileStore(directory: directory))
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: UITestConfig(),
+                                                            files: FileStore(directory: directory))
+        let app: AppModel = launch.app
         let parked: [String] = VisionStorage.parkedLegacyFiles(in: directory)
         XCTAssertEqual(parked.count, 1)
         let parkedName: String = try XCTUnwrap(parked.first)
@@ -341,7 +409,7 @@ final class VisionStorageTests: XCTestCase {
                                                                level: 1)
         XCTAssertEqual(VisionPlayPolicy.action(for: app), VisionPlayAction.start(levelOne))
         XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.start(levelOne))
-        let store: VisionSessionStore = VisionSessionStore()
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         _ = await session.loadTask?.value
         XCTAssertEqual(session.game?.request, request)

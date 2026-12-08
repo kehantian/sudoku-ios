@@ -11,10 +11,13 @@ struct SudokuVisionApp: App {
     @State private var tuning: VisionTuning
 
     init() {
-        // §7.4: a killer save in the level slot is parked before the shared model opens the store, and the mode is
-        // pinned to classic (`VisionStorage.makeAppModel`).
-        _app = State(initialValue: VisionStorage.makeAppModel())
-        _sessions = State(initialValue: VisionSessionStore(options: VisionLaunchOptions.fromProcess()))
+        // §7.4 and S1a: the store is preflighted before the shared model opens it (live saves preserved, holds
+        // reconciled), the mode is pinned to classic, and the session store gets the guard of the prepared store
+        // (`VisionStorage.makeLaunch`): every persistent attach, write and outcome goes through it.
+        let launch: VisionLaunch = VisionStorage.makeLaunch()
+        _app = State(initialValue: launch.app)
+        _sessions = State(initialValue: VisionSessionStore(options: VisionLaunchOptions.fromProcess(),
+                                                           storage: launch.storage))
         _tuning = State(initialValue: VisionTuning())
     }
 

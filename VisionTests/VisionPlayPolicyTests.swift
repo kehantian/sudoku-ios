@@ -101,7 +101,8 @@ final class VisionPlayPolicyTests: XCTestCase {
         let directory: URL = VisionTestSupport.temporaryDirectory()
         var config: UITestConfig = UITestConfig()
         config.seedInfinite = true  // an in-progress classic 中等 infinite puzzle (index 4)
-        let app: AppModel = AppModel(config: config, files: FileStore(directory: directory))
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: config, files: FileStore(directory: directory))
+        let app: AppModel = launch.app
         let slot: String = try XCTUnwrap(app.newestSlot(mode: GameMode.classic),
                                          "control: the shared model would resume this save")
         XCTAssertNotEqual(slot, SaveSlot.main)
@@ -111,7 +112,7 @@ final class VisionPlayPolicyTests: XCTestCase {
         XCTAssertEqual(VisionPlayPolicy.play(app),
                        VisionPlayAction.start(VisionLevelRef(preset: Preset.easy, level: 1)))
         XCTAssertEqual(app.path, [Route.game(GameLaunch.generate(levelOne))])
-        let store: VisionSessionStore = VisionSessionStore()
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         _ = await session.loadTask?.value
         XCTAssertEqual(session.game?.request, levelOne)
@@ -162,8 +163,9 @@ final class VisionPlayPolicyTests: XCTestCase {
         var config: UITestConfig = UITestConfig()
         config.isUITest = true
         config.seedSave = true
-        let app: AppModel = AppModel(config: config)
-        let store: VisionSessionStore = VisionSessionStore()
+        let launch: VisionLaunch = VisionTestSupport.hermeticLaunch(config)
+        let app: AppModel = launch.app
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         let resume: [Route] = [Route.game(GameLaunch.resume(SaveSlot.main))]
 
         XCTAssertFalse(store.ownsBoard(nil))
@@ -218,8 +220,9 @@ final class VisionPlayPolicyTests: XCTestCase {
         var config: UITestConfig = UITestConfig()
         config.isUITest = true
         config.seedSave = true  // main slot: classic 简单 level 12, 312 s
-        let app: AppModel = AppModel(config: config)
-        let store: VisionSessionStore = VisionSessionStore(closingSeconds: closingSeconds)
+        let launch: VisionLaunch = VisionTestSupport.hermeticLaunch(config)
+        let app: AppModel = launch.app
+        let store: VisionSessionStore = VisionSessionStore(closingSeconds: closingSeconds, storage: launch.storage)
         XCTAssertTrue(store.canOpenBoard)
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
@@ -671,10 +674,11 @@ final class VisionPlayPolicyTests: XCTestCase {
                                                                               VisionGameSession, UUID) {
         var config: UITestConfig = UITestConfig()
         config.seedSave = true  // main slot: classic 简单 level 12, 312 s
-        let app: AppModel = AppModel(config: config, files: files)
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: config, files: files)
+        let app: AppModel = launch.app
         var options: VisionLaunchOptions = VisionLaunchOptions()
         options.opensBoardWithOpenWindow = fallback
-        let store: VisionSessionStore = VisionSessionStore(options: options)
+        let store: VisionSessionStore = VisionSessionStore(options: options, storage: launch.storage)
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         let token: UUID = try XCTUnwrap(store.claimBoard(after: nil))
@@ -775,10 +779,11 @@ final class VisionPlayPolicyTests: XCTestCase {
         // 「继续」 was tapped; the board window has not taken the board yet.
         var config: UITestConfig = UITestConfig()
         config.seedSave = true
-        let app: AppModel = AppModel(config: config, files: files)
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: config, files: files)
+        let app: AppModel = launch.app
         var options: VisionLaunchOptions = VisionLaunchOptions()
         options.opensBoardWithOpenWindow = true
-        let store: VisionSessionStore = VisionSessionStore(options: options)
+        let store: VisionSessionStore = VisionSessionStore(options: options, storage: launch.storage)
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
         store.boardPhaseChanged(presentation: nil, phase: VisionBoardPhase.background)
         XCTAssertFalse(store.retireBackgroundedBoard(app: app))
@@ -893,8 +898,9 @@ final class VisionPlayPolicyTests: XCTestCase {
         var config: UITestConfig = UITestConfig()
         config.seedSave = true  // main slot: classic 简单 level 12, 312 s
         let files: FileStore = FileStore(directory: directory)
-        let app: AppModel = AppModel(config: config, files: files)
-        let store: VisionSessionStore = VisionSessionStore()
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: config, files: files)
+        let app: AppModel = launch.app
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         XCTAssertEqual(store.playFromHub(app), VisionPlayAction.resume)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         let game: GameModel = try XCTUnwrap(session.game)
@@ -908,11 +914,14 @@ final class VisionPlayPolicyTests: XCTestCase {
             }
         }
         let cell: Int = try XCTUnwrap(target)
-        game.select(cell)
         XCTAssertFalse(game.noteMode, "the seeded save is in entry mode, so a digit is placed")
+        // Through the session's ring actions, so the move is written under the prepared store's guard (S1a).
         var digit: Int = 1
         while digit <= 9 && game.state.cells[cell].value == 0 {
-            game.input(digit: digit)
+            if session.ringCell != cell {
+                session.tapCell(cell)
+            }
+            session.tapBead(digit)
             digit += 1
         }
         XCTAssertNotEqual(game.state.cells[cell].value, 0)
@@ -923,8 +932,10 @@ final class VisionPlayPolicyTests: XCTestCase {
         // Control: on a live session the actions reach the game.
         session.undo()
         XCTAssertEqual(game.state.cells[cell].value, 0)
-        game.select(cell)
-        game.input(digit: digit - 1)
+        if session.ringCell != cell {
+            session.tapCell(cell)
+        }
+        session.tapBead(digit - 1)
         XCTAssertNotEqual(game.state.cells[cell].value, 0)
         XCTAssertTrue(game.canUndo)
 
@@ -970,8 +981,9 @@ final class VisionPlayPolicyTests: XCTestCase {
         var config: UITestConfig = UITestConfig()
         config.seedSave = true  // main slot: classic 简单 level 12, 312 s
         let files: FileStore = FileStore(directory: directory)
-        let app: AppModel = AppModel(config: config, files: files)
-        let store: VisionSessionStore = VisionSessionStore(checkpointSeconds: 0.2)
+        let launch: VisionLaunch = VisionStorage.makeLaunch(config: config, files: files)
+        let app: AppModel = launch.app
+        let store: VisionSessionStore = VisionSessionStore(checkpointSeconds: 0.2, storage: launch.storage)
         XCTAssertEqual(VisionPlayPolicy.play(app), VisionPlayAction.resume)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         XCTAssertNotNil(session.game)
@@ -1008,8 +1020,9 @@ final class VisionPlayPolicyTests: XCTestCase {
     /// A generated game arrives after the scene reported active: its checkpoint loop starts when it loads.
     @MainActor
     func testCheckpointStartsWhenAGeneratedGameLoads() async throws {
-        let app: AppModel = VisionTestSupport.hermeticApp()
-        let store: VisionSessionStore = VisionSessionStore()
+        let launch: VisionLaunch = VisionTestSupport.hermeticLaunch()
+        let app: AppModel = launch.app
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         VisionPlayPolicy.play(app)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         session.setSceneActive(true)

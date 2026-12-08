@@ -62,8 +62,9 @@ final class VisionNavigationTests: XCTestCase {
     /// route is current) loads nothing more. One game model, one apply, no `abandoned` record.
     @MainActor
     func testGenerateLaunchIsAppliedOnce() async throws {
-        let app: AppModel = VisionTestSupport.hermeticApp()
-        let store: VisionSessionStore = VisionSessionStore()
+        let launch: VisionLaunch = VisionTestSupport.hermeticLaunch()
+        let app: AppModel = launch.app
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         app.playMode(GameMode.classic)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         XCTAssertEqual(session.launch, GameLaunch.generate(levelOne))
@@ -98,8 +99,9 @@ final class VisionNavigationTests: XCTestCase {
         var config: UITestConfig = UITestConfig()
         config.isUITest = true
         config.seedSave = true  // main slot: classic 简单 level 12, 312 s, r2c2 empty
-        let app: AppModel = AppModel(config: config)
-        let store: VisionSessionStore = VisionSessionStore()
+        let launch: VisionLaunch = VisionTestSupport.hermeticLaunch(config)
+        let app: AppModel = launch.app
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         let resume: GameLaunch = GameLaunch.resume(SaveSlot.main)
 
         app.playMode(GameMode.classic)
@@ -146,8 +148,9 @@ final class VisionNavigationTests: XCTestCase {
     /// Closing the board while its game still generates: the result is dropped; nothing is recorded or saved.
     @MainActor
     func testCloseWhileGeneratingDropsTheLoad() async throws {
-        let app: AppModel = VisionTestSupport.hermeticApp()
-        let store: VisionSessionStore = VisionSessionStore()
+        let launch: VisionLaunch = VisionTestSupport.hermeticLaunch()
+        let app: AppModel = launch.app
+        let store: VisionSessionStore = VisionSessionStore(storage: launch.storage)
         app.playMode(GameMode.classic)
         let session: VisionGameSession = try XCTUnwrap(store.attach(app: app))
         let task: Task<Void, Never>? = session.loadTask

@@ -107,8 +107,10 @@ jobs:
                    VisionMetrics VisionRingGeometry VisionRingRules VisionRingView VisionNavigation \
                    VisionSessions VisionStorage VisionHubView VisionBoardScene SpatialBoardView VisionCellView \
                    VisionTuningPanel VisionRingGeometryTests VisionRingRulesTests VisionNavigationTests \
-                   VisionStorageTests VisionRuleSpotCheckTests VisionPlayPolicy VisionPlayPolicyTests; do
-            grep -q "$S.swift in Sources" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
+                   VisionStorageTests VisionRuleSpotCheckTests VisionPlayPolicy VisionPlayPolicyTests \
+                   VisionSlotRecovery VisionSlotRecoveryTests; do
+            # Exact build-file comment, so that one name cannot pass as a substring of another.
+            grep -qF "/* $S.swift in Sources */" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
           done
           # The visionOS app icon (§3.4): the app names AppIcon, every icon name in the project is AppIcon, the icon
           # catalog Vision/VisionIcon.xcassets is built once (from the Vision folder source), the iOS AppIcon.icon is
@@ -347,6 +349,14 @@ jobs:
           xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i sudoku | tee -a logs/launch.log || true
           # The slice's board screenshots must exist by name (acceptance S1).
           ls shots/*board*.png > /dev/null 2>&1 || { echo "::error::no board screenshot in shots/"; FAIL=1; }
+          # Every expected capture by its exact file name, nonempty (learn-infinite plan §7.2; later slices append
+          # their names here).
+          for NAME in vision-hub-zh-Hans vision-hub-en vision-board-entry-zh-Hans vision-board-notes-zh-Hans \
+                      vision-board-corner-en vision-board-openwindow-zh-Hans vision-board-notes-plain-zh-Hans \
+                      vision-board-notes-plain-en vision-board-complete-zh-Hans vision-board-complete-en \
+                      vision-board-ring-centre-en vision-board-ring-edge-zh-Hans vision-board-ring-edge-en; do
+            [ -s "shots/$NAME.png" ] || { echo "::error::expected screenshot shots/$NAME.png is missing or empty"; FAIL=1; }
+          done
           exit $FAIL
       - name: Upload screenshots
         if: ${{ always() }}

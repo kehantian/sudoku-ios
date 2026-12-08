@@ -19,6 +19,11 @@ final class VisionGameSession {
     private(set) var applyCount: Int = 0
     /// The session's route left the path (or the board closed); it never loads, saves or shows anything again.
     private(set) var isEnded: Bool = false
+    /// What the recorded completion of a persistent game came to (S1a); nil before it finished. 「下一关」 needs
+    /// `.retired`: both outcome files verified and the level save archived.
+    private(set) var outcome: VisionOutcomeResult? = nil
+    /// The live save this session owns (S1a): nil for a fixture that is not recorded, and before the game loads.
+    private(set) var lease: VisionSlotLease? = nil
 
     /// The board scene is active (its clock may run).
     @ObservationIgnored private var sceneActive: Bool = false
@@ -32,28 +37,43 @@ final class VisionGameSession {
     /// The `-vision-complete` debug argument (UI-test launches only, `applyCompleteRequest`).
     private let completesAtLoad: Bool
     private let checkpointSeconds: Double
+    /// The guard of the prepared store (S1a). Without it no persistent game is attached.
+    private let storage: VisionSlotGuard?
+    /// The model the session was started with (for the write guard's readback).
+    @ObservationIgnored private weak var appModel: AppModel? = nil
 
     /// Seconds between two elapsed-time checkpoints while the board is active.
     nonisolated static let defaultCheckpointSeconds: Double = 5
 
     init(launch: GameLaunch, ringRequest: VisionRingRequest? = nil, completesAtLoad: Bool = false,
-         checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds) {
+         checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds, storage: VisionSlotGuard? = nil) {
         self.launch = launch
         self.ringRequest = ringRequest
         self.completesAtLoad = completesAtLoad
         self.checkpointSeconds = max(0.05, checkpointSeconds)
+        self.storage = storage
     }
 
     /// Applies the launch, once. Every later call is a no-op, whatever the window did in between. The logic is the
     /// iOS game screen's (`GameView.load`), with the slice's boundary on top (§7.4, §11): only a classic level is
     /// shown. A killer or infinite request is refused; a resume is accepted for the level slot only, and no other
     /// slot's file is even read.
+    ///
+    /// S1a: a persistent game is attached only through the prepared store's guard (`storage`). A generated level
+    /// needs a vacant level slot before and after generation; its first snapshot is published create-only and
+    /// registered in the shared cache instead of `didStart()` (no replacement write, no abandoned-game
+    /// bookkeeping), then the level is marked played under the `progress.json` guard. A resume is built from the
+    /// freshly validated disk bytes, which must have a preserved copy. A recording fixture publishes its first
+    /// snapshot the same way. Without a guard, or when a check fails, the route is popped and the files are left
+    /// alone.
     func start(app: AppModel) {
         guard applyCount == 0, !isEnded else { return }
         applyCount = 1
+        appModel = app
         switch launch {
         case .generate(let request):
-            guard VisionPlayPolicy.isClassicLevel(request) else {
+            guard VisionPlayPolicy.isClassicLevel(request), let slots = storage,
+                  slots.admitLevel(launch, app: app) == VisionAdmission.generate(request) else {
                 leave(app)
                 return
             }
@@ -65,29 +85,67 @@ final class VisionGameSession {
                 // on top changes nothing: no abandoned record, no save, no model.
                 guard let session = self, !session.isEnded, session.game == nil, let result = generated,
                       app.mayApplyGameLoad(ticket, launch: ownLaunch, isCancelled: Task.isCancelled) else { return }
-                let loaded: GameModel = GameModel.fromGenerated(result, app: app)
-                session.game = loaded
-                loaded.didStart()
-                session.didLoad(loaded)
+                session.attachGenerated(result, app: app)
             }
         case .resume(let slot):
-            guard slot == SaveSlot.main, let save = app.loadSave(slot),
-                  VisionPlayPolicy.isClassicLevel(save.request) else {
+            guard slot == SaveSlot.main, let slots = storage,
+                  case .resume(let save, let data) = slots.admitLevel(launch, app: app),
+                  VisionPlayPolicy.isClassicLevel(save.request),
+                  let attached = slots.attachResume(save, data: data, app: app) else {
                 leave(app)
                 return
             }
-            let loaded: GameModel = GameModel.fromSave(save, app: app)
-            game = loaded
-            didLoad(loaded)
+            lease = attached.1
+            game = attached.0
+            didLoad(attached.0)
         case .fixture(let name):
             var loaded: GameModel = UITestFixtures.model(named: name, app: app)
                 ?? UITestFixtures.classicProgress(app: app)
             if loaded.isKiller || loaded.isInfinite {
                 loaded = UITestFixtures.classicProgress(app: app)
             }
+            if loaded.persists {
+                // `-uitest-record 1`: the fixture's first snapshot is published like a new game's.
+                guard let slots = storage,
+                      let owned = slots.publishFirstSave(loaded, app: app) ?? slots.adoptIdenticalSave(loaded) else {
+                    leave(app)
+                    return
+                }
+                lease = owned
+            }
             game = loaded
             didLoad(loaded)
         }
+    }
+
+    /// The generated game, back on the main actor: the level slot is checked again, `progress.json` must still be
+    /// the verified state (while the outcome gate is open), the first snapshot is published create-only, then the
+    /// level is marked played. Any failure pops the route.
+    private func attachGenerated(_ result: GeneratedPuzzle, app: AppModel) {
+        guard let slots = storage,
+              slots.admitLevel(launch, app: app) == VisionAdmission.generate(result.request) else {
+            leave(app)
+            return
+        }
+        if slots.isOutcomeGateOpen && !slots.progressMatchesVerified(app: app) {
+            slots.closeOutcomeGate()
+            leave(app)
+            return
+        }
+        let loaded: GameModel = GameModel.fromGenerated(result, app: app)
+        guard let owned = slots.publishFirstSave(loaded, app: app) else {
+            leave(app)
+            return
+        }
+        guard slots.markLevelPlayed(loaded.request, app: app) else {
+            slots.revoke(owned)
+            loaded.close()
+            leave(app)
+            return
+        }
+        lease = owned
+        game = loaded
+        didLoad(loaded)
     }
 
     /// The generation started by `start`, for tests to await. nil for resume and fixture launches (they load at once).
@@ -110,7 +168,9 @@ final class VisionGameSession {
             applyRingRequest(current)
         } else {
             ringCell = nil
-            current.pause()
+            write(current) { () -> Void in
+                current.pause()
+            }
         }
         updateCheckpointing()
     }
@@ -125,7 +185,7 @@ final class VisionGameSession {
     private func updateCheckpointing() {
         var wanted: Bool = false
         if sceneActive && !isEnded, let current = game {
-            wanted = !current.isCompleted
+            wanted = !current.isCompleted && !current.isClosed
         }
         if !wanted {
             checkpointTask?.cancel()
@@ -155,9 +215,10 @@ final class VisionGameSession {
     /// game is not being played: the board is not active, or the game is missing, finished or ended.
     @discardableResult
     func checkpoint() -> Bool {
-        guard sceneActive, !isEnded, let current = game, !current.isCompleted else { return false }
-        current.save()
-        return true
+        guard sceneActive, !isEnded, let current = game, !current.isCompleted, !current.isClosed else { return false }
+        return write(current) { () -> Void in
+            current.save()
+        }
     }
 
     /// The checkpoint loop is running (tests).
@@ -204,7 +265,12 @@ final class VisionGameSession {
         let remaining: Int = current.state.remaining(of: UInt8(clamping: digit))
         guard VisionRingRules.beadEnabled(remaining: remaining, noteMode: noteMode) else { return }
         let tick: Int = current.inputTick
-        current.input(digit: digit)
+        let finishes: Bool = !noteMode && VisionGameSession.completes(current) { (state: inout GameState) -> Void in
+            _ = state.setValue(UInt8(clamping: digit), at: cell, countMistake: true)
+        }
+        act(current, completes: finishes) { () -> Void in
+            current.input(digit: digit)
+        }
         if current.isCompleted {
             // The winning bead travels into its cell like any other; the completion card waits for it
             // (`SpatialBoardView`).
@@ -233,7 +299,9 @@ final class VisionGameSession {
     /// 「笔记」 in the bottom ornament and the clasp on the ring: the same shared state (§5.4, §6).
     func toggleNotes() {
         guard let current = game, !isEnded, !current.isCompleted else { return }
-        current.toggleNotes()
+        write(current) { () -> Void in
+            current.toggleNotes()
+        }
         var cellFacts: VisionCellFacts? = nil
         if let cell = ringCell {
             cellFacts = facts(current, cell)
@@ -248,20 +316,33 @@ final class VisionGameSession {
     func undo() {
         guard let current = game, !isEnded else { return }
         ringCell = VisionRingRules.ringAfterAction()
-        current.undo()
+        let finishes: Bool = VisionGameSession.completes(current) { (state: inout GameState) -> Void in
+            _ = state.undo()
+        }
+        act(current, completes: finishes) { () -> Void in
+            current.undo()
+        }
     }
 
     func erase() {
         guard let current = game, !isEnded else { return }
         ringCell = VisionRingRules.ringAfterAction()
-        current.erase()
+        write(current) { () -> Void in
+            current.erase()
+        }
     }
 
     /// 「提示」 as a simple fill (KT decision D9): the shared `GameModel.hint()`.
     func hint() {
         guard let current = game, !isEnded else { return }
         ringCell = VisionRingRules.ringAfterAction()
-        current.hint()
+        let selected: Int? = current.selected
+        let finishes: Bool = VisionGameSession.completes(current) { (state: inout GameState) -> Void in
+            _ = state.hint(preferred: selected)
+        }
+        act(current, completes: finishes) { () -> Void in
+            current.hint()
+        }
         updateCheckpointing()
     }
 
@@ -269,7 +350,72 @@ final class VisionGameSession {
     func restart() {
         guard let current = game, !isEnded else { return }
         ringCell = VisionRingRules.ringAfterAction()
-        current.restart()
+        write(current) { () -> Void in
+            current.restart()
+        }
+    }
+
+    // MARK: - The write and outcome guards (S1a)
+
+    /// 「下一关」 may replace this game: it is finished, and a persistent game's completion was verified on disk
+    /// and its save archived (`VisionSlotGuard.completeLevel`).
+    var canPlayNext: Bool {
+        guard let current = game, current.isCompleted, !isEnded else { return false }
+        return !current.persists || outcome == VisionOutcomeResult.retired
+    }
+
+    /// The action would finish the game (computed on a copy of its state with the shared rules).
+    static func completes(_ current: GameModel, _ change: (inout GameState) -> Void) -> Bool {
+        guard !current.isCompleted else { return false }
+        var copy: GameState = current.state
+        change(&copy)
+        return copy.isComplete
+    }
+
+    /// Runs `body`, a mutation of the shared game that may save it, under the prepared store's write guard. A game
+    /// that does not persist (a fixture) is not guarded. False when the write was refused or could not be
+    /// verified: the session then never writes again and the board goes back (`revoked`).
+    @discardableResult
+    private func write(_ current: GameModel, _ body: () -> Void) -> Bool {
+        guard current.persists else {
+            body()
+            return true
+        }
+        guard let slots = storage, let owned = lease, owned.isWritable, let app = appModel else { return false }
+        if slots.performWrite(owned, app: app, body) {
+            return true
+        }
+        revoked(current, app: app)
+        return false
+    }
+
+    /// `write`, for an action that may finish the game: a finishing action of a persistent classic level goes
+    /// through the level-completion guard instead. A refused completion changes nothing; an unverified one shows
+    /// its card with 「下一关」 blocked.
+    private func act(_ current: GameModel, completes: Bool, _ body: () -> Void) {
+        guard completes, current.persists, VisionPlayPolicy.isClassicLevel(current.request) else {
+            write(current, body)
+            return
+        }
+        guard let slots = storage, let owned = lease, owned.isWritable, let app = appModel else { return }
+        let result: VisionOutcomeResult = slots.completeLevel(current, lease: owned, app: app, body)
+        if current.isCompleted {
+            outcome = result
+            updateCheckpointing()
+        } else if !owned.isWritable {
+            revoked(current, app: app)
+        }
+    }
+
+    /// The live save is no longer the one this session owns (or its write could not be verified): the game is
+    /// closed (its clock stops and it never saves again), and the route is popped so the board goes back.
+    private func revoked(_ current: GameModel, app: AppModel) {
+        if !current.isClosed {
+            current.close()
+        }
+        ringCell = nil
+        updateCheckpointing()
+        leave(app)
     }
 
     private func facts(_ current: GameModel, _ cell: Int) -> VisionCellFacts {
@@ -307,11 +453,17 @@ final class VisionGameSession {
         guard completesAtLoad, !loaded.isCompleted, !loaded.noteMode else { return }
         let solution: [UInt8] = loaded.state.puzzle.solution
         for i in VisionGameSession.unsolvedCells(of: loaded.state) {
-            if loaded.isCompleted {
+            if loaded.isCompleted || loaded.isClosed || isEnded {
                 break
             }
             loaded.select(i)
-            loaded.input(digit: Int(solution[i]))
+            let digit: Int = Int(solution[i])
+            let finishes: Bool = VisionGameSession.completes(loaded) { (state: inout GameState) -> Void in
+                _ = state.setValue(UInt8(clamping: digit), at: i, countMistake: true)
+            }
+            act(loaded, completes: finishes) { () -> Void in
+                loaded.input(digit: digit)
+            }
         }
     }
 
@@ -436,6 +588,9 @@ final class VisionSessionStore {
     @ObservationIgnored private var closingTask: Task<Void, Never>? = nil
     private let checkpointSeconds: Double
     private let closingSeconds: Double
+    /// The guard of the prepared store (S1a; production always has one). Sessions get it to attach and write a
+    /// persistent game, the hub's policy reads the level slot through it.
+    let storage: VisionSlotGuard?
 
     /// Seconds after which a requested dismissal counts as done even if the window never reported that it went
     /// away (whether a dismissed window fires `onDisappear` is unverified, plan V7).
@@ -443,10 +598,12 @@ final class VisionSessionStore {
 
     init(options: VisionLaunchOptions = VisionLaunchOptions(),
          checkpointSeconds: Double = VisionGameSession.defaultCheckpointSeconds,
-         closingSeconds: Double = VisionSessionStore.defaultClosingSeconds) {
+         closingSeconds: Double = VisionSessionStore.defaultClosingSeconds,
+         storage: VisionSlotGuard? = nil) {
         self.options = options
         self.checkpointSeconds = checkpointSeconds
         self.closingSeconds = max(0.05, closingSeconds)
+        self.storage = storage
     }
 
     /// The session of `launch`: the existing one while its route is on the path, else a new one. Never starts it.
@@ -457,7 +614,7 @@ final class VisionSessionStore {
         let created: VisionGameSession = VisionGameSession(launch: launch,
                                                            ringRequest: isUITest ? options.ring : nil,
                                                            completesAtLoad: isUITest && options.completesAtLoad,
-                                                           checkpointSeconds: checkpointSeconds)
+                                                           checkpointSeconds: checkpointSeconds, storage: storage)
         sessions[launch] = created
         return created
     }
@@ -530,7 +687,19 @@ final class VisionSessionStore {
         }
         // The hub opens the board right after this call, which is all a pending board request asks for.
         dropBoardRequest()
-        return VisionPlayPolicy.play(app)
+        return VisionPlayPolicy.play(app, storage: storage)
+    }
+
+    /// 「下一关」 on the completion card (S1a): only for the current session of the game route on top, once its game
+    /// is finished and, for a persistent game, its completion verified and its save archived
+    /// (`VisionGameSession.canPlayNext`). Then the shared level Next policy replaces the top route. A second tap
+    /// finds the session replaced and does nothing.
+    @discardableResult
+    func playNext(app: AppModel, session: VisionGameSession) -> Bool {
+        guard current === session, session.canPlayNext, let game = session.game,
+              VisionNavigation.boardLaunch(app.path) == session.launch else { return false }
+        app.playNext(after: game.request)
+        return true
     }
 
     /// The hub takes the pending board request (`boardIsRequested`). True, once per request: the hub must now open

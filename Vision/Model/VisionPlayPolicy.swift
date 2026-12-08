@@ -80,9 +80,23 @@ enum VisionPlayPolicy {
     }
 
     /// The decision for `app` as it is now. Reads the level slot's file (and no other slot): actions only, never
-    /// view bodies.
-    static func action(for app: AppModel) -> VisionPlayAction {
+    /// view bodies. With the guard of the prepared store (`storage`, production) the level slot is read from disk
+    /// without following a link (S1a): a vacant slot starts the next level, an unfinished classic level in range is
+    /// resumed, and anything else there (or a slot refused for this process, or an incomplete migration) offers
+    /// nothing, so no start can overwrite it. Without a guard the shared cache decides, as before.
+    static func action(for app: AppModel, storage: VisionSlotGuard? = nil) -> VisionPlayAction {
         let top: GameLaunch? = VisionNavigation.boardLaunch(app.path)
+        if let slots = storage, top == nil {
+            switch slots.levelSlot() {
+            case .vacant:
+                return decide(top: nil, levelSlotOccupied: false, levelSlotRequest: nil, nextLevels: nextLevels(app))
+            case .resumable(let request):
+                return decide(top: nil, levelSlotOccupied: true, levelSlotRequest: request,
+                              nextLevels: nextLevels(app))
+            case .unusable:
+                return VisionPlayAction.nothing
+            }
+        }
         var request: GenerationRequest? = nil
         var occupied: Bool = false
         if top == nil && app.slotKeys.contains(SaveSlot.main) {
@@ -117,9 +131,11 @@ enum VisionPlayPolicy {
 
     /// 「继续」 / 「开始」: applies the decision through the shared model's own navigation (`path`, `startLevel`) and
     /// returns it. After `.keepOpen`, `.resume` and `.start` a game route is on top of the path.
+    /// With the prepared store's guard the decision comes from the disk (`action(for:storage:)`), and the board
+    /// checks the same disk admission again at its final attach.
     @discardableResult
-    static func play(_ app: AppModel) -> VisionPlayAction {
-        let action: VisionPlayAction = self.action(for: app)
+    static func play(_ app: AppModel, storage: VisionSlotGuard? = nil) -> VisionPlayAction {
+        let action: VisionPlayAction = self.action(for: app, storage: storage)
         switch action {
         case .keepOpen, .nothing:
             break

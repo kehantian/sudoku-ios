@@ -151,10 +151,11 @@ struct VisionBoardScene: View {
         return VisionBoardPhase.inactive
     }
 
-    /// 「下一关」 on the completion card: the shared model replaces the top route, the board stays open (§4.4).
+    /// 「下一关」 on the completion card: the shared model replaces the top route, the board stays open (§4.4). S1a: only
+    /// through the session store's guard, after the finished game's outcome was verified on disk
+    /// (`VisionSessionStore.playNext`).
     private func playNext(_ session: VisionGameSession) {
-        guard let game = session.game else { return }
-        app.playNext(after: game.request)
+        sessions.playNext(app: app, session: session)
     }
 
     /// The board is closing (§4.4 rule 3): 「返回」, the completion card's 「返回」, no game route (`dismiss` true),
