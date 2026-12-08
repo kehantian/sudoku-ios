@@ -437,7 +437,9 @@ final class SyncLocalTests: XCTestCase {
 
         let reopened: AppModel = SyncLocalTests.makeModel(files: FileStore(directory: store.directory))
         XCTAssertNil(reopened.progress.record(mode: GameMode.classic, preset: Preset.easy, level: 3))
-        XCTAssertTrue(reopened.history.containsEnded(save.request, outcome: HistoryOutcome.completed))
+        XCTAssertEqual(reopened.history.log.records.count, 1)
+        XCTAssertEqual(reopened.history.log.records.first?.request, save.request)
+        XCTAssertEqual(reopened.history.log.records.first?.outcome, HistoryOutcome.completed)
         XCTAssertFalse(reopened.sessionWriteFailed)
         let plan: SyncPlan = SyncPlanner.plan(local: reopened.syncLocal(), server: [])
         XCTAssertEqual(plan.retireSlots, [])
