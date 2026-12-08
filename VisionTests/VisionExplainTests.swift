@@ -633,7 +633,7 @@ final class VisionExplainTests: XCTestCase {
 
     // MARK: - The launch lesson option (§3.3.3)
 
-    /// `-uitest-explain hiddenSingle -vision-explain-lesson 1`: the first valid load opens 最后一个数 card 2, once.
+    /// `-uitest-explain hiddenSingle -vision-explain-lesson 1`: the first valid load opens 最后一个数 card 1 (2 / 4), once.
     @MainActor
     func testLaunchOptionOpensTheFocusedLessonOnce() async throws {
         let (app, store) = fixture("classic-progress", explain: "hiddenSingle", explainLesson: true)
@@ -642,7 +642,7 @@ final class VisionExplainTests: XCTestCase {
         await awaitExplainTask(session)
         let entry: LessonEntry = try XCTUnwrap(LessonCatalog.entry(for: Technique.hiddenSingle))
         XCTAssertEqual(entry.lesson, LessonID.singles)
-        XCTAssertEqual(entry.card, 2)
+        XCTAssertEqual(entry.card, 1)
         let shown: VisionLessonPresentation = try XCTUnwrap(session.lessonPresentation)
         XCTAssertEqual(shown.link, LessonLink(lesson: entry.lesson, card: entry.card))
         XCTAssertEqual(shown.owner, owner)
