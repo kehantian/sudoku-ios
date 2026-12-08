@@ -32,16 +32,19 @@ final class VisionLearnTests: XCTestCase {
 
     // MARK: - List and catalog
 
-    /// 基础 then 技巧, in catalog order, numbered 1–5 across the sections, titled by `LessonCopy`; 杀手数独 and 数学
-    /// are not shipped in S3.
+    /// 基础, 技巧 then 数学 (S5), in catalog order, numbered 1–15 across the sections, titled by `LessonCopy`;
+    /// 杀手数独 is not shipped.
     func testSectionsFollowTheCatalogAndNumberAcross() {
         let sections: [VisionLearnSection] = VisionLearnCatalog.sections()
         XCTAssertEqual(sections.map { (s: VisionLearnSection) -> LessonGroup in s.group },
-                       [LessonGroup.basics, LessonGroup.techniques])
+                       [LessonGroup.basics, LessonGroup.techniques, LessonGroup.math])
         let rows: [VisionLearnRow] = sections.flatMap { (s: VisionLearnSection) -> [VisionLearnRow] in s.rows }
         XCTAssertEqual(rows.map { (r: VisionLearnRow) -> LessonID in r.lesson },
-                       [LessonID.rules, LessonID.singles, LessonID.locked, LessonID.pairs, LessonID.xwing])
-        XCTAssertEqual(rows.map { (r: VisionLearnRow) -> Int in r.number }, [1, 2, 3, 4, 5])
+                       [LessonID.rules, LessonID.singles, LessonID.locked, LessonID.pairs, LessonID.xwing,
+                        LessonID.latin, LessonID.count, LessonID.seventeen, LessonID.coloring, LessonID.killerMath,
+                        LessonID.gauss, LessonID.exactCover, LessonID.integerProgram, LessonID.symmetry,
+                        LessonID.growth])
+        XCTAssertEqual(rows.map { (r: VisionLearnRow) -> Int in r.number }, Array(1...15))
         for row in rows {
             XCTAssertEqual(row.title, LessonCopy.title(row.lesson))
             XCTAssertFalse(row.title.isEmpty)
@@ -49,12 +52,13 @@ final class VisionLearnTests: XCTestCase {
         for section in sections {
             XCTAssertFalse(LessonCopy.groupTitle(section.group).isEmpty)
         }
-        // The same function with 数学 added keeps the order and numbers on (S5).
-        let withMath: [VisionLearnSection] = VisionLearnCatalog.sections(groups: [LessonGroup.basics,
-                                                                                  LessonGroup.techniques,
-                                                                                  LessonGroup.math])
-        XCTAssertEqual(withMath.last?.group, LessonGroup.math)
-        XCTAssertEqual(withMath.last?.rows.first?.number, 6)
+        // 数学 continues the numbers after 技巧 (S5); without it, 基础 and 技巧 keep 1–5.
+        XCTAssertEqual(sections.last?.group, LessonGroup.math)
+        XCTAssertEqual(sections.last?.rows.first?.number, 6)
+        XCTAssertEqual(sections.last?.rows.count, 10)
+        let withoutMath: [VisionLearnSection] = VisionLearnCatalog.sections(groups: [LessonGroup.basics,
+                                                                                     LessonGroup.techniques])
+        XCTAssertEqual(withoutMath.flatMap { (s: VisionLearnSection) -> [VisionLearnRow] in s.rows }.count, 5)
     }
 
     /// Every shown lesson has at least one card, and the row's count is its deck's.
@@ -83,6 +87,12 @@ final class VisionLearnTests: XCTestCase {
             for card in model.cards {
                 let name: String = row.lesson.rawValue + ":" + String(card.index)
                 XCTAssertFalse(card.text.isEmpty, name)
+                if let drawing = model.drawing(for: card) {
+                    // A drawn 数学 figure (S5, including the 4 x 4 board count.swap4): no board frame, a label.
+                    XCTAssertNil(VisionLessonView.stillFrame(card, model: model), name)
+                    XCTAssertEqual(VisionLessonView.figureLabel(card, model: model), drawing.label, name)
+                    continue
+                }
                 switch card.card.kind {
                 case .board, .pattern, .demo:
                     XCTAssertNil(model.drawing(for: card), name)
@@ -100,10 +110,12 @@ final class VisionLearnTests: XCTestCase {
                     XCTAssertNotNil(VisionLessonView.stillFrame(card, model: model), name)
                     XCTAssertEqual(VisionLessonView.figureSide(card.card.kind), 540)
                 case .exercise(let exercise):
-                    XCTAssertNotNil(LatinExercise.named(exercise), name)
+                    // rules4 / latin4 (the mini exercise) or sym4 (S5); never a hidden 杀手数独 explorer.
+                    XCTAssertTrue(LatinExercise.named(exercise) != nil || SymmetryExercise.named(exercise) != nil,
+                                  name)
                     XCTAssertNil(VisionLessonView.stillFrame(card, model: model), name)
                 case .figure:
-                    XCTFail("a drawn 数学 figure in a shipped lesson: " + name)
+                    XCTFail("a figure card without a drawing: " + name)
                 }
             }
         }
@@ -199,16 +211,17 @@ final class VisionLearnTests: XCTestCase {
 
     // MARK: - The -vision-lesson selector
 
-    /// Valid selectors of the shipped groups open their card; 拉丁方 (数学) only once its group ships (S5).
+    /// Valid selectors of the shipped groups open their card; 拉丁方 (数学) since its group ships (S5).
     func testSelectorAcceptsShownCards() {
         XCTAssertEqual(VisionLearnCatalog.link(id: "rules", card: 0), LessonLink(lesson: LessonID.rules, card: 0))
         XCTAssertEqual(VisionLearnCatalog.link(id: "singles", card: 3), LessonLink(lesson: LessonID.singles, card: 3))
         XCTAssertEqual(VisionLearnCatalog.link(id: "singles", card: 1), LessonLink(lesson: LessonID.singles, card: 1))
         XCTAssertEqual(VisionLearnCatalog.link(id: "rules", card: 4), LessonLink(lesson: LessonID.rules, card: 4))
-        XCTAssertNil(VisionLearnCatalog.link(id: "latin", card: 0), "数学 is not shipped in S3")
-        XCTAssertEqual(VisionLearnCatalog.link(id: "latin", card: 0,
-                                               groups: VisionLearnCatalog.shippedGroups + [LessonGroup.math]),
-                       LessonLink(lesson: LessonID.latin, card: 0))
+        XCTAssertEqual(VisionLearnCatalog.link(id: "latin", card: 0), LessonLink(lesson: LessonID.latin, card: 0),
+                       "数学 ships in S5")
+        XCTAssertNil(VisionLearnCatalog.link(id: "latin", card: 0,
+                                             groups: [LessonGroup.basics, LessonGroup.techniques]),
+                     "a group that is not shipped stays closed")
         // The launch value as written: `id:card`, or `id` alone for card 0.
         XCTAssertEqual(VisionLearnCatalog.link(selector: VisionLessonSelector("singles:3")),
                        LessonLink(lesson: LessonID.singles, card: 3))
@@ -840,5 +853,323 @@ final class VisionLearnTests: XCTestCase {
         XCTAssertEqual(VisionMiniBoardGrid.fillRole(repeated: true, selected: false), ExplainFill.wrong)
         XCTAssertEqual(VisionMiniBoardGrid.fillRole(repeated: false, selected: true), ExplainFill.target)
         XCTAssertEqual(VisionMiniBoardGrid.fillRole(repeated: false, selected: false), ExplainFill.none)
+    }
+
+    // MARK: - S5: the 数学 group
+
+    /// The 10 数学 lessons in catalog order.
+    private let mathLessons: [LessonID] = [LessonID.latin, LessonID.count, LessonID.seventeen, LessonID.coloring,
+                                           LessonID.killerMath, LessonID.gauss, LessonID.exactCover,
+                                           LessonID.integerProgram, LessonID.symmetry, LessonID.growth]
+
+    /// The deck card of `lesson` whose Core index (`DeckCard.index`) is `index`.
+    private func deckCard(_ lesson: LessonID, _ index: Int) throws -> DeckCard {
+        let deck: [DeckCard] = LessonDeck.cards(for: lesson)
+        return try XCTUnwrap(deck.first { (c: DeckCard) -> Bool in c.index == index },
+                             lesson.rawValue + ":" + String(index))
+    }
+
+    /// Every drawn figure of the 数学 group, once per name and occurrence, with its lesson and card.
+    @MainActor
+    private func mathDrawings() -> [(name: String, drawing: DrawnFigure)] {
+        var result: [(name: String, drawing: DrawnFigure)] = []
+        var seen: Set<String> = []
+        for lesson in mathLessons {
+            let model: LessonModel = LessonModel(link: LessonLink(lesson: lesson, card: 0))
+            for card in model.cards {
+                guard let drawing = model.drawing(for: card) else { continue }
+                let key: String = drawing.name + "#" + String(drawing.occurrence)
+                if seen.insert(key).inserted {
+                    result.append((name: lesson.rawValue + ":" + String(card.index) + " " + key, drawing: drawing))
+                }
+            }
+        }
+        return result
+    }
+
+    /// 数学 ships with its 10 lessons, and every one of its cards maps to a figure kind (never the empty grid): a drawn
+    /// figure for every `figure` card and for the 4 x 4 board count.swap4, a 9 x 9 board with a still frame for the
+    /// other boards, the mini exercise for latin4 and the symmetry board for sym4.
+    @MainActor
+    func testEveryMathCardMapsToAFigureDrawingOrExercise() async throws {
+        let math: VisionLearnSection? = VisionLearnCatalog.sections().first { (s: VisionLearnSection) -> Bool in
+            s.group == LessonGroup.math
+        }
+        XCTAssertEqual(math?.rows.map { (r: VisionLearnRow) -> LessonID in r.lesson }, mathLessons)
+        var kinds: Set<String> = []
+        for lesson in mathLessons {
+            let model: LessonModel = LessonModel(link: LessonLink(lesson: lesson, card: 0))
+            await load(model)
+            XCTAssertEqual(model.cardCount, LessonDeck.cards(for: lesson).count, lesson.rawValue)
+            for card in model.cards {
+                let name: String = lesson.rawValue + ":" + String(card.index)
+                let kind: VisionLessonFigureKind = VisionLessonView.figureKind(card, model: model)
+                XCTAssertNotEqual(kind, VisionLessonFigureKind.empty, name)
+                switch card.card.kind {
+                case .figure:
+                    XCTAssertEqual(kind, VisionLessonFigureKind.drawing, name)
+                case .board(let board):
+                    if DrawnFigure.isDrawnBoard(board) {
+                        XCTAssertEqual(kind, VisionLessonFigureKind.drawing, name)
+                    } else {
+                        XCTAssertEqual(kind, VisionLessonFigureKind.board, name)
+                        XCTAssertNotNil(VisionLessonView.stillFrame(card, model: model), name)
+                    }
+                case .exercise(let exercise):
+                    if exercise == "latin4" {
+                        XCTAssertEqual(kind, VisionLessonFigureKind.latinExercise, name)
+                    } else {
+                        XCTAssertEqual(exercise, "sym4", name)
+                        XCTAssertEqual(kind, VisionLessonFigureKind.symmetryExercise, name)
+                    }
+                case .pattern, .demo, .practice:
+                    XCTFail("数学 has no trace cards: " + name)
+                }
+                XCTAssertEqual(VisionLessonView.figureSide(card.card.kind), VisionLessonView.boardFigure, name)
+                kinds.insert(String(describing: kind))
+            }
+        }
+        XCTAssertEqual(kinds, ["drawing", "board", "latinExercise", "symmetryExercise"])
+        // The hidden 杀手数独 explorers stay the empty grid.
+        let cages: DeckCard = try deckCard(LessonID.cages, 0)
+        let explorer: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.cages, card: 0))
+        XCTAssertEqual(VisionLessonView.figureKind(cages, model: explorer), VisionLessonFigureKind.empty)
+    }
+
+    /// Every drawn figure has a non-empty VoiceOver label (the figure's summary, 「小棋盘示意」 for the 4 x 4 board,
+    /// else 「图示」), which the lesson view speaks, and plays over the two key frames of iOS `FigurePlayer`.
+    @MainActor
+    func testDrawnFiguresHaveLabelsAndTwoKeyFrames() throws {
+        let drawings: [(name: String, drawing: DrawnFigure)] = mathDrawings()
+        XCTAssertGreaterThanOrEqual(drawings.count, 20)
+        for entry in drawings {
+            XCTAssertFalse(entry.drawing.label.isEmpty, entry.name)
+            let frames: [Double] = VisionFigurePlayback.frames(drawing: entry.drawing)
+            XCTAssertEqual(frames, [0.5, 1.0], entry.name)
+            XCTAssertEqual(VisionFigurePlayback.initialKey(drawing: entry.drawing, frozen: true), 1, entry.name)
+            XCTAssertEqual(VisionFigurePlayback.initialKey(drawing: entry.drawing, frozen: false), 0, entry.name)
+            XCTAssertTrue(VisionFigurePlayback.animates(drawing: entry.drawing, frozen: false), entry.name)
+            XCTAssertFalse(VisionFigurePlayback.animates(drawing: entry.drawing, frozen: true), entry.name)
+            // Frozen: the final picture, a tap steps to the half-way frame and back.
+            XCTAssertEqual(VisionFigurePlayback.stillProgress(frozen: true, animates: false, key: 1, frames: frames),
+                           1.0)
+            XCTAssertEqual(VisionFigurePlayback.tap(frozen: true, animates: false, key: 1, frames: frames),
+                           VisionFigureTap.step(0))
+            XCTAssertEqual(VisionFigurePlayback.tap(frozen: false, animates: true, key: 1, frames: frames),
+                           VisionFigureTap.replay)
+        }
+        XCTAssertEqual(DrawnFigure(name: "count.swap4", occurrence: 0).label, S.figureCaptionSmall)
+        let summary: String = try XCTUnwrap(S.figureSummary("latin.square"))
+        XCTAssertEqual(DrawnFigure(name: "latin.square", occurrence: 0).label, summary)
+        // The lesson view speaks the drawing's label on a drawn card (latin:0, the zh-Hans math capture).
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.latin, card: 0))
+        let card: DeckCard = try XCTUnwrap(model.currentCard)
+        XCTAssertEqual(VisionLessonView.figureLabel(card, model: model), summary)
+    }
+
+    /// 杀手数独里的数 card 3 (killer.row45): the still frame carries the row sweep, the cage outline of
+    /// `LessonMath.row45Cage` and its sum `LessonMath.row45CageSum`, drawn by the copied `FigureMarks` (no separate
+    /// cage layer).
+    @MainActor
+    func testRow45FrameHasTheCageOutlineAndSum() throws {
+        let card: DeckCard = try deckCard(LessonID.killerMath, 3)
+        XCTAssertEqual(card.card.kind, LessonCardKind.board("killer.row45"))
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.killerMath, card: 3))
+        XCTAssertEqual(model.currentCard?.index, 3)
+        XCTAssertEqual(VisionLessonView.figureKind(card, model: model), VisionLessonFigureKind.board)
+        let frame: VisionFigureFrame = try XCTUnwrap(VisionLessonView.stillFrame(card, model: model))
+        XCTAssertFalse(frame.marks.cageOutline.isEmpty)
+        XCTAssertEqual(frame.marks.cageOutline, LessonMath.row45Cage)
+        XCTAssertEqual(frame.marks.cageSum, LessonMath.row45CageSum)
+        XCTAssertGreaterThan(frame.marks.cageSum, 0)
+        XCTAssertEqual(frame.marks.sweeps, [House.row(LessonMath.row45Row).cells])
+        XCTAssertTrue(frame.drawsOverlay)
+        XCTAssertNil(frame.tag)
+        XCTAssertEqual(frame.base.cells.count, 81)
+    }
+
+    /// 1 加到 9 card 2 (`gauss:2`, the en math capture) is the gauss.houses board by `DeckCard.index`: its frame
+    /// sweeps a row, a column and a box, with no cage.
+    @MainActor
+    func testGaussHousesFrameHasSweepsAndNoCage() throws {
+        let card: DeckCard = try deckCard(LessonID.gauss, 2)
+        XCTAssertEqual(card.card.kind, LessonCardKind.board("gauss.houses"))
+        XCTAssertEqual(VisionLearnCatalog.link(selector: VisionLessonSelector("gauss:2")),
+                       LessonLink(lesson: LessonID.gauss, card: 2))
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.gauss, card: 2))
+        XCTAssertEqual(model.currentCard?.index, 2)
+        let frame: VisionFigureFrame = try XCTUnwrap(VisionLessonView.stillFrame(card, model: model))
+        XCTAssertFalse(frame.marks.sweeps.isEmpty)
+        XCTAssertEqual(frame.marks.sweeps, [House.row(4).cells, House.column(4).cells, House.box(4).cells])
+        XCTAssertTrue(frame.marks.cageOutline.isEmpty)
+        XCTAssertEqual(frame.marks.cageSum, 0)
+        XCTAssertTrue(frame.marks.cages.isEmpty)
+        XCTAssertNil(frame.tag)
+        XCTAssertEqual(frame.base, model.figure(for: card).stages.last)
+    }
+
+    /// 至少 17 个数 card 0 (seventeen.two, first occurrence): stage tags [1, 2, 1, 2, 1]; the answer tag above the
+    /// board names the dominant stage (the one fading in once it is half visible) at p = 0.5 and p = 1, and either
+    /// side of a cross-fade. The later occurrences have one stage and no tag.
+    @MainActor
+    func testSeventeenTagNamesTheDominantStage() throws {
+        let card: DeckCard = try deckCard(LessonID.seventeen, 0)
+        XCTAssertEqual(card.card.kind, LessonCardKind.board("seventeen.two"))
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.seventeen, card: 0))
+        let figure: LessonFigure = model.figure(for: card)
+        XCTAssertEqual(figure.marks.stageTags, [1, 2, 1, 2, 1])
+        XCTAssertEqual(figure.stages.count, 5)
+        let tags: [Int] = figure.marks.stageTags
+        for p in [0.5, 1.0] {
+            let shown: (base: Int, next: Int?, opacity: Double) = VisionFigureTiming.layers(count: 5, progress: p)
+            var dominant: Int = shown.base
+            if let next = shown.next, shown.opacity >= 0.5 {
+                dominant = next
+            }
+            let frame: VisionFigureFrame = try XCTUnwrap(VisionFigureFrame.make(stages: figure.stages,
+                                                                                marks: figure.marks, progress: p))
+            XCTAssertEqual(frame.tag, S.seventeenAnswer(tags[dominant]), "p = \(p)")
+        }
+        // p = 1: the last stage, answer 1. Key frames 0.2 / 0.4 / … : at 0.45 stage 2 (index 1) still dominates,
+        // at 0.55 stage 3 (index 2) has taken over.
+        XCTAssertEqual(VisionFigureFrame.make(stages: figure.stages, marks: figure.marks, progress: 1)?.tag,
+                       S.seventeenAnswer(1))
+        XCTAssertEqual(VisionFigureFrame.make(stages: figure.stages, marks: figure.marks, progress: 0.45)?.tag,
+                       S.seventeenAnswer(2))
+        XCTAssertEqual(VisionFigureFrame.make(stages: figure.stages, marks: figure.marks, progress: 0.55)?.tag,
+                       S.seventeenAnswer(1))
+        XCTAssertEqual(VisionLessonView.stillFrame(card, model: model)?.tag, S.seventeenAnswer(1))
+        let later: DeckCard = try deckCard(LessonID.seventeen, 1)
+        let laterFrame: VisionFigureFrame = try XCTUnwrap(VisionLessonView.stillFrame(later, model: model))
+        XCTAssertNil(laterFrame.tag)
+        XCTAssertFalse(laterFrame.marks.pulses.isEmpty)
+    }
+
+    /// 换个样子 card 0 (sym4) through `LessonModel`: each key moves the whole board, which stays a sudoku and tints the
+    /// lines of the last move; the status follows; 「重来」 returns to the start.
+    @MainActor
+    func testSymmetryExerciseMovesThroughLessonModel() throws {
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.symmetry, card: 0))
+        let card: DeckCard = try XCTUnwrap(model.currentCard)
+        XCTAssertEqual(card.card.kind, LessonCardKind.exercise("sym4"))
+        XCTAssertEqual(VisionLessonView.figureKind(card, model: model), VisionLessonFigureKind.symmetryExercise)
+        let start: SymmetryExercise = SymmetryExercise.sym4
+        XCTAssertEqual(model.symmetry, start)
+        XCTAssertEqual(VisionSymmetryExerciseView.status(model.symmetry), S.symmetryStart)
+
+        model.applySymmetry(SymmetryMove.swapRows)
+        XCTAssertEqual(model.symmetry.values, SymmetryExercise.applying(SymmetryMove.swapRows, to: start.start,
+                                                                        size: 4))
+        XCTAssertEqual(model.symmetry.lastMove, SymmetryMove.swapRows)
+        XCTAssertTrue(model.symmetry.isChanged)
+        XCTAssertTrue(model.symmetry.isValid)
+        XCTAssertEqual(VisionSymmetryExerciseView.status(model.symmetry), S.symmetryChanged)
+        XCTAssertTrue(VisionSymmetryExerciseView.isMoved(0, size: 4, move: model.symmetry.lastMove))
+        XCTAssertTrue(VisionSymmetryExerciseView.isMoved(7, size: 4, move: model.symmetry.lastMove))
+        XCTAssertFalse(VisionSymmetryExerciseView.isMoved(8, size: 4, move: model.symmetry.lastMove))
+
+        model.applySymmetry(SymmetryMove.mirror)
+        XCTAssertTrue(model.symmetry.isValid)
+        XCTAssertEqual(model.symmetry.lastMove, SymmetryMove.mirror)
+        XCTAssertTrue(VisionSymmetryExerciseView.isMoved(5, size: 4, move: SymmetryMove.mirror))
+        XCTAssertFalse(VisionSymmetryExerciseView.isMoved(1, size: 4, move: SymmetryMove.mirror))
+        XCTAssertTrue(VisionSymmetryExerciseView.isMoved(2, size: 4, move: SymmetryMove.swapColumns))
+        XCTAssertFalse(VisionSymmetryExerciseView.isMoved(3, size: 4, move: SymmetryMove.swapColumns))
+        XCTAssertFalse(VisionSymmetryExerciseView.isMoved(0, size: 4, move: nil))
+
+        model.resetSymmetry()
+        XCTAssertEqual(model.symmetry.values, start.start)
+        XCTAssertNil(model.symmetry.lastMove)
+        XCTAssertEqual(VisionSymmetryExerciseView.status(model.symmetry), S.symmetryStart)
+        let identifiers: Set<String> = Set(SymmetryMove.allCases.map { (m: SymmetryMove) -> String in
+            VisionSymmetryExerciseView.identifier(m)
+        })
+        XCTAssertEqual(identifiers, ["sym_key_swap_rows", "sym_key_swap_columns", "sym_key_mirror"])
+        for move in SymmetryMove.allCases {
+            XCTAssertFalse(S.symmetryKey(move).isEmpty)
+            XCTAssertFalse(S.symmetryKeyLabel(move).isEmpty)
+        }
+    }
+
+    /// The pinned math captures: `latin:0` is the drawn 4 x 4 Latin square, and 拉丁方's latin4 card drives the S4
+    /// mini exercise through `LessonModel`.
+    @MainActor
+    func testMathCaptureSelectorsAndTheLatinExercise() throws {
+        XCTAssertEqual(VisionLearnCatalog.link(selector: VisionLessonSelector("latin:0")),
+                       LessonLink(lesson: LessonID.latin, card: 0))
+        let square: DeckCard = try deckCard(LessonID.latin, 0)
+        XCTAssertEqual(square.card.kind, LessonCardKind.figure("latin.square"))
+        let model: LessonModel = LessonModel(link: LessonLink(lesson: LessonID.latin, card: 1))
+        let card: DeckCard = try XCTUnwrap(model.currentCard)
+        XCTAssertEqual(card.card.kind, LessonCardKind.exercise("latin4"))
+        XCTAssertEqual(VisionLessonView.figureKind(card, model: model), VisionLessonFigureKind.latinExercise)
+        XCTAssertEqual(model.exercise, LatinExercise.latin4)
+        XCTAssertEqual(VisionMiniExerciseView.status(model.exercise), S.miniStart)
+        let empty: Int = try XCTUnwrap((0..<16).first { (c: Int) -> Bool in !model.exercise.isGiven(c) })
+        model.selectMini(empty)
+        XCTAssertEqual(model.miniSelected, empty)
+        model.enterMini(1)
+        XCTAssertEqual(model.exercise.values[empty], 1)
+        model.resetMini()
+        XCTAssertEqual(model.exercise.values, LatinExercise.latin4.givens)
+    }
+
+    /// The colours of `view` rendered at `side` points (scale 1), each pixel as packed RGBA; nil if nothing rendered.
+    @MainActor
+    private func renderedColours<Content: View>(_ view: Content, side: CGFloat) -> Set<UInt32>? {
+        let renderer: ImageRenderer<Content> = ImageRenderer(content: view)
+        renderer.scale = 1
+        renderer.proposedSize = ProposedViewSize(width: side, height: side)
+        guard let image = renderer.cgImage else { return nil }
+        let width: Int = image.width
+        let height: Int = image.height
+        guard width > 0, height > 0 else { return nil }
+        var pixels: [UInt8] = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height,
+                                          bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                return false
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        var colours: Set<UInt32> = []
+        var k: Int = 0
+        while k + 3 < pixels.count {
+            let red: UInt32 = UInt32(pixels[k]) << 24
+            let green: UInt32 = UInt32(pixels[k + 1]) << 16
+            let blue: UInt32 = UInt32(pixels[k + 2]) << 8
+            let alpha: UInt32 = UInt32(pixels[k + 3])
+            colours.insert(red | green | blue | alpha)
+            k += 4
+        }
+        return colours
+    }
+
+    /// Every drawn figure of the group renders (`ImageRenderer`, the final picture at progress 1) to a bitmap with at
+    /// least 3 distinct colours that the empty figure square (an unknown name: the board square only) does not
+    /// have, so each drawing puts its own marks on the board, not only background.
+    @MainActor
+    func testEveryDrawnFigureRendersItsOwnColours() throws {
+        let side: CGFloat = 240
+        let blank: VisionDrawnFigureView = VisionDrawnFigureView(figure: DrawnFigure(name: "", occurrence: 0),
+                                                                 progress: 1, side: side)
+        let background: Set<UInt32> = try XCTUnwrap(renderedColours(blank, side: side), "the empty square renders")
+        XCTAssertGreaterThanOrEqual(background.count, 1)
+        let drawings: [(name: String, drawing: DrawnFigure)] = mathDrawings()
+        XCTAssertGreaterThanOrEqual(drawings.count, 20)
+        for entry in drawings {
+            let view: VisionDrawnFigureView = VisionDrawnFigureView(figure: entry.drawing, progress: 1, side: side)
+            guard let colours = renderedColours(view, side: side) else {
+                XCTFail("no cgImage: " + entry.name)
+                continue
+            }
+            let own: Set<UInt32> = colours.subtracting(background)
+            XCTAssertGreaterThanOrEqual(colours.count, 3, entry.name)
+            XCTAssertGreaterThanOrEqual(own.count, 3, entry.name)
+        }
     }
 }

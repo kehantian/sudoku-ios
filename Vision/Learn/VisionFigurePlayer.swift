@@ -66,6 +66,23 @@ enum VisionFigurePlayback {
         return min(max(elapsed / VisionFigurePlayback.duration, 0), 1)
     }
 
+    /// The key frames of a drawn 数学 figure (`DrawnFigure.keyFrames`: the build-up half way, then the final picture).
+    static func frames(drawing: DrawnFigure) -> [Double] {
+        return drawing.keyFrames
+    }
+
+    /// A drawn figure always has something to play off the frozen path (iOS `FigurePlayer.animates` for a drawing).
+    static func animates(drawing: DrawnFigure, frozen: Bool) -> Bool {
+        return !frozen
+    }
+
+    /// The key frame a drawn figure shows first: the start of the play, or the last key frame when frozen (iOS
+    /// `FigurePlayer.init(drawing:...)`).
+    static func initialKey(drawing: DrawnFigure, frozen: Bool) -> Int {
+        let last: Int = max(0, VisionFigurePlayback.frames(drawing: drawing).count - 1)
+        return frozen ? last : 0
+    }
+
     /// What a tap does.
     static func tap(frozen: Bool, animates: Bool, key: Int, frames: [Double]) -> VisionFigureTap {
         if frozen {
@@ -87,12 +104,17 @@ enum VisionFigurePlayback {
 ///   the play (the `.task` ends with the view) and stops the timeline.
 /// One accessibility element `lesson_figure` (a button), labelled `label`; its value is the key frame reached, 「2/3」.
 /// The owner gives each card, demo step and loaded state its own identity with `.id`, so the state starts afresh.
+///
+/// Slice S5: a drawn 数学 figure (`drawing`, `init(drawing:side:label:frozen:)`) plays through the same two paths over
+/// its own two key frames, drawn by `VisionDrawnFigureView` (the port of iOS `MathFigures`).
 struct VisionFigurePlayer: View {
     let stages: [ExplainScene]
     let marks: FigureMarks
     let side: CGFloat
     let label: String
     let frozen: Bool
+    /// A drawn figure of the 数学 group instead of board stages; nil for every board figure.
+    let drawing: DrawnFigure?
 
     /// Frozen path: the key frame shown. Time path: the last key frame reached.
     @State private var keyIndex: Int
@@ -108,15 +130,33 @@ struct VisionFigurePlayer: View {
         self.side = side
         self.label = label
         self.frozen = frozen
+        self.drawing = nil
         _keyIndex = State(initialValue: VisionFigurePlayback.initialKey(stageCount: stages.count, marks: marks,
                                                                         frozen: frozen))
     }
 
+    /// A drawn 数学 figure (S5): the same two paths, over the figure's own key frames.
+    init(drawing: DrawnFigure, side: CGFloat, label: String, frozen: Bool) {
+        self.stages = []
+        self.marks = FigureMarks.none
+        self.side = side
+        self.label = label
+        self.frozen = frozen
+        self.drawing = drawing
+        _keyIndex = State(initialValue: VisionFigurePlayback.initialKey(drawing: drawing, frozen: frozen))
+    }
+
     private var frames: [Double] {
+        if let figure = drawing {
+            return VisionFigurePlayback.frames(drawing: figure)
+        }
         return VisionFigurePlayback.frames(stageCount: stages.count)
     }
 
     private var animates: Bool {
+        if let figure = drawing {
+            return VisionFigurePlayback.animates(drawing: figure, frozen: frozen)
+        }
         return VisionFigurePlayback.animates(stageCount: stages.count, marks: marks, frozen: frozen)
     }
 
@@ -150,7 +190,15 @@ struct VisionFigurePlayer: View {
 
     @ViewBuilder
     private var board: some View {
-        if playing {
+        if let figure = drawing {
+            if playing {
+                TimelineView(.animation) { context in
+                    VisionDrawnFigureView(figure: figure, progress: playProgress(at: context.date), side: side)
+                }
+            } else {
+                VisionDrawnFigureView(figure: figure, progress: stillProgress, side: side)
+            }
+        } else if playing {
             TimelineView(.animation) { context in
                 VisionFigureBoard(figure: playFrame(at: context.date), side: side, label: label, labelled: false)
             }
@@ -161,8 +209,11 @@ struct VisionFigurePlayer: View {
     }
 
     private func playFrame(at date: Date) -> VisionFigureFrame? {
-        let p: Double = VisionFigurePlayback.progress(elapsed: date.timeIntervalSince(start))
-        return VisionFigureFrame.make(stages: stages, marks: marks, progress: p)
+        return VisionFigureFrame.make(stages: stages, marks: marks, progress: playProgress(at: date))
+    }
+
+    private func playProgress(at date: Date) -> Double {
+        return VisionFigurePlayback.progress(elapsed: date.timeIntervalSince(start))
     }
 
     private func tapped() {

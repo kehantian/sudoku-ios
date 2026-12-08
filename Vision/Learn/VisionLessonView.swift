@@ -13,6 +13,12 @@ import SudokuCore
 /// (`S.explainCounter`); on a practice card (`VisionPracticeLayer`, 60 pt cells) and on the mini exercise
 /// (`VisionMiniExerciseView`) the status line and 「重来」 (`S.miniReset`). Every state lives in the shared
 /// `LessonModel`: nothing is saved and no game is touched.
+///
+/// Slice S5 (数学): a drawn figure (`LessonModel.drawing`, including the 4 x 4 board `count.swap4`) plays in the same
+/// player (`VisionFigurePlayer(drawing:...)`, drawn by the `VisionMathFigures` port); the 数学 boards draw their
+/// marks and the answer tag through the copied `FigureMarks` (no separate cage layer); `latin4` uses the S4 mini
+/// exercise; `sym4` is `VisionSymmetryExerciseView`, with its status line and 「重来」 in the row under the square.
+/// Every card maps to one `VisionLessonFigureKind`.
 struct VisionLessonView: View {
     let link: LessonLink
 
@@ -96,7 +102,7 @@ struct VisionLessonView: View {
         switch card.card.kind {
         case .board, .pattern, .demo:
             if model.drawing(for: card) != nil {
-                // A drawn 数学 figure (S5): not in the shipped groups.
+                // A drawn 数学 figure (S5): drawn by `VisionDrawnFigureView`, not a board frame.
                 return nil
             }
             let figure: LessonFigure = model.figure(for: card)
@@ -120,24 +126,49 @@ struct VisionLessonView: View {
         return model.figure(for: card).spokenCaption ?? S.lessonFigure
     }
 
+    /// What the figure square of `card` shows (S5). Every card of the shipped groups has a kind other than `.empty`;
+    /// only the hidden 杀手数独 explorers would be `.empty`. A trace card is `.board` before its trace is loaded too,
+    /// and draws the empty grid until then.
+    static func figureKind(_ card: DeckCard, model: LessonModel) -> VisionLessonFigureKind {
+        switch card.card.kind {
+        case .exercise(let name):
+            if LatinExercise.named(name) != nil {
+                return VisionLessonFigureKind.latinExercise
+            }
+            if SymmetryExercise.named(name) != nil {
+                return VisionLessonFigureKind.symmetryExercise
+            }
+            return VisionLessonFigureKind.empty
+        case .practice:
+            return VisionLessonFigureKind.practice
+        case .board, .pattern, .demo, .figure:
+            if model.drawing(for: card) != nil {
+                return VisionLessonFigureKind.drawing
+            }
+            if case .figure = card.card.kind {
+                return VisionLessonFigureKind.empty
+            }
+            return VisionLessonFigureKind.board
+        }
+    }
+
     /// The frozen rule of this window (§4.3).
     private var frozen: Bool {
         return VisionFigurePlayback.isFrozen(reduceMotion: reduceMotion, voiceOver: voiceOver, config: app.config)
     }
 
-    /// The figure square: the mini exercise, the practice board, or the playing board / trace figure. Cards without a
-    /// figure in the shipped groups (drawn 数学 figures and the other exercises, S5) draw the empty grid.
+    /// The figure square by `figureKind`: the mini exercise, the symmetry board, the practice board, a drawn 数学 figure
+    /// or the playing board / trace figure. A card without a figure draws the empty grid.
     @ViewBuilder
     private func figure(_ card: DeckCard, side: CGFloat) -> some View {
-        switch card.card.kind {
-        case .exercise(let name):
-            if LatinExercise.named(name) != nil {
-                VisionMiniExerciseView(exercise: model.exercise, selected: model.miniSelected, side: side,
-                                       select: { (cell: Int) -> Void in model.selectMini(cell) },
-                                       enter: { (digit: Int) -> Void in model.enterMini(digit) })
-            } else {
-                emptyFigure(card, side: side)
-            }
+        switch VisionLessonView.figureKind(card, model: model) {
+        case .latinExercise:
+            VisionMiniExerciseView(exercise: model.exercise, selected: model.miniSelected, side: side,
+                                   select: { (cell: Int) -> Void in model.selectMini(cell) },
+                                   enter: { (digit: Int) -> Void in model.enterMini(digit) })
+        case .symmetryExercise:
+            VisionSymmetryExerciseView(exercise: model.symmetry, side: side,
+                                       apply: { (move: SymmetryMove) -> Void in model.applySymmetry(move) })
         case .practice:
             if let practice = model.practice(for: card), let puzzle = model.practicePuzzle(for: card) {
                 VisionPracticeLayer(practice: practice, scene: VisionPracticeLayer.scene(practice, puzzle: puzzle),
@@ -145,15 +176,23 @@ struct VisionLessonView: View {
             } else {
                 emptyFigure(card, side: side)
             }
-        case .board, .pattern, .demo:
-            if model.drawing(for: card) != nil {
-                emptyFigure(card, side: side)
+        case .drawing:
+            if let drawing = model.drawing(for: card) {
+                drawnPlayer(card, drawing, side: side)
             } else {
-                player(card, side: side)
+                emptyFigure(card, side: side)
             }
-        case .figure:
+        case .board:
+            player(card, side: side)
+        case .empty:
             emptyFigure(card, side: side)
         }
+    }
+
+    /// A drawn 数学 figure in the player (S5); a new identity per card, so its play starts afresh.
+    private func drawnPlayer(_ card: DeckCard, _ drawing: DrawnFigure, side: CGFloat) -> some View {
+        return VisionFigurePlayer(drawing: drawing, side: side, label: drawing.label, frozen: frozen)
+            .id("drawn-" + String(card.index))
     }
 
     /// The figure player; a new identity per card, demo step, loaded state and stage count, so its play starts afresh.
@@ -196,6 +235,10 @@ struct VisionLessonView: View {
                 VisionLessonStatusRow(status: VisionMiniExerciseView.status(model.exercise),
                                       done: model.exercise.isSolved, statusIdentifier: "mini_status",
                                       resetIdentifier: "mini_reset", reset: { () -> Void in model.resetMini() })
+            } else if SymmetryExercise.named(name) != nil {
+                VisionLessonStatusRow(status: VisionSymmetryExerciseView.status(model.symmetry),
+                                      done: model.symmetry.isChanged, statusIdentifier: "sym_status",
+                                      resetIdentifier: "sym_reset", reset: { () -> Void in model.resetSymmetry() })
             } else {
                 Color.clear
             }
@@ -274,4 +317,20 @@ struct VisionLessonView: View {
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
+}
+
+/// What a lesson card's figure square shows (`VisionLessonView.figureKind`, slice S5).
+enum VisionLessonFigureKind: Equatable {
+    /// A hand-built 9 x 9 board or a trace figure (pattern, demo), played by `VisionFigurePlayer`.
+    case board
+    /// A drawn 数学 figure (`DrawnFigure`), played by `VisionFigurePlayer(drawing:...)`.
+    case drawing
+    /// A practice board (`VisionPracticeLayer`).
+    case practice
+    /// The tappable small board (`rules4`, `latin4`: `VisionMiniExerciseView`).
+    case latinExercise
+    /// The 换个样子 board (`sym4`: `VisionSymmetryExerciseView`).
+    case symmetryExercise
+    /// Nothing to show: the empty grid (the hidden 杀手数独 explorers).
+    case empty
 }

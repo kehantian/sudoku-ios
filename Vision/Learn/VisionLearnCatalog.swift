@@ -3,10 +3,10 @@ import SudokuCore
 
 /// The lessons the visionOS Learn window shows (learn-infinite plan v2 §3.2, §4.3, KT decision D-L3): the groups
 /// shipped in this slice, in `LessonCatalog` order, each lesson numbered across the whole list as on iOS
-/// (`LearnListView.sections`). 杀手数独 stays hidden (killer play is not on visionOS); 数学 arrives in S5.
+/// (`LearnListView.sections`). 杀手数独 stays hidden (killer play is not on visionOS).
 enum VisionLearnCatalog {
-    /// The groups shipped in S3–S4: 基础 and 技巧 (5 lessons).
-    static let shippedGroups: [LessonGroup] = [LessonGroup.basics, LessonGroup.techniques]
+    /// The groups shipped: 基础 and 技巧 (S3–S4, 5 lessons) and 数学 (S5, 10 lessons): 15 lessons (KT decision D-L3).
+    static let shippedGroups: [LessonGroup] = [LessonGroup.basics, LessonGroup.techniques, LessonGroup.math]
 
     /// The non-empty sections of `groups`, in catalog order; a lesson with no card is left out, and the rows are
     /// numbered 1, 2, … across the sections.
