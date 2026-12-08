@@ -195,6 +195,22 @@ final class GameModel {
         }
     }
 
+    /// Hardware arrow key (improvement plan A2-2): the selection moves one cell and stops at the board's edge (no
+    /// wrap). With nothing selected the centre cell (r5c5) becomes the selection. Goes through `select`, so it is
+    /// activity like a tap on a cell, and like a tap it changes no game state and saves nothing.
+    func moveSelection(dx: Int, dy: Int) {
+        guard let i = selected else {
+            select(GameModel.centreCell)
+            return
+        }
+        let col: Int = min(max(i % 9 + dx, 0), 8)
+        let row: Int = min(max(i / 9 + dy, 0), 8)
+        select(row * 9 + col)
+    }
+
+    /// r5c5, where the first arrow key starts when no cell is selected.
+    static let centreCell: Int = 40
+
     /// Number-pad tap: note toggle in note mode, otherwise set (or clear) the digit.
     /// Mistakes are always counted (silently when 错误提示 is off, PLAN-v2 §6).
     func input(digit: Int) {

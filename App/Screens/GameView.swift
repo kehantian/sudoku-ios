@@ -191,6 +191,7 @@ struct GameContent: View {
             clockProbe
             idleHintHost
             gameModelProbe
+            keyHost
         }
         .toolbar {
             // Removed while the victory overlay shows (PLAN-app8 D2); the bar keeps its height, so the board stays.
@@ -364,6 +365,21 @@ struct GameContent: View {
                 idleTopOverlay(metrics)
             }
             .zIndex(1)
+    }
+
+    // MARK: - Hardware keyboard (improvement plan A2-2)
+
+    /// Invisible host of the hardware-keyboard input; see `GameKeyHost`.
+    private var keyHost: some View {
+        GameKeyHost(model: model, open: keysOpen)
+    }
+
+    /// Keys reach the game only on the plain board: not in explain mode, under the lesson sheet, with a 重新开始 /
+    /// 跳过 dialog open, or once the game is completed (the victory screen and its share page).
+    private var keysOpen: Bool {
+        return GameKeys.isOpen(explainOpen: model.explain != nil, lessonOpen: model.explainLesson != nil,
+                               dialogOpen: confirmsRestart || confirmsSkip,
+                               completed: model.isCompleted || model.showsCompletion)
     }
 
     // MARK: - Idle hint (APP-18, PLAN-idle-hint)
@@ -743,6 +759,157 @@ struct GameContent: View {
         if model.showsCompletion {
             VictoryHost(model: model, boardFrame: boardFrame)
         }
+    }
+}
+
+/// What a hardware key does on the game screen (improvement plan A2-2).
+enum GameKeyCommand: Equatable {
+    /// 1-9: the number pad's key (a note in note mode).
+    case digit(Int)
+    /// An arrow: the selection moves by one cell.
+    case move(dx: Int, dy: Int)
+    /// ⌫, ⌦ or 0: 擦除.
+    case erase
+    /// N: 笔记.
+    case toggleNotes
+    /// ⌘Z: 撤销.
+    case undo
+}
+
+/// Hardware-keyboard routing (improvement plan A2-2): which key means what, when keys are accepted, and the one place
+/// that turns a command into the `GameModel` call a tap makes (so idle-hint activity, haptics and saving are those of
+/// the tap). Pure, so AppTests cover it without a keyboard.
+enum GameKeys {
+    /// Keys are accepted only on the plain board: closed in explain mode, under the lesson sheet, with a
+    /// confirmation dialog open, and once the game is completed (the victory screen; its share page is a sheet of it).
+    static func isOpen(explainOpen: Bool, lessonOpen: Bool, dialogOpen: Bool, completed: Bool) -> Bool {
+        return !(explainOpen || lessonOpen || dialogOpen || completed)
+    }
+
+    /// The command of one key press; nil = not ours (the press is left to the system).
+    /// - `key`: the key's own character; `characters`: what the press types (the digit on a layout whose digit row
+    ///   needs ⇧, e.g. AZERTY). Either may name the command; `key` is asked first.
+    /// - A press with ⌘, ⌃ or ⌥ is never ours: ⌘Z is the keyboard shortcut of `GameKeyHost`'s 撤销 button,
+    ///   and system shortcuts pass through.
+    /// - `repeating`: a held key repeats only for the arrows; a held digit would set and clear its cell in turn.
+    static func command(key: Character, characters: String, modifiers: EventModifiers,
+                        repeating: Bool) -> GameKeyCommand? {
+        let foreign: EventModifiers = [EventModifiers.command, EventModifiers.control, EventModifiers.option]
+        if !modifiers.isDisjoint(with: foreign) { return nil }
+        var found: GameKeyCommand? = command(character: key)
+        if found == nil && characters.count == 1, let typed = characters.first {
+            found = command(character: typed)
+        }
+        guard let result = found else { return nil }
+        if repeating {
+            if case GameKeyCommand.move = result {
+                return result
+            }
+            return nil
+        }
+        return result
+    }
+
+    private static func command(character: Character) -> GameKeyCommand? {
+        if character == KeyEquivalent.upArrow.character { return GameKeyCommand.move(dx: 0, dy: -1) }
+        if character == KeyEquivalent.downArrow.character { return GameKeyCommand.move(dx: 0, dy: 1) }
+        if character == KeyEquivalent.leftArrow.character { return GameKeyCommand.move(dx: -1, dy: 0) }
+        if character == KeyEquivalent.rightArrow.character { return GameKeyCommand.move(dx: 1, dy: 0) }
+        if character == KeyEquivalent.delete.character || character == KeyEquivalent.deleteForward.character {
+            return GameKeyCommand.erase
+        }
+        if character == "n" || character == "N" { return GameKeyCommand.toggleNotes }
+        if character.isASCII, let digit = character.wholeNumberValue {
+            return digit == 0 ? GameKeyCommand.erase : GameKeyCommand.digit(digit)
+        }
+        return nil
+    }
+
+    /// Runs `command` as the matching tap does. False (and nothing happens, not even idle-hint activity) while the
+    /// gate is closed or there is no command; true = the key was ours.
+    @MainActor
+    static func apply(_ command: GameKeyCommand?, open: Bool, to model: GameModel) -> Bool {
+        guard open, let command = command else { return false }
+        switch command {
+        case .digit(let digit):
+            model.input(digit: digit)
+        case .move(let dx, let dy):
+            model.moveSelection(dx: dx, dy: dy)
+        case .erase:
+            model.erase()
+        case .toggleNotes:
+            model.toggleNotes()
+        case .undo:
+            model.undo()
+        }
+        return true
+    }
+}
+
+/// Invisible host of the hardware-keyboard input (improvement plan A2-2), a background of `GameContent`. A clear view
+/// holds the keyboard focus and hears the plain keys (`onKeyPress`); a hidden 撤销 button carries ⌘Z. Nothing is
+/// drawn (no focus ring), nothing is hit-tested, nothing is exposed to accessibility. `open` is `GameKeys.isOpen`.
+struct GameKeyHost: View {
+    let model: GameModel
+    let open: Bool
+
+    @Environment(\.scenePhase) private var scenePhase
+    @FocusState private var focused: Bool
+
+    /// Key down, and the repeats of a held key (`GameKeys.command` lets only the arrows repeat).
+    private static let phases: KeyPress.Phases = [KeyPress.Phases.down, KeyPress.Phases.repeat]
+
+    var body: some View {
+        Color.clear
+            // Always focusable (toggling it would drop the focus); the gate is checked per key press.
+            .focusable(true, interactions: FocusInteractions.edit)
+            .focused($focused)
+            .focusEffectDisabled()
+            .onKeyPress(phases: GameKeyHost.phases) { (press: KeyPress) -> KeyPress.Result in
+                return handle(press)
+            }
+            .allowsHitTesting(false)
+            .background {
+                undoShortcut
+            }
+            .accessibilityHidden(true)
+            .onAppear {
+                focused = true
+            }
+            // The focus can go to a sheet, a dialog or a menu and not come back by itself: take it again when the
+            // gate reopens, when the scene is active again, and on any input (`idleSerial`, e.g. the next tap).
+            .onChange(of: open) { _, _ in
+                refocus()
+            }
+            .onChange(of: scenePhase) { _, _ in
+                refocus()
+            }
+            .onChange(of: model.idleSerial) { _, _ in
+                refocus()
+            }
+    }
+
+    /// ⌘Z = the 撤销 key, enabled as that key is (`canUndo`) and only while the gate is open.
+    private var undoShortcut: some View {
+        Button(S.undo) {
+            _ = GameKeys.apply(GameKeyCommand.undo, open: open, to: model)
+        }
+        .keyboardShortcut(KeyEquivalent("z"), modifiers: EventModifiers.command)
+        .disabled(!open || !model.canUndo)
+        .opacity(0)
+    }
+
+    private func refocus() {
+        if open && scenePhase == ScenePhase.active && !focused {
+            focused = true
+        }
+    }
+
+    private func handle(_ press: KeyPress) -> KeyPress.Result {
+        let command: GameKeyCommand? = GameKeys.command(
+            key: press.key.character, characters: press.characters, modifiers: press.modifiers,
+            repeating: press.phase == KeyPress.Phases.repeat)
+        return GameKeys.apply(command, open: open, to: model) ? KeyPress.Result.handled : KeyPress.Result.ignored
     }
 }
 
