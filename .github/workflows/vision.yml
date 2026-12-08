@@ -303,6 +303,12 @@ jobs:
       #                                  at its final picture, in the 数学 lesson
       #   vision-lesson-math-en.png      1 加到 9 card 2 (S5): the gauss.houses board, a row, a column and a box swept
       #                                  by the copied `FigureMarks`
+      #   vision-lesson-practice-en.png  S7-layout: the practice card of vision-lesson-practice-zh-Hans in English, with
+      #                                  40 pt from the window edge and 48 pt between the board and the text
+      #   vision-lesson-demo-zh-Hans.png S7-layout: the demo card of vision-lesson-demo-en in zh-Hans
+      #   vision-lesson-exercise-en.png  S7-layout: the rules4 mini exercise of vision-lesson-exercise-zh-Hans, in en
+      #   vision-lesson-practice-zh-Hant.png S7-layout: the practice card in zh-Hant, the long-copy check on the
+      #                                  narrowest (292 pt) text column
       #   vision-board-explain-<lang>.png 讲解 on the board (S6): `classic-progress` opened as 「提示」 does, focused on
       #                                  a hidden single (`-uitest-explain hiddenSingle`): the slab draws the explain
       #                                  scene (target ring, dimmed cells) and the trailing panel shows the step
@@ -318,7 +324,7 @@ jobs:
         id: shot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        # 32 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install, within the
+        # 36 launches of about 25 s each (a 20 s wait, the launch and the screenshot) plus the install, within the
         # 25-minute cap of the learn-infinite plan (§7.3).
         timeout-minutes: 25
         run: |
@@ -413,6 +419,11 @@ jobs:
           # S5 (plan §5): the 数学 group, a drawn figure and a 数学 board with its marks (both frozen).
           shoot vision-lesson-math-zh-Hans zh-Hans -uitest 1 -uitest-tab learn -vision-lesson latin:0
           shoot vision-lesson-math-en en -uitest 1 -uitest-tab learn -vision-lesson gauss:2
+          # S7-layout: the lesson screens in the other language (the wider margins and column gap).
+          shoot vision-lesson-practice-en en -uitest 1 -uitest-tab learn -vision-lesson singles:3
+          shoot vision-lesson-demo-zh-Hans zh-Hans -uitest 1 -uitest-tab learn -vision-lesson singles:2
+          shoot vision-lesson-exercise-en en -uitest 1 -uitest-tab learn -vision-lesson rules:4
+          shoot vision-lesson-practice-zh-Hant zh-Hant -uitest 1 -uitest-tab learn -vision-lesson singles:3
           # S6 (plan §5): 讲解 on the board, and the board-hosted lesson sheet opened from it.
           shoot vision-board-explain-zh-Hans zh-Hans -uitest-fixture classic-progress -uitest-explain hiddenSingle
           shoot vision-board-explain-en en -uitest-fixture classic-progress -uitest-explain hiddenSingle
@@ -454,7 +465,9 @@ jobs:
                       vision-lesson-en vision-lesson-zh-Hant vision-learn-return-hub-en \
                       vision-lesson-practice-zh-Hans vision-lesson-demo-en vision-lesson-exercise-zh-Hans \
                       vision-lesson-math-zh-Hans vision-lesson-math-en vision-board-explain-zh-Hans \
-                      vision-board-explain-en vision-board-explain-zh-Hant vision-board-explain-lesson-zh-Hans; do
+                      vision-board-explain-en vision-board-explain-zh-Hant vision-board-explain-lesson-zh-Hans \
+                      vision-lesson-practice-en vision-lesson-demo-zh-Hans vision-lesson-exercise-en \
+                      vision-lesson-practice-zh-Hant; do
             [ -s "shots/$NAME.png" ] || { echo "::error::expected screenshot shots/$NAME.png is missing or empty"; FAIL=1; }
           done
           exit $FAIL

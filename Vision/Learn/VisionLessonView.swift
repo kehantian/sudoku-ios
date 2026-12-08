@@ -4,8 +4,12 @@ import SudokuCore
 /// One lesson (learn-infinite plan v2 §4.3, slice S3): the shared, read-only `LessonModel` (no game, no save, no hint
 /// count), shown in one two-column layout at every window size. Left, the figure square (`figureSide`: 440 pt, a
 /// practice board 540 pt) over a 60 pt row; right, the card text in `.title3`, scrolling inside its column (never
-/// truncated, at least 332 pt wide at the 960 pt minimum); below, ‹ and › (60 × 60) step the cards. The title is
+/// truncated, at least 292 pt wide at the 960 pt minimum); below, ‹ and › (60 × 60) step the cards. The title is
 /// `LessonCopy.title`, the counter 「3 / 7」 (`S.lessonCounter`, `lesson_counter`) sits in the navigation bar.
+///
+/// Slice S7-layout: more room around the card text. The figure, the text's trailing edge and ‹ / › sit 40 pt
+/// (`padding`) from the window edge, and 48 pt (`columnGap`) separate the figure and its row from the text; the text
+/// column is 392 pt next to a 440 pt figure and 292 pt next to the 540 pt practice board at the 960 pt minimum.
 ///
 /// Slice S4: board and trace figures play (`VisionFigurePlayer`, frozen at the last key frame with Reduce Motion,
 /// VoiceOver or a UI-test launch without `-uitest-motion 1`); trace figures draw an empty grid until the lesson's
@@ -27,9 +31,9 @@ struct VisionLessonView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver: Bool
 
-    /// §4.3 measures.
-    static let padding: CGFloat = 28
-    static let columnGap: CGFloat = 32
+    /// §4.3 measures (S7-layout: padding 28 → 40, column gap 32 → 48).
+    static let padding: CGFloat = 40
+    static let columnGap: CGFloat = 48
     static let boardFigure: CGFloat = 440
     static let practiceFigure: CGFloat = 540
     static let figureRowHeight: CGFloat = 60

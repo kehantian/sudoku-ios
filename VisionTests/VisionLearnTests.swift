@@ -855,6 +855,24 @@ final class VisionLearnTests: XCTestCase {
         XCTAssertEqual(VisionMiniBoardGrid.fillRole(repeated: false, selected: false), ExplainFill.none)
     }
 
+    // MARK: - S7-layout: room around the lesson text
+
+    /// The lesson layout keeps its breathing room (S7-layout): at least 40 pt from the window edge and 48 pt between
+    /// the figure and the text, and at the 960 pt minimum the text column stays at least 380 pt wide next to the
+    /// 440 pt figure and 280 pt next to the 540 pt practice board.
+    @MainActor
+    func testLessonLayoutBreathingRoom() {
+        let padding: CGFloat = VisionLessonView.padding
+        let gap: CGFloat = VisionLessonView.columnGap
+        XCTAssertGreaterThanOrEqual(padding, 40)
+        XCTAssertGreaterThanOrEqual(gap, 48)
+        let minWidth: CGFloat = VisionLearnWindow.minWidth
+        let boardText: CGFloat = minWidth - 2 * padding - VisionLessonView.boardFigure - gap
+        let practiceText: CGFloat = minWidth - 2 * padding - VisionLessonView.practiceFigure - gap
+        XCTAssertGreaterThanOrEqual(boardText, 380)
+        XCTAssertGreaterThanOrEqual(practiceText, 280)
+    }
+
     // MARK: - S5: the 数学 group
 
     /// The 10 数学 lessons in catalog order.
