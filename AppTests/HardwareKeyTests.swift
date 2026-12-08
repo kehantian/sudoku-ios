@@ -168,18 +168,49 @@ final class HardwareKeyTests: XCTestCase {
     // MARK: - Gate
 
     func testGate() {
-        XCTAssertTrue(GameKeys.isOpen(explainOpen: false, lessonOpen: false, dialogOpen: false, completed: false))
-        XCTAssertFalse(GameKeys.isOpen(explainOpen: true, lessonOpen: false, dialogOpen: false, completed: false))
-        XCTAssertFalse(GameKeys.isOpen(explainOpen: false, lessonOpen: true, dialogOpen: false, completed: false))
-        XCTAssertFalse(GameKeys.isOpen(explainOpen: false, lessonOpen: false, dialogOpen: true, completed: false))
-        XCTAssertFalse(GameKeys.isOpen(explainOpen: false, lessonOpen: false, dialogOpen: false, completed: true))
+        XCTAssertTrue(GameKeys.isOpen(onScreen: true, explainOpen: false, lessonOpen: false, dialogOpen: false,
+                                      completed: false))
+        XCTAssertFalse(GameKeys.isOpen(onScreen: false, explainOpen: false, lessonOpen: false, dialogOpen: false,
+                                       completed: false), "a game in a hidden tab or under another game")
+        XCTAssertFalse(GameKeys.isOpen(onScreen: true, explainOpen: true, lessonOpen: false, dialogOpen: false,
+                                       completed: false))
+        XCTAssertFalse(GameKeys.isOpen(onScreen: true, explainOpen: false, lessonOpen: true, dialogOpen: false,
+                                       completed: false))
+        XCTAssertFalse(GameKeys.isOpen(onScreen: true, explainOpen: false, lessonOpen: false, dialogOpen: true,
+                                       completed: false))
+        XCTAssertFalse(GameKeys.isOpen(onScreen: true, explainOpen: false, lessonOpen: false, dialogOpen: false,
+                                       completed: true))
+    }
+
+    /// The `onScreen` input as `GameContent` computes it: only the game on top of the 游戏 tab's stack hears keys.
+    @MainActor
+    func testKeysClosedWhileTheGameIsNotOnScreen() {
+        let app: AppModel = HardwareKeyTests.makeApp()
+        let game: GameModel = UITestFixtures.classicIdle(app: app)
+        let launch: GameLaunch = GameLaunch.fixture("classic-idle")
+        let other: GameLaunch = GameLaunch.fixture("classic-almost")
+        game.select(10)
+        game.input(digit: 1)
+
+        XCTAssertTrue(GameModel.isActiveDestination(tab: AppTab.play, path: [Route.game(launch)], launch: launch))
+        XCTAssertTrue(HardwareKeyTests.gate(game))
+        for tab in AppTab.allCases where tab != AppTab.play {
+            let hidden: Bool = GameModel.isActiveDestination(tab: tab, path: [Route.game(launch)], launch: launch)
+            HardwareKeyTests.assertClosed(game, onScreen: hidden)
+        }
+        let covered: Bool = GameModel.isActiveDestination(
+            tab: AppTab.play, path: [Route.game(launch), Route.game(other)], launch: launch)
+        HardwareKeyTests.assertClosed(game, onScreen: covered)
+        let left: Bool = GameModel.isActiveDestination(tab: AppTab.play, path: [], launch: launch)
+        HardwareKeyTests.assertClosed(game, onScreen: left)
     }
 
     /// The gate as `GameContent.keysOpen` computes it from a model and the dialogs' flag.
     @MainActor
-    private static func gate(_ game: GameModel, dialogOpen: Bool = false) -> Bool {
-        return GameKeys.isOpen(explainOpen: game.explain != nil, lessonOpen: game.explainLesson != nil,
-                               dialogOpen: dialogOpen, completed: game.isCompleted || game.showsCompletion)
+    private static func gate(_ game: GameModel, onScreen: Bool = true, dialogOpen: Bool = false) -> Bool {
+        return GameKeys.isOpen(onScreen: onScreen, explainOpen: game.explain != nil,
+                               lessonOpen: game.explainLesson != nil, dialogOpen: dialogOpen,
+                               completed: game.isCompleted || game.showsCompletion)
     }
 
     // MARK: - Routing
@@ -247,9 +278,9 @@ final class HardwareKeyTests: XCTestCase {
 
     /// Nothing changes and nothing counts as activity when a closed gate turns the commands away.
     @MainActor
-    private static func assertClosed(_ game: GameModel, dialogOpen: Bool = false, file: StaticString = #filePath,
-                                     line: UInt = #line) {
-        let open: Bool = HardwareKeyTests.gate(game, dialogOpen: dialogOpen)
+    private static func assertClosed(_ game: GameModel, onScreen: Bool = true, dialogOpen: Bool = false,
+                                     file: StaticString = #filePath, line: UInt = #line) {
+        let open: Bool = HardwareKeyTests.gate(game, onScreen: onScreen, dialogOpen: dialogOpen)
         XCTAssertFalse(open, file: file, line: line)
         let values: [UInt8] = game.state.cells.map { $0.value }
         let noteMasks: [UInt16] = game.state.cells.map { $0.notes }

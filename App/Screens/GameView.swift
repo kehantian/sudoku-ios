@@ -374,11 +374,14 @@ struct GameContent: View {
         GameKeyHost(model: model, open: keysOpen)
     }
 
-    /// Keys reach the game only on the plain board: not in explain mode, under the lesson sheet, with a 重新开始 /
-    /// 跳过 dialog open, or once the game is completed (the victory screen and its share page).
+    /// Keys reach the game only on the plain board of the game on screen: not while this game is not the active
+    /// destination (its view can stay alive in a hidden tab or under another game), in explain mode, under the
+    /// lesson sheet, with a 重新开始 / 跳过 dialog open, or once the game is completed (the victory screen and its
+    /// share page).
     private var keysOpen: Bool {
-        return GameKeys.isOpen(explainOpen: model.explain != nil, lessonOpen: model.explainLesson != nil,
-                               dialogOpen: confirmsRestart || confirmsSkip,
+        let onScreen: Bool = GameModel.isActiveDestination(tab: app.selectedTab, path: app.path, launch: launch)
+        return GameKeys.isOpen(onScreen: onScreen, explainOpen: model.explain != nil,
+                               lessonOpen: model.explainLesson != nil, dialogOpen: confirmsRestart || confirmsSkip,
                                completed: model.isCompleted || model.showsCompletion)
     }
 
@@ -780,10 +783,13 @@ enum GameKeyCommand: Equatable {
 /// that turns a command into the `GameModel` call a tap makes (so idle-hint activity, haptics and saving are those of
 /// the tap). Pure, so AppTests cover it without a keyboard.
 enum GameKeys {
-    /// Keys are accepted only on the plain board: closed in explain mode, under the lesson sheet, with a
-    /// confirmation dialog open, and once the game is completed (the victory screen; its share page is a sheet of it).
-    static func isOpen(explainOpen: Bool, lessonOpen: Bool, dialogOpen: Bool, completed: Bool) -> Bool {
-        return !(explainOpen || lessonOpen || dialogOpen || completed)
+    /// Keys are accepted only on the plain board of the game on screen: closed while this game is not the active
+    /// destination (`GameModel.isActiveDestination`; ⌘Z is a keyboard shortcut and needs no focus), in explain mode,
+    /// under the lesson sheet, with a confirmation dialog open, and once the game is completed (the victory screen;
+    /// its share page is a sheet of it).
+    static func isOpen(onScreen: Bool, explainOpen: Bool, lessonOpen: Bool, dialogOpen: Bool,
+                       completed: Bool) -> Bool {
+        return onScreen && !(explainOpen || lessonOpen || dialogOpen || completed)
     }
 
     /// The command of one key press; nil = not ours (the press is left to the system).
@@ -848,7 +854,7 @@ enum GameKeys {
 
 /// Invisible host of the hardware-keyboard input (improvement plan A2-2), a background of `GameContent`. A clear view
 /// holds the keyboard focus and hears the plain keys (`onKeyPress`); a hidden 撤销 button carries ⌘Z. Nothing is
-/// drawn (no focus ring), nothing is hit-tested, nothing is exposed to accessibility. `open` is `GameKeys.isOpen`.
+/// drawn (no focus ring), nothing reacts to touches, nothing is exposed to accessibility. `open` is `GameKeys.isOpen`.
 struct GameKeyHost: View {
     let model: GameModel
     let open: Bool
@@ -868,7 +874,6 @@ struct GameKeyHost: View {
             .onKeyPress(phases: GameKeyHost.phases) { (press: KeyPress) -> KeyPress.Result in
                 return handle(press)
             }
-            .allowsHitTesting(false)
             .background {
                 undoShortcut
             }
