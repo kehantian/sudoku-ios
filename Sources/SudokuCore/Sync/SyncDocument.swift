@@ -320,6 +320,20 @@ public enum SyncDocuments {
     }
 }
 
+// MARK: - Local strict check (invariant S3)
+
+extension InfiniteProgress {
+    /// True when `data` is read completely by the strict shape sync uses (every field this build writes present and of
+    /// its type) and its schema is not newer than `currentVersion` (Y2 redesign §4 S3, §10). The tolerant file reader
+    /// (`decode`) silently empties a malformed map or zeroes a malformed counter; a local `infinite.json` for which
+    /// this is false is not synced (`SyncLocalDoc.unreadable`) until the app has rewritten the file. Says nothing
+    /// about the §6 ranges or the byte cap (those make a document "invalid local", not unreadable).
+    public static func isFullyDecodable(_ data: Data) -> Bool {
+        guard let strict = try? JSONDecoder().decode(StrictInfiniteProgress.self, from: data) else { return false }
+        return strict.schemaVersion <= InfiniteProgress.currentVersion
+    }
+}
+
 // MARK: - Strict payload shapes
 
 /// A level record as synced: every field required (the local `LevelRecord` decoder defaults missing ones).

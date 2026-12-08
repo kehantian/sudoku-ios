@@ -336,6 +336,26 @@ final class SyncMergeTests: XCTestCase {
         XCTAssertNil(q.stats["classic/easy"]?.streakAt)
     }
 
+    /// Y3a (§4 S3, §10): the strict local check. A file the tolerant reader takes in full is fully decodable; one it
+    /// reads only in part (a malformed map silently emptied, a malformed field zeroed) or from a newer schema is not.
+    func testInfiniteIsFullyDecodable() throws {
+        let old = #"{"cursors":{"classic/easy":4},"schemaVersion":1,"stats":{"classic/easy":{"bestSeconds":120,"bestStreak":3,"completed":3,"currentStreak":3,"totalSeconds":400}}}"#
+        XCTAssertTrue(InfiniteProgress.isFullyDecodable(Data(old.utf8)))
+        var stamped = try XCTUnwrap(InfiniteProgress.decode(Data(old.utf8)))
+        stamped.recordSkipped(mode: .classic, difficulty: .preset(.easy), index: 4, now: 1_700_000_000)
+        XCTAssertTrue(InfiniteProgress.isFullyDecodable(try XCTUnwrap(stamped.encoded())))
+        XCTAssertTrue(InfiniteProgress.isFullyDecodable(try XCTUnwrap(InfiniteProgress().encoded())))
+
+        let partialMap = #"{"cursors":{"classic/easy":4},"schemaVersion":1,"stats":{"classic/easy":5}}"#
+        XCTAssertNotNil(InfiniteProgress.decode(Data(partialMap.utf8)))
+        XCTAssertFalse(InfiniteProgress.isFullyDecodable(Data(partialMap.utf8)))
+        let oddStamp = #"{"cursors":{},"schemaVersion":1,"stats":{"classic/easy":{"completed":2,"streakAt":"soon"}}}"#
+        XCTAssertFalse(InfiniteProgress.isFullyDecodable(Data(oddStamp.utf8)))
+        let newer = #"{"cursors":{},"schemaVersion":2,"stats":{}}"#
+        XCTAssertFalse(InfiniteProgress.isFullyDecodable(Data(newer.utf8)))
+        XCTAssertFalse(InfiniteProgress.isFullyDecodable(Data("garbage".utf8)))
+    }
+
     func testOldHistoryFileDecodesAndHasAnID() throws {
         let old = #"{"records":[{"assisted":false,"baseSeedHex":"0123456789ABCDEF","endedAt":1700000312,"errorHints":true,"hints":0,"mistakes":1,"newBest":true,"outcome":"completed","request":{"difficulty":{"preset":{"_0":"easy"}},"mode":"classic","source":{"kind":"level","level":3}},"seconds":312,"seq":1,"startedAt":1700000000}],"schemaVersion":1}"#
         let log = try XCTUnwrap(HistoryLog.decode(Data(old.utf8)))
