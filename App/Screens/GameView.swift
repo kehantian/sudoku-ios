@@ -586,8 +586,10 @@ struct GameContent: View {
                     }
                     .frame(width: metrics.controlsWidth)
                     // Board-high and centred, as the row centres the column beside the board: the same position,
-                    // and the clearance above the column is inside this container (APP-18 re-review 4 R5-1).
-                    .frame(height: metrics.boardSide, alignment: .center)
+                    // and the clearance above the column is inside this container (APP-18 re-review 4 R5-1). In a
+                    // compact wide window the controls are taller than the board: the host takes their height
+                    // (`controlsHostHeight`), so its bounds contain every key.
+                    .frame(height: metrics.controlsHostHeight, alignment: .center)
                     .overlay(alignment: .top) {
                         idleControlsOverlay(metrics)
                     }
@@ -1112,12 +1114,19 @@ struct GameMetrics {
             + padRows * padButtonHeight + (padRows - 1) * padSpacing
     }
 
-    /// The space the controls take beside the board (wide: the board-high column) or below it (tall iPad: action
-    /// row + pad), which `GeneratingPlaceholder` leaves empty so its board stands where the game board will. Not used
-    /// in the top-aligned (iPhone) layout, whose board is pinned to the top.
+    /// Height of the wide layout's controls host: board-high (the column centred beside the board, where the
+    /// above-controls capsule finds its clearance), or the controls' own height when that is greater (compact
+    /// windows, e.g. 500 × 320: 284 > 270), so the host's bounds contain every key.
+    var controlsHostHeight: CGFloat {
+        return max(boardSide, controlsHeight)
+    }
+
+    /// The space the controls take beside the board (wide: the controls host, `controlsHostHeight`) or below it (tall
+    /// iPad: action row + pad), which `GeneratingPlaceholder` leaves empty so its board stands where the game board
+    /// will. Not used in the top-aligned (iPhone) layout, whose board is pinned to the top.
     var placeholderControls: CGSize {
         if isWide {
-            return CGSize(width: controlsWidth, height: boardSide)
+            return CGSize(width: controlsWidth, height: controlsHostHeight)
         }
         return CGSize(width: controlsWidth, height: controlsHeight)
     }

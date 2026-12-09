@@ -56,7 +56,7 @@ final class ShareCardTests: XCTestCase {
         let request: GenerationRequest = levelRequest(.classic, .medium, 9)
         let cases: [(Int, Int, [Bool], Int)] = [
             (0, 0, [true, true, true], 3),
-            (1, 0, [true, false, true], 2),
+            (1, 0, [true, true, false], 2),
             (0, 4, [true, true, false], 2),
             (3, 2, [true, false, false], 1),
         ]
@@ -132,7 +132,7 @@ final class ShareCardTests: XCTestCase {
                                                   facts: victory(hints: state.hintsUsed))
         XCTAssertFalse(card.givens[2])
         XCTAssertEqual(card.hints, 1)
-        XCTAssertEqual(card.stars, [true, false, true])
+        XCTAssertEqual(card.stars, [true, true, false], "drawn earned first (★★☆)")
         XCTAssertEqual(card.playerDigitCount, 81 - puzzle.clueCount)
     }
 

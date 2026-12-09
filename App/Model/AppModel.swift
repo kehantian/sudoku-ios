@@ -697,7 +697,10 @@ final class AppModel {
     }
 
     /// Newest slot file (modification date, ties by key) whose save is valid; invalid ones are dropped on the way.
-    private func newestValidSummary() -> SaveSummary? {
+    /// `pinned`: slots on screen (§3.4, `syncPinnedSlots`). They are never read through `readSlot` (which retires a
+    /// stale one, Y3b review 1 note 1): a cached save that is not stale still counts, otherwise the slot is skipped and
+    /// left alone.
+    private func newestValidSummary(sparing pinned: Set<String> = []) -> SaveSummary? {
         var dated: [(key: String, date: Date)] = []
         for key in slotKeys {
             let date: Date = files.modificationDate(SaveSlot.fileName(key)) ?? Date.distantPast
@@ -710,6 +713,12 @@ final class AppModel {
             return a.key < b.key
         }
         for entry in dated {
+            if pinned.contains(entry.key) {
+                if let cached = slotCache[entry.key], !infinite.isStale(cached.request) {
+                    return SaveSummary(slot: entry.key, save: cached)
+                }
+                continue
+            }
             if let save = readSlot(entry.key) {
                 return SaveSummary(slot: entry.key, save: save)
             }
@@ -771,7 +780,9 @@ final class AppModel {
     ///    `recent` follow;
     /// 3. `infinite.json`, 4. `progress.json`, 5. `history.json`.
     /// Throws at the first failed step; the steps before it stay on disk (the next pass recomputes from both sides).
-    func apply(_ plan: SyncPlan) throws {
+    /// `pinned` (the slots on screen, `syncPinnedSlots`): pinned slots are never read, retired or written by `apply` or
+    /// its `recent` recompute (the planner leaves them out of the plan; the recompute spares them, Y3b review 1 note 1).
+    func apply(_ plan: SyncPlan, pinned: Set<String> = []) throws {
         // 1. Verified backups.
         let backups: [String] = Set(plan.backUpSlots).union(plan.retireSlots).sorted()
         for slot in backups {
@@ -785,7 +796,7 @@ final class AppModel {
         let written: [String] = plan.writeSaves.keys.sorted()
         if !retired.isEmpty || !written.isEmpty {
             defer {
-                setRecent(newestValidSummary())
+                setRecent(newestValidSummary(sparing: pinned))
             }
             for slot in retired {
                 guard files.delete(SaveSlot.fileName(slot)) else {
@@ -871,7 +882,7 @@ final class AppModel {
         let pinned: Set<String> = syncPinnedSlots()
         let local: SyncLocal = syncLocal(pinned: pinned)
         let plan: SyncPlan = SyncPlanner.plan(local: local, server: documents, pinnedSlots: pinned)
-        try apply(plan)
+        try apply(plan, pinned: pinned)
         return plan.exchangeResult
     }
 

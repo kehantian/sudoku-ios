@@ -2122,25 +2122,25 @@
       }
     },
     "explain.goal" : {
-      "comment" : "App/Support/Strings.swift · explainGoal · args 1=String, 2=Int, 3=Int",
+      "comment" : "App/Support/Strings.swift · explainGoal · args 1=String, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Fill %1$@ with %2$lld. The next %3$lld steps show why."
+            "state" : "translated",
+            "value" : "%1$@ should be %2$lld. Here's why."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@填 %2$lld。下面 %3$lld 步说明为什么。"
+            "value" : "%1$@应填 %2$lld，来看为什么"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@填 %2$lld。下面 %3$lld 步說明原因。"
+            "state" : "translated",
+            "value" : "%1$@應填 %2$lld，來看為什麼"
           }
         }
       }

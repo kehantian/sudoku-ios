@@ -52,12 +52,14 @@ enum HomeLayoutLatch {
     /// The most clear space (top + bottom) the latch fills: larger than any tab bar (iPhone bottom bar about 83 pt
     /// with its inset, iPad top bar about 60 pt), so a Stage Manager height change falls back to the live frame.
     static let maxBarSlack: CGFloat = 150
-    /// The quiet period (seconds) after the last frame report or navigation change before the last reported frame
-    /// replaces the latch (debounce, restarted by every report). A provisional value: the interactive-pop commit and
-    /// the tab bar's reappearance are assumed to take about a third of a second; not measured.
+    /// The quiet period (seconds) after the last frame report or navigation change before `settle` may end the hold
+    /// (debounce, restarted by every report). Settle only confirms (R2): it ends the hold on the latch itself or on a
+    /// frame the latch cannot describe, never on a "latch + clear strip" frame. CI measured a bar frame 410 ms after the
+    /// commit on a loaded iPhone 17e (Y3c plan §1.0).
     static let settleSeconds: Double = 0.6
     /// The cap wait in seconds. A commit starts one wait and re-observing its latch can restart it once (B5-1).
-    /// Two waits bound the hold even during a continuous same-width resize. A provisional value, not measured.
+    /// Two waits bound the hold even during a continuous same-width resize. The cap adopts the last frame. CI checks
+    /// that every frame change after a commit lands inside this budget (`test18_TabBarPop` A2, `test24` B).
     static let maxHoldSeconds: Double = 1.5
 
     /// Two frames are the same frame: equal size and top edge within the sub-point tolerance.
@@ -81,47 +83,51 @@ enum HomeLayoutLatch {
     }
 }
 
-/// The latch's memory (APP-21 F2a, review blockers 1 and 2, then hold/settle blockers N1-N3): value type, so the rules
-/// are unit-tested without a view.
+/// The latch's memory (APP-21 F2a, review blockers 1 and 2, hold/settle blockers N1-N3, Y3c rules R1-R3): value type,
+/// so the rules are unit-tested without a view.
 ///
 /// - `latched`: the bar-visible frame, kept through the whole push → pop-commit transition.
-/// - `latchedIsRest`: `latched` was taken from an at-rest report (empty path, no hold) or confirmed by `settle`. A
-///   latch that is not rest (a pushed launch had no rest frame: the first frame after the pop may still be the bar-less
-///   one) follows an empty-path frame it cannot fit, and recovers its first frame (see the last bullet), until
-///   `settle`, so it is never older than what the home displays (N3).
+/// - `latchedIsRest`: `latched` was taken from an at-rest report (empty path, no hold) or by the end of a hold
+///   (`settle` / `expire`). A rest latch is never replaced while holding.
+/// - **Max-chrome principle (R1, B5-2, B3-2, B4-3).** On an empty path, Home at rest has the MOST chrome (large title
+///   expanded, tab bar shown); every transitional frame has less chrome and is taller: bar-less, bar sliding in, inline
+///   title, mid-animation. A latch that is not rest (a pushed launch had no rest frame) therefore follows an empty-path
+///   frame only when it cannot fit inside it (`HomeLayoutLatch.latchedViewport` is nil): the bar-less 763 is replaced by
+///   the bar-visible 712, and nothing the latch fits (a taller transient 732, an inline-title 764 @ 108, a returning
+///   first frame 1050 @ 150 after 1010 @ 190) ever grows it back. There is no recovery to an earlier frame. A sub-rest
+///   transient (1010 @ 190 in 1050 → 1010 → 1050) is held until the cap, which then adopts the last frame: at most one
+///   relayout, and only if such a frame exists (CI checks that none does, `test24_HomeLayoutProbe`, invariant A3).
 /// - `holding`: armed **by navigation** (`navigate(pathIsEmpty: false)`, N1), not only by a geometry callback: a push
 ///   with no changed frame while pushed, or a first bar-less frame after the path emptied, no longer skips the hold.
-///   The path empties first and the bar (and so the frame) follows; until `settle` the home therefore is either still
-///   bar-less or animating to its bar-visible frame. Frames seen in that window neither replace a rest `latched` (they
-///   may be transitional) nor are laid out unlatched: while holding, an empty path still lays the page out in the latch
-///   whenever it fits.
-/// - `last`: the last frame reported, whatever the path; `settle` takes it.
-/// - `revision`: bumped by every report and every navigation change. `HomeView` starts the settle wait for the current
-///   revision (`.task(id: revision)`) and `settle(revision:)` ignores any other: promotion happens only after
-///   `HomeLayoutLatch.settleSeconds` without a new frame or navigation change (N2), also when a cancelled wait still
-///   gets to run (a stale task can never adopt a frame, with or without cancellation); the cap below can end the hold
-///   earlier.
+///   The path empties first and the bar (and so the frame) follows; until the hold ends the home is either still
+///   bar-less or animating to its bar-visible frame. Frames seen in that window neither replace a rest `latched` nor are
+///   laid out unlatched: while holding, an empty path still lays the page out in the latch whenever it fits.
+/// - `last`: the last frame reported, whatever the path; the end of a hold adopts it.
+/// - `revision`: bumped by every report and every navigation change. `HomeView` starts the quiet wait for the current
+///   revision (`.task(id: revision)`) and `settle(revision:)` ignores any other.
+/// - **Settle confirms, the cap adopts (R2, N2).** `settle` (after `HomeLayoutLatch.settleSeconds` of quiet) ends the
+///   hold only when that changes nothing visible or the layout is already live: `last` is the latch, or the latch cannot
+///   describe `last`. A quiet "latch plus clear strip" frame (the bar is not back yet, or still sliding: CI measured a
+///   bar frame 410 ms after the commit on a loaded iPhone 17e) is not settled; the cap decides. So a late bar frame
+///   causes no relayout at all, and a bar that never returns is adopted at the cap instead of the quiet wait.
 /// - `commitGeneration`: bumped when a hold's path empties (the commit), **not** by frame reports.
-/// - `capToken`: keys the cap wait. The commit bumps it, and the first report matching the latch may bump it once
-///   more to give a brief transition time to finish (B4-1). Subsequent matches keep the same token (B5-1).
-///   `expire(capToken:pathIsEmpty:)` ends the hold with the last reported frame even during a continuous resize.
-///   A re-push, a newer token or an ended hold makes an older wait a no-op. Expiry can still adopt a transient.
+/// - `capToken`: keys the cap wait (`HomeLayoutLatch.maxHoldSeconds`). The commit bumps it, and the first report
+///   matching the latch AFTER the commit may bump it once more to give a brief transition time to finish (B4-1); a
+///   frame-first commit that already matches the latch does not spend that extension (R3). Subsequent matches keep the
+///   same token (B5-1). `expire(capToken:pathIsEmpty:)` ends the hold with the last reported frame even during a
+///   continuous resize. A re-push, a newer token or an ended hold makes an older wait a no-op. The end of a hold resets
+///   the extension (`didExtendCap`), so states compare equal after a hold.
 /// - `settle` and `expire` both take the **live** `app.path.isEmpty` read at wake-up and do nothing unless it and the
 ///   stored path are empty: the model can re-push before any observer delivered the change (B4-2).
-/// - A latch that is not rest (pushed launch) follows an empty-path frame only when it no longer fits inside that frame
-///   (`HomeLayoutLatch.latchedViewport`): the bar-less 763 is replaced by the bar-visible 712, but a taller transient
-///   (732) after 712 does not displace it (B3-2). Recovery to the first provisional frame is limited to a top-edge
-///   inset with an aligned bottom edge (B5-2). This retains the iPad 1050 → 1010 → 1050 recovery (B4-3) while
-///   keeping 712 for the same-top 732 → 712 → 732 sequence. A re-push clears the candidate, and later descents
-///   (1100 → 1050 → 1010 → 1050) still keep the smaller latch.
 ///
-/// What is **not** known: whether UIKit reports the path change and the bar-visible frame in one update or in two, in
-/// which order on iPhone and iPad, and whether the frame animates while the bar slides in (no device or simulator
-/// trace was available). The rules hold for each: one update (the frame is already the latched one, nothing moves),
-/// two updates or an animated frame (the latch fits every intermediate frame within `maxBarSlack`, so the page does
-/// not move; the settled frame is adopted after a quiet period), a bar that never returns (the last frame is adopted
-/// after the quiet period). A mid-transition frame that stays unchanged for the whole quiet period cannot be told from
-/// a settled one; that bound (0.6 s) is an assumption, not a measurement.
+/// What CI verifies on iPhone 17e, 17, 17 Pro Max and iPad Pro 13 (`uitest_home_probe`, `test18_TabBarPop` and
+/// `test24_HomeLayoutProbe`): the page never relays out through a push, a cancelled swipe and a pop (A1); every frame
+/// change after the commit lands inside the cap budget (A2); no frame with less chrome than rest is reported after the
+/// commit (A3); a pushed-launch pop never grows the page back (B).
+///
+/// Still open (N3, bounded): a re-push before SwiftUI delivered a frame it already laid out (only after a pushed launch
+/// and a programmatic re-push; a user tap cannot land between a layout pass and its callback). There is no
+/// deterministic signal for it; the worst case is one relayout on the next pop.
 struct HomeLatchState: Equatable {
     private(set) var latched: HomeFrame? = nil
     private(set) var latchedIsRest: Bool = false
@@ -131,11 +137,8 @@ struct HomeLatchState: Equatable {
     private(set) var revision: Int = 0
     private(set) var commitGeneration: Int = 0
     private(set) var capToken: Int = 0
-    private var didExtendCap: Bool = false
-    /// The last frame reported while the path was non-empty (the bar-less one), never recovered to.
-    private(set) var pushedFrame: HomeFrame? = nil
-    /// The first provisional frame of this pop, eligible for recovery after a top-edge inset.
-    private(set) var origin: HomeFrame? = nil
+    /// The one cap extension of this hold was spent (B4-1, B5-1); reset by the commit and by the end of the hold.
+    private(set) var didExtendCap: Bool = false
 
     init() {
     }
@@ -152,59 +155,49 @@ struct HomeLatchState: Equatable {
     }
 
     /// Records the path state; the edge "was pushed, now empty" while holding is the commit and starts a new
-    /// `commitGeneration` (whichever of the navigation callback and the frame report sees it first).
-    private mutating func setPath(empty: Bool) {
+    /// `commitGeneration` (whichever of the navigation callback and the frame report sees it first). Returns true on
+    /// that commit edge.
+    @discardableResult
+    private mutating func setPath(empty: Bool) -> Bool {
+        var committed: Bool = false
         if empty && !pathIsEmpty && holding {
             commitGeneration += 1
             capToken += 1
             didExtendCap = false
-        } else if !empty {
-            origin = nil
+            committed = true
         }
         pathIsEmpty = empty
+        return committed
     }
 
     /// A frame reported by `onGeometryChange`.
     mutating func record(_ frame: HomeFrame, pathIsEmpty empty: Bool) {
         last = frame
-        setPath(empty: empty)
+        let committed: Bool = setPath(empty: empty)
         revision += 1
         if !empty {
             // Pushed: a rest latch is never touched (this frame is the bar-less one). A first frame while pushed
             // (fixture launch into a screen) leaves `latched` nil until the pop.
             holding = true
-            pushedFrame = frame
             return
         }
         if holding, let current = latched {
             if HomeLayoutLatch.isSame(current, frame) {
-                // Allow a brief transition after the first latch sighting. Keep a finite cap on busy streams.
-                if !didExtendCap {
+                // Allow a brief transition after the first latch sighting that follows the commit. A frame-first
+                // commit (this very report emptied the path) does not spend it at t = 0 (R3). Finite on busy streams.
+                if !didExtendCap && !committed {
                     capToken += 1
                     didExtendCap = true
                 }
                 return
             }
             if latchedIsRest {
-                // Path emptied, the bar-visible frame is not confirmed yet: keep the latch until `settle`.
+                // Path emptied, the bar-visible frame is not confirmed yet: keep the latch until the hold ends.
                 return
             }
-            if let viewport = HomeLayoutLatch.latchedViewport(latched: current, live: frame) {
-                // Recover the first provisional frame when the extra space is at the top edge (B4-3).
-                // The same-top transient 732 after 712 adds bottom space, so the fitting latch stays in place.
-                if viewport.top > HomeLayoutLatch.widthTolerance,
-                   viewport.bottom <= HomeLayoutLatch.widthTolerance,
-                   let first = origin, HomeLayoutLatch.isSame(first, frame) {
-                    latched = frame
-                }
+            if HomeLayoutLatch.latchedViewport(latched: current, live: frame) != nil {
+                // A frame the provisional latch fits has less chrome than it: transitional, never adopted (R1).
                 return
-            }
-        } else if holding {
-            // First frame of a provisional latch; the bar-less frame seen while pushed is not worth recovering to.
-            if let pushed = pushedFrame, HomeLayoutLatch.isSame(pushed, frame) {
-                origin = nil
-            } else {
-                origin = frame
             }
         }
         // At rest, or a provisional latch that cannot fit the frame: the latch follows what is displayed.
@@ -225,10 +218,17 @@ struct HomeLatchState: Equatable {
     }
 
     /// `HomeLayoutLatch.settleSeconds` passed since the report / navigation change that was `revision`: when nothing
-    /// came in since and the path is empty, the last reported frame is the settled bar-visible one (or, when the bar
-    /// never returned, the frame the home really has). Any other revision, or a non-empty path, changes nothing.
+    /// came in since and the path is empty, the hold ends if that moves nothing (the last frame is the latch) or the
+    /// latch cannot describe the last frame (the layout is already live). A quiet "latch plus clear strip" frame does
+    /// not end it (R2, N2): the bar is not back, or still sliding; the cap decides. Any other revision, or a non-empty
+    /// path, changes nothing.
     mutating func settle(revision expected: Int, pathIsEmpty live: Bool) {
         guard expected == revision, live, pathIsEmpty, holding else {
+            return
+        }
+        if let frame = last, let current = latched, !HomeLayoutLatch.isSame(current, frame),
+           HomeLayoutLatch.latchedViewport(latched: current, live: frame) != nil {
+            // The latch plus clear space: quiet is not settled; the cap adopts the last frame if nothing changes.
             return
         }
         endHold()
@@ -251,6 +251,6 @@ struct HomeLatchState: Equatable {
             latchedIsRest = true
         }
         holding = false
-        origin = nil
+        didExtendCap = false
     }
 }

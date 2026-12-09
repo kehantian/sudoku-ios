@@ -96,9 +96,9 @@ enum UITestSupport {
         static let tabHistoryTitle: String = "History"
         static let tabLearnTitle: String = "Learn"
         static let tabMoreTitle: String = "More"
-        /// The answer card of `killer-progress` (APP-19, `explain.goal`): "Fill row 4, column 7 with 5. The next 2 steps
-        /// show why.".
-        static let explainKillerGoal: String = "Fill row 4, column 7 with 5"
+        /// The answer card of `killer-progress` (APP-19, `explain.goal`, copy KT Dec 9): "Row 4, column 7 should be 5.
+        /// Here's why.".
+        static let explainKillerGoal: String = "Row 4, column 7 should be 5"
         /// `explain.counter.spoken` "Step %1$lld of %2$lld" on its support card.
         static let explainKillerCounter: String = "Step 1 of 2"
         /// Its support card, the 24-cage with one cell left (`explain.cage.oneLeft`): "4-cell cage, sum 24, … placed: the
@@ -176,11 +176,11 @@ enum UITestSupport {
     static let explainFirstStep: String = "第 1 步，"
     static let explainSecondStep: String = "第 2 步，"
     /// `killer-progress` (APP-19, PLAN-explain-flow-v2 §2.2, checked in the Python port and `ExplainChapterTests`): the
-    /// answer card 「第 4 行第 7 列填 5。下面 2 步说明为什么。」, two steps for that digit, the first being the 24-cage
+    /// answer card 「第 4 行第 7 列应填 5，来看为什么」 (copy KT Dec 9), two steps for that digit, the first being the 24-cage
     /// with one cell left 「这个笼子 4 格总和 24，已填 2、8、9，剩下 1 格就是 24 − 19 = 5。」.
-    static let explainKillerGoal: String = "第 4 行第 7 列填 5"
-    /// Chapter 2's answer card, where ⏭ goes from chapter 1: 「第 8 行第 4 列填 8。下面 2 步说明为什么。」 (APP-19 re-review R2).
-    static let explainKillerSecondGoal: String = "第 8 行第 4 列填 8"
+    static let explainKillerGoal: String = "第 4 行第 7 列应填 5"
+    /// Chapter 2's answer card, where ⏭ goes from chapter 1: 「第 8 行第 4 列应填 8，来看为什么」 (APP-19 re-review R2).
+    static let explainKillerSecondGoal: String = "第 8 行第 4 列应填 8"
     static let explainKillerTotal: String = "共 2 步"
     static let explainKillerSentence: String = "24 − 19 = 5"
     /// r4c7 after ✓ (`S.cellLabel`: 「第4行第7列，5」; before it the label reads 「第4行第7列，空，笔记 …」).
@@ -263,6 +263,8 @@ enum UITestSupport {
     /// beaten) contains 「新纪录」 (`S.newRecord`); `completion_stars` reads 「3 颗星中的 n 颗」 (`S.starsSpoken`).
     static let recordWord: String = "新纪录"
     static let threeStarsLabel: String = "3 颗星中的 3 颗"
+    /// `classic-almost` uses one hint: a two-star finish (drawn ★★☆ since Y3c, earned first).
+    static let twoStarsLabel: String = "3 颗星中的 2 颗"
     /// `killer-almost` (killer 简单 level 2, 402 s; seeded best 689 s with `-uitest-progress 1`): the one empty cell
     /// r9c9 and its solution digit (the last digit of `SamplePuzzles.killerSolution`).
     static let killerAlmostCell: String = "cell_9_9"
@@ -325,6 +327,28 @@ enum UITestSupport {
     static let popSettleBudgetMilliseconds: Int = 400
     /// Slack (points) when comparing probe heights (they are printed with one decimal).
     static let probeHeightSlack: Double = 0.5
+
+    /// `-uitest-home-probe on` (Y3c plan §1.4): the hidden home layout probe `uitest_home_probe` on `HomeView`
+    /// (`HomeProbeLabel` in the app; parsed by `HomeProbeRecord`).
+    static let homeProbeArguments: [String] = ["-uitest-home-probe", "on"]
+    static let homeProbeIdentifier: String = "uitest_home_probe"
+    /// `-uitest-home-title hidden` (Y3c): the home without its navigation bar (pre-F1a chrome), so the title-bar
+    /// allowance is measured directly. The home then has no title to wait on: wait for `difficulty_easy`.
+    static let homeTitleHiddenArguments: [String] = ["-uitest-home-title", "hidden"]
+    /// How far the measured allowance (hidden-title viewport − shown viewport) may be from the app's constant
+    /// (`HomeMetrics.compactTitleBarAllowance` 106 / `regularTitleBarAllowance` 38), in points.
+    static let homeAllowanceTolerance: Double = 8
+    /// Every frame change after a commit must land within this budget (= `HomeLayoutLatch.maxHoldSeconds`, 1.5 s, in
+    /// ms): the cap can then never adopt a transient (invariant A2).
+    static let homeSettleBudgetMs: Int = 1500
+    /// Slack (points) when comparing home probe heights and edges (printed with one decimal).
+    static let homeLayoutSlack: Double = 0.5
+
+    /// A short device name for log lines ("iPhone-17e"): the simulator's name without spaces.
+    @MainActor
+    static var deviceSlug: String {
+        return UIDevice.current.name.replacingOccurrences(of: " ", with: "-")
+    }
 
     /// The text after `key=` in a probe label (`probeToken("n=1 h=712.0", "h")` = "712.0"); nil if missing.
     static func probeToken(_ label: String, _ key: String) -> String? {
@@ -535,6 +559,205 @@ struct NavProbeRecord: Equatable {
         let growFrom: Int = rootDrawsUnderBar ? emptyAt : tappedAt
         for event in events where event.time >= growFrom && event.height > bar + slack {
             return "the root grew to \(event.height) (no-bar height) after Back at \(event.time)"
+        }
+        return nil
+    }
+}
+
+/// One `<kind><empty>:<ms>:<h>@<y>><vh>` entry of a home probe's `ev=` list (`HomeProbeTrace` in the app): kind `F`
+/// (frame report), `N` (navigation), `S` (the quiet wait ended the hold) or `X` (the cap ended it); the path empty or
+/// not; the wall time in ms; the frame (`0.0@0.0` = none) and the viewport height the page was laid out in for it.
+struct HomeProbeEvent: Equatable {
+    let kind: Character
+    let empty: Bool
+    let time: Int
+    let height: Double
+    let minY: Double
+    let viewportHeight: Double
+
+    /// True for an event that carries a frame (the launch navigation has none).
+    var hasFrame: Bool {
+        return height > 0
+    }
+}
+
+/// A home probe label (`HomeProbe.label` in the app, Y3c plan §1.4), parsed strictly: the eleven fields
+/// `w h y ta wide hero tile mini hold lat ev`, in this order, numbers with one decimal (`y` and the event edges may be
+/// negative), flags `0` / `1`, `lat` = `<h>@<y>`, `ev` = comma-separated events in time order. Anything else is
+/// rejected, so a missing or garbled probe can never let a check pass. The checkers return nil when the record is fine
+/// and a description otherwise. UI tests cannot import app types: the constants live in `UITestSupport`.
+struct HomeProbeRecord: Equatable {
+    let width: Double
+    let height: Double
+    let minY: Double
+    let allowance: Double
+    let wide: Bool
+    let hero: Double
+    let tile: Double
+    let mini: Double
+    let holding: Bool
+    let latchedHeight: Double
+    let latchedMinY: Double
+    let events: [HomeProbeEvent]
+
+    static let keys: [String] = ["w", "h", "y", "ta", "wide", "hero", "tile", "mini", "hold", "lat", "ev"]
+    static let kinds: [Character] = ["F", "N", "S", "X"]
+
+    /// nil unless `label` has exactly the probe's shape.
+    static func parse(_ label: String) -> HomeProbeRecord? {
+        let words: [String] = label.components(separatedBy: " ")
+        guard words.count == keys.count else { return nil }
+        var values: [String] = []
+        for (index, word) in words.enumerated() {
+            let prefix: String = keys[index] + "="
+            guard word.hasPrefix(prefix) else { return nil }
+            values.append(String(word.dropFirst(prefix.count)))
+        }
+        guard let width = points(values[0]), let height = points(values[1]), let minY = signedPoints(values[2]),
+              let allowance = points(values[3]), let wide = flag(values[4]), let hero = points(values[5]),
+              let tile = points(values[6]), let mini = points(values[7]), let holding = flag(values[8]),
+              let latched = frame(values[9]) else {
+            return nil
+        }
+        var events: [HomeProbeEvent] = []
+        if !values[10].isEmpty {
+            for entry in values[10].components(separatedBy: ",") {
+                guard let parsed = HomeProbeRecord.event(entry) else { return nil }
+                if let previous = events.last, previous.time > parsed.time { return nil }
+                events.append(parsed)
+            }
+        }
+        return HomeProbeRecord(width: width, height: height, minY: minY, allowance: allowance, wide: wide, hero: hero,
+                               tile: tile, mini: mini, holding: holding, latchedHeight: latched.height,
+                               latchedMinY: latched.minY, events: events)
+    }
+
+    /// One `ev` entry, or nil.
+    static func event(_ text: String) -> HomeProbeEvent? {
+        let chars: [Character] = Array(text)
+        guard chars.count > 2, kinds.contains(chars[0]), chars[1] == "0" || chars[1] == "1" else { return nil }
+        let parts: [String] = String(chars.dropFirst(2)).components(separatedBy: ":")
+        guard parts.count == 3, parts[0].isEmpty, let time = wholeNumber(parts[1]) else { return nil }
+        let tail: [String] = parts[2].components(separatedBy: ">")
+        guard tail.count == 2, let shown = frame(tail[0]), let viewportHeight = points(tail[1]) else { return nil }
+        return HomeProbeEvent(kind: chars[0], empty: chars[1] == "1", time: time, height: shown.height,
+                              minY: shown.minY, viewportHeight: viewportHeight)
+    }
+
+    /// `<h>@<y>`.
+    private static func frame(_ text: String) -> (height: Double, minY: Double)? {
+        let halves: [String] = text.components(separatedBy: "@")
+        guard halves.count == 2, let height = points(halves[0]), let minY = signedPoints(halves[1]) else { return nil }
+        return (height: height, minY: minY)
+    }
+
+    /// `0` or `1`.
+    private static func flag(_ text: String) -> Bool? {
+        if text == "0" { return false }
+        if text == "1" { return true }
+        return nil
+    }
+
+    /// A non-negative decimal integer (digits only).
+    private static func wholeNumber(_ text: String) -> Int? {
+        guard !text.isEmpty, text.allSatisfy({ (c: Character) -> Bool in c.isASCII && c.isNumber }) else { return nil }
+        return Int(text)
+    }
+
+    /// A non-negative number with exactly one decimal (`%.1f`), e.g. "609.0".
+    private static func points(_ text: String) -> Double? {
+        let halves: [String] = text.components(separatedBy: ".")
+        guard halves.count == 2, wholeNumber(halves[0]) != nil, halves[1].count == 1, wholeNumber(halves[1]) != nil else {
+            return nil
+        }
+        return Double(text)
+    }
+
+    /// `points`, optionally with a leading minus (a top edge above the window's origin).
+    private static func signedPoints(_ text: String) -> Double? {
+        if text.hasPrefix("-") {
+            guard let value = points(String(text.dropFirst())) else { return nil }
+            return -value
+        }
+        return points(text)
+    }
+
+    /// Index of the last commit (`N` with an empty path), nil without one.
+    private var lastCommit: Int? {
+        return events.lastIndex { (e: HomeProbeEvent) -> Bool in e.kind == "N" && e.empty }
+    }
+
+    /// A1 (bug 2 on the real frame order): from the first push (`N0`) at or after `fromPush` (ms) to the end, every
+    /// event with a frame laid the page out at `restHeight` (± `slack`): Home never relaid out through the push, a
+    /// cancelled swipe, game → list or the pop. If the trace no longer reaches back to that push (only the newest events
+    /// are kept) but starts after it, every event is checked.
+    func layoutProblem(restHeight: Double, fromPush: Int, slack: Double) -> String? {
+        var start: Int? = events.firstIndex { (e: HomeProbeEvent) -> Bool in
+            e.kind == "N" && !e.empty && e.time >= fromPush
+        }
+        if start == nil, let first = events.first, first.time >= fromPush {
+            start = 0
+        }
+        guard let begin = start else { return "no push (N0) recorded at or after \(fromPush)" }
+        for e in events[begin...] where e.hasFrame && abs(e.viewportHeight - restHeight) > slack {
+            return "the page was laid out at \(e.viewportHeight), not the rest height \(restHeight), at \(e.time) "
+                + "(\(e.kind), frame \(e.height)@\(e.minY))"
+        }
+        return nil
+    }
+
+    /// The time (ms) from the last commit (`N1`) to the last frame report whose frame differs from the report before
+    /// it (0 or negative: nothing changed after the commit); nil without a commit.
+    var settleDelay: Int? {
+        guard let commit = lastCommit else { return nil }
+        var lastChange: Int? = nil
+        var previous: HomeProbeEvent? = nil
+        for e in events where e.kind == "F" {
+            if let p = previous, abs(p.height - e.height) > 0.05 || abs(p.minY - e.minY) > 0.05 {
+                lastChange = e.time
+            }
+            previous = e
+        }
+        guard let change = lastChange else { return 0 }
+        return change - events[commit].time
+    }
+
+    /// A2 (N2 / B4-1 timing): the last frame change comes less than `budgetMs` after the last commit, so the cap can
+    /// never adopt a transient.
+    func settleProblem(budgetMs: Int) -> String? {
+        guard let delay = settleDelay else { return "no commit (N1) recorded" }
+        if delay >= budgetMs {
+            return "the last frame change came \(delay) ms after the commit (budget \(budgetMs) ms)"
+        }
+        return nil
+    }
+
+    /// A3 (the max-chrome invariant behind R1 / B4-3): no frame report with an empty path at or after the last commit
+    /// lies strictly inside the rest frame with less height (that would be a frame with MORE chrome than rest).
+    func chromeProblem(restHeight: Double, restMinY: Double, slack: Double) -> String? {
+        guard let commit = lastCommit else { return "no commit (N1) recorded" }
+        let since: Int = events[commit].time
+        for e in events where e.kind == "F" && e.empty && e.time >= since {
+            if e.height < restHeight - slack && e.minY >= restMinY - slack
+                && e.minY + e.height <= restMinY + restHeight + slack {
+                return "a frame \(e.height)@\(e.minY) inside the rest frame \(restHeight)@\(restMinY) at \(e.time)"
+            }
+        }
+        return nil
+    }
+
+    /// B (B5-2, B3-2, B4-3 on a real provisional pop): from the first commit (`N1`), the laid-out viewport height never
+    /// increases (± `slack`): the page never grows back.
+    func monotoneProblem(slack: Double) -> String? {
+        guard let begin = events.firstIndex(where: { (e: HomeProbeEvent) -> Bool in e.kind == "N" && e.empty }) else {
+            return "no commit (N1) recorded"
+        }
+        var previous: Double? = nil
+        for e in events[begin...] where e.hasFrame {
+            if let p = previous, e.viewportHeight > p + slack {
+                return "the page grew from \(p) to \(e.viewportHeight) at \(e.time) (\(e.kind))"
+            }
+            previous = e.viewportHeight
         }
         return nil
     }

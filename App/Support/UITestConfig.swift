@@ -8,7 +8,8 @@ import SudokuCore
 /// since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`, since teach E4b (PLAN-e4 §8.3)
 /// `-uitest-clock run`, since APP-11 (PLAN-app11 §2.6) `-uitest-animations on` and `-uitest-nav-probe on`, and since
 /// teach E4c (PLAN-e4 §9.1) `-uitest-motion 1`, since the APP-7 review fixes `-uitest-lang-probe on`, and since APP-18
-/// (PLAN-idle-hint §2.2) `-uitest-idle-hint <seconds>`.
+/// (PLAN-idle-hint §2.2) `-uitest-idle-hint <seconds>`, and since Y3c `-uitest-home-probe on` and
+/// `-uitest-home-title hidden`.
 struct UITestConfig {
     /// Any `-uitest*` argument present: hermetic storage, animations off (unless `-uitest-animations on`).
     var isUITest: Bool = false
@@ -58,6 +59,13 @@ struct UITestConfig {
     /// is off in UI-test mode (`IdleHintGate`), so no other screenshot can show it. nil for a missing, unreadable,
     /// negative, non-finite or over-an-hour value (`isValidIdleHintSeconds`).
     var idleHintSeconds: Double? = nil
+    /// `-uitest-home-probe on` (Y3c): `HomeView` carries the hidden home layout probe `uitest_home_probe`
+    /// (`HomeProbeLabel`, `App/Support/UITestHomeProbe.swift`: viewport, metrics, latch and its event trace). Used by
+    /// `test18_TabBarPop` and `test24_HomeLayoutProbe`. Never built otherwise.
+    var homeProbe: Bool = false
+    /// `-uitest-home-title hidden` (Y3c): the home has no navigation bar (the pre-F1a chrome), so `test24` measures the
+    /// title-bar allowance directly (`homeTitleProbe(hidden:)`). Never applied otherwise.
+    var homeTitleHidden: Bool = false
 
     /// The technique of `-uitest-explain`, nil for "open" or an unknown name.
     var explainFocus: Technique? {
@@ -120,6 +128,12 @@ struct UITestConfig {
         }
         if let value = UITestConfig.value(after: "-uitest-lang-probe", in: args) {
             languageProbe = value == "on" || UITestConfig.isOn(value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-home-probe", in: args) {
+            homeProbe = value == "on" || UITestConfig.isOn(value)
+        }
+        if let value = UITestConfig.value(after: "-uitest-home-title", in: args) {
+            homeTitleHidden = value == "hidden"
         }
         if let value = UITestConfig.value(after: "-uitest-idle-hint", in: args), let seconds = Double(value),
            UITestConfig.isValidIdleHintSeconds(seconds) {

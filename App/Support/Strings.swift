@@ -578,11 +578,19 @@ extension S {
         return L10n.string("explain.mistake.many", "有 %lld 格填错了，讲解时当作空格。", .int(cells.count))
     }
 
-    /// Answer card (APP-19, PLAN-explain-flow-v2 §2.10): 「第 4 行第 7 列填 5。下面 2 步说明为什么。」. `steps` is the
-    /// chapter's step count (support steps + the placing step), always ≥ 2 on this card.
-    static func explainGoal(_ cell: Int, digit: Int, steps: Int, voice: ExplainVoice) -> String {
-        return L10n.string("explain.goal", "%1$@填 %2$lld。下面 %3$lld 步说明为什么。",
-                           .str(explainCellName(cell, voice: voice)), .int(digit), .int(steps))
+    /// Answer card (APP-19, PLAN-explain-flow-v2 §2.10; copy KT Dec 9, no step count): 「第 4 行第 7 列应填 5，来看为什么」.
+    /// English cell names start lowercase ("row 4, …"), so the sentence's first letter is upper-cased.
+    static func explainGoal(_ cell: Int, digit: Int, voice: ExplainVoice) -> String {
+        let text: String = L10n.string("explain.goal", "%1$@应填 %2$lld，来看为什么",
+                                       .str(explainCellName(cell, voice: voice)), .int(digit))
+        return S.sentenceStart(text)
+    }
+
+    /// Upper-cases a leading lowercase ASCII letter (an English sentence that starts with a cell name); CJK text and
+    /// anything else is returned unchanged.
+    static func sentenceStart(_ text: String) -> String {
+        guard let first = text.first, first.isASCII, first.isLowercase else { return text }
+        return first.uppercased() + String(text.dropFirst())
     }
 
     /// The idle-hint capsule (APP-18, PLAN-idle-hint §3.3): 「试试第 2 行第 2 列」. Names where to look, never the digit.

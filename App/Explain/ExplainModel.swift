@@ -607,8 +607,8 @@ final class ExplainModel {
 
     /// The answer card's sentence (nil on any other card).
     private func goalSentence(voice: S.ExplainVoice) -> String? {
-        guard case .goal? = currentCard, let target = chapterTarget, let chapter = currentChapter else { return nil }
-        return S.explainGoal(target.cell, digit: Int(target.digit), steps: chapter.stepCount, voice: voice)
+        guard case .goal? = currentCard, let target = chapterTarget else { return nil }
+        return S.explainGoal(target.cell, digit: Int(target.digit), voice: voice)
     }
 
     var sentence: String {

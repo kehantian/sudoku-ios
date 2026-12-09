@@ -428,6 +428,48 @@ final class SyncAppTests: XCTestCase {
         await assertQuiet([a, b])
     }
 
+    /// Y3b review 1 note 1: a pinned infinite slot that an earlier pass made stale (the other device advanced the
+    /// cursor) must also survive a LATER pass that writes another slot: `apply`'s `recent` recompute used to read every
+    /// slot through `readSlot`, which retired the stale one while it was on screen. It stays until the screen is gone,
+    /// and it is not offered as `recent` meanwhile.
+    @MainActor
+    func testPinnedStaleInfiniteSlotSurvivesAPassThatWritesAnotherSlot() async throws {
+        let cloud = Cloud()
+        let a: Device = makeDevice(cloud)
+        let b: Device = makeDevice(cloud)
+        let request: GenerationRequest = SyncAppTests.infiniteRequest(1)
+        let slot: String = SaveSlot.key(for: request)
+        let name: String = SaveSlot.fileName(slot)
+        b.app.storeSave(SyncAppTests.save(request), refreshRecent: true, now: SyncAppTests.t0)
+        b.app.path = [Route.game(GameLaunch.resume(slot))]
+
+        SyncAppTests.finishInfinite(a.app, 1, seconds: 200)
+        await pass(a)
+        await pass(b)
+        XCTAssertEqual(b.app.infinite.cursor(mode: GameMode.classic, difficulty: SyncAppTests.medium), 2)
+        let onScreen: Data = try XCTUnwrap(b.files.read(name))
+
+        // A starts a level game; B's next pass writes B's main slot while the stale infinite game is on screen.
+        a.app.storeSave(SyncAppTests.save(SyncAppTests.levelRequest(5)), refreshRecent: true,
+                        now: SyncAppTests.t0 + 50)
+        await pass(a)
+        await pass(b)
+        XCTAssertEqual(b.files.read(name), onScreen, "the game on screen was retired by the pass's recent recompute")
+        XCTAssertTrue(b.app.slotKeys.contains(slot))
+        let replaced: URL = b.files.directory.appendingPathComponent(FileStore.syncReplacedDirectory)
+            .appendingPathComponent(name)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: replaced.path), "moved to sync-replaced/ while on screen")
+        XCTAssertEqual(b.app.loadSave(SaveSlot.main)?.request, SyncAppTests.levelRequest(5))
+        XCTAssertEqual(b.app.recent?.slot, SaveSlot.main, "a stale pinned slot is not offered as recent")
+
+        // The screen is gone: the next pass moves the stale slot to sync-replaced/.
+        b.app.path = []
+        await pass(b)
+        XCTAssertFalse(b.files.exists(name))
+        XCTAssertEqual(try? Data(contentsOf: replaced), onScreen, "moved to sync-replaced/, not deleted")
+        await assertQuiet([a, b])
+    }
+
     // MARK: - Pinned slot of a game still generating (§11 Y3b, review-1 blocker 3)
 
     @MainActor

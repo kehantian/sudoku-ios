@@ -12,7 +12,7 @@ public struct ShareCardFacts: Hashable, Sendable {
     public let seconds: Int
     public let hints: Int
     public let mistakes: Int
-    /// The three stars of `VictoryFacts.stars`: completed, no hint, no mistake.
+    /// The three stars of `VictoryFacts.stars`, as drawn: earned first (★★☆ for two), not per criterion.
     public let stars: [Bool]
     /// `VictoryFacts.celebratesRecord`: the time is drawn gold with the trophy.
     public let celebratesRecord: Bool
