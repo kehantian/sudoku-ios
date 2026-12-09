@@ -53,6 +53,170 @@ final class MineExperimentTests: XCTestCase {
         }
     }
 
+    // MARK: - E4 (plan §4.1)
+
+    /// CI cannot pass environment variables (plan §7.1): flip this to true in a one-off `[core-only]` commit to print
+    /// the full E4 sizes, then flip it back.
+    static let e4ForceFull = false
+
+    static var e4Full: Bool {
+        return fullRun || e4ForceFull
+    }
+
+    /// E4-a: dig to the bottom (`minClues = 0`, one attempt) for N ∈ {1, 2, 3} and every technique ceiling L1...L5,
+    /// plus N=4 at L5 for reference. One `[minefield-exp] E4 dig` line per dig, then a summary per (N, ceiling) with
+    /// the clue percentiles and the plan's rule (minClues = p20, maxClues = p80 + 2), the level distribution, the
+    /// open zero clues, work units and milliseconds. Data for K-M2, K-M12, K-M16 and K-M20.
+    func testE4DigToTheBottom() {
+        #if os(iOS)
+        print("[minefield-exp] E4 skipped on iOS")
+        #else
+        let seeds = MineExperimentTests.e4Full ? 200 : 2
+        var configs: [(n: Int, cap: Int, seeds: Int)] = []
+        for n in 1...3 {
+            for cap in 1...5 { configs.append((n: n, cap: cap, seeds: seeds)) }
+        }
+        configs.append((n: 4, cap: 5, seeds: MineExperimentTests.e4Full ? 50 : 1))
+        for config in configs {
+            let n = config.n
+            let band = MineBand(n: n, minClues: 0, maxClues: 81, digMaxLevel: config.cap, minLevel: 0, maxLevel: 6,
+                                maxAttempts: 1)
+            var clues: [Int] = []
+            var levels: [Int] = []
+            var usesCap = 0
+            var openZeros: [Int] = []
+            var works: [Int] = []
+            var millis: [Double] = []
+            for k in 0..<config.seeds {
+                let seed = MineTuning.levelSeed(difficultyKey: "e4-n\(n)", level: k + 1, sub: 0)
+                let mines = MineGenerator.layout(n: n, baseSeed: seed)
+                let attemptSeed = SeedDerivation.attemptSeed(base: seed, attempt: 0)
+                let t0 = DispatchTime.now().uptimeNanoseconds
+                guard let dug = MineGenerator.dig(mines: mines, attemptSeed: attemptSeed, band: band) else {
+                    XCTFail("nil without cancellation")
+                    continue
+                }
+                let ms = MineGenStats.ms(DispatchTime.now().uptimeNanoseconds - t0)
+                let zeros = dug.open.cells.filter { MineRules.clue(at: $0, mines: mines) == 0 }.count
+                XCTAssertTrue(dug.grade.solved)
+                XCTAssertLessThanOrEqual(dug.grade.level, config.cap)
+                clues.append(dug.open.count)
+                levels.append(dug.grade.level)
+                if dug.grade.level == config.cap { usesCap += 1 }
+                openZeros.append(zeros)
+                works.append(dug.work)
+                millis.append(ms)
+                print("[minefield-exp] E4 dig n=\(n) cap=L\(config.cap) #\(k + 1) clues=\(dug.open.count) "
+                      + "level=\(dug.grade.level) passes=\(dug.grade.techniqueCounts) zeros=\(zeros) "
+                      + "checks=\(dug.checks) work=\(dug.work) ms=\(MineGenStats.format(ms))")
+            }
+            let p20 = MineGenStats.percentile(clues, 20)
+            let p80 = MineGenStats.percentile(clues, 80)
+            let p95ms = MineGenStats.percentile(millis, 95)
+            var summary = "[minefield-exp] E4 summary dig n=\(n) cap=L\(config.cap) digs=\(clues.count): "
+            summary += "clues min \(clues.min() ?? 0) p20 \(p20) p50 \(MineGenStats.percentile(clues, 50)) p80 \(p80) "
+            summary += "max \(clues.max() ?? 0) -> rule minClues \(p20) maxClues \(p80 + 2); "
+            summary += "levels {\(MineGenStats.histogram(levels, maxValue: 6))} reaching the cap \(usesCap)/\(clues.count); "
+            summary += "open zero clues p50 \(MineGenStats.percentile(openZeros, 50)) max \(openZeros.max() ?? 0); "
+            summary += "work p50 \(MineGenStats.percentile(works, 50)) p95 \(MineGenStats.percentile(works, 95)) "
+            summary += "max \(works.max() ?? 0); ms p50 \(MineGenStats.format(MineGenStats.percentile(millis, 50))) "
+            summary += "p95 \(MineGenStats.format(p95ms)) max \(MineGenStats.format(millis.max() ?? 0)) "
+            summary += "(one attempt; p95 x 3 = \(MineGenStats.format(3 * p95ms)) ms)"
+            print(summary)
+        }
+        #endif
+    }
+
+    /// E4-b: the full generator (attempts, acceptance, fallback) on the PROVISIONAL preset bands, two variants the
+    /// plan names as fallbacks (easy with `zeroFirst`, expert with `minLevel` L3) and a few custom settings (K-M12).
+    /// One line per puzzle, then a summary per configuration: acceptance within the attempts (plan: >= 95%),
+    /// attempts, clues, level distribution, share of puzzles using each level, explanation steps (easy sanity check:
+    /// median 12...60), work and milliseconds with the p95 x 3 <= 2.5 s rule of plan §2.7.
+    func testE4PresetGeneration() {
+        #if os(iOS)
+        print("[minefield-exp] E4 skipped on iOS")
+        #else
+        let seeds = MineExperimentTests.e4Full ? 100 : 2
+        let easy = MineTuning.band(.easy)
+        let expert = MineTuning.band(.expert)
+        var configs: [(name: String, key: String, band: MineBand)] = []
+        for preset in Preset.allCases {
+            configs.append((name: preset.rawValue, key: MineTuning.difficultyKey(preset), band: MineTuning.band(preset)))
+        }
+        configs.append((name: "easy+zeroFirst", key: "easy",
+                        band: MineBand(n: easy.n, minClues: easy.minClues, maxClues: easy.maxClues,
+                                       digMaxLevel: easy.digMaxLevel, minLevel: easy.minLevel,
+                                       maxLevel: easy.maxLevel, maxAttempts: easy.maxAttempts, zeroFirst: true)))
+        configs.append((name: "expert+minL3", key: "expert",
+                        band: MineBand(n: expert.n, minClues: expert.minClues, maxClues: expert.maxClues,
+                                       digMaxLevel: expert.digMaxLevel, minLevel: 3, maxLevel: expert.maxLevel,
+                                       maxAttempts: expert.maxAttempts)))
+        for custom in [MinefieldCustom(), MinefieldCustom(mines: 1, clues: 12, maxTechnique: 5),
+                       MinefieldCustom(mines: 2, clues: 14, maxTechnique: 5),
+                       MinefieldCustom(mines: 3, clues: 16, maxTechnique: 5)] {
+            configs.append((name: custom.key, key: custom.key, band: MineTuning.band(custom: custom)))
+        }
+        for config in configs {
+            let band = config.band
+            var inBand = 0
+            var attempts: [Int] = []
+            var clues: [Int] = []
+            var levels: [Int] = []
+            var uses = [Int](repeating: 0, count: MineTechniqueLevel.beyond + 1)
+            var steps: [Int] = []
+            var openZeros: [Int] = []
+            var works: [Int] = []
+            var millis: [Double] = []
+            for k in 0..<seeds {
+                let seed = MineTuning.levelSeed(difficultyKey: config.key, level: k + 1, sub: 0)
+                let t0 = DispatchTime.now().uptimeNanoseconds
+                guard let r = MineGenerator.generate(baseSeed: seed, band: band) else {
+                    XCTFail("nil without cancellation")
+                    continue
+                }
+                let ms = MineGenStats.ms(DispatchTime.now().uptimeNanoseconds - t0)
+                let board = r.board
+                let stepCount = MineExplainer.trace(board)?.steps.count ?? -1
+                let zeros = board.open.cells.filter { board.clues[$0] == 0 }.count
+                XCTAssertTrue(r.grade.solved)
+                if r.inBand { inBand += 1 }
+                attempts.append(r.attempts)
+                clues.append(r.clueCount)
+                levels.append(r.grade.level)
+                for level in 1...MineTechniqueLevel.highest where r.grade.techniqueCounts[level] > 0 {
+                    uses[level] += 1
+                }
+                steps.append(stepCount)
+                openZeros.append(zeros)
+                works.append(r.work)
+                millis.append(ms)
+                var line = "[minefield-exp] E4 gen \(config.name) n=\(band.n) #\(k + 1) inBand=\(r.inBand) "
+                line += "attempts=\(r.attempts) clues=\(r.clueCount) level=\(r.grade.level) "
+                line += "passes=\(r.grade.techniqueCounts) steps=\(stepCount) zeros=\(zeros) work=\(r.work) "
+                line += "ms=\(MineGenStats.format(ms))"
+                print(line)
+            }
+            let total = max(1, clues.count)
+            let p95ms = MineGenStats.percentile(millis, 95)
+            let useList = (1...MineTechniqueLevel.highest).map { "L\($0) \(uses[$0])/\(clues.count)" }
+            var summary = "[minefield-exp] E4 summary gen \(config.name) n=\(band.n) clues \(band.minClues)-\(band.maxClues) "
+            summary += "dig L\(band.digMaxLevel) accept L\(band.minLevel)-L\(band.maxLevel) zeroFirst=\(band.zeroFirst): "
+            summary += "in band \(inBand)/\(clues.count) (\(100 * inBand / total)%); "
+            summary += "attempts p50 \(MineGenStats.percentile(attempts, 50)) p95 \(MineGenStats.percentile(attempts, 95)) "
+            summary += "max \(attempts.max() ?? 0); clues p20 \(MineGenStats.percentile(clues, 20)) "
+            summary += "p50 \(MineGenStats.percentile(clues, 50)) p80 \(MineGenStats.percentile(clues, 80)); "
+            summary += "levels {\(MineGenStats.histogram(levels, maxValue: 6))}; uses \(useList.joined(separator: ", ")); "
+            summary += "steps p50 \(MineGenStats.percentile(steps, 50)); "
+            summary += "open zero clues p50 \(MineGenStats.percentile(openZeros, 50)); "
+            summary += "work p50 \(MineGenStats.percentile(works, 50)) p95 \(MineGenStats.percentile(works, 95)) "
+            summary += "max \(works.max() ?? 0); ms p50 \(MineGenStats.format(MineGenStats.percentile(millis, 50))) "
+            summary += "p95 \(MineGenStats.format(p95ms)) max \(MineGenStats.format(millis.max() ?? 0)); "
+            summary += "p95 x 3 = \(MineGenStats.format(3 * p95ms)) ms (rule <= 2500)"
+            print(summary)
+        }
+        #endif
+    }
+
     /// True when `mines` (n per unit) is a disjoint union of n layouts with one mine per row, column and box.
     static func decomposes(_ mines: MineBits, n: Int) -> Bool {
         if n == 0 { return mines.isEmpty }
