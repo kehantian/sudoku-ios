@@ -4,8 +4,8 @@ import Foundation
 /// elimination steps that digit depends on (`support`).
 ///
 /// - `support` is ascending; every index is below `target` and none of them places a digit.
-/// - `complete` is false when the full dependency slice had more than `maxSupport` steps: `support` then holds only
-///   the direct producers of the target's own premises (depth 1), never fewer.
+/// - `complete` is false when the full dependency slice had more than the cap (`maxSupport`: 5 classic, 8 killer)
+///   steps: `support` then holds only the direct producers of the target's own premises (depth 1), never fewer.
 public struct ExplainChapter: Hashable, Sendable {
     public let target: Int
     public let support: [Int]
@@ -21,20 +21,33 @@ public struct ExplainChapter: Hashable, Sendable {
     public var stepCount: Int {
         return support.count + 1
     }
+
+    /// Support-step cap of a classic explanation (APP-19).
+    public static let classicMaxSupport: Int = 5
+    /// Support-step cap of a killer explanation (KT Dec 9): cage reasoning needs a few more steps.
+    public static let killerMaxSupport: Int = 8
 }
 
 extension SolveTrace {
+    /// The support-step cap `chapters(boards:)` uses by default: 8 for a killer trace (it has cages), 5 for classic
+    /// (KT Dec 9).
+    public var defaultMaxSupport: Int {
+        return cages.isEmpty ? ExplainChapter.classicMaxSupport : ExplainChapter.killerMaxSupport
+    }
+
     /// One chapter per placement step, in trace order (APP-19, PLAN-explain-flow-v2 §3.2).
     ///
     /// A fact is "digit d is no longer a candidate of empty cell c". Its producer is the step after which d is gone
     /// (candidates only shrink, so consecutive `boards` give it). The slice of a placement step starts from the
     /// step's premises (`premises(of:before:cages:)`); a fact already true on `start` or produced by a placement
     /// (the digit is on the explain board) stops there; a fact produced by an elimination step adds that step and its
-    /// own premises. More than `maxSupport` steps: the depth-1 set (the producers of the target's premises) instead.
+    /// own premises. More than the cap (`maxSupport`; nil = `defaultMaxSupport`: 5 classic, 8 killer) steps: the
+    /// depth-1 set (the producers of the target's premises) instead.
     ///
     /// `boards` must be `board(before: k)` for k in 0...steps.count (`ExplainData.boards`); otherwise every chapter
     /// has an empty support and `complete == false`. Pure: reads the trace and the boards only.
-    public func chapters(boards: [BoardSnapshot], maxSupport: Int = 5) -> [ExplainChapter] {
+    public func chapters(boards: [BoardSnapshot], maxSupport: Int? = nil) -> [ExplainChapter] {
+        let cap: Int = maxSupport ?? defaultMaxSupport
         var targets: [Int] = []
         for (k, step) in steps.enumerated() where !step.placements.isEmpty {
             targets.append(k)
@@ -55,7 +68,7 @@ extension SolveTrace {
         var result: [ExplainChapter] = []
         result.reserveCapacity(targets.count)
         for t in targets {
-            result.append(slicer.chapter(target: t, maxSupport: maxSupport))
+            result.append(slicer.chapter(target: t, maxSupport: cap))
         }
         return result
     }

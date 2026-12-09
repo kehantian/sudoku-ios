@@ -8,12 +8,17 @@ enum BackgroundStyle {
     case game
 }
 
-/// Static, opaque, mode-tinted mesh gradient behind every page (no animation).
+/// Static, opaque, mode-tinted mesh gradient behind every page. It never moves on its own; only a change of `mode`
+/// (the home mode switch) cross-fades the nine colours from one static state to the other (`MeshMotion`,
+/// improvement plan A3-1).
 struct MeshBackground: View {
     let mode: GameMode
     let style: BackgroundStyle
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Optional on purpose: a host without the app model (a preview, an off-screen render) gets the cross-fade.
+    @Environment(AppModel.self) private var app: AppModel?
 
     init(mode: GameMode, style: BackgroundStyle) {
         self.mode = mode
@@ -32,11 +37,12 @@ struct MeshBackground: View {
     }
 
     var body: some View {
-        ZStack {
+        let fades: Bool = MeshMotion.isOn(reduceMotion: reduceMotion, config: app?.config ?? UITestConfig())
+        return ZStack {
             MeshPalette.color(MeshPalette.base(dark: isDark))
-            MeshGradient(width: 3, height: 3,
-                         points: MeshBackground.points,
-                         colors: MeshPalette.meshColors(mode: mode, style: style, dark: isDark))
+            // Only this layer animates, and only on `mode`: an appearance or style change still snaps.
+            MeshLayer(blend: MeshMotion.blend(mode: mode), style: style, dark: isDark)
+                .animation(MeshMotion.animation(fades), value: mode)
         }
         .ignoresSafeArea()
     }
@@ -56,6 +62,58 @@ struct MeshBackground: View {
                            center: UnitPoint.bottomTrailing, startRadius: 0, endRadius: 520)
         }
         .ignoresSafeArea()
+    }
+}
+
+/// The mesh at a point between the two modes (improvement plan A3-1). `blend` is the animatable value (0 = classic,
+/// 1 = killer), so SwiftUI redraws the gradient with the colours mixed here on every frame of the cross-fade; it does
+/// not rely on `MeshGradient` interpolating its own colour array.
+struct MeshLayer: View, Animatable {
+    var blend: Double
+    let style: BackgroundStyle
+    let dark: Bool
+
+    /// `Animatable`'s requirement is nonisolated while a `View` is main-actor isolated; this touches only the
+    /// `Double` it stores, so it is declared nonisolated (follow-up F1).
+    nonisolated var animatableData: Double {
+        get { return blend }
+        set { blend = newValue }
+    }
+
+    var body: some View {
+        MeshGradient(width: 3, height: 3,
+                     points: MeshBackground.points,
+                     colors: MeshPalette.meshColors(blend: blend, style: style, dark: dark))
+    }
+}
+
+/// Gate and timing of the mode cross-fade (the rule of `BoardMotion.isOn`): Reduce Motion, or UI tests without
+/// `-uitest-motion 1`, show the new mode's mesh at once.
+enum MeshMotion {
+    static let duration: Double = 0.35
+
+    static func isOn(reduceMotion: Bool, config: UITestConfig) -> Bool {
+        if reduceMotion {
+            return false
+        }
+        if config.isUITest && !config.motion {
+            return false
+        }
+        return true
+    }
+
+    static func animation(_ on: Bool) -> Animation? {
+        return on ? Animation.easeInOut(duration: duration) : nil
+    }
+
+    /// The settled blend of a mode: 0 = classic, 1 = killer.
+    static func blend(mode: GameMode) -> Double {
+        switch mode {
+        case .classic:
+            return 0.0
+        case .killer:
+            return 1.0
+        }
     }
 }
 
@@ -149,6 +207,28 @@ enum MeshPalette {
         return [a1, a2, b1,
                 a2, b3, c2,
                 ground, c1, c2]
+    }
+
+    /// The nine colours at `blend` between classic (0) and killer (1); exactly `meshRGB(mode:)` at either end.
+    static func meshRGB(blend: Double, style: BackgroundStyle, dark: Bool) -> [RGB] {
+        let classic: [RGB] = meshRGB(mode: GameMode.classic, style: style, dark: dark)
+        let killer: [RGB] = meshRGB(mode: GameMode.killer, style: style, dark: dark)
+        if blend <= 0.0 {
+            return classic
+        }
+        if blend >= 1.0 {
+            return killer
+        }
+        var out: [RGB] = []
+        for i in 0..<classic.count {
+            out.append(MeshPalette.mix(classic[i], killer[i], blend))
+        }
+        return out
+    }
+
+    static func meshColors(blend: Double, style: BackgroundStyle, dark: Bool) -> [Color] {
+        let rgbs: [RGB] = meshRGB(blend: blend, style: style, dark: dark)
+        return rgbs.map { (rgb: RGB) -> Color in MeshPalette.color(rgb) }
     }
 
     static func meshColors(mode: GameMode, style: BackgroundStyle, dark: Bool) -> [Color] {

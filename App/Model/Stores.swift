@@ -11,6 +11,14 @@ final class FileStore {
     var protectedNames: Set<String> = []
     /// Successful writes per file name in this session (tests: which action wrote a file; APP-18 review N5).
     private(set) var writeCounts: [String: Int] = [:]
+    /// Sticky for the session (Y2 redesign K20 / S8, review-2 note 4): set by the first failed write or delete of any
+    /// file, and by a store whose value could not be encoded (`noteWriteFailure`). A session with a failed write does
+    /// not sync; it is never cleared by a later successful write.
+    private(set) var sessionWriteFailed: Bool = false
+    /// Tests only: when true, every successful write, delete and backup is appended to `operationLog`
+    /// ("write <name>", "delete <name>", "backup <subdirectory>/<name>"), so a test can check their order.
+    var logsOperations: Bool = false
+    private(set) var operationLog: [String] = []
 
     init(directory: URL) {
         self.directory = directory
@@ -42,20 +50,56 @@ final class FileStore {
     /// retires it is on disk).
     @discardableResult
     func write(_ data: Data, to name: String) -> Bool {
-        if isProtected(name) { return false }
+        if isProtected(name) {
+            noteWriteFailure()
+            return false
+        }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         do {
             try data.write(to: url(name), options: .atomic)
             writeCounts[name, default: 0] += 1
+            log("write " + name)
             return true
         } catch {
+            noteWriteFailure()
             return false
         }
     }
 
-    func delete(_ name: String) {
-        if isProtected(name) { return }
-        try? FileManager.default.removeItem(at: url(name))
+    /// Removes `name`. Returns true when the file is gone afterwards (an absent file counts as deleted); false (and
+    /// `sessionWriteFailed`) when it is protected or could not be removed (review-2 note 4).
+    @discardableResult
+    func delete(_ name: String) -> Bool {
+        if isProtected(name) {
+            noteWriteFailure()
+            return false
+        }
+        let target: URL = url(name)
+        if !FileManager.default.fileExists(atPath: target.path) { return true }
+        do {
+            try FileManager.default.removeItem(at: target)
+        } catch {
+            if FileManager.default.fileExists(atPath: target.path) {
+                noteWriteFailure()
+                return false
+            }
+        }
+        log("delete " + name)
+        return true
+    }
+
+    /// Latches `sessionWriteFailed` (a store whose value could not be encoded calls this too).
+    func noteWriteFailure() {
+        if !sessionWriteFailed {
+            sessionWriteFailed = true
+            NSLog("FileStore: a write or delete failed; sync stays off for this session")
+        }
+    }
+
+    private func log(_ entry: String) {
+        if logsOperations {
+            operationLog.append(entry)
+        }
     }
 
     /// True (and logged) for a name in `protectedNames`.
@@ -80,13 +124,71 @@ final class FileStore {
         return attributes[FileAttributeKey.modificationDate] as? Date
     }
 
-    /// Copies `name` into `<directory>/<subdirectory>/` unless a file of that name is already there.
-    func copy(_ name: String, toSubdirectory subdirectory: String) {
-        let folder = directory.appendingPathComponent(subdirectory, isDirectory: true)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let target = folder.appendingPathComponent(name, isDirectory: false)
-        if FileManager.default.fileExists(atPath: target.path) { return }
-        try? FileManager.default.copyItem(at: url(name), to: target)
+    /// Where sync keeps a save file it replaces or retires, and where a stale slot is moved (Y2 redesign S4, Q5, Q6):
+    /// one file per slot, the newest wins, never cleaned up.
+    static let syncReplacedDirectory: String = "sync-replaced"
+
+    /// Copies `name` to `<directory>/<subdirectory>/<name>`, replacing an earlier copy there, and returns true only
+    /// when the copy on disk then holds exactly the bytes of `name` (Y2 redesign §11 Y3a, S4). The file is copied to
+    /// a temporary name in the same folder first and only then swapped in, so an earlier copy is never removed before
+    /// the new one is complete: on any failure the earlier copy stays as it was. False when `name` does not exist.
+    @discardableResult
+    func backUp(_ name: String, toSubdirectory subdirectory: String) -> Bool {
+        return backUp(name, toSubdirectory: subdirectory, as: name)
+    }
+
+    /// `backUp`, keeping every earlier copy: when `<subdirectory>/<name>` already holds other bytes, the copy goes
+    /// to the first free `<stem>-2.json`, `<stem>-3.json`, … An identical copy already there counts as done. Used for
+    /// the history backup before a file with unreadable records is first rewritten.
+    @discardableResult
+    func preserve(_ name: String, inSubdirectory subdirectory: String) -> Bool {
+        guard let source = read(name) else { return false }
+        let folder: URL = directory.appendingPathComponent(subdirectory, isDirectory: true)
+        let stem: String = (name as NSString).deletingPathExtension
+        let ext: String = (name as NSString).pathExtension
+        var candidate: String = name
+        var n = 1
+        while true {
+            let target: URL = folder.appendingPathComponent(candidate, isDirectory: false)
+            guard FileManager.default.fileExists(atPath: target.path) else { break }
+            if let existing = try? Data(contentsOf: target), existing == source { return true }
+            n += 1
+            candidate = ext.isEmpty ? stem + "-" + String(n) : stem + "-" + String(n) + "." + ext
+        }
+        return backUp(name, toSubdirectory: subdirectory, as: candidate)
+    }
+
+    private func backUp(_ name: String, toSubdirectory subdirectory: String, as targetName: String) -> Bool {
+        let fm = FileManager.default
+        guard let source = read(name) else { return false }
+        let folder: URL = directory.appendingPathComponent(subdirectory, isDirectory: true)
+        var isDirectory: ObjCBool = false
+        if fm.fileExists(atPath: folder.path, isDirectory: &isDirectory) {
+            if !isDirectory.boolValue { return false }
+        } else {
+            do {
+                try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            } catch {
+                return false
+            }
+        }
+        let target: URL = folder.appendingPathComponent(targetName, isDirectory: false)
+        let temporary: URL = folder.appendingPathComponent("." + targetName + "." + UUID().uuidString + ".tmp",
+                                                           isDirectory: false)
+        do {
+            try source.write(to: temporary)
+        } catch {
+            try? fm.removeItem(at: temporary)
+            return false
+        }
+        // rename(2) swaps the complete copy in atomically: the earlier copy stays until it is replaced.
+        guard fileStoreAtomicReplace(temporary, with: target) else {
+            try? fm.removeItem(at: temporary)
+            return false
+        }
+        guard let copied = try? Data(contentsOf: target), copied == source else { return false }
+        log("backup " + subdirectory + "/" + targetName)
+        return true
     }
 
     /// Renames `name` to `newName`, replacing an existing `newName`.
@@ -101,9 +203,22 @@ final class FileStore {
 
     /// Rule 5 of PLAN-v2 §8.2: a file that exists, is non-empty and failed to decode is renamed to
     /// `<name>.unreadable` before its store starts with defaults (so it is never overwritten).
-    func quarantine(_ name: String) {
-        if isProtected(name) { return }
-        StoreMigration.quarantine(name, in: directory)
+    /// Returns true when nothing unread is left under `name`: the file was moved, or it is absent or empty. False when
+    /// a non-empty file is still in place (protected, or the rename failed): the caller then treats that document as
+    /// unreadable for sync (Y2 redesign S3).
+    @discardableResult
+    func quarantine(_ name: String) -> Bool {
+        if !isProtected(name) && StoreMigration.quarantine(name, in: directory) {
+            return true
+        }
+        return isAbsentOrEmpty(name)
+    }
+
+    /// True when `name` does not exist or is an empty file.
+    func isAbsentOrEmpty(_ name: String) -> Bool {
+        if !exists(name) { return true }
+        guard let data = read(name) else { return false }
+        return data.isEmpty
     }
 
     func readJSON<T: Decodable>(_ type: T.Type, from name: String) -> T? {
@@ -120,6 +235,17 @@ final class FileStore {
     }
 }
 
+/// POSIX `rename(2)` of `source` onto `target` (same folder): replaces `target` atomically. At file scope so that
+/// `rename` is the C function, not `FileStore.rename(_:to:)`.
+private func fileStoreAtomicReplace(_ source: URL, with target: URL) -> Bool {
+    return source.withUnsafeFileSystemRepresentation { (from: UnsafePointer<CChar>?) -> Bool in
+        target.withUnsafeFileSystemRepresentation { (to: UnsafePointer<CChar>?) -> Bool in
+            guard let from = from, let to = to else { return false }
+            return rename(from, to) == 0
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class ProgressStore {
@@ -129,20 +255,36 @@ final class ProgressStore {
     private(set) var progress: LevelProgress
     /// False when the last write of `progress.json` failed (fix-review H2).
     @ObservationIgnored private(set) var lastWriteSucceeded: Bool = true
+    /// Y2 redesign S3: false for the whole session when a non-empty `progress.json` could neither be read nor
+    /// quarantined (its content is still on disk, unread): sync neither overwrites nor uploads it.
+    @ObservationIgnored private(set) var isFullyRead: Bool = true
     private let files: FileStore
 
     init(files: FileStore) {
         self.files = files
-        self.progress = ProgressStore.load(files: files)
+        let loaded: (progress: LevelProgress, fullyRead: Bool) = ProgressStore.load(files: files)
+        self.progress = loaded.progress
+        self.isFullyRead = loaded.fullyRead
     }
 
-    private static func load(files: FileStore) -> LevelProgress {
-        guard let data = files.read(ProgressStore.fileName) else { return LevelProgress() }
-        if let loaded = LevelProgress.decode(data) {
-            return loaded
+    private static func load(files: FileStore) -> (progress: LevelProgress, fullyRead: Bool) {
+        guard let data = files.read(ProgressStore.fileName) else {
+            return (progress: LevelProgress(), fullyRead: files.isAbsentOrEmpty(ProgressStore.fileName))
         }
-        files.quarantine(ProgressStore.fileName)
-        return LevelProgress()
+        if let loaded = LevelProgress.decode(data) {
+            return (progress: loaded, fullyRead: true)
+        }
+        let moved: Bool = files.quarantine(ProgressStore.fileName)
+        return (progress: LevelProgress(), fullyRead: moved)
+    }
+
+    /// Sync (Y2 redesign §11 Y3a): replaces the records with `merged` (a join of these records and the server's) and
+    /// writes the file. Returns false when the write failed.
+    @discardableResult
+    func apply(merged: LevelProgress) -> Bool {
+        progress = merged
+        save()
+        return lastWriteSucceeded
     }
 
     var records: [String: LevelRecord] {
@@ -219,6 +361,7 @@ final class ProgressStore {
     private func save() {
         guard let data = progress.encoded() else {
             lastWriteSucceeded = false
+            files.noteWriteFailure()
             return
         }
         lastWriteSucceeded = files.write(data, to: ProgressStore.fileName)
@@ -264,6 +407,9 @@ final class SettingsStore {
     var appearance: AppearanceSetting { return data.appearance }
     /// 自动提示 (APP-18): the idle hint on the game screen.
     var idleHint: Bool { return data.idleHint }
+    /// 「iCloud 同步」 (sync plan B5, K4): this device syncs. Change it through `AppModel.setSyncEnabled`, which also
+    /// starts or stops the sync coordinator.
+    var iCloudSync: Bool { return data.iCloudSync }
 
     /// The scheme to force, or nil to follow the system.
     var colorScheme: ColorScheme? {
@@ -313,6 +459,13 @@ final class SettingsStore {
         save()
     }
 
+    /// Only `AppModel.setSyncEnabled` and `SyncCoordinator` (a halt turns sync off, B4) call this.
+    func setICloudSync(_ value: Bool) {
+        if data.iCloudSync == value { return }
+        data.iCloudSync = value
+        save()
+    }
+
     func setAppearance(_ value: AppearanceSetting) {
         if data.appearance == value { return }
         data.appearance = value
@@ -340,11 +493,25 @@ final class InfiniteStore {
     /// False when the last write of `infinite.json` failed (fix-review H2): the in-memory cursor is then ahead of the
     /// file, so a save below it is only hidden, never deleted, in this session.
     @ObservationIgnored private(set) var lastWriteSucceeded: Bool = true
+    /// Y2 redesign S3: a non-empty `infinite.json` that could neither be read nor quarantined (sticky for the session).
+    @ObservationIgnored private var unreadFileLeft: Bool = false
+    /// Y2 redesign S3, risk 8: `infinite.json` was decoded only in part (the tolerant reader dropped or zeroed
+    /// something the strict shape requires). Cleared once this store has written the file.
+    @ObservationIgnored private var readInPart: Bool = false
     private let files: FileStore
 
     init(files: FileStore) {
         self.files = files
-        self.progress = InfiniteStore.load(files: files)
+        let loaded: (progress: InfiniteProgress, unreadFileLeft: Bool, readInPart: Bool) =
+            InfiniteStore.load(files: files)
+        self.progress = loaded.progress
+        self.unreadFileLeft = loaded.unreadFileLeft
+        self.readInPart = loaded.readInPart
+    }
+
+    /// True when the file on disk was read completely (or is absent, empty or quarantined): sync may merge into it.
+    var isFullyRead: Bool {
+        return !unreadFileLeft && !readInPart
     }
 
     /// True when the save of `request` is for an infinite puzzle whose outcome is already committed (fix-review H2).
@@ -352,13 +519,26 @@ final class InfiniteStore {
         return progress.isStale(request)
     }
 
-    private static func load(files: FileStore) -> InfiniteProgress {
-        guard let data = files.read(InfiniteStore.fileName) else { return InfiniteProgress() }
-        if let loaded = InfiniteProgress.decode(data) {
-            return loaded
+    private static func load(files: FileStore)
+        -> (progress: InfiniteProgress, unreadFileLeft: Bool, readInPart: Bool) {
+        guard let data = files.read(InfiniteStore.fileName) else {
+            let left: Bool = !files.isAbsentOrEmpty(InfiniteStore.fileName)
+            return (progress: InfiniteProgress(), unreadFileLeft: left, readInPart: false)
         }
-        files.quarantine(InfiniteStore.fileName)
-        return InfiniteProgress()
+        if let loaded = InfiniteProgress.decode(data) {
+            return (progress: loaded, unreadFileLeft: false, readInPart: !InfiniteProgress.isFullyDecodable(data))
+        }
+        let moved: Bool = files.quarantine(InfiniteStore.fileName)
+        return (progress: InfiniteProgress(), unreadFileLeft: !moved, readInPart: false)
+    }
+
+    /// Sync (Y2 redesign §11 Y3a): replaces the progress with `merged` (a join of this progress and the server's)
+    /// and writes the file. Returns false when the write failed.
+    @discardableResult
+    func apply(merged: InfiniteProgress) -> Bool {
+        progress = merged
+        save()
+        return lastWriteSucceeded
     }
 
     /// Index of the next puzzle of the stream (>= 1).
@@ -374,8 +554,10 @@ final class InfiniteStore {
     func recordCompleted(mode: GameMode, difficulty: Difficulty, index: Int, seconds: Int,
                          assisted: Bool) -> (streak: Int, newBestStreak: Bool, newBestTime: Bool) {
         var updated: InfiniteProgress = progress
+        // Review-2 note 2: stamped, so the streak with the later stamp wins a sync merge.
         let result: (streak: Int, newBestStreak: Bool, newBestTime: Bool) =
-            updated.recordCompleted(mode: mode, difficulty: difficulty, index: index, seconds: seconds, assisted: assisted)
+            updated.recordCompleted(mode: mode, difficulty: difficulty, index: index, seconds: seconds,
+                                    assisted: assisted, now: AppModel.nowSeconds())
         progress = updated
         save()
         return result
@@ -383,7 +565,7 @@ final class InfiniteStore {
 
     func recordSkipped(mode: GameMode, difficulty: Difficulty, index: Int) {
         var updated: InfiniteProgress = progress
-        updated.recordSkipped(mode: mode, difficulty: difficulty, index: index)
+        updated.recordSkipped(mode: mode, difficulty: difficulty, index: index, now: AppModel.nowSeconds())
         progress = updated
         save()
     }
@@ -460,9 +642,14 @@ final class InfiniteStore {
     private func save() {
         guard let data = progress.encoded() else {
             lastWriteSucceeded = false
+            files.noteWriteFailure()
             return
         }
         lastWriteSucceeded = files.write(data, to: InfiniteStore.fileName)
+        if lastWriteSucceeded {
+            // The file now holds exactly this progress.
+            readInPart = false
+        }
     }
 }
 
@@ -475,21 +662,47 @@ final class HistoryStore {
     private static let backupDirectory = "backup-history"
 
     private(set) var log: HistoryLog
+    /// False when the last write of `history.json` failed or was refused (Y2 redesign S3; the H2 callers use the
+    /// result of `append` directly).
+    @ObservationIgnored private(set) var lastWriteSucceeded: Bool = true
+    /// Y2 redesign S3: a non-empty `history.json` that could neither be read nor quarantined (sticky for the session).
+    @ObservationIgnored private var unreadFileLeft: Bool = false
     private let files: FileStore
 
     init(files: FileStore) {
         self.files = files
-        self.log = HistoryStore.load(files: files)
+        let loaded: (log: HistoryLog, unreadFileLeft: Bool) = HistoryStore.load(files: files)
+        self.log = loaded.log
+        self.unreadFileLeft = loaded.unreadFileLeft
+    }
+
+    /// True when every record of the file on disk is in `log` (Y2 redesign S3): false while records the reader had
+    /// to skip (`droppedOnDecode`) are still in the file, i.e. until the file was backed up to `backup-history/`
+    /// (verified) and rewritten, and for the whole session when a non-empty file could neither be read nor
+    /// quarantined.
+    var isFullyRead: Bool {
+        return !unreadFileLeft && log.droppedOnDecode == 0
     }
 
     /// Absent = empty. Unreadable or from a newer schema: quarantined, start empty.
-    private static func load(files: FileStore) -> HistoryLog {
-        guard let data = files.read(HistoryStore.fileName) else { return HistoryLog() }
-        if let loaded = HistoryLog.decode(data) {
-            return loaded
+    private static func load(files: FileStore) -> (log: HistoryLog, unreadFileLeft: Bool) {
+        guard let data = files.read(HistoryStore.fileName) else {
+            return (log: HistoryLog(), unreadFileLeft: !files.isAbsentOrEmpty(HistoryStore.fileName))
         }
-        files.quarantine(HistoryStore.fileName)
-        return HistoryLog()
+        if let loaded = HistoryLog.decode(data) {
+            return (log: loaded, unreadFileLeft: false)
+        }
+        let moved: Bool = files.quarantine(HistoryStore.fileName)
+        return (log: HistoryLog(), unreadFileLeft: !moved)
+    }
+
+    /// Sync (Y2 redesign §11 Y3a): replaces the records with `merged` (`SyncMerge.history` of this log and the
+    /// server's, oldest first, `seq` 1…n) and writes the file (after the verified backup when records were skipped on
+    /// decode). Returns false when the write failed or was refused.
+    @discardableResult
+    func apply(merged: [HistoryRecord]) -> Bool {
+        log = HistoryLog(records: merged, droppedOnDecode: log.droppedOnDecode)
+        return save()
     }
 
     /// Appends one ended game (seq assigned, oldest trimmed beyond the cap) and writes the file. Returns false when
@@ -563,13 +776,29 @@ final class HistoryStore {
                              newBest: newBest, streak: streak)
     }
 
+    /// Y2 redesign §11 Y3a: while the file holds records that could not be read, it is first copied to
+    /// `backup-history/` (an earlier backup is kept, `FileStore.preserve`) and the copy verified; if that fails the
+    /// file is not rewritten (the write fails). Once a rewrite after a verified backup succeeded, the file holds
+    /// exactly `log`.
     @discardableResult
     private func save() -> Bool {
-        guard let data = log.encoded() else { return false }
-        if log.droppedOnDecode > 0 {
-            // Keep what could not be read (no-op once the backup exists).
-            files.copy(HistoryStore.fileName, toSubdirectory: HistoryStore.backupDirectory)
+        guard let data = log.encoded() else {
+            lastWriteSucceeded = false
+            files.noteWriteFailure()
+            return false
         }
-        return files.write(data, to: HistoryStore.fileName)
+        let pendingBackup: Bool = log.droppedOnDecode > 0 && files.exists(HistoryStore.fileName)
+        if pendingBackup && !files.preserve(HistoryStore.fileName, inSubdirectory: HistoryStore.backupDirectory) {
+            NSLog("HistoryStore: backup of %@ failed; the file is not rewritten", HistoryStore.fileName)
+            lastWriteSucceeded = false
+            files.noteWriteFailure()
+            return false
+        }
+        lastWriteSucceeded = files.write(data, to: HistoryStore.fileName)
+        if lastWriteSucceeded && log.droppedOnDecode > 0 {
+            // The skipped records are in the verified backup; the file now holds exactly these records.
+            log = HistoryLog(records: log.records)
+        }
+        return lastWriteSucceeded
     }
 }

@@ -87,6 +87,11 @@ final class GameModel {
     private(set) var noticeToken: Int = 0
     /// +1 per successful number-pad entry or erase (selection haptic).
     private(set) var inputTick: Int = 0
+    /// Unit sweeps in placement order (improvement plan A1-2). A digit starts a sweep when it leaves a row, column
+    /// or box with nine different digits. Sweeps expire individually and are never saved.
+    private(set) var unitSweeps: [UnitSweep] = []
+    /// +1 per unit sweep (its serial; also the haptic trigger). Never reset within a game model.
+    private(set) var unitSweepSerial: Int = 0
     /// +1 when the game is completed (the victory choreography key, APP-8).
     private(set) var completionTick: Int = 0
     /// A closed game (skipped or finished) never saves and never restarts its clock (PLAN-v2 §7.5).
@@ -190,6 +195,22 @@ final class GameModel {
         }
     }
 
+    /// Hardware arrow key (improvement plan A2-2): the selection moves one cell and stops at the board's edge (no
+    /// wrap). With nothing selected the centre cell (r5c5) becomes the selection. Goes through `select`, so it is
+    /// activity like a tap on a cell, and like a tap it changes no game state and saves nothing.
+    func moveSelection(dx: Int, dy: Int) {
+        guard let i = selected else {
+            select(GameModel.centreCell)
+            return
+        }
+        let col: Int = min(max(i % 9 + dx, 0), 8)
+        let row: Int = min(max(i / 9 + dy, 0), 8)
+        select(row * 9 + col)
+    }
+
+    /// r5c5, where the first arrow key starts when no cell is selected.
+    static let centreCell: Int = 40
+
     /// Number-pad tap: note toggle in note mode, otherwise set (or clear) the digit.
     /// Mistakes are always counted (silently when 错误提示 is off, PLAN-v2 §6).
     func input(digit: Int) {
@@ -205,9 +226,8 @@ final class GameModel {
         }
         if changed {
             inputTick &+= 1
-            // A real digit entry: not a note, and not the same digit toggled off.
             let placed: Bool = !notes && i < state.cells.count && state.cells[i].value != 0
-            afterMutation(placedDigit: placed)
+            afterMutation(placedCell: placed ? i : nil, fromPad: true)
         }
     }
 
@@ -235,7 +255,7 @@ final class GameModel {
         if let i = state.hint(preferred: selected) {
             selected = i
             assisted = true
-            afterMutation()
+            afterMutation(placedCell: i)
         }
     }
 
@@ -499,7 +519,7 @@ final class GameModel {
         assisted = true
         current.noteCorrected(i)
         current.advanceAfterApply()
-        afterMutation()
+        afterMutation(placedCell: i)
     }
 
     func toggleNotes() {
@@ -508,12 +528,43 @@ final class GameModel {
         save()
     }
 
+    /// Notes of the selected cell (bit d-1 = digit d); 0 with no selection or a cell that shows a digit. In note
+    /// mode the number pad tints the keys of these digits (improvement plan A2-1).
+    var selectedNotes: UInt16 {
+        guard let i = selected, i >= 0, i < state.cells.count else { return 0 }
+        let cell: CellState = state.cells[i]
+        return cell.value == 0 ? cell.notes : 0
+    }
+
+    /// Digit `digit` is pencilled in the selected cell.
+    func isNotedInSelection(_ digit: Int) -> Bool {
+        guard digit >= 1, digit <= 9 else { return false }
+        return selectedNotes & (UInt16(1) << UInt16(digit - 1)) != 0
+    }
+
+    /// 自动笔记 can do something now: not after completion and not in explain mode (which shows its own board).
+    var canAutoNote: Bool {
+        return !isCompleted && explain == nil
+    }
+
+    /// ⋯ → 「自动笔记」 (improvement plan A4-1, K12): the candidates of every empty cell by the row / column / box /
+    /// cage rule, as one undo entry. It shows nothing the board does not, so it is not help: `assisted`, the hint
+    /// count, the mistakes, the selection and note mode are untouched (the 「无提示」 star and the streak stay).
+    func autoNotes() {
+        noteActivity()
+        guard canAutoNote else { return }
+        if state.fillAllNotes(primary: selected) {
+            afterMutation()
+        }
+    }
+
     func restart() {
         noteActivity()
         closeExplainLesson()
         explain = nil
         state.restart()
         selected = nil
+        unitSweeps.removeAll()
         noteMode = false
         isCompleted = false
         showsCompletion = false
@@ -539,10 +590,14 @@ final class GameModel {
         clock.setScene(active: true, at: Date())
     }
 
-    /// Disappear / backgrounding: stops the clock and saves, refreshing home's `recent` board.
+    /// Disappear / backgrounding: stops the clock and saves, refreshing home's `recent` board. A saving game then
+    /// asks for a sync pass (B4 "a game is paused or left"; throttled to one per 30 s).
     func pause() {
         clock.setScene(active: false, at: Date())
         persist(refreshRecent: true)
+        if persists {
+            app?.requestSync(SyncTrigger.pauseOrLeave)
+        }
     }
 
     /// Stops the clock; from now on the game never saves (skip). Call before its slot is cleared.
@@ -561,18 +616,39 @@ final class GameModel {
         save()
     }
 
-    /// `placedDigit` is true only for a real digit entry (number pad, not note mode, digit left in the cell):
-    /// then a full but wrong board raises the "还有错误" notice when 错误提示 is off (F3). Erase, undo and hint
-    /// never raise it.
-    private func afterMutation(placedDigit: Bool = false) {
+    /// Every digit placement can complete a unit. Only a number-pad placement can raise the "还有错误" notice (F3).
+    private func afterMutation(placedCell: Int? = nil, fromPad: Bool = false) {
         if state.isComplete {
             complete()
-            return
+        } else {
+            if fromPad && placedCell != nil && state.isFull && !highlightErrors {
+                noticeToken &+= 1
+            }
+            save()
         }
-        if placedDigit && state.isFull && !highlightErrors {
-            noticeToken &+= 1
+        if let cell = placedCell {
+            startUnitSweep(afterPlacing: cell)
         }
-        save()
+    }
+
+    private func startUnitSweep(afterPlacing cell: Int) {
+        let units: [Int] = state.completedUnits(afterPlacing: cell)
+        guard !units.isEmpty else { return }
+        unitSweepSerial &+= 1
+        unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units, start: Date()))
+    }
+
+    /// Retire the sweep whose deadline elapsed. Restart may have cleared it while the task was suspended.
+    func endUnitSweep(_ sweep: UnitSweep) {
+        guard unitSweeps.first == sweep else { return }
+        unitSweeps.removeFirst()
+    }
+
+    /// A tap during the final sweep (follow-up F1, `VictoryHost`): every running sweep ends now. Only once the game is
+    /// completed; a sweep during play always runs to its end.
+    func skipUnitSweeps() {
+        guard isCompleted else { return }
+        unitSweeps.removeAll()
     }
 
     private func complete() {

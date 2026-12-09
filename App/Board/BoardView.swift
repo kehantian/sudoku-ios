@@ -13,6 +13,12 @@ struct BoardView: View {
     /// The flash's fill level now (`HintFlashSequence.level`, run by `GameContent` so a rotation never restarts the
     /// pulses, APP-18 re-review 2 F1); unused without `flash`.
     var flashLevel: Double = HintFlashSequence.restLevel
+    /// Active unit sweeps (improvement plan A1-2, `UnitSweepLayer`); [] builds no layer.
+    var sweeps: [UnitSweep] = []
+    /// Reduce Motion: the sweep is one uniform fade.
+    var sweepUniform: Bool = false
+    /// Board micro-motion for the cells (`BoardMotion.isOn`); false = the board renders and changes exactly as before.
+    var motion: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -24,7 +30,6 @@ struct BoardView: View {
         let dark: Bool = colorScheme == ColorScheme.dark
         let cages: [Cage] = model.state.puzzle.cages
         let sumCells: [Bool] = killer ? CageLabelMetrics.labelFlags(cages) : []
-        let fills: [CellFill] = killer ? displays.map { (d: CellDisplay) -> CellFill in d.fill } : []
         ZStack(alignment: .topLeading) {
             Theme.boardBackground
             VStack(spacing: 0) {
@@ -36,9 +41,12 @@ struct BoardView: View {
                     }
                 }
             }
-            BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, fills: fills, dark: dark,
-                         patch: Theme.solidBoardBackground(dark: dark))
+            BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, dark: dark)
                 .frame(width: total, height: total)
+            if !sweeps.isEmpty {
+                UnitSweepLayer(sweeps: sweeps, uniform: sweepUniform)
+                    .frame(width: total, height: total)
+            }
             if !flash.isEmpty {
                 HintFlashLayer(cells: flash, side: side, level: flashLevel)
                     .frame(width: total, height: total)
@@ -60,7 +68,8 @@ struct BoardView: View {
                           sumCells: [Bool]) -> some View {
         if index < displays.count {
             let hasSum: Bool = index < sumCells.count && sumCells[index]
-            CellView(display: displays[index], side: side, isKiller: killer, hasCageSum: hasSum, model: model)
+            CellView(display: displays[index], side: side, isKiller: killer, hasCageSum: hasSum, model: model,
+                     motion: motion)
         } else {
             Color.clear.frame(width: side, height: side)
         }

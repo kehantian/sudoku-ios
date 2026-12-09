@@ -1,7 +1,8 @@
 import SwiftUI
 import SudokuCore
 
-/// Home layout numbers from the viewport (safe-area) size (PLAN-v2 §2.2).
+/// Home layout numbers from the viewport (safe-area) size (PLAN-v2 §2.2). The viewport lies below the system
+/// large-title navigation bar (APP-21 F1a); the title is no longer part of the page, so there is no header block.
 /// Tall variant (iPhone, iPad portrait, narrow windows): one column; `regular` when `W >= 700`.
 /// Wide variant (iPad landscape): two panes of equal height. Accessibility type sizes: tall, one tile per row.
 /// `compactHero` (no game to continue, tall variants only): a shorter hero; the tiles take most of the height it
@@ -9,7 +10,27 @@ import SudokuCore
 /// No stats strip (it lives in 「记录」 since tab T5). Tall: the leftover height goes to the tiles first (up to their
 /// clamp), the rest is centred (regular) or left below the tiles (compact). The hero factors were scaled by the
 /// measured viewport ratio with the tab bar (IMPL tab-t5, `scratch/tab-t5/home_metrics_t5.py`).
+/// APP-21 F1a retune (review blocker 3): the size factors were measured on a viewport without a navigation bar. They
+/// are kept frozen to that **reference viewport** `ref = h + titleBarAllowance`, where `h` is the viewport now left
+/// below the large-title bar and the allowance bridges back to the reference height. Two kinds of numbers must not be
+/// mixed up: the factors (pre-F1a, measured, applied to `ref` only) and the post-title layout (gaps, margins, pane
+/// heights, all from the real `h`). The allowance follows the horizontal size class (`titleBarAllowance(regularWidth:)`):
+/// compact (106 pt) is the CI-measured title-bar delta verified on iPhones by `test24_HomeLayoutProbe` (hidden-title
+/// `h` − shown `h`, ±8 pt); regular (96 pt) is a KT design choice (Dec 9 15:46, Y3d) that restores the pre-Y3c iPad
+/// portrait hero (Y3b `provisionalTitleBarAllowance`), NOT the measured height of the iPad title bar (CI run 48239935711
+/// measured ~42 pt on iPad: hidden-title `h` 1260@96 vs shown `h` 1218@138).
 struct HomeMetrics {
+    /// Compact width (iPhone, iPad compact windows: bottom tab bar, the full title bar is new; CI-measured): 106 pt.
+    static let compactTitleBarAllowance: CGFloat = 106
+    /// Regular width (iPad: KT design choice Dec 9 15:46 reproducing the pre-Y3c iPad portrait hero, not the ~42 pt
+    /// CI-measured title-bar delta): 96 pt.
+    static let regularTitleBarAllowance: CGFloat = 96
+
+    /// The allowance for a width class (`HomeView` passes `horizontalSizeClass == .regular`).
+    static func titleBarAllowance(regularWidth: Bool) -> CGFloat {
+        return regularWidth ? HomeMetrics.regularTitleBarAllowance : HomeMetrics.compactTitleBarAllowance
+    }
+
     let width: CGFloat
     let height: CGFloat
     /// Two panes (iPad landscape).
@@ -21,14 +42,13 @@ struct HomeMetrics {
 
     /// Width of the single column (tall) or of both panes plus their spacing (wide).
     let contentWidth: CGFloat
-    let headerHeight: CGFloat
     let heroHeight: CGFloat
     let miniBoardSide: CGFloat
     let switchHeight: CGFloat
     let tileHeight: CGFloat
     /// Gap between tile rows and between the two tiles of a row.
     let rowGap: CGFloat
-    /// Gap between the blocks (header, hero, mode switch, tiles).
+    /// Gap between the blocks (hero, mode switch, tiles).
     let sectionGap: CGFloat
     /// Space above the first block / below the last one (regular: half the remainder each, i.e. centred;
     /// compact: the remainder below the tiles).
@@ -41,33 +61,44 @@ struct HomeMetrics {
     let rightPaneWidth: CGFloat
     let paneSpacing: CGFloat
 
-    init(size: CGSize, accessibilitySize: Bool, compactHero: Bool) {
+    /// `titleBarAllowance`: `HomeView` passes the one of its size class; nil (tests, other callers) takes the width
+    /// class from the size (`W >= 700` is regular).
+    init(size: CGSize, accessibilitySize: Bool, compactHero: Bool, titleBarAllowance: CGFloat? = nil) {
         let w: CGFloat = max(0, size.width)
         let h: CGFloat = max(0, size.height)
+        let allowance: CGFloat = titleBarAllowance ?? HomeMetrics.titleBarAllowance(regularWidth: w >= 700)
+        // The pre-F1a viewport: all pre-F1a decisions (wide variant, size factors) are taken on it.
+        let ref: CGFloat = h + allowance
         width = w
         height = h
         singleColumn = accessibilitySize
-        let isWide: Bool = !accessibilitySize && w > h * 1.1 && h >= 600 && w >= 900
+        // Same test as before F1a, on the reference viewport (aspect and minimum height both on `ref`).
+        let isWide: Bool = !accessibilitySize && w > ref * 1.1 && ref >= 600 && w >= 900
         wide = isWide
 
         if isWide {
-            let p: CGFloat = min(h - 96, 760)
+            // 24 pt above and below the panes (48 before F1a, when the custom header sat in the page).
+            let p: CGFloat = min(h - 48, 760)
             let total: CGFloat = min(w - 96, 1240)
             let spacing: CGFloat = 32
             let left: CGFloat = (total - spacing) * 0.44
             let gap: CGFloat = 24
             regular = true
             contentWidth = total
-            headerHeight = 66
             switchHeight = 60
             rowGap = 16
             sectionGap = gap
-            // Left pane = header + hero (no stats strip since tab T5).
-            let hero: CGFloat = p - 66 - gap
+            // Left pane = the hero alone: it takes the height the 66 pt header and its gap had (F1a). This is a design
+            // choice (panes of equal height), NOT a size frozen to a measured pre-F1a value (that hero was p - 90,
+            // e.g. 670 on a 13" iPad). Seen in the CI landscape screenshots (01 / 12-home-landscape); the wide layout
+            // uses only the real `h`, not the title-bar allowance. `testWideHeroContentFitsItsCard` pins the fit.
+            let hero: CGFloat = p
             heroHeight = hero
-            // Plan: hero - 120 (card padding 2 × 24, spacing 16, 56 for the text). The text block (large title + line,
-            // clock + ring) is about 72 pt, so 48 more is kept free. See IMPL v2-b6. Without the strip the width
-            // bounds it: 483.5 on a 13" iPad (hero 670, IMPL tab-t5).
+            // `miniBoardSide` is the smaller of the pane width bound (`left − 48`) and the height bound (`hero − 168`:
+            // card padding 2 × 24, spacing 16, 56 for the text, and 48 more kept free since the text block, large title
+            // + line, clock + ring, is about 72 pt; IMPL v2-b6). On a 13" iPad landscape (1376 × 878) the width bound
+            // wins (483.5 of a 760 card, the rest is free space above and below); in short landscape windows the height
+            // bound does (1133 × 590: 374 of a 542 card, width bound 394.2).
             miniBoardSide = max(60, min(left - 48, hero - 120 - 48))
             tileHeight = (p - 60 - gap - 2 * 16) / 3
             paneHeight = p
@@ -83,31 +114,31 @@ struct HomeMetrics {
         let isRegular: Bool = w >= 700
         regular = isRegular
         contentWidth = isRegular ? Theme.regularColumnWidth(w) : max(0, min(w - 40, 520))
-        let header: CGFloat = isRegular ? 66 : 44
+        // The size factors apply to the reference viewport (`ref`, see above), the layout below to the real `h`.
         let hero: CGFloat
         let tile: CGFloat
         let tileMax: CGFloat
         if compactHero {
-            hero = isRegular ? HomeMetrics.clamp(h * 0.18, 180, 240) : HomeMetrics.clamp(h * 0.16, 100, 132)
+            hero = isRegular ? HomeMetrics.clamp(ref * 0.18, 180, 240) : HomeMetrics.clamp(ref * 0.16, 100, 132)
             tileMax = isRegular ? 184 : 120
-            tile = HomeMetrics.clamp(h * (isRegular ? 0.13 : 0.138), isRegular ? 120 : 72, tileMax)
+            tile = HomeMetrics.clamp(ref * (isRegular ? 0.13 : 0.138), isRegular ? 120 : 72, tileMax)
         } else {
-            hero = isRegular ? HomeMetrics.clamp(h * 0.275, 260, 360) : HomeMetrics.clamp(h * 0.235, 132, 200)
+            hero = isRegular ? HomeMetrics.clamp(ref * 0.275, 260, 360) : HomeMetrics.clamp(ref * 0.235, 132, 200)
             tileMax = isRegular ? 160 : 104
-            tile = HomeMetrics.clamp(h * (isRegular ? 0.115 : 0.118), isRegular ? 120 : 72, tileMax)
+            tile = HomeMetrics.clamp(ref * (isRegular ? 0.115 : 0.118), isRegular ? 120 : 72, tileMax)
         }
         let modeSwitch: CGFloat = isRegular ? 60 : 48
         let gapBetweenRows: CGFloat = isRegular ? 16 : 12
         let rows: CGFloat = accessibilitySize ? 6 : 3
         let grid: CGFloat = rows * tile + (rows - 1) * gapBetweenRows
-        let fixed: CGFloat = header + hero + modeSwitch + grid
-        let gap: CGFloat = HomeMetrics.clamp((h - fixed - 24) / 4, 12, 28)
-        let used: CGFloat = fixed + 3 * gap + 24
+        let fixed: CGFloat = hero + modeSwitch + grid
+        // Two gaps between three blocks (three between four before F1a); the slack is split three ways (four before).
+        let gap: CGFloat = HomeMetrics.clamp((h - fixed - 24) / 3, 12, 28)
+        let used: CGFloat = fixed + 2 * gap + 24
         let leftover: CGFloat = max(0, h - used)
         // The leftover goes to the tiles first (up to their clamp); the rest is placed by the insets.
         let grow: CGFloat = max(0, min(leftover / rows, tileMax - tile))
         let remainder: CGFloat = max(0, leftover - rows * grow)
-        headerHeight = header
         heroHeight = hero
         miniBoardSide = hero - (isRegular ? 48 : 32)
         switchHeight = modeSwitch
@@ -132,26 +163,104 @@ struct HomeMetrics {
     }
 }
 
-/// Home (PLAN-v2 §2), the root of the 「游戏」 tab: header 「数独」, hero card, mode switch, 2×3 tiles.
+/// Home (PLAN-v2 §2), the root of the 「游戏」 tab: the system large title 「数独」 (APP-21 F1a, like the other tab
+/// roots), hero card, mode switch, 2×3 tiles.
 /// Settings live in the 「更多」 tab (PLAN-tabbar §2.4); the stats strip in 「记录」 (§2.1, §2.3).
 /// Plain stacks inside one ScrollView (no lazy containers), so every identifier exists for UI tests.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Decides where the tab bar is (bottom: compact, in the bar row: regular), so which title-bar allowance applies.
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showsCustom: Bool = false
+    /// The latched bar-visible frame and its release rules (APP-21 F2a, `HomeLatchState`).
+    @State private var latch: HomeLatchState = HomeLatchState()
+    /// UI-test-only event trace of the latch (`-uitest-home-probe on`, `HomeProbeTrace`); never appended otherwise.
+    @State private var probeTrace: HomeProbeTrace = HomeProbeTrace()
 
     var body: some View {
         GeometryReader { geo in
-            let metrics = HomeMetrics(size: geo.size, accessibilitySize: dynamicTypeSize.isAccessibilitySize,
-                                      compactHero: app.recent == nil)
+            // While a screen is pushed the tab bar is hidden and the frame is taller (iPhone) or starts higher
+            // (iPad); the page keeps the latched bar-visible frame, so an interactive swipe-back (which only empties
+            // the path at commit) shows the home exactly where it was at rest. See `HomeLayoutLatch`.
+            // Size and top edge are read from this one pass: the `onGeometryChange` sample below can be a pass old
+            // and must not be mixed into the layout (it would pad the top with a stale edge).
+            let live = HomeFrame(size: geo.size, minY: geo.frame(in: .global).minY)
+            let viewport = latch.viewport(live: live, pathIsEmpty: app.path.isEmpty)
+            let allowance: CGFloat = HomeMetrics.titleBarAllowance(regularWidth: sizeClass == .regular)
+            let metrics = HomeMetrics(size: viewport.size, accessibilitySize: dynamicTypeSize.isAccessibilitySize,
+                                      compactHero: app.recent == nil, titleBarAllowance: allowance)
             ScrollView {
                 page(metrics)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .background(alignment: .topLeading) {
+                if app.config.homeProbe {
+                    HomeProbeLabel(text: HomeProbe.label(viewport: viewport, live: live, metrics: metrics,
+                                                         allowance: allowance, latch: latch, trace: probeTrace))
+                }
+            }
+            .padding(.top, viewport.top)
+            .padding(.bottom, viewport.bottom)
+        }
+        // Only feeds the latch (which frame is the bar-visible one); never the layout of the same pass.
+        .onGeometryChange(for: HomeFrame.self, of: { (proxy: GeometryProxy) -> HomeFrame in
+            return HomeFrame(size: proxy.size, minY: proxy.frame(in: .global).minY)
+        }, action: { (frame: HomeFrame) in
+            let empty: Bool = app.path.isEmpty
+            latch.record(frame, pathIsEmpty: empty)
+            if app.config.homeProbe {
+                probeTrace.append(kind: "F", empty: empty, frame: frame,
+                                  viewportHeight: latch.viewport(live: frame, pathIsEmpty: empty).size.height)
+            }
+        })
+        // The hold is armed from the navigation state (a push), not from a frame callback: a push with no changed
+        // frame while pushed must still hold the latch through the commit (N1).
+        .onChange(of: app.path.isEmpty, initial: true) { _, isEmpty in
+            latch.navigate(pathIsEmpty: isEmpty)
+            if app.config.homeProbe {
+                probeTrace.append(kind: "N", empty: isEmpty, frame: latch.last,
+                                  viewportHeight: probeViewportHeight(pathIsEmpty: isEmpty))
+            }
+        }
+        // The settle wait belongs to one revision (every frame report and navigation change makes a new one, which
+        // cancels this task and starts another). After `settleSeconds` of quiet, `settle(revision:)` CONFIRMS: it ends
+        // the hold only on the latch itself or on a frame the latch cannot describe, never on a "latch + clear strip"
+        // frame (R2: the cap adopts that one). It ignores a stale wait even if cancellation did not stop it.
+        .task(id: latch.revision) {
+            guard app.path.isEmpty, latch.holding else {
+                return
+            }
+            let revision: Int = latch.revision
+            try? await Task.sleep(for: .seconds(HomeLayoutLatch.settleSeconds))
+            if Task.isCancelled {
+                return
+            }
+            // The live path, read after the sleep: the model may have re-pushed before any observer saw it (B4-2).
+            let wasHolding: Bool = latch.holding
+            latch.settle(revision: revision, pathIsEmpty: app.path.isEmpty)
+            noteHoldEnded(kind: "S", wasHolding: wasHolding)
+        }
+        // The commit starts a cap wait so continuous frame reports cannot keep the quiet wait pending indefinitely.
+        // The cap token allows one restart per commit when the latch frame is seen again (B5-1).
+        .task(id: latch.capToken) {
+            guard app.path.isEmpty, latch.holding else {
+                return
+            }
+            let token: Int = latch.capToken
+            try? await Task.sleep(for: .seconds(HomeLayoutLatch.maxHoldSeconds))
+            if Task.isCancelled {
+                return
+            }
+            let wasHolding: Bool = latch.holding
+            latch.expire(capToken: token, pathIsEmpty: app.path.isEmpty)
+            noteHoldEnded(kind: "X", wasHolding: wasHolding)
         }
         .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.home) }
         .navigationTitle(S.appTitle)
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.large)
+        // UI tests only (`-uitest-home-title hidden`): no navigation bar, the pre-F1a chrome, to measure the allowance.
+        .homeTitleProbe(hidden: app.config.homeTitleHidden)
         .sheet(isPresented: $showsCustom) {
             customSheet
         }
@@ -159,6 +268,26 @@ struct HomeView: View {
             // A home-screen quick action (APP-14) closes the 自定义 sheet before it navigates.
             showsCustom = false
         }
+    }
+
+    // MARK: - UI-test probe
+
+    /// The viewport height of the last reported frame for the probe trace (0 before any frame).
+    private func probeViewportHeight(pathIsEmpty empty: Bool) -> CGFloat {
+        guard let frame = latch.last else {
+            return 0
+        }
+        return latch.viewport(live: frame, pathIsEmpty: empty).size.height
+    }
+
+    /// Appends an `S` (settle) or `X` (cap expiry) probe event when that call ended the hold.
+    private func noteHoldEnded(kind: Character, wasHolding: Bool) {
+        guard app.config.homeProbe, wasHolding, !latch.holding else {
+            return
+        }
+        let empty: Bool = app.path.isEmpty
+        probeTrace.append(kind: kind, empty: empty, frame: latch.last,
+                          viewportHeight: probeViewportHeight(pathIsEmpty: empty))
     }
 
     @ViewBuilder
@@ -174,9 +303,7 @@ struct HomeView: View {
 
     private func tallPage(_ m: HomeMetrics) -> some View {
         VStack(spacing: 0) {
-            header(m)
             hero(m)
-                .padding(.top, m.sectionGap)
             modeSwitch(m)
                 .padding(.top, m.sectionGap)
             tileGrid(m)
@@ -190,12 +317,8 @@ struct HomeView: View {
 
     private func widePage(_ m: HomeMetrics) -> some View {
         HStack(alignment: .top, spacing: m.paneSpacing) {
-            VStack(spacing: 0) {
-                header(m)
-                hero(m)
-                    .padding(.top, m.sectionGap)
-            }
-            .frame(width: m.leftPaneWidth)
+            hero(m)
+                .frame(width: m.leftPaneWidth)
             VStack(spacing: 0) {
                 modeSwitch(m)
                 tileGrid(m)
@@ -217,20 +340,6 @@ struct HomeView: View {
                               killer: app.settings.killerCustom)
             .environment(app)
             .presentationDetents([.medium, .large])
-    }
-
-    // MARK: - Header
-
-    private func header(_ m: HomeMetrics) -> some View {
-        HStack(spacing: 12) {
-            Text(S.appTitle)
-                .font(m.regular ? Font.system(size: 44, weight: .bold) : Font.largeTitle.weight(.bold))
-                .lineLimit(1)
-                .accessibilityIdentifier("home_title")
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-        }
-        .frame(height: m.headerHeight)
     }
 
     // MARK: - Hero

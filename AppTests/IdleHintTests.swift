@@ -375,6 +375,7 @@ final class IdleHintTests: XCTestCase {
             ("digit", { (g: GameModel) -> Void in g.input(digit: 7) }),
             ("erase", { (g: GameModel) -> Void in g.erase() }),
             ("undo", { (g: GameModel) -> Void in g.undo() }),
+            ("auto notes", { (g: GameModel) -> Void in g.autoNotes() }),
             ("restart", { (g: GameModel) -> Void in g.restart() }),
         ]
         for (name, action) in inputs {
@@ -848,6 +849,36 @@ final class IdleHintTests: XCTestCase {
                        IdleHintPlacement.insideBoard(top: false))
         XCTAssertEqual(IdleHintPlacement.choose(metrics: pad, height: 32, flashed: [0, 80]),
                        IdleHintPlacement.insideBoard(top: false))
+    }
+
+    /// Layout note 2 (compact wide windows): the wide controls host is board-high, or as high as the controls when
+    /// they are taller (500 × 320: 284 > 270), so the host's bounds contain every key. Wherever the capsule goes above
+    /// the controls (it needs clearance there), the host is exactly board-high, as before.
+    func testControlsHostHeight() {
+        let compact: GameMetrics = GameMetrics(size: CGSize(width: 500, height: 320))
+        XCTAssertTrue(compact.isWide)
+        XCTAssertEqual(compact.boardSide, 270, accuracy: 0.001)
+        XCTAssertEqual(compact.controlsHeight, 284, accuracy: 0.001)
+        XCTAssertEqual(compact.controlsHostHeight, 284, accuracy: 0.001)
+        XCTAssertEqual(compact.placeholderControls.height, 284, accuracy: 0.001)
+        let pad: GameMetrics = GameMetrics(size: CGSize(width: 1376, height: 938))
+        XCTAssertEqual(pad.boardSide, 877.5, accuracy: 0.001)
+        XCTAssertEqual(pad.controlsHostHeight, pad.boardSide, accuracy: 0.001)
+        var checked: Int = 0
+        for w in stride(from: 600, through: 1400, by: 50) {
+            for h in stride(from: 300, through: 1000, by: 50) {
+                let m: GameMetrics = GameMetrics(size: CGSize(width: CGFloat(w), height: CGFloat(h)))
+                guard m.isWide else { continue }
+                checked += 1
+                let size: String = String(w) + " x " + String(h)
+                XCTAssertGreaterThanOrEqual(m.controlsHostHeight, m.controlsHeight, size)
+                XCTAssertGreaterThanOrEqual(m.controlsHostHeight, m.boardSide, size)
+                if IdleHintPlacement.choose(metrics: m, height: 32, flashed: [10]) == IdleHintPlacement.aboveControls {
+                    XCTAssertEqual(m.controlsHostHeight, m.boardSide, accuracy: 0.001, size)
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 0)
     }
 
     /// APP-18 CI 47523297225, re-review 4 R5-1: the iPhone capsule must lie in the board → action row gap, inside its

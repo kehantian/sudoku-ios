@@ -70,6 +70,14 @@ if [ -d "$APP" ]; then
       bad "$LANG.lproj/InfoPlist.strings missing"
     fi
   done
+  # Share page 「存储图像」 (improvement plan C, K8): the add-only Photos prompt is localized in the three languages.
+  for LANG in zh-Hans zh-Hant en; do
+    FILE="$APP/$LANG.lproj/InfoPlist.strings"
+    if [ -f "$FILE" ]; then
+      GOT=$(plutil -extract NSPhotoLibraryAddUsageDescription raw -o - "$FILE" 2>/dev/null || echo "")
+      if [ -n "$GOT" ]; then ok "$LANG photo add usage text"; else bad "$LANG NSPhotoLibraryAddUsageDescription missing"; fi
+    fi
+  done
   echo "lproj folders: $(cd "$APP" && ls -d *.lproj 2>/dev/null | tr '\n' ' ')"
 else
   bad "app bundle $APP not found"

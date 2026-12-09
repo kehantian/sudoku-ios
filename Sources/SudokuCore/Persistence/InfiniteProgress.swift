@@ -8,6 +8,10 @@ public struct InfiniteStats: Codable, Hashable, Sendable {
     /// 0 = none yet.
     public var bestSeconds: Int
     public var totalSeconds: Int
+    /// Unix seconds when `currentStreak` was last set by a stamped `recordCompleted` / `recordSkipped` (sync plan
+    /// B2: the streak with the later stamp wins a merge). nil in files written before sync existed and for callers
+    /// that pass no `now`; omitted from the JSON when nil.
+    public var streakAt: Int?
 
     private enum CodingKeys: String, CodingKey {
         case completed
@@ -15,15 +19,17 @@ public struct InfiniteStats: Codable, Hashable, Sendable {
         case bestStreak
         case bestSeconds
         case totalSeconds
+        case streakAt
     }
 
     public init(completed: Int = 0, currentStreak: Int = 0, bestStreak: Int = 0, bestSeconds: Int = 0,
-                totalSeconds: Int = 0) {
+                totalSeconds: Int = 0, streakAt: Int? = nil) {
         self.completed = completed
         self.currentStreak = currentStreak
         self.bestStreak = bestStreak
         self.bestSeconds = bestSeconds
         self.totalSeconds = totalSeconds
+        self.streakAt = streakAt
     }
 
     /// Every field is optional and defaults to 0.
@@ -34,6 +40,24 @@ public struct InfiniteStats: Codable, Hashable, Sendable {
         self.bestStreak = (try? c.decodeIfPresent(Int.self, forKey: .bestStreak)) ?? 0
         self.bestSeconds = (try? c.decodeIfPresent(Int.self, forKey: .bestSeconds)) ?? 0
         self.totalSeconds = (try? c.decodeIfPresent(Int.self, forKey: .totalSeconds)) ?? 0
+        // Swift 5 flattens `try?` over the optional result: a missing or unreadable stamp is nil.
+        let stamp: Int? = try? c.decodeIfPresent(Int.self, forKey: .streakAt)
+        self.streakAt = stamp
+    }
+
+    /// The stamp of a streak set at `now`: `now`, or one second after the previous stamp when the clock has not
+    /// moved past it (a clock set back must not make this device's newer streak lose to its own older upload),
+    /// kept within `0...SyncedSave.maxStamp` (Y2 redesign §6: a written stamp never leaves the range sync accepts;
+    /// at the ceiling the merge's tie-break, the lower streak, decides). `now == nil` (an unstamped caller) keeps
+    /// the previous stamp.
+    static func nextStreakStamp(previous: Int?, now: Int?) -> Int? {
+        guard let now = now else { return previous }
+        var stamp: Int = now
+        if let previous = previous, previous >= now {
+            let (next, overflow) = previous.addingReportingOverflow(1)
+            stamp = overflow ? previous : next
+        }
+        return min(SyncedSave.maxStamp, max(0, stamp))
     }
 }
 
@@ -149,9 +173,11 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
     /// Returns (streakAfter, isNewBestStreak, isNewBestTime).
     /// Idempotent (fix-review H2): for an index that `isRetired` (already completed or skipped, e.g. a replayed
     /// completion after an interrupted write) nothing changes and the result is (current streak, false, false).
+    /// `now` (unix seconds) stamps the bucket's `streakAt`; nil leaves the stamp as it was.
     @discardableResult
     public mutating func recordCompleted(mode: GameMode, difficulty: Difficulty, index: Int,
-                                         seconds: Int, assisted: Bool) -> (streak: Int, newBestStreak: Bool, newBestTime: Bool) {
+                                         seconds: Int, assisted: Bool,
+                                         now: Int? = nil) -> (streak: Int, newBestStreak: Bool, newBestTime: Bool) {
         let bucket = InfiniteProgress.bucketKey(mode: mode, difficulty: difficulty)
         if isRetired(mode: mode, difficulty: difficulty, index: index) {
             let current: Int = (stats[bucket] ?? InfiniteStats()).currentStreak
@@ -175,6 +201,7 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
                 newBestStreak = true
             }
         }
+        s.streakAt = InfiniteStats.nextStreakStamp(previous: s.streakAt, now: now)
         stats[bucket] = s
         advanceCursor(mode: mode, difficulty: difficulty, past: index)
         return (streak: s.currentStreak, newBestStreak: newBestStreak, newBestTime: newBestTime)
@@ -182,11 +209,13 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
 
     /// Skipped puzzle `index`: streak = 0, cursor = max(cursor, index + 1). Not counted as completed.
     /// A no-op for an index that `isRetired` (fix-review H2: a replayed skip must not break a later streak).
-    public mutating func recordSkipped(mode: GameMode, difficulty: Difficulty, index: Int) {
+    /// `now` (unix seconds) stamps the bucket's `streakAt`; nil leaves the stamp as it was.
+    public mutating func recordSkipped(mode: GameMode, difficulty: Difficulty, index: Int, now: Int? = nil) {
         if isRetired(mode: mode, difficulty: difficulty, index: index) { return }
         let bucket = InfiniteProgress.bucketKey(mode: mode, difficulty: difficulty)
         var s: InfiniteStats = stats[bucket] ?? InfiniteStats()
         s.currentStreak = 0
+        s.streakAt = InfiniteStats.nextStreakStamp(previous: s.streakAt, now: now)
         stats[bucket] = s
         advanceCursor(mode: mode, difficulty: difficulty, past: index)
     }
@@ -194,6 +223,7 @@ public struct InfiniteProgress: Codable, Hashable, Sendable {
     private mutating func advanceCursor(mode: GameMode, difficulty: Difficulty, past index: Int) {
         let key = InfiniteProgress.streamKey(mode: mode, difficulty: difficulty)
         let current = max(1, cursors[key] ?? 1)
-        cursors[key] = max(current, max(1, index) + 1)
+        let (next, overflow) = max(1, index).addingReportingOverflow(1)
+        cursors[key] = overflow ? max(current, Int.max) : max(current, next)
     }
 }

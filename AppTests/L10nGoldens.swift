@@ -6,7 +6,8 @@ import SudokuCore
 /// texts that scratch/app7c/goldens.py rendered out of App/Localization/Localizable.xcstrings with the part-A/B ports
 /// of `S` (the zh-Hans column equals the pre-catalog literals, PLAN-app7 D5). Hand-built explain steps (no solver), so
 /// the Swift side feeds the very same facts. After a catalog edit, regenerate rather than hand-edit. APP-19 added the
-/// two `explainGoal` rows by hand (one new key; texts = the catalog values with r4c7, 5, 2 filled in). APP-18 added the
+/// two `explainGoal` rows by hand (one new key; texts = the catalog values with r4c7, 5 filled in; Y3c: KT's copy of
+/// Dec 9 without the step count, the English sentence starts upper-case through `S.sentenceStart`). APP-18 added the
 /// four idle-hint rows by hand (three new keys; `idleHintTry` = the catalog values with r2c2 filled in).
 enum L10nGoldens {
     /// (name, zh-Hans, zh-Hant, en); `render(name)` is the `S` call.
@@ -76,14 +77,14 @@ enum L10nGoldens {
              "共 41 步",
              "共 41 步",
              "41 steps"),
-            ("explainGoal.33.5.2",
-             "第 4 行第 7 列填 5。下面 2 步说明为什么。",
-             "第 4 列第 7 行填 5。下面 2 步說明原因。",
-             "Fill row 4, column 7 with 5. The next 2 steps show why."),
-            ("explainGoal.33.5.2.spoken",
-             "第 4 行第 7 列填 5。下面 2 步说明为什么。",
-             "第 4 列第 7 行填 5。下面 2 步說明原因。",
-             "Fill row 4, column 7 with 5. The next 2 steps show why."),
+            ("explainGoal.33.5",
+             "第 4 行第 7 列应填 5，来看为什么",
+             "第 4 列第 7 行應填 5，來看為什麼",
+             "Row 4, column 7 should be 5. Here's why."),
+            ("explainGoal.33.5.spoken",
+             "第 4 行第 7 列应填 5，来看为什么",
+             "第 4 列第 7 行應填 5，來看為什麼",
+             "Row 4, column 7 should be 5. Here's why."),
             ("idleHintTry.10",
              "试试第 2 行第 2 列",
              "試試第 2 列第 2 行",
@@ -246,10 +247,10 @@ enum L10nGoldens {
             return S.explainCounterSpoken(0, of: 1)
         case "explainCounterSpoken.0.41":
             return S.explainCounterSpoken(0, of: 41)
-        case "explainGoal.33.5.2":
-            return S.explainGoal(33, digit: 5, steps: 2, voice: S.ExplainVoice.visible)
-        case "explainGoal.33.5.2.spoken":
-            return S.explainGoal(33, digit: 5, steps: 2, voice: S.ExplainVoice.spoken)
+        case "explainGoal.33.5":
+            return S.explainGoal(33, digit: 5, voice: S.ExplainVoice.visible)
+        case "explainGoal.33.5.spoken":
+            return S.explainGoal(33, digit: 5, voice: S.ExplainVoice.spoken)
         case "idleHintTry.10":
             return S.idleHintTry(10)
         case "idleHintTry.10.spoken":

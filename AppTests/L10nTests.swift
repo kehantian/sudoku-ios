@@ -93,6 +93,22 @@ final class L10nTests: XCTestCase {
         }
     }
 
+    /// The add-only Photos prompt of the share page's 「存储图像」 (improvement plan C, K8) in the three languages.
+    func testPhotoUsageTexts() {
+        let texts: [(String, String)] = [("zh-Hans", "用于保存成绩图片。"), ("zh-Hant", "用於儲存成績圖片。"),
+                                         ("en", "Used to save your result image.")]
+        for (language, text) in texts {
+            guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
+                  let bundle = Bundle(path: path) else {
+                XCTFail(language + ".lproj missing")
+                continue
+            }
+            let value: String = bundle.localizedString(forKey: "NSPhotoLibraryAddUsageDescription", value: "?",
+                                                       table: "InfoPlist")
+            XCTAssertEqual(value, text, "NSPhotoLibraryAddUsageDescription in " + language)
+        }
+    }
+
     /// The override the tests rely on (and an in-app picker would use): the shown language switches at once.
     func testOverrideSwitchesLanguage() {
         L10n.use(language: "en")

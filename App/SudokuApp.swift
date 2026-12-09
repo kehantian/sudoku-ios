@@ -44,6 +44,14 @@ struct RootView: View {
                 if phase == ScenePhase.background {
                     QuickActionCatalog.publish(recent: app.recent)
                 }
+                // Sync plan B4: the scene became active again.
+                if phase == ScenePhase.active {
+                    app.requestSync(SyncTrigger.sceneActive)
+                }
+            }
+            .task {
+                // Sync plan B4: launch, after the first frame (a task starts once the view is on screen).
+                app.requestSync(SyncTrigger.launch)
             }
             .onChange(of: QuickActionInbox.shared.pending, initial: true) { _, action in
                 // `initial` covers the cold launch, where the scene delegate fills the inbox before the first frame.

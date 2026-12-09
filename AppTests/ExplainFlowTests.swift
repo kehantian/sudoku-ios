@@ -75,9 +75,9 @@ final class ExplainFlowTests: XCTestCase {
         XCTAssertEqual(model.currentCard, ExplainCard.goal(chapter: 0))
         XCTAssertEqual(model.title, "下一个数")
         XCTAssertEqual(model.title, S.explainNextDigit)
-        XCTAssertEqual(model.sentence, S.explainGoal(33, digit: 5, steps: 2, voice: S.ExplainVoice.visible))
-        XCTAssertEqual(model.sentence, "第 4 行第 7 列填 5。下面 2 步说明为什么。")
-        XCTAssertEqual(model.spokenSentence, S.explainGoal(33, digit: 5, steps: 2, voice: S.ExplainVoice.spoken))
+        XCTAssertEqual(model.sentence, S.explainGoal(33, digit: 5, voice: S.ExplainVoice.visible))
+        XCTAssertEqual(model.sentence, "第 4 行第 7 列应填 5，来看为什么")
+        XCTAssertEqual(model.spokenSentence, S.explainGoal(33, digit: 5, voice: S.ExplainVoice.spoken))
         XCTAssertNil(model.counter)
         XCTAssertNil(model.currentStep)
         XCTAssertNil(model.lessonEntry)
@@ -116,7 +116,7 @@ final class ExplainFlowTests: XCTestCase {
         XCTAssertEqual(model.chapterIndex, 1)
         XCTAssertEqual(model.currentCard, ExplainCard.goal(chapter: 1))
         XCTAssertEqual(model.chapterTarget, CellDigit(cell: 66, digit: 8))
-        XCTAssertFalse(model.sentence.contains("第 4 行第 7 列填 5"))
+        XCTAssertFalse(model.sentence.contains("第 4 行第 7 列应填 5"))
 
         // The last card has nowhere to go.
         while model.canGoForward {

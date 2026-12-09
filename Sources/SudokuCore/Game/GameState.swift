@@ -130,6 +130,27 @@ public struct GameState: Codable, Hashable, Sendable {
         return ~used & Board.allDigits
     }
 
+    /// Units that show nine different digits and contain cell `i` (improvement plan A1-2, the unit sweep): indices
+    /// into `Board.units` (row 0...8, column 9...17, box 18...26), ascending. Call it right after a digit was placed
+    /// in `i`; [] when `i` is no cell or shows no digit. The rule is "nine distinct digits" on what the board shows
+    /// and never reads the solution, so a row finished with wrong digits counts like any other and paper mode
+    /// (错误提示 off) reveals nothing; a full unit with a repeated digit does not count.
+    public func completedUnits(afterPlacing i: Int) -> [Int] {
+        guard cells.count == 81, isIndex(i), cells[i].value != 0 else { return [] }
+        let own: [Int] = [Board.rowOf[i], 9 + Board.colOf[i], 18 + Board.boxOf[i]]
+        var result: [Int] = []
+        for u in own {
+            var seen: UInt16 = 0
+            for q in Board.units[u] {
+                seen |= Board.bit(cells[q].value)
+            }
+            if seen == Board.allDigits {
+                result.append(u)
+            }
+        }
+        return result
+    }
+
     // MARK: - Mutations
 
     /// Sets digit `d` in an editable cell (toggles it off if already shown). Clears the cell's
@@ -176,6 +197,44 @@ public struct GameState: Codable, Hashable, Sendable {
         pushUndo(UndoEntry(changes: [CellChange(index: i, oldValue: cells[i].value, oldNotes: cells[i].notes)]))
         cells[i].value = 0
         cells[i].notes = 0
+        return true
+    }
+
+    /// 自动笔记 (improvement plan A4-1): sets the notes of every editable, empty cell to its candidates
+    /// (`candidates(at:)`: the digits not shown in its row, column and box, and cage in killer), replacing the notes
+    /// that were there. Only the cells whose notes change are recorded, all in ONE undo entry, `primary` first if it
+    /// is one of them (so undo selects it), the rest in index order. Values, hints and counters are untouched.
+    /// Returns false, with no undo entry, when no cell changes.
+    @discardableResult
+    public mutating func fillAllNotes(primary: Int? = nil) -> Bool {
+        guard cells.count == 81 else { return false }
+        let owners = puzzle.cageIndexByCell()
+        var order: [Int] = []
+        order.reserveCapacity(81)
+        if let p = primary, isIndex(p) {
+            order.append(p)
+        }
+        for i in 0..<81 where i != primary {
+            order.append(i)
+        }
+        var changes: [CellChange] = []
+        var filled: [(index: Int, mask: UInt16)] = []
+        for i in order where isEditable(i) && cells[i].value == 0 {
+            var used: UInt16 = 0
+            for q in related(i, owners: owners) {
+                used |= Board.bit(cells[q].value)
+            }
+            let mask: UInt16 = ~used & Board.allDigits
+            if mask != cells[i].notes {
+                changes.append(CellChange(index: i, oldValue: cells[i].value, oldNotes: cells[i].notes))
+                filled.append((index: i, mask: mask))
+            }
+        }
+        if changes.isEmpty { return false }
+        for item in filled {
+            cells[item.index].notes = item.mask
+        }
+        pushUndo(UndoEntry(changes: changes))
         return true
     }
 
@@ -234,6 +293,16 @@ public struct GameState: Codable, Hashable, Sendable {
     /// Back to the initial state: no user values, notes or hints; counters 0; empty undo.
     public mutating func restart() {
         self = GameState(puzzle: puzzle)
+    }
+
+    /// The same state with only the newest `limit` undo entries (the synced copy of a save, sync plan B2).
+    /// Cells, counters and the puzzle are unchanged; a `limit` below 0 counts as 0.
+    public func keepingNewestUndo(_ limit: Int) -> GameState {
+        let keep: Int = max(0, limit)
+        if undoStack.count <= keep { return self }
+        var copy: GameState = self
+        copy.undoStack.removeFirst(copy.undoStack.count - keep)
+        return copy
     }
 
     // MARK: - Test / fixture helpers

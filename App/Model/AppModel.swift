@@ -52,6 +52,19 @@ struct CompletionSummary: Equatable {
     let isNewBestStreak: Bool
 }
 
+/// Why `AppModel.apply(_:)` stopped (Y2 redesign §11 Y3a). Every step before the failing one is on disk; nothing
+/// after it was attempted. The pass that called `apply` uploads nothing.
+enum SyncApplyError: Error, Equatable {
+    /// The verified copy of a slot file into `sync-replaced/` failed: no slot file was written, moved or deleted.
+    case backupFailed(slot: String)
+    /// A retired slot file could not be removed after its backup.
+    case retireFailed(slot: String)
+    /// The server's save could not be written into its slot.
+    case slotWriteFailed(slot: String)
+    /// `infinite.json`, `progress.json` or `history.json` could not be written.
+    case storeWriteFailed(file: String)
+}
+
 /// App-wide state: selected tab, navigation path, stores, save slots (PLAN-v2 §7.4, §8.4).
 @MainActor
 @Observable
@@ -84,17 +97,25 @@ final class AppModel {
 
     /// Decoded saves by slot key; not observed (the active game's entry changes after every move).
     @ObservationIgnored private var slotCache: [String: SaveGame] = [:]
+    /// Y2 redesign S3: slots whose non-empty file could neither be decoded nor quarantined (or not be read at all) in
+    /// this session. Sticky: `syncLocal()` reports them `.unreadable`, so sync never overwrites or uploads them.
+    @ObservationIgnored private(set) var unreadableSlots: Set<String> = []
     /// Tickets of off-main game loads (fix-review H1): only the newest, uncancelled load of the active game applies.
     @ObservationIgnored private var loadGate: GameLoadGate = GameLoadGate()
     private let files: FileStore
+    /// K20 / S8: the v0.1 migration did not complete in this session (its legacy files are protected): no sync.
+    let migrationIncomplete: Bool
+    /// iCloud sync passes (Y2 redesign §11 Y3b). Inert without a store (this build's production launches, UI tests).
+    let sync: SyncCoordinator
 
     convenience init(config: UITestConfig) {
         let store: FileStore = config.isUITest ? FileStore.temporary() : FileStore.standard()
-        self.init(config: config, files: store)
+        self.init(config: config, files: store, syncStore: SyncCoordinator.productionStoreFactory(config: config))
     }
 
     /// Opens `store` (AppTests reopen a store to check what a relaunch reads back from disk; review fixes).
-    init(config: UITestConfig, files store: FileStore) {
+    /// `syncStore` makes the sync store of an account (hosted tests inject an `InMemorySyncStore`); nil: no sync.
+    init(config: UITestConfig, files store: FileStore, syncStore: SyncStoreFactory? = nil) {
         // One-time v0.1 -> v0.2 step (backup-v1/, store.json) before any store reads its file. If a backup copy failed
         // (fix-review M3) no marker was written: the next launch retries, and until then this session never writes,
         // deletes or renames the legacy files (their only copies).
@@ -106,6 +127,8 @@ final class AppModel {
         let settingsStore = SettingsStore(files: store)
         self.config = config
         self.files = store
+        self.migrationIncomplete = migration.isIncomplete
+        self.sync = SyncCoordinator(files: store, makeStore: syncStore)
         self.progress = ProgressStore(files: store)
         self.settings = settingsStore
         self.infinite = InfiniteStore(files: store)
@@ -133,6 +156,9 @@ final class AppModel {
         } else {
             selectedTab = config.initialTab ?? AppTab.play
         }
+        // B2 "Order at launch": migration, stores and slots are loaded; only now may sync start (its first pass is
+        // asked for after the first frame, `RootView`).
+        sync.attach(self)
     }
 
     // MARK: - Navigation
@@ -394,6 +420,7 @@ final class AppModel {
                 durable = durable && infinite.lastWriteSucceeded
             }
             retireSave(for: request, durable: durable)
+            requestSync(SyncTrigger.gameEnded)
         }
         replaceTop(with: infiniteLaunch(mode: request.mode, difficulty: request.difficulty))
     }
@@ -461,22 +488,77 @@ final class AppModel {
 
     /// Writes `save` to the slot of its request. `recent` follows when the slot or request changed, or when
     /// `refreshRecent` is set (pause / leave), so the home board is current without re-rendering on every move.
-    func storeSave(_ save: SaveGame, refreshRecent: Bool) {
+    /// The written save is stamped (`updatedAt`, Y2 redesign §6): `now`, but never at or below the stamp of the save it
+    /// replaces in this slot, and within `0...SyncedSave.maxStamp`. A failed write stops sync for the session
+    /// (`FileStore.sessionWriteFailed`, S8).
+    func storeSave(_ save: SaveGame, refreshRecent: Bool, now: Int = AppModel.nowSeconds()) {
         let slot: String = SaveSlot.key(for: save.request)
-        slotCache[slot] = save
+        var stamped: SaveGame = save
+        stamped.updatedAt = AppModel.nextSaveStamp(previous: previousSaveStamp(slot: slot, incoming: save), now: now)
+        slotCache[slot] = stamped
         if !slotKeys.contains(slot) {
             slotKeys.insert(slot)
         }
-        if slot == SaveSlot.main && mainRequest != save.request {
-            mainRequest = save.request
+        if slot == SaveSlot.main && mainRequest != stamped.request {
+            mainRequest = stamped.request
         }
-        if let data = try? SaveCodec.encode(save) {
+        if let data = try? SaveCodec.encode(stamped) {
             files.write(data, to: SaveSlot.fileName(slot))
+        } else {
+            files.noteWriteFailure()
         }
         let current: SaveSummary? = recent
-        if refreshRecent || current?.slot != slot || current?.request != save.request {
-            setRecent(SaveSummary(slot: slot, save: save))
+        if refreshRecent || current?.slot != slot || current?.request != stamped.request {
+            setRecent(SaveSummary(slot: slot, save: stamped))
         }
+    }
+
+    /// The stamp a save written at `now` gets (Y2 redesign §6): `min(maxStamp, max(now, previous + 1))`, never
+    /// negative. So continuing a game that came from a device with a fast clock still wins afterwards.
+    nonisolated static func nextSaveStamp(previous: Int?, now: Int) -> Int {
+        var stamp: Int = now
+        if let previous = previous, previous >= now {
+            let (next, overflow) = previous.addingReportingOverflow(1)
+            stamp = overflow ? previous : next
+        }
+        return min(SyncedSave.maxStamp, max(0, stamp))
+    }
+
+    /// The stamp of the save `storeSave` is about to replace in `slot`: the cached save's `updatedAt`, else the slot
+    /// file's (decoded only when nothing is cached), a legacy save without one counting as its file's modification
+    /// date (sync plan B2); the incoming save's own stamp, if it has one, counts too.
+    private func previousSaveStamp(slot: String, incoming: SaveGame) -> Int? {
+        var stamps: [Int] = []
+        if let own = incoming.updatedAt {
+            stamps.append(own)
+        }
+        if let cached = slotCache[slot] {
+            if let stamp = cached.updatedAt ?? fileStamp(slot) {
+                stamps.append(stamp)
+            }
+        } else if files.exists(SaveSlot.fileName(slot)) {
+            let onDisk: SaveGame? = files.read(SaveSlot.fileName(slot)).flatMap { (data: Data) -> SaveGame? in
+                SaveCodec.decode(data)
+            }
+            if let stamp = onDisk?.updatedAt ?? fileStamp(slot) {
+                stamps.append(stamp)
+            }
+        }
+        return stamps.max()
+    }
+
+    /// The modification date of the slot's file in unix seconds (the effective stamp of a legacy save).
+    private func fileStamp(_ slot: String) -> Int? {
+        guard let date = files.modificationDate(SaveSlot.fileName(slot)) else { return nil }
+        let seconds: Double = date.timeIntervalSince1970
+        guard seconds.isFinite else { return nil }
+        return Int(min(Double(SyncedSave.maxStamp), max(0, seconds)))
+    }
+
+    /// True once any store, save-slot or other file write or delete failed in this session (K20 / S8: such a
+    /// session does not sync). Sticky.
+    var sessionWriteFailed: Bool {
+        return files.sessionWriteFailed
     }
 
     /// Finished or skipped game (fix-review H2): deletes its slot (`clearSave`) once the outcome is on disk
@@ -560,6 +642,10 @@ final class AppModel {
         }
         let name: String = SaveSlot.fileName(slot)
         guard let data = files.read(name) else {
+            if !files.isAbsentOrEmpty(name) {
+                // There, but not readable: never overwritten or uploaded by sync (S3).
+                unreadableSlots.insert(slot)
+            }
             dropSlot(slot)
             return nil
         }
@@ -577,16 +663,25 @@ final class AppModel {
             }
             return save
         }
-        files.quarantine(name)
+        if !files.quarantine(name) {
+            // A non-empty file that is neither decoded nor moved away (S3).
+            unreadableSlots.insert(slot)
+        }
         dropSlot(slot)
         return nil
     }
 
-    /// A stale slot leaves memory; its file is deleted only while `infinite.json` is known to be on disk (after a
-    /// failed write the in-memory cursor is ahead of the file, and the next launch decides again).
+    /// A stale slot leaves memory; its file is moved to `sync-replaced/` (Y2 redesign Q5: copied there and verified,
+    /// then removed; also with sync off) only while `infinite.json` is known to be on disk (after a failed write the
+    /// in-memory cursor is ahead of the file, and the next launch decides again). If the copy fails the file stays.
     private func retireStaleSlot(_ slot: String) {
         if infinite.lastWriteSucceeded {
-            files.delete(SaveSlot.fileName(slot))
+            let name: String = SaveSlot.fileName(slot)
+            if files.backUp(name, toSubdirectory: FileStore.syncReplacedDirectory) {
+                files.delete(name)
+            } else if files.exists(name) {
+                NSLog("AppModel: stale slot %@ kept, its copy to %@ failed", name, FileStore.syncReplacedDirectory)
+            }
         }
         dropSlot(slot)
     }
@@ -602,7 +697,10 @@ final class AppModel {
     }
 
     /// Newest slot file (modification date, ties by key) whose save is valid; invalid ones are dropped on the way.
-    private func newestValidSummary() -> SaveSummary? {
+    /// `pinned`: slots on screen (§3.4, `syncPinnedSlots`). They are never read through `readSlot` (which retires a
+    /// stale one, Y3b review 1 note 1): a cached save that is not stale still counts, otherwise the slot is skipped and
+    /// left alone.
+    private func newestValidSummary(sparing pinned: Set<String> = []) -> SaveSummary? {
         var dated: [(key: String, date: Date)] = []
         for key in slotKeys {
             let date: Date = files.modificationDate(SaveSlot.fileName(key)) ?? Date.distantPast
@@ -615,6 +713,12 @@ final class AppModel {
             return a.key < b.key
         }
         for entry in dated {
+            if pinned.contains(entry.key) {
+                if let cached = slotCache[entry.key], !infinite.isStale(cached.request) {
+                    return SaveSummary(slot: entry.key, save: cached)
+                }
+                continue
+            }
             if let save = readSlot(entry.key) {
                 return SaveSummary(slot: entry.key, save: save)
             }
@@ -626,6 +730,160 @@ final class AppModel {
         if recent != summary {
             recent = summary
         }
+    }
+
+    // MARK: - Sync, local side (Y2 redesign §11 Y3a)
+
+    /// The local data of a pass (§3.6), read from the stores and slot files as they are now. A store whose file was not
+    /// read completely or whose last write failed, and a slot in `unreadableSlots`, is `.unreadable` (S3). Every slot
+    /// file is read (stale infinite saves are retired on the way, as on any read); a save written before sync existed
+    /// carries its file's modification date as `updatedAt`. Settings are not synced (K5).
+    /// A `pinned` slot (the game on screen, Y3b) that is already loaded is taken from memory instead, so a pass never
+    /// retires it as stale under a cursor another device advanced (§3.4: a pinned ended game is left alone entirely);
+    /// it leaves once the screen is gone, like any stale slot.
+    func syncLocal(pinned: Set<String> = []) -> SyncLocal {
+        let progressDoc: SyncLocalDoc<LevelProgress> = progress.isFullyRead && progress.lastWriteSucceeded
+            ? SyncLocalDoc<LevelProgress>.value(progress.progress)
+            : SyncLocalDoc<LevelProgress>.unreadable
+        let infiniteDoc: SyncLocalDoc<InfiniteProgress> = infinite.isFullyRead && infinite.lastWriteSucceeded
+            ? SyncLocalDoc<InfiniteProgress>.value(infinite.progress)
+            : SyncLocalDoc<InfiniteProgress>.unreadable
+        let historyDoc: SyncLocalDoc<[HistoryRecord]> = history.isFullyRead && history.lastWriteSucceeded
+            ? SyncLocalDoc<[HistoryRecord]>.value(history.log.records)
+            : SyncLocalDoc<[HistoryRecord]>.unreadable
+        var saves: [String: SyncLocalDoc<SaveGame>] = [:]
+        let keys: [String] = slotKeys.sorted()
+        for slot in keys {
+            let read: SaveGame?
+            if pinned.contains(slot), let onScreen = slotCache[slot] {
+                read = onScreen
+            } else {
+                read = readSlot(slot)
+            }
+            guard var save = read else { continue }
+            if save.updatedAt == nil {
+                save.updatedAt = fileStamp(slot) ?? 0
+            }
+            saves[slot] = SyncLocalDoc<SaveGame>.value(save)
+        }
+        for slot in unreadableSlots {
+            saves[slot] = SyncLocalDoc<SaveGame>.unreadable
+        }
+        return SyncLocal(progress: progressDoc, infinite: infiniteDoc, history: historyDoc, saves: saves)
+    }
+
+    /// Applies a plan of `SyncPlanner.plan` to the local files, in this fixed order (§11 Y3a; review-2 note 3):
+    /// 1. every slot of `backUpSlots` and `retireSlots` is copied to `sync-replaced/` and verified; one failed copy
+    ///    throws before any slot file is touched;
+    /// 2. the files of `retireSlots` are removed (each already has its copy), then `writeSaves` are written, so a slot
+    ///    that is both retired and rewritten ends with the new save; the slot cache, `slotKeys`, `mainRequest` and
+    ///    `recent` follow;
+    /// 3. `infinite.json`, 4. `progress.json`, 5. `history.json`.
+    /// Throws at the first failed step; the steps before it stay on disk (the next pass recomputes from both sides).
+    /// `pinned` (the slots on screen, `syncPinnedSlots`): pinned slots are never read, retired or written by `apply` or
+    /// its `recent` recompute (the planner leaves them out of the plan; the recompute spares them, Y3b review 1 note 1).
+    func apply(_ plan: SyncPlan, pinned: Set<String> = []) throws {
+        // 1. Verified backups.
+        let backups: [String] = Set(plan.backUpSlots).union(plan.retireSlots).sorted()
+        for slot in backups {
+            guard files.backUp(SaveSlot.fileName(slot), toSubdirectory: FileStore.syncReplacedDirectory) else {
+                throw SyncApplyError.backupFailed(slot: slot)
+            }
+        }
+
+        // 2. Slot files: retire first, then write.
+        let retired: [String] = plan.retireSlots.sorted()
+        let written: [String] = plan.writeSaves.keys.sorted()
+        if !retired.isEmpty || !written.isEmpty {
+            defer {
+                setRecent(newestValidSummary(sparing: pinned))
+            }
+            for slot in retired {
+                guard files.delete(SaveSlot.fileName(slot)) else {
+                    throw SyncApplyError.retireFailed(slot: slot)
+                }
+                dropSlot(slot)
+            }
+            for slot in written {
+                guard let save = plan.writeSaves[slot], SaveSlot.key(for: save.request) == slot,
+                      let data = try? SaveCodec.encode(save) else {
+                    throw SyncApplyError.slotWriteFailed(slot: slot)
+                }
+                guard files.write(data, to: SaveSlot.fileName(slot)) else {
+                    throw SyncApplyError.slotWriteFailed(slot: slot)
+                }
+                slotCache[slot] = save
+                if !slotKeys.contains(slot) {
+                    slotKeys.insert(slot)
+                }
+                if slot == SaveSlot.main && mainRequest != save.request {
+                    mainRequest = save.request
+                }
+            }
+        }
+
+        // 3.-5. The stores.
+        if let merged = plan.infinite, !infinite.apply(merged: merged) {
+            throw SyncApplyError.storeWriteFailed(file: "infinite.json")
+        }
+        if let merged = plan.progress, !progress.apply(merged: merged) {
+            throw SyncApplyError.storeWriteFailed(file: "progress.json")
+        }
+        if let merged = plan.history, !history.apply(merged: merged) {
+            throw SyncApplyError.storeWriteFailed(file: "history.json")
+        }
+    }
+
+    // MARK: - Sync, coordinator side (Y2 redesign §11 Y3b)
+
+    /// Asks the sync coordinator for a pass (B4 triggers; it decides whether one runs).
+    func requestSync(_ trigger: SyncTrigger) {
+        sync.trigger(trigger)
+    }
+
+    /// 「iCloud 同步」 on or off (B5; the settings row is slice Y4b). Off cancels a running pass; on resets the sync
+    /// state (a halt included), recreates the store and runs a pass at once.
+    func setSyncEnabled(_ on: Bool) {
+        if settings.iCloudSync == on { return }
+        settings.setICloudSync(on)
+        if on {
+            sync.enable()
+        } else {
+            sync.disable()
+        }
+    }
+
+    /// The slots a pass must not replace or write (§3.4 "pinned"): those of the game on top of the 「游戏」 stack. That
+    /// is `openGameSlot()`, plus the slot a `.generate` launch will write even while its generation is still in flight
+    /// (before `GameModel.didStart` writes it, `beginGameLoad`), plus the slot of a `.resume` launch before its game
+    /// is loaded. Fixtures write no slot.
+    func syncPinnedSlots() -> Set<String> {
+        var pinned: Set<String> = []
+        if let open = openGameSlot() {
+            pinned.insert(open)
+        }
+        if let top = path.last, case .game(let launch) = top {
+            switch launch {
+            case .generate(let request):
+                pinned.insert(SaveSlot.key(for: request))
+            case .resume(let slot):
+                pinned.insert(slot)
+            case .fixture:
+                break
+            }
+        }
+        return pinned
+    }
+
+    /// Step C of a pass (§3.1), synchronous on the main actor: the pinned slots, the local data as it is now, the plan
+    /// against the documents just fetched, then the plan applied in its fixed order. Throws when the apply failed (the
+    /// pass then uploads nothing).
+    func syncExchange(_ documents: [SyncDocument]) throws -> SyncExchangeResult {
+        let pinned: Set<String> = syncPinnedSlots()
+        let local: SyncLocal = syncLocal(pinned: pinned)
+        let plan: SyncPlan = SyncPlanner.plan(local: local, server: documents, pinnedSlots: pinned)
+        try apply(plan, pinned: pinned)
+        return plan.exchangeResult
     }
 
     // MARK: - Home aggregates (stats strip)
@@ -681,6 +939,8 @@ final class AppModel {
     /// memory. A completion of an already committed infinite puzzle counts nothing and just retires the slot.
     func recordCompleted(_ request: GenerationRequest, baseSeed: UInt64, startedAt: Int?, seconds: Int, hints: Int,
                          mistakes: Int, assisted: Bool) -> CompletionSummary {
+        // B4: a game end asks for a pass (exempt from the throttle); it runs after this call, on the written files.
+        defer { requestSync(SyncTrigger.gameEnded) }
         if infinite.isStale(request) {
             let bucket: InfiniteStats = infinite.stats(mode: request.mode, difficulty: request.difficulty)
             retireSave(for: request, durable: infinite.lastWriteSucceeded)

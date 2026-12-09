@@ -13,11 +13,11 @@ final class ScreenshotTests: XCTestCase {
     func test01_Home() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance, extraArguments: UITestSupport.progressArguments)
-            waitFor(app, "home_title")
+            waitForHomeTitle(app)
             waitFor(app, "difficulty_easy")
             snap("01-home", appearance: appearance)
             if isPad {
-                snapLandscape(app, "01-home-landscape", appearance: appearance, waitIdentifier: "home_title")
+                snapLandscapeHome(app, "01-home-landscape", appearance: appearance)
             }
             tap(app, "mode_killer")
             waitFor(app, "difficulty_expert")
@@ -85,7 +85,48 @@ final class ScreenshotTests: XCTestCase {
             tap(app, "pad_1")
             waitFor(app, "cell_5_5")
             snap("07-classic-notes", appearance: appearance)
+            if appearance == "light" {
+                checkNoteModeKeys(app)
+            }
             app.terminate()
+        }
+    }
+
+    /// Improvement plan A2-1 (slice I3): while 笔记 is on, the pad digits are drawn in the pencil style and the digits
+    /// noted in the selected cell carry the selected tint (and the selected trait). The `classic-notes` fixture
+    /// starts with 笔记 on, so `action_notes` is tapped only if it is off. r4c3 holds its candidates 1, 3, 6, 7 as
+    /// notes (row 4 has 8, 4, 2; column 3 has 9, 4, 5): its keys are selected, the key of 8 is not. Shot:
+    /// `light-43-note-mode`.
+    @MainActor
+    private func checkNoteModeKeys(_ app: XCUIApplication) {
+        let notes: XCUIElement = waitFor(app, "action_notes")
+        if !notes.isSelected {
+            notes.tap()
+        }
+        waitForSelected(app, "action_notes", true)
+        // A dropped cell tap is repeated once (the rule of `completeFixture`; selecting is idempotent).
+        let cell: XCUIElement = waitFor(app, "cell_4_3")
+        cell.tap()
+        if !waitForSelection(cell, timeout: 3) {
+            cell.tap()
+            _ = waitForSelection(cell, timeout: 3)
+        }
+        for digit in [1, 3, 6, 7] {
+            waitForSelected(app, "pad_\(digit)", true)
+        }
+        waitForSelected(app, "pad_8", false)
+        snap("43-note-mode", appearance: "light")
+    }
+
+    /// Waits until the element's selected trait is `selected`; fails the test otherwise.
+    @MainActor
+    private func waitForSelected(_ app: XCUIApplication, _ identifier: String, _ selected: Bool) {
+        let el: XCUIElement = element(app, identifier)
+        let predicate = NSPredicate(format: selected ? "selected == true" : "selected == false")
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        let result = XCTWaiter().wait(for: [expectation], timeout: UITestSupport.defaultTimeout)
+        if result != XCTWaiter.Result.completed {
+            XCTFail(identifier + " selected trait is not " + String(selected))
         }
     }
 
@@ -105,7 +146,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Level 3 with no seeded progress: its first clear is a time record (APP-8, KT Q3), so the victory screen shows
-    /// the trophy and the `completion_time` label says 「新纪录」.
+    /// the trophy and the `completion_time` label says 「新纪录」. Then the share page of that game: `41-share-card`.
     @MainActor
     func test07_Completion() throws {
         for appearance in UITestSupport.appearances {
@@ -114,12 +155,30 @@ final class ScreenshotTests: XCTestCase {
             completeFixture(app, cell: "cell_9_1", digit: "pad_9")
             waitFor(app, "completion_next")
             waitForLabel(app, "completion_time", containing: UITestSupport.recordWord)
+            // The fixture really is a two-star finish (one hint): the snap shows ★★☆, earned first (Y3c).
+            XCTAssertEqual(waitFor(app, "completion_stars").label, UITestSupport.twoStarsLabel)
             snap("09-completion", appearance: appearance)
+            snapShareCard(app, "41-share-card", appearance: appearance)
             // Back to the root: home with the tab bar again.
             tap(app, "completion_back")
-            waitFor(app, "home_title")
+            waitForHomeTitle(app)
             app.terminate()
         }
+    }
+
+    /// The share page (improvement plan C, slice S2), from a settled victory screen: 「分享」 (`completion_share`) opens
+    /// the sheet with the rendered card (`share_card`) and its two buttons; snap; ✕ (`share_close`) → the victory
+    /// screen again. The two buttons are only checked to exist: the system share sheet and Photos are never opened.
+    @MainActor
+    private func snapShareCard(_ app: XCUIApplication, _ name: String, appearance: String) {
+        tap(app, "completion_share")
+        waitFor(app, "share_card")
+        waitFor(app, "share_send")
+        waitFor(app, "share_save")
+        snap(name, appearance: appearance)
+        tap(app, "share_close")
+        waitForDisappearance(app, "share_card")
+        waitFor(app, "completion_back")
     }
 
     @MainActor
@@ -194,7 +253,7 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "learn_lesson_xwing")
             snap("24-learn", appearance: appearance)
             tapTab(app, identifier: "tab_play", title: UITestSupport.tabPlayTitle)
-            waitFor(app, "home_title")
+            waitForHomeTitle(app)
             app.terminate()
         }
     }
@@ -409,7 +468,7 @@ final class ScreenshotTests: XCTestCase {
         let app = launchApp(appearance: "light", extraArguments: args)
         completeFixture(app, cell: "cell_9_1", digit: "pad_9")
         tap(app, "completion_back")
-        waitFor(app, "home_title")
+        waitForHomeTitle(app)
         tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
         waitFor(app, "history_row_0")
         let predicate = NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "history_row_0", "12:34")
@@ -476,7 +535,7 @@ final class ScreenshotTests: XCTestCase {
     /// second 提示 starts over on the mistake card.
     /// Dark, `-uitest-explain hiddenSingle`: the fixture's current board has no hidden single, so the app opens the
     /// explanation from the givens on the first card with one (排除); snap only.
-    /// `killer-progress`, light and dark, a real tap on 提示: the answer card 「第 4 行第 7 列填 5。下面 2 步说明为什么。」
+    /// `killer-progress`, light and dark, a real tap on 提示: the answer card 「第 4 行第 7 列应填 5，来看为什么」
     /// (title 下一个数, no counter, ◀ off, ✓ on) → snap `36-explain-goal`; ▶ to step 1 of 2, the 24-cage
     /// (「24 − 19 = 5」) → snap `23-explain-killer`; ▶ to step 2 of 2 (唯余). Light only: ⏭ leaves the digit; ✕ and 提示
     /// again open the same answer card (start over); ✓ fills r4c7 with 5.
@@ -828,8 +887,10 @@ final class ScreenshotTests: XCTestCase {
                      "victory board: '" + probeText + "'")
         checkVictoryRecord(app)
         snap("31-completion-killer-record", appearance: "light")
+        // The share page of a killer record (cages, trophy); taken after the probe checks above.
+        snapShareCard(app, "42-share-card-killer", appearance: "light")
         tap(app, "completion_back")
-        waitFor(app, "home_title")
+        waitForHomeTitle(app)
         app.terminate()
 
         let dark = launchApp(appearance: "dark", extraArguments: args)
@@ -1032,6 +1093,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(banner.label, UITestSupport.idleHintTryText)
         let firstSerial: String = idleHintSerial(app)
         waitForIdleHintGeometry(app, landscape: false)
+        assertActionKeysHittable(app, landscape: false, "with the capsule in portrait")
         snap("35-idle-hint", appearance: "light")
         if isPad {
             // APP-18 review N3: wait for the expected geometry in each orientation; the same capsule (its serial) of
@@ -1040,10 +1102,12 @@ final class ScreenshotTests: XCTestCase {
             let instance: String = gameModelInstance(app)
             XCUIDevice.shared.orientation = .landscapeLeft
             waitForIdleHintGeometry(app, landscape: true)
+            assertActionKeysHittable(app, landscape: true, "with the capsule in landscape")
             assertSameIdleHint(app, serial: firstSerial, instance: instance, "the rotation to landscape")
             snap("35-idle-hint-landscape", appearance: "light", landscape: .landscapeLeft)
             XCUIDevice.shared.orientation = .portrait
             waitForIdleHintGeometry(app, landscape: false)
+            assertActionKeysHittable(app, landscape: false, "after the rotation back to portrait")
             assertSameIdleHint(app, serial: firstSerial, instance: instance, "the rotation back to portrait")
         }
         tap(app, "cell_1_1")
@@ -1075,6 +1139,32 @@ final class ScreenshotTests: XCTestCase {
         waitFor(paper, "explain_text", timeout: 30)
         waitForLabel(paper, "explain_text", containing: UITestSupport.explainMistakeCell)
         paper.terminate()
+    }
+
+    /// Layout note 1 (action-row layering, test only): while the capsule shows, the four action keys, the capsule itself
+    /// and a bottom-row board cell are hittable. No taps (a tap is input and restarts the idle countdown). The cell is
+    /// r9c5 below the capsule's column, except on iPad portrait, where the capsule sits inside the board over the bottom
+    /// row's middle by design (`insideBoard`): there r9c1. Re-read every 0.25 s for at most 2 s (the capsule may still be
+    /// settling), then fail with the elements that are not hittable.
+    @MainActor
+    private func assertActionKeysHittable(_ app: XCUIApplication, landscape: Bool, _ moment: String) {
+        let cell: String = (isPad && !landscape) ? "cell_9_1" : "cell_9_5"
+        let identifiers: [String] = ["action_undo", "action_erase", "action_notes", "action_hint", "idle_hint", cell]
+        let deadline: Date = Date().addingTimeInterval(2)
+        var failing: [String] = []
+        repeat {
+            failing = identifiers.filter { (id: String) -> Bool in
+                let el: XCUIElement = element(app, id)
+                return !(el.exists && el.isHittable)
+            }
+            if failing.isEmpty {
+                return
+            }
+            pauseFor(0.25)
+        } while Date() < deadline
+        for id in failing {
+            XCTFail(id + " not hittable " + moment)
+        }
     }
 
     /// Portrait: nil when the capsule, the board and 撤销 have frames and, on iPhone, the capsule lies in the board →
@@ -1245,11 +1335,132 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(result, XCTWaiter.Result.completed, identifier + " appeared within \(seconds) s")
     }
 
+    // MARK: - Y3c: home layout probe
+
+    /// The home's measured layout (Y3c plan §1.4 B, updated Y3d), light, no snaps, with the hidden home probe
+    /// (`-uitest-home-probe on`).
+    /// 1. The title-bar allowance: a launch with the system large title (`shown`) and one without the navigation bar
+    ///    (`-uitest-home-title hidden`, the pre-F1a chrome). Same width, the hidden one starts higher; compact width
+    ///    (iPhone) checks `hidden.h − shown.h` against `shown.ta` (106 ± 8 pt); regular width (iPad, portrait and
+    ///    landscape) checks `shown.ta == 96` (the KT design choice), `hidden.h − shown.h` against the physically
+    ///    measured iPad delta (`UITestSupport.measuredRegularTitleBarDelta`, 42 ± 8 pt), and on tall launches that
+    ///    `shown.hero` matches `clamp((shown.h + 96) * 0.18, 180, 240)`. iPad: also in landscape (both launches), where
+    ///    the home is two panes (`wide=1`).
+    /// 2. A pushed launch (`classic-progress`, animations on), Back to home: from the commit the laid-out height never
+    ///    grows (B: B5-2, B3-2, B4-3 on a real provisional pop), it ends at step 1's portrait height with the latch on
+    ///    the final frame, every frame change came within the cap budget (A2) and no frame had more chrome than the
+    ///    final one (A3).
+    @MainActor
+    func test24_HomeLayoutProbe() throws {
+        var shownArgs: [String] = UITestSupport.homeProbeArguments
+        shownArgs.append(contentsOf: UITestSupport.progressArguments)
+        let shown = measureHome(shownArgs, "shown")
+        var hiddenArgs: [String] = shownArgs
+        hiddenArgs.append(contentsOf: UITestSupport.homeTitleHiddenArguments)
+        let hidden = measureHome(hiddenArgs, "hidden")
+        guard let shownPortrait = shown.portrait, let hiddenPortrait = hidden.portrait else { return }
+        checkAllowance(shown: shownPortrait, hidden: hiddenPortrait, orientation: "portrait")
+        if isPad {
+            XCTAssertFalse(shownPortrait.wide, "iPad portrait home is two panes: w=\(shownPortrait.width) "
+                           + "h=\(shownPortrait.height) ta=\(shownPortrait.allowance)")
+            if let shownLandscape = shown.landscape, let hiddenLandscape = hidden.landscape {
+                checkAllowance(shown: shownLandscape, hidden: hiddenLandscape, orientation: "landscape")
+                XCTAssertTrue(shownLandscape.wide, "iPad landscape home is not two panes: w=\(shownLandscape.width) "
+                              + "h=\(shownLandscape.height) ta=\(shownLandscape.allowance)")
+            } else {
+                XCTFail("no landscape home probe read on iPad")
+            }
+        }
+
+        var pushedArgs: [String] = UITestSupport.fixtureArguments("classic-progress")
+        pushedArgs.append(contentsOf: UITestSupport.homeProbeArguments)
+        pushedArgs.append(contentsOf: UITestSupport.animationsOnArguments)
+        let app = launchApp(appearance: "light", extraArguments: pushedArgs)
+        waitFor(app, "cell_5_4")
+        tapBack(app)
+        waitFor(app, "difficulty_easy")
+        guard let popped = waitForHomeProbeSettled(app, "test24-pushed-launch-pop") else {
+            app.terminate()
+            return
+        }
+        let slack: Double = UITestSupport.homeLayoutSlack
+        let delay: String = popped.settleDelay.map { (ms: Int) -> String in String(ms) } ?? "none"
+        print("HOME-PROBE " + UITestSupport.deviceSlug + " test24-settle-delay-ms " + delay)
+        if let problem = popped.monotoneProblem(slack: slack) {
+            XCTFail("B (the page grew back after a pushed-launch pop): " + problem)
+        }
+        XCTAssertEqual(popped.height, shownPortrait.height, accuracy: slack,
+                       "the popped home's height is not the launched home's height")
+        XCTAssertEqual(popped.latchedHeight, popped.height, accuracy: slack, "the latch is not the final frame")
+        XCTAssertEqual(popped.latchedMinY, popped.minY, accuracy: slack, "the latch is not the final frame")
+        if let problem = popped.settleProblem(budgetMs: UITestSupport.homeSettleBudgetMs) {
+            XCTFail("A2 (frame change after the cap budget): " + problem)
+        }
+        if let problem = popped.chromeProblem(restHeight: popped.height, restMinY: popped.minY, slack: slack) {
+            XCTFail("A3 (a frame with more chrome than rest after the commit): " + problem)
+        }
+        app.terminate()
+    }
+
+    /// One `test24` launch with `args`: the settled home probe in portrait and, on iPad, in landscape (once the probe
+    /// reads a landscape viewport, `w > h`); back to portrait before the app is terminated.
+    @MainActor
+    private func measureHome(_ args: [String], _ context: String)
+        -> (portrait: HomeProbeRecord?, landscape: HomeProbeRecord?) {
+        let app = launchApp(appearance: "light", extraArguments: args)
+        waitFor(app, "difficulty_easy")
+        let portrait: HomeProbeRecord? = waitForHomeProbeSettled(app, "test24-" + context + "-portrait")
+        var landscape: HomeProbeRecord? = nil
+        if isPad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            waitFor(app, "difficulty_easy")
+            landscape = waitForHomeProbeSettled(app, "test24-" + context + "-landscape",
+                                                accept: { (r: HomeProbeRecord) -> Bool in r.width > r.height })
+            XCUIDevice.shared.orientation = .portrait
+            waitFor(app, "difficulty_easy")
+        }
+        app.terminate()
+        return (portrait: portrait, landscape: landscape)
+    }
+
+    /// Checks the title-bar allowance and measured delta between the bar-shown and bar-hidden launches:
+    /// - Compact width (iPhone): `hidden.h − shown.h` matches `shown.ta` (106) within
+    ///   `UITestSupport.homeAllowanceTolerance` (8 pt).
+    /// - Regular width (iPad, portrait and landscape): `shown.ta` is `UITestSupport.regularTitleBarAllowance` (96, KT
+    ///   design choice), `hidden.h − shown.h` matches `UITestSupport.measuredRegularTitleBarDelta` (42 ± 8 pt), and on
+    ///   tall launches (`!shown.wide`, no save so `compactHero == true`) `shown.hero` matches the regular tall start
+    ///   hero `clamp((shown.h + 96) * 0.18, 180, 240)` within `UITestSupport.homeLayoutSlack`.
+    @MainActor
+    private func checkAllowance(shown: HomeProbeRecord, hidden: HomeProbeRecord, orientation: String) {
+        let measured: Double = hidden.height - shown.height
+        let line: String = UITestSupport.deviceSlug + " " + orientation + ": measured allowance \(measured) (hidden "
+            + "\(hidden.height)@\(hidden.minY), shown \(shown.height)@\(shown.minY)), constant \(shown.allowance)"
+        print("HOME-PROBE " + line)
+        XCTAssertEqual(shown.width, hidden.width, accuracy: UITestSupport.homeLayoutSlack, "width differs: " + line)
+        XCTAssertLessThan(hidden.minY, shown.minY, "the hidden-title home does not start higher: " + line)
+        if isPad {
+            XCTAssertEqual(shown.allowance, UITestSupport.regularTitleBarAllowance,
+                           "regular title-bar allowance is not 96: " + line)
+            XCTAssertLessThanOrEqual(abs(measured - UITestSupport.measuredRegularTitleBarDelta),
+                                     UITestSupport.homeAllowanceTolerance,
+                                     "measured regular title-bar delta off: " + line)
+            if !shown.wide {
+                let ref: Double = shown.height + UITestSupport.regularTitleBarAllowance
+                let expectedHero: Double = min(max(ref * 0.18, 180), 240)
+                XCTAssertEqual(shown.hero, expectedHero, accuracy: UITestSupport.homeLayoutSlack,
+                               "regular tall start hero does not match 96 allowance: " + line)
+            }
+        } else {
+            XCTAssertLessThanOrEqual(abs(measured - shown.allowance), UITestSupport.homeAllowanceTolerance,
+                                     "title-bar allowance off: " + line)
+        }
+    }
+
     // MARK: - APP-7: other languages
 
     /// English (APP-7, PLAN-app7 §8.3; iPhone 17e only: runs when `UITEST_LANGS` lists `en`), two light launches.
-    /// A (`-AppleLanguages (en)`): `killer-progress`, a real tap on 提示 (APP-19): the answer card "Fill row 4,
-    ///   column 7 with 5. …"; ▶ to step 1 of 2, the 24-cage spelled out in English (KT Q4, "24 − 19 = 5") →
+    /// A (`-AppleLanguages (en)`): `killer-progress`, a real tap on 提示 (APP-19): the answer card "Row 4, column 7
+    ///   should be 5. Here's why."; ▶ to step 1 of 2, the 24-cage spelled out in English (KT Q4, "24 − 19 = 5") →
     ///   `en-23-explain-killer`; ✕ → the board `en-08-killer-board`; Back →
     ///   home with English tab titles `en-01-home`; 「教学」 → `en-24-learn` (rows say "4 cards"); 最后一个数 card 1
     ///   ("Card 1 of") → `en-25-lesson`; Back, 「更多」 → `en-13-more`.
@@ -1279,7 +1490,7 @@ final class ScreenshotTests: XCTestCase {
         waitFor(app, "pad_9")
         snap("en-08-killer-board", appearance: "light")
         tapBack(app)
-        waitFor(app, "home_title")
+        waitForHomeTitle(app, title: En.homeTitle)
         waitFor(app, "difficulty_easy")
         checkTabTitle(app, En.tabHistoryTitle)
         snap("en-01-home", appearance: "light")
@@ -1312,8 +1523,9 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(other, "completion_title", containing: En.completedTitle)
         waitForLabel(other, "completion_stars", containing: En.starsSuffix)
         snap("en-09-completion", appearance: "light")
+        snapShareCard(other, "en-41-share-card", appearance: "light")
         tap(other, "completion_back")
-        waitFor(other, "home_title")
+        waitForHomeTitle(other, title: En.homeTitle)
         tapTab(other, identifier: "tab_history", title: En.tabHistoryTitle)
         waitFor(other, "history_row_0")
         waitFor(other, "stats_strip")
@@ -1352,7 +1564,7 @@ final class ScreenshotTests: XCTestCase {
         waitForDisappearance(app, "explain_panel")
         waitFor(app, "pad_1")
         tapBack(app)
-        waitFor(app, "home_title")
+        waitForHomeTitle(app, title: Hant.homeTitle)
         waitFor(app, "difficulty_easy")
         snap("zh-Hant-01-home", appearance: "light")
         tapTab(app, identifier: "tab_learn", title: Hant.tabLearnTitle)
@@ -1399,16 +1611,23 @@ final class ScreenshotTests: XCTestCase {
     ///    `UITestSupport.popSettleBudgetMilliseconds` (0.4 s) of that, no height above it was recorded after Back was
     ///    tapped (no grow-then-shrink), and the bar is shown. Snap `28-home-after-pop` (test only).
     /// Every probe label is parsed strictly (`NavProbeRecord`, fix-review M1): missing or malformed telemetry fails.
+    /// Y3c: the home layout probe (`-uitest-home-probe on`, `HomeProbeRecord`) is read at rest before 简单 and once the
+    /// hold ended after the pop (`checkHomeLayoutThroughThePop`): A1 the page was laid out at the rest height from the
+    /// push to the end, A2 every frame change after the commit came within the cap budget, A3 no frame with more chrome
+    /// than rest was reported after the commit. The probe numbers are logged (`HOME-PROBE …`) in green runs too.
     /// 2. 「教学」: 最后一个数 pushes a lesson (bar hidden); Back pops; the same `checkPop` on the lesson list.
     @MainActor
     func test18_TabBarPop() throws {
         var args: [String] = UITestSupport.animationsOnArguments
         args.append(contentsOf: UITestSupport.navProbeArguments)
+        args.append(contentsOf: UITestSupport.homeProbeArguments)
         let app = launchApp(appearance: "light", extraArguments: args)
-        waitFor(app, "home_title")
+        waitForHomeTitle(app)
         waitFor(app, "difficulty_easy")
         XCTAssertTrue(tabBarShown(app), "no tab bar on home at launch")
         let playBar: String = navProbeHeight(app, UITestSupport.navProbePlayIdentifier)
+        let homeRest: HomeProbeRecord? = waitForHomeProbeSettled(app, "test18-rest")
+        let pushAt: Int = UITestSupport.nowMilliseconds()
 
         tap(app, "difficulty_easy")
         waitFor(app, "level_1")
@@ -1434,6 +1653,9 @@ final class ScreenshotTests: XCTestCase {
         tapBack(app)
         checkPop(app, UITestSupport.navProbePlayIdentifier, barHeight: playBar, tappedAt: playTap)
         waitFor(app, "difficulty_easy")
+        if let rest = homeRest {
+            checkHomeLayoutThroughThePop(app, rest: rest, pushAt: pushAt)
+        }
         snap("28-home-after-pop", appearance: "light")
 
         tapTab(app, identifier: "tab_learn", title: UITestSupport.tabLearnTitle)
@@ -1448,6 +1670,93 @@ final class ScreenshotTests: XCTestCase {
         checkPop(app, UITestSupport.navProbeLearnIdentifier, barHeight: learnBar, tappedAt: learnTap,
                  rootDrawsUnderBar: true)
         app.terminate()
+    }
+
+    /// Test18 after the pop to home (Y3c plan §1.4 A): waits until the home probe's hold ended, then checks A1 (the
+    /// page laid out at the rest height from the push at `pushAt` to the end; final viewport and latch = the rest
+    /// frame), A2 (the last frame change within `UITestSupport.homeSettleBudgetMs` of the commit; the delay is logged)
+    /// and A3 (no frame inside the rest frame with less height after the commit).
+    @MainActor
+    private func checkHomeLayoutThroughThePop(_ app: XCUIApplication, rest: HomeProbeRecord, pushAt: Int) {
+        guard let after = waitForHomeProbeSettled(app, "test18-after-pop") else { return }
+        let slack: Double = UITestSupport.homeLayoutSlack
+        let delay: String = after.settleDelay.map { (ms: Int) -> String in String(ms) } ?? "none"
+        print("HOME-PROBE " + UITestSupport.deviceSlug + " test18-settle-delay-ms " + delay)
+        if let problem = after.layoutProblem(restHeight: rest.height, fromPush: pushAt, slack: slack) {
+            XCTFail("A1 (home relaid out through push / pop): " + problem)
+        }
+        XCTAssertEqual(after.height, rest.height, accuracy: slack, "A1: the home's final viewport height")
+        XCTAssertEqual(after.minY, rest.minY, accuracy: slack, "A1: the home's final top edge")
+        XCTAssertFalse(after.holding, "the hold did not end")
+        XCTAssertEqual(after.latchedHeight, rest.height, accuracy: slack, "A1: the latch is not the rest frame")
+        XCTAssertEqual(after.latchedMinY, rest.minY, accuracy: slack, "A1: the latch is not the rest frame")
+        if let problem = after.settleProblem(budgetMs: UITestSupport.homeSettleBudgetMs) {
+            XCTFail("A2 (frame change after the cap budget): " + problem)
+        }
+        if let problem = after.chromeProblem(restHeight: rest.height, restMinY: rest.minY, slack: slack) {
+            XCTFail("A3 (a frame with more chrome than rest after the commit): " + problem)
+        }
+    }
+
+    /// Reads the home probe once (`uitest_home_probe`), logs it, and parses it strictly; a missing or malformed label
+    /// fails the test (nil).
+    @MainActor
+    private func homeProbe(_ app: XCUIApplication, _ context: String) -> HomeProbeRecord? {
+        let label: String = waitFor(app, UITestSupport.homeProbeIdentifier).label
+        logHomeProbe(context, label)
+        guard let record = HomeProbeRecord.parse(label) else {
+            XCTFail("uitest_home_probe label is not a well-formed home probe label (" + context + "): '" + label + "'")
+            return nil
+        }
+        return record
+    }
+
+    /// Re-reads the home probe every 0.3 s for at most 5 s (measured from the first successful probe read) until the
+    /// hold has ended (`hold=0`), `accept` holds and two consecutive reads are equal (no new event); fails the test
+    /// (nil) otherwise. Every read is logged.
+    @MainActor
+    private func waitForHomeProbeSettled(_ app: XCUIApplication, _ context: String,
+                                         accept: (HomeProbeRecord) -> Bool = { (_: HomeProbeRecord) -> Bool in true })
+        -> HomeProbeRecord? {
+        var deadline: Date? = nil
+        var previous: String? = nil
+        var reads: Int = 0
+        while true {
+            reads += 1
+            let label: String = waitFor(app, UITestSupport.homeProbeIdentifier).label
+            if deadline == nil {
+                deadline = Date().addingTimeInterval(5)
+            }
+            logHomeProbe(context + "#" + String(reads), label)
+            guard let record = HomeProbeRecord.parse(label) else {
+                XCTFail("uitest_home_probe label is not a well-formed home probe label (" + context + "): '" + label
+                        + "'")
+                return nil
+            }
+            if let before = previous, before == label, !record.holding, accept(record) {
+                return record
+            }
+            if let limit = deadline, Date() >= limit {
+                XCTFail("uitest_home_probe did not settle within 5 s (" + context + "): '" + label + "'")
+                return nil
+            }
+            previous = label
+            pauseFor(0.3)
+        }
+    }
+
+    /// One home probe read in the log: `print("HOME-PROBE <device> <context> <label>")` (in `gh run view --log`) and a
+    /// kept attachment of the same line in an activity (in the xcresult), green runs included.
+    @MainActor
+    private func logHomeProbe(_ context: String, _ label: String) {
+        let line: String = "HOME-PROBE " + UITestSupport.deviceSlug + " " + context + " " + label
+        print(line)
+        XCTContext.runActivity(named: "HOME-PROBE " + context) { (activity: XCTActivity) in
+            let attachment = XCTAttachment(string: line)
+            attachment.name = "HOME-PROBE " + context
+            attachment.lifetime = .keepAlways
+            activity.add(attachment)
+        }
     }
 
     /// True when the tab bar is on screen: the 「记录」 tab button exists and is hittable (by identifier, else by title).

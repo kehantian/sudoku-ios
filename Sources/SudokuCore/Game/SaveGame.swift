@@ -2,7 +2,7 @@ import Foundation
 
 /// A saved game in progress: the main slot (`current.json`) or an infinite stream's slot.
 /// Schema 2 adds the optional `assisted` flag; schema-1 files (v0.1) still decode. The optional `startedAt`
-/// (v0.3) is additive within schema 2: files without it decode with nil.
+/// (v0.3) is additive within schema 2: files without it decode with nil; so is the optional `updatedAt`.
 public struct SaveGame: Codable, Hashable, Sendable {
     public var schemaVersion: Int
     public var request: GenerationRequest
@@ -16,10 +16,13 @@ public struct SaveGame: Codable, Hashable, Sendable {
     public var assisted: Bool?
     /// Unix seconds when the game was first shown (history). nil in saves written before v0.3.
     public var startedAt: Int?
+    /// Unix seconds of this snapshot (sync plan B2: the newest save of a slot wins). nil in saves written before
+    /// sync existed; additive within schema 2 and omitted from the JSON when nil.
+    public var updatedAt: Int?
 
     public init(request: GenerationRequest, baseSeed: UInt64, state: GameState, elapsedSeconds: Int,
                 noteMode: Bool = false, selectedCell: Int? = nil, assisted: Bool = false,
-                startedAt: Int? = nil, schemaVersion: Int = SaveCodec.currentVersion) {
+                startedAt: Int? = nil, schemaVersion: Int = SaveCodec.currentVersion, updatedAt: Int? = nil) {
         self.schemaVersion = schemaVersion
         self.request = request
         self.baseSeedHex = SaveGame.hex(baseSeed)
@@ -29,6 +32,7 @@ public struct SaveGame: Codable, Hashable, Sendable {
         self.selectedCell = selectedCell
         self.assisted = assisted
         self.startedAt = startedAt
+        self.updatedAt = updatedAt
     }
 
     /// `assisted`, or for a schema-1 save whether any hint was used.

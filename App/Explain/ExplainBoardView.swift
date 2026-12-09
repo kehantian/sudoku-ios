@@ -12,6 +12,8 @@ struct ExplainBoardView: View {
     let isKiller: Bool
     /// Side of the whole board.
     let boardSide: CGFloat
+    var sweeps: [UnitSweep] = []
+    var sweepUniform: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.legibilityWeight) private var legibilityWeight
@@ -34,6 +36,10 @@ struct ExplainBoardView: View {
                                       cageOf: owners, sumFlags: sumFlags, dark: dark, patch: patch, bold: bold)
             }
             .frame(width: total, height: total)
+            if !sweeps.isEmpty {
+                UnitSweepLayer(sweeps: sweeps, uniform: sweepUniform)
+                    .frame(width: total, height: total)
+            }
         }
         .frame(width: total, height: total)
         .clipShape(RoundedRectangle(cornerRadius: Theme.boardCornerRadius, style: .continuous))
