@@ -103,14 +103,19 @@ final class AppModel {
     /// Tickets of off-main game loads (fix-review H1): only the newest, uncancelled load of the active game applies.
     @ObservationIgnored private var loadGate: GameLoadGate = GameLoadGate()
     private let files: FileStore
+    /// K20 / S8: the v0.1 migration did not complete in this session (its legacy files are protected): no sync.
+    let migrationIncomplete: Bool
+    /// iCloud sync passes (Y2 redesign §11 Y3b). Inert without a store (this build's production launches, UI tests).
+    let sync: SyncCoordinator
 
     convenience init(config: UITestConfig) {
         let store: FileStore = config.isUITest ? FileStore.temporary() : FileStore.standard()
-        self.init(config: config, files: store)
+        self.init(config: config, files: store, syncStore: SyncCoordinator.productionStoreFactory(config: config))
     }
 
     /// Opens `store` (AppTests reopen a store to check what a relaunch reads back from disk; review fixes).
-    init(config: UITestConfig, files store: FileStore) {
+    /// `syncStore` makes the sync store of an account (hosted tests inject an `InMemorySyncStore`); nil: no sync.
+    init(config: UITestConfig, files store: FileStore, syncStore: SyncStoreFactory? = nil) {
         // One-time v0.1 -> v0.2 step (backup-v1/, store.json) before any store reads its file. If a backup copy failed
         // (fix-review M3) no marker was written: the next launch retries, and until then this session never writes,
         // deletes or renames the legacy files (their only copies).
@@ -122,6 +127,8 @@ final class AppModel {
         let settingsStore = SettingsStore(files: store)
         self.config = config
         self.files = store
+        self.migrationIncomplete = migration.isIncomplete
+        self.sync = SyncCoordinator(files: store, makeStore: syncStore)
         self.progress = ProgressStore(files: store)
         self.settings = settingsStore
         self.infinite = InfiniteStore(files: store)
@@ -149,6 +156,9 @@ final class AppModel {
         } else {
             selectedTab = config.initialTab ?? AppTab.play
         }
+        // B2 "Order at launch": migration, stores and slots are loaded; only now may sync start (its first pass is
+        // asked for after the first frame, `RootView`).
+        sync.attach(self)
     }
 
     // MARK: - Navigation
@@ -410,6 +420,7 @@ final class AppModel {
                 durable = durable && infinite.lastWriteSucceeded
             }
             retireSave(for: request, durable: durable)
+            requestSync(SyncTrigger.gameEnded)
         }
         replaceTop(with: infiniteLaunch(mode: request.mode, difficulty: request.difficulty))
     }
@@ -718,7 +729,10 @@ final class AppModel {
     /// read completely or whose last write failed, and a slot in `unreadableSlots`, is `.unreadable` (S3). Every slot
     /// file is read (stale infinite saves are retired on the way, as on any read); a save written before sync existed
     /// carries its file's modification date as `updatedAt`. Settings are not synced (K5).
-    func syncLocal() -> SyncLocal {
+    /// A `pinned` slot (the game on screen, Y3b) that is already loaded is taken from memory instead, so a pass never
+    /// retires it as stale under a cursor another device advanced (§3.4: a pinned ended game is left alone entirely);
+    /// it leaves once the screen is gone, like any stale slot.
+    func syncLocal(pinned: Set<String> = []) -> SyncLocal {
         let progressDoc: SyncLocalDoc<LevelProgress> = progress.isFullyRead && progress.lastWriteSucceeded
             ? SyncLocalDoc<LevelProgress>.value(progress.progress)
             : SyncLocalDoc<LevelProgress>.unreadable
@@ -731,7 +745,13 @@ final class AppModel {
         var saves: [String: SyncLocalDoc<SaveGame>] = [:]
         let keys: [String] = slotKeys.sorted()
         for slot in keys {
-            guard var save = readSlot(slot) else { continue }
+            let read: SaveGame?
+            if pinned.contains(slot), let onScreen = slotCache[slot] {
+                read = onScreen
+            } else {
+                read = readSlot(slot)
+            }
+            guard var save = read else { continue }
             if save.updatedAt == nil {
                 save.updatedAt = fileStamp(slot) ?? 0
             }
@@ -803,6 +823,58 @@ final class AppModel {
         }
     }
 
+    // MARK: - Sync, coordinator side (Y2 redesign §11 Y3b)
+
+    /// Asks the sync coordinator for a pass (B4 triggers; it decides whether one runs).
+    func requestSync(_ trigger: SyncTrigger) {
+        sync.trigger(trigger)
+    }
+
+    /// 「iCloud 同步」 on or off (B5; the settings row is slice Y4b). Off cancels a running pass; on resets the sync
+    /// state (a halt included), recreates the store and runs a pass at once.
+    func setSyncEnabled(_ on: Bool) {
+        if settings.iCloudSync == on { return }
+        settings.setICloudSync(on)
+        if on {
+            sync.enable()
+        } else {
+            sync.disable()
+        }
+    }
+
+    /// The slots a pass must not replace or write (§3.4 "pinned"): those of the game on top of the 「游戏」 stack. That
+    /// is `openGameSlot()`, plus the slot a `.generate` launch will write even while its generation is still in flight
+    /// (before `GameModel.didStart` writes it, `beginGameLoad`), plus the slot of a `.resume` launch before its game
+    /// is loaded. Fixtures write no slot.
+    func syncPinnedSlots() -> Set<String> {
+        var pinned: Set<String> = []
+        if let open = openGameSlot() {
+            pinned.insert(open)
+        }
+        if let top = path.last, case .game(let launch) = top {
+            switch launch {
+            case .generate(let request):
+                pinned.insert(SaveSlot.key(for: request))
+            case .resume(let slot):
+                pinned.insert(slot)
+            case .fixture:
+                break
+            }
+        }
+        return pinned
+    }
+
+    /// Step C of a pass (§3.1), synchronous on the main actor: the pinned slots, the local data as it is now, the plan
+    /// against the documents just fetched, then the plan applied in its fixed order. Throws when the apply failed (the
+    /// pass then uploads nothing).
+    func syncExchange(_ documents: [SyncDocument]) throws -> SyncExchangeResult {
+        let pinned: Set<String> = syncPinnedSlots()
+        let local: SyncLocal = syncLocal(pinned: pinned)
+        let plan: SyncPlan = SyncPlanner.plan(local: local, server: documents, pinnedSlots: pinned)
+        try apply(plan)
+        return plan.exchangeResult
+    }
+
     // MARK: - Home aggregates (stats strip)
 
     /// Completed levels plus completed infinite puzzles, both modes.
@@ -856,6 +928,8 @@ final class AppModel {
     /// memory. A completion of an already committed infinite puzzle counts nothing and just retires the slot.
     func recordCompleted(_ request: GenerationRequest, baseSeed: UInt64, startedAt: Int?, seconds: Int, hints: Int,
                          mistakes: Int, assisted: Bool) -> CompletionSummary {
+        // B4: a game end asks for a pass (exempt from the throttle); it runs after this call, on the written files.
+        defer { requestSync(SyncTrigger.gameEnded) }
         if infinite.isStale(request) {
             let bucket: InfiniteStats = infinite.stats(mode: request.mode, difficulty: request.difficulty)
             retireSave(for: request, durable: infinite.lastWriteSucceeded)

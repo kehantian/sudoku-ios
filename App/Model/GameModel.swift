@@ -590,10 +590,14 @@ final class GameModel {
         clock.setScene(active: true, at: Date())
     }
 
-    /// Disappear / backgrounding: stops the clock and saves, refreshing home's `recent` board.
+    /// Disappear / backgrounding: stops the clock and saves, refreshing home's `recent` board. A saving game then
+    /// asks for a sync pass (B4 "a game is paused or left"; throttled to one per 30 s).
     func pause() {
         clock.setScene(active: false, at: Date())
         persist(refreshRecent: true)
+        if persists {
+            app?.requestSync(SyncTrigger.pauseOrLeave)
+        }
     }
 
     /// Stops the clock; from now on the game never saves (skip). Call before its slot is cleared.

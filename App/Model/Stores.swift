@@ -407,6 +407,9 @@ final class SettingsStore {
     var appearance: AppearanceSetting { return data.appearance }
     /// 自动提示 (APP-18): the idle hint on the game screen.
     var idleHint: Bool { return data.idleHint }
+    /// 「iCloud 同步」 (sync plan B5, K4): this device syncs. Change it through `AppModel.setSyncEnabled`, which also
+    /// starts or stops the sync coordinator.
+    var iCloudSync: Bool { return data.iCloudSync }
 
     /// The scheme to force, or nil to follow the system.
     var colorScheme: ColorScheme? {
@@ -453,6 +456,13 @@ final class SettingsStore {
     func setIdleHint(_ value: Bool) {
         if data.idleHint == value { return }
         data.idleHint = value
+        save()
+    }
+
+    /// Only `AppModel.setSyncEnabled` and `SyncCoordinator` (a halt turns sync off, B4) call this.
+    func setICloudSync(_ value: Bool) {
+        if data.iCloudSync == value { return }
+        data.iCloudSync = value
         save()
     }
 
