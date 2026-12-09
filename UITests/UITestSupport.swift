@@ -335,9 +335,15 @@ enum UITestSupport {
     /// `-uitest-home-title hidden` (Y3c): the home without its navigation bar (pre-F1a chrome), so the title-bar
     /// allowance is measured directly. The home then has no title to wait on: wait for `difficulty_easy`.
     static let homeTitleHiddenArguments: [String] = ["-uitest-home-title", "hidden"]
-    /// How far the measured allowance (hidden-title viewport − shown viewport) may be from the app's constant
-    /// (`HomeMetrics.compactTitleBarAllowance` 106 / `regularTitleBarAllowance` 38), in points.
+    /// How far a measured title-bar delta (`hidden.h − shown.h`) may be from the expected value (`shown.ta` = 106 on
+    /// compact width; `measuredRegularTitleBarDelta` = 42 on regular width), in points.
     static let homeAllowanceTolerance: Double = 8
+    /// Regular-width allowance in use (`HomeMetrics.regularTitleBarAllowance`): KT design choice (Dec 9 15:46, Y3d)
+    /// that restores the pre-Y3c iPad portrait hero, not the measured bar delta.
+    static let regularTitleBarAllowance: Double = 96
+    /// Physically measured iPad title-bar delta (`hidden.h − shown.h`), from CI run 48239935711 (portrait
+    /// 1260 − 1218 = 42, landscape 916 − 874 = 42).
+    static let measuredRegularTitleBarDelta: Double = 42
     /// Every frame change after a commit must land within this budget (= `HomeLayoutLatch.maxHoldSeconds`, 1.5 s, in
     /// ms): the cap can then never adopt a transient (invariant A2).
     static let homeSettleBudgetMs: Int = 1500

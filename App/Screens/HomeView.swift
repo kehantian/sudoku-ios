@@ -10,19 +10,21 @@ import SudokuCore
 /// No stats strip (it lives in 「记录」 since tab T5). Tall: the leftover height goes to the tiles first (up to their
 /// clamp), the rest is centred (regular) or left below the tiles (compact). The hero factors were scaled by the
 /// measured viewport ratio with the tab bar (IMPL tab-t5, `scratch/tab-t5/home_metrics_t5.py`).
-/// APP-21 F1a retune (review blocker 3, measured in Y3c): the size factors were measured on a viewport without a
-/// navigation bar. They are kept frozen to that **reference viewport** `ref = h + titleBarAllowance`, where `h` is the
-/// viewport now left below the large-title bar and the allowance is the height that bar took from it (pre-F1a viewport
-/// − post-title viewport). Two kinds of numbers must not be mixed up: the factors (pre-F1a, measured, applied to `ref`
-/// only) and the post-title layout (gaps, margins, pane heights, all from the real `h`). The allowance depends on where
-/// the tab bar is, so it follows the horizontal size class (`titleBarAllowance(regularWidth:)`): measured from CI
-/// screenshots (ci-pr1, Y3c plan §1.0) and verified on every CI device by `test24_HomeLayoutProbe` (a hidden-title
-/// launch gives the pre-F1a viewport directly, ±8 pt).
+/// APP-21 F1a retune (review blocker 3): the size factors were measured on a viewport without a navigation bar. They
+/// are kept frozen to that **reference viewport** `ref = h + titleBarAllowance`, where `h` is the viewport now left
+/// below the large-title bar and the allowance bridges back to the reference height. Two kinds of numbers must not be
+/// mixed up: the factors (pre-F1a, measured, applied to `ref` only) and the post-title layout (gaps, margins, pane
+/// heights, all from the real `h`). The allowance follows the horizontal size class (`titleBarAllowance(regularWidth:)`):
+/// compact (106 pt) is the CI-measured title-bar delta verified on iPhones by `test24_HomeLayoutProbe` (hidden-title
+/// `h` − shown `h`, ±8 pt); regular (96 pt) is a KT design choice (Dec 9 15:46, Y3d) that restores the pre-Y3c iPad
+/// portrait hero (Y3b `provisionalTitleBarAllowance`), NOT the measured height of the iPad title bar (CI run 48239935711
+/// measured ~42 pt on iPad: hidden-title `h` 1260@96 vs shown `h` 1218@138).
 struct HomeMetrics {
-    /// Compact width (iPhone, iPad compact windows: bottom tab bar, the full title bar is new): 106 pt.
+    /// Compact width (iPhone, iPad compact windows: bottom tab bar, the full title bar is new; CI-measured): 106 pt.
     static let compactTitleBarAllowance: CGFloat = 106
-    /// Regular width (iPad: the floating tab bar shares the bar row, only the large-title row is new): 38 pt.
-    static let regularTitleBarAllowance: CGFloat = 38
+    /// Regular width (iPad: KT design choice Dec 9 15:46 reproducing the pre-Y3c iPad portrait hero, not the ~42 pt
+    /// CI-measured title-bar delta): 96 pt.
+    static let regularTitleBarAllowance: CGFloat = 96
 
     /// The allowance for a width class (`HomeView` passes `horizontalSizeClass == .regular`).
     static func titleBarAllowance(regularWidth: Bool) -> CGFloat {

@@ -5,7 +5,8 @@ import CoreGraphics
 /// The home's latched bar-visible frame (APP-21 F2a, `HomeLatchState`) and the `HomeMetrics` retune for the system
 /// large title (APP-21 F1a). Pure value logic: no view is built. The frames are iPhone 17 class numbers from the nav
 /// probe records (712 pt with the bottom tab bar, 763 pt without, CI 47116911620); the iPad top bar height is an
-/// assumed 50 pt. The title-bar allowances (106 / 38) are measured in CI by `test24_HomeLayoutProbe`, not here: the
+/// assumed 50 pt. The title-bar allowances (106 compact, measured in CI by `test24_HomeLayoutProbe`; 96 regular, KT
+/// design choice in Y3d reproducing the pre-Y3c iPad portrait hero) are checked here against `HomeMetrics`, while the
 /// `HomeMetrics` tests below prove the mechanism and the fit for a range of allowances.
 final class HomeLayoutLatchTests: XCTestCase {
     private let atRest = HomeFrame(width: 402, height: 712, minY: 160)
@@ -831,13 +832,13 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertNotEqual(unlatched.heroHeight, rest.heroHeight, "the bar-less frame alone would resize the hero")
     }
 
-    // MARK: - HomeMetrics after the large title (F1a; allowances measured in Y3c)
+    // MARK: - HomeMetrics after the large title (F1a; 106 compact measured in Y3c, 96 regular KT choice in Y3d)
 
     /// The freezing mechanism: for ANY allowance `a`, the viewport `712 - a` yields the hero of the 712 pt reference
     /// viewport (0.235 × 712), because the factors apply to `h + a`. It says nothing about the value of the allowance
-    /// (substituted on both sides); that is measured in CI by `test24_HomeLayoutProbe`.
+    /// (substituted on both sides); the real compact allowance is verified in CI by `test24_HomeLayoutProbe`.
     func testAllowanceIsAReferenceFactor() {
-        for allowance: CGFloat in [38, 80, 106, 120] {
+        for allowance: CGFloat in [38, 80, 96, 106, 120] {
             let m = HomeMetrics(size: CGSize(width: 402, height: 712 - allowance), accessibilitySize: false,
                                 compactHero: false, titleBarAllowance: allowance)
             XCTAssertEqual(m.heroHeight, 712 * 0.235, accuracy: 0.01, "allowance " + String(describing: allowance))
@@ -855,34 +856,35 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertNotEqual(a106.heroHeight, a80.heroHeight)
     }
 
-    /// The measured constants, and the default without an explicit allowance: the width class of the size (`W >= 700`
-    /// regular). `HomeView` passes the one of its horizontal size class.
+    /// The configured constants (106 compact measured; 96 regular KT design choice in Y3d), and the default without an
+    /// explicit allowance: the width class of the size (`W >= 700` regular). `HomeView` passes the one of its
+    /// horizontal size class.
     func testDefaultAllowanceFollowsTheWidthClass() {
         XCTAssertEqual(HomeMetrics.compactTitleBarAllowance, 106)
-        XCTAssertEqual(HomeMetrics.regularTitleBarAllowance, 38)
+        XCTAssertEqual(HomeMetrics.regularTitleBarAllowance, 96)
         XCTAssertEqual(HomeMetrics.titleBarAllowance(regularWidth: false), 106)
-        XCTAssertEqual(HomeMetrics.titleBarAllowance(regularWidth: true), 38)
+        XCTAssertEqual(HomeMetrics.titleBarAllowance(regularWidth: true), 96)
         let phone = CGSize(width: 402, height: 609)
         let phoneDefault = HomeMetrics(size: phone, accessibilitySize: false, compactHero: false)
         let phoneExplicit = HomeMetrics(size: phone, accessibilitySize: false, compactHero: false,
                                         titleBarAllowance: 106)
         XCTAssertEqual(phoneDefault.heroHeight, phoneExplicit.heroHeight)
         XCTAssertEqual(phoneDefault.tileHeight, phoneExplicit.tileHeight)
-        let pad = CGSize(width: 1032, height: 1219)
+        let pad = CGSize(width: 1032, height: 1218)
         let padDefault = HomeMetrics(size: pad, accessibilitySize: false, compactHero: false)
-        let padExplicit = HomeMetrics(size: pad, accessibilitySize: false, compactHero: false, titleBarAllowance: 38)
+        let padExplicit = HomeMetrics(size: pad, accessibilitySize: false, compactHero: false, titleBarAllowance: 96)
         XCTAssertEqual(padDefault.heroHeight, padExplicit.heroHeight)
         XCTAssertEqual(padDefault.tileHeight, padExplicit.tileHeight)
     }
 
     /// The tall layout (gaps, insets) comes from the real viewport and fits it for any allowance in a plausible range,
-    /// including the CI-measured viewports (iPhone 17e 390 × 609, iPad Pro 13 portrait 1032 × 1219).
+    /// including the CI-measured viewports (iPhone 17e 390 × 609, iPad Pro 13 portrait 1032 × 1218 / 1219).
     func testTallPageFitsTheViewportForPlausibleAllowances() {
         let sizes: [CGSize] = [CGSize(width: 402, height: 616), CGSize(width: 390, height: 618),
                                CGSize(width: 440, height: 715), CGSize(width: 834, height: 1004),
                                CGSize(width: 1032, height: 1184), CGSize(width: 390, height: 609),
-                               CGSize(width: 1032, height: 1219)]
-        for allowance: CGFloat in [30, 38, 80, 106, 120] {
+                               CGSize(width: 1032, height: 1218), CGSize(width: 1032, height: 1219)]
+        for allowance: CGFloat in [30, 38, 80, 96, 106, 120] {
             for size in sizes {
                 for compact in [false, true] {
                     let m = HomeMetrics(size: size, accessibilitySize: false, compactHero: compact,
@@ -899,13 +901,15 @@ final class HomeLayoutLatchTests: XCTestCase {
         }
     }
 
-    /// The CI viewports keep their variant with the measured allowances: iPad Pro 13 landscape is two panes, iPad
-    /// portrait and the iPhones are one column.
+    /// The CI viewports keep their variant with the configured allowances (106 compact, 96 regular): iPad Pro 13
+    /// landscape (1376 × 874 / 878) stays two panes, iPad portrait (1032 × 1218 / 1219) and the iPhones stay one column.
     func testCIViewportsKeepTheirVariant() {
-        let wide = HomeMetrics(size: CGSize(width: 1376, height: 878), accessibilitySize: false, compactHero: false)
-        XCTAssertTrue(wide.wide)
-        for size in [CGSize(width: 1032, height: 1219), CGSize(width: 402, height: 609),
-                     CGSize(width: 390, height: 609)] {
+        for size in [CGSize(width: 1376, height: 878), CGSize(width: 1376, height: 874)] {
+            let wide = HomeMetrics(size: size, accessibilitySize: false, compactHero: false)
+            XCTAssertTrue(wide.wide, String(describing: size))
+        }
+        for size in [CGSize(width: 1032, height: 1218), CGSize(width: 1032, height: 1219),
+                     CGSize(width: 402, height: 609), CGSize(width: 390, height: 609)] {
             let m = HomeMetrics(size: size, accessibilitySize: false, compactHero: false)
             XCTAssertFalse(m.wide, String(describing: size))
         }
@@ -948,15 +952,16 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertEqual(short.miniBoardSide, 542 - 168, accuracy: 0.001)
     }
 
-    /// An iPad mini sized landscape viewport stays two panes. With the regular allowance (38) the real post-title
-    /// viewport is about 1133 × 590 (pre-F1a 744 − 96 − 20 = 628, minus 38), so `ref` = 628 ≥ 600: wide.
+    /// An iPad mini sized landscape viewport stays two panes. With the regular allowance (96) a 1133 × 590 post-title
+    /// viewport gives `ref = 590 + 96 = 686` (`686 >= 600` and `1133 > 686 * 1.1 = 754.6`): wide.
     func testSmallLandscapeIPadKeepsTheWideVariant() {
         let m = HomeMetrics(size: CGSize(width: 1133, height: 590), accessibilitySize: false, compactHero: false)
         XCTAssertTrue(m.wide)
     }
 
     /// The wide decision is taken on the reference viewport, aspect ratio and minimum height alike (review nit): a
-    /// 950 × 850 post-title viewport is 950 × 888 before F1a (regular allowance 38), which was one pane, and stays one.
+    /// 950 × 850 post-title viewport has reference `950 × 946` (regular allowance 96), where `950 <= 946 * 1.1`, so it
+    /// was one pane, and stays one.
     func testWideDecisionUsesTheReferenceViewportConsistently() {
         let m = HomeMetrics(size: CGSize(width: 950, height: 850), accessibilitySize: false, compactHero: false)
         XCTAssertFalse(m.wide)

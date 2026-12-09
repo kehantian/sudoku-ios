@@ -1337,13 +1337,15 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Y3c: home layout probe
 
-    /// The home's measured layout (Y3c plan §1.4 B), light, no snaps, with the hidden home probe
+    /// The home's measured layout (Y3c plan §1.4 B, updated Y3d), light, no snaps, with the hidden home probe
     /// (`-uitest-home-probe on`).
     /// 1. The title-bar allowance: a launch with the system large title (`shown`) and one without the navigation bar
-    ///    (`-uitest-home-title hidden`, the pre-F1a chrome). Same width, the hidden one starts higher, and the height
-    ///    the title took (`hidden.h − shown.h`) is the app's allowance `shown.ta` within
-    ///    `UITestSupport.homeAllowanceTolerance` (8 pt). iPad: also in landscape (both launches), where the home is
-    ///    two panes (`wide=1`).
+    ///    (`-uitest-home-title hidden`, the pre-F1a chrome). Same width, the hidden one starts higher; compact width
+    ///    (iPhone) checks `hidden.h − shown.h` against `shown.ta` (106 ± 8 pt); regular width (iPad, portrait and
+    ///    landscape) checks `shown.ta == 96` (the KT design choice), `hidden.h − shown.h` against the physically
+    ///    measured iPad delta (`UITestSupport.measuredRegularTitleBarDelta`, 42 ± 8 pt), and on tall launches that
+    ///    `shown.hero` matches `clamp((shown.h + 96) * 0.18, 180, 240)`. iPad: also in landscape (both launches), where
+    ///    the home is two panes (`wide=1`).
     /// 2. A pushed launch (`classic-progress`, animations on), Back to home: from the commit the laid-out height never
     ///    grows (B: B5-2, B3-2, B4-3 on a real provisional pop), it ends at step 1's portrait height with the latch on
     ///    the final frame, every frame change came within the cap budget (A2) and no frame had more chrome than the
@@ -1359,6 +1361,8 @@ final class ScreenshotTests: XCTestCase {
         guard let shownPortrait = shown.portrait, let hiddenPortrait = hidden.portrait else { return }
         checkAllowance(shown: shownPortrait, hidden: hiddenPortrait, orientation: "portrait")
         if isPad {
+            XCTAssertFalse(shownPortrait.wide, "iPad portrait home is two panes: w=\(shownPortrait.width) "
+                           + "h=\(shownPortrait.height) ta=\(shownPortrait.allowance)")
             if let shownLandscape = shown.landscape, let hiddenLandscape = hidden.landscape {
                 checkAllowance(shown: shownLandscape, hidden: hiddenLandscape, orientation: "landscape")
                 XCTAssertTrue(shownLandscape.wide, "iPad landscape home is not two panes: w=\(shownLandscape.width) "
@@ -1419,8 +1423,13 @@ final class ScreenshotTests: XCTestCase {
         return (portrait: portrait, landscape: landscape)
     }
 
-    /// The allowance measured by the two launches (`hidden.h − shown.h`, the height the large-title bar takes) is the
-    /// app's constant in use (`shown.ta`) within `UITestSupport.homeAllowanceTolerance`.
+    /// Checks the title-bar allowance and measured delta between the bar-shown and bar-hidden launches:
+    /// - Compact width (iPhone): `hidden.h − shown.h` matches `shown.ta` (106) within
+    ///   `UITestSupport.homeAllowanceTolerance` (8 pt).
+    /// - Regular width (iPad, portrait and landscape): `shown.ta` is `UITestSupport.regularTitleBarAllowance` (96, KT
+    ///   design choice), `hidden.h − shown.h` matches `UITestSupport.measuredRegularTitleBarDelta` (42 ± 8 pt), and on
+    ///   tall launches (`!shown.wide`, no save so `compactHero == true`) `shown.hero` matches the regular tall start
+    ///   hero `clamp((shown.h + 96) * 0.18, 180, 240)` within `UITestSupport.homeLayoutSlack`.
     @MainActor
     private func checkAllowance(shown: HomeProbeRecord, hidden: HomeProbeRecord, orientation: String) {
         let measured: Double = hidden.height - shown.height
@@ -1429,8 +1438,22 @@ final class ScreenshotTests: XCTestCase {
         print("HOME-PROBE " + line)
         XCTAssertEqual(shown.width, hidden.width, accuracy: UITestSupport.homeLayoutSlack, "width differs: " + line)
         XCTAssertLessThan(hidden.minY, shown.minY, "the hidden-title home does not start higher: " + line)
-        XCTAssertLessThanOrEqual(abs(measured - shown.allowance), UITestSupport.homeAllowanceTolerance,
-                                 "title-bar allowance off: " + line)
+        if isPad {
+            XCTAssertEqual(shown.allowance, UITestSupport.regularTitleBarAllowance,
+                           "regular title-bar allowance is not 96: " + line)
+            XCTAssertLessThanOrEqual(abs(measured - UITestSupport.measuredRegularTitleBarDelta),
+                                     UITestSupport.homeAllowanceTolerance,
+                                     "measured regular title-bar delta off: " + line)
+            if !shown.wide {
+                let ref: Double = shown.height + UITestSupport.regularTitleBarAllowance
+                let expectedHero: Double = min(max(ref * 0.18, 180), 240)
+                XCTAssertEqual(shown.hero, expectedHero, accuracy: UITestSupport.homeLayoutSlack,
+                               "regular tall start hero does not match 96 allowance: " + line)
+            }
+        } else {
+            XCTAssertLessThanOrEqual(abs(measured - shown.allowance), UITestSupport.homeAllowanceTolerance,
+                                     "title-bar allowance off: " + line)
+        }
     }
 
     // MARK: - APP-7: other languages
@@ -1688,18 +1711,22 @@ final class ScreenshotTests: XCTestCase {
         return record
     }
 
-    /// Re-reads the home probe every 0.3 s for at most 5 s until the hold has ended (`hold=0`), `accept` holds and two
-    /// consecutive reads are equal (no new event); fails the test (nil) otherwise. Every read is logged.
+    /// Re-reads the home probe every 0.3 s for at most 5 s (measured from the first successful probe read) until the
+    /// hold has ended (`hold=0`), `accept` holds and two consecutive reads are equal (no new event); fails the test
+    /// (nil) otherwise. Every read is logged.
     @MainActor
     private func waitForHomeProbeSettled(_ app: XCUIApplication, _ context: String,
                                          accept: (HomeProbeRecord) -> Bool = { (_: HomeProbeRecord) -> Bool in true })
         -> HomeProbeRecord? {
-        let deadline: Date = Date().addingTimeInterval(5)
+        var deadline: Date? = nil
         var previous: String? = nil
         var reads: Int = 0
         while true {
             reads += 1
             let label: String = waitFor(app, UITestSupport.homeProbeIdentifier).label
+            if deadline == nil {
+                deadline = Date().addingTimeInterval(5)
+            }
             logHomeProbe(context + "#" + String(reads), label)
             guard let record = HomeProbeRecord.parse(label) else {
                 XCTFail("uitest_home_probe label is not a well-formed home probe label (" + context + "): '" + label
@@ -1709,7 +1736,7 @@ final class ScreenshotTests: XCTestCase {
             if let before = previous, before == label, !record.holding, accept(record) {
                 return record
             }
-            if Date() >= deadline {
+            if let limit = deadline, Date() >= limit {
                 XCTFail("uitest_home_probe did not settle within 5 s (" + context + "): '" + label + "'")
                 return nil
             }
