@@ -57,7 +57,7 @@ final class MineExperimentTests: XCTestCase {
 
     /// CI cannot pass environment variables (plan §7.1): flip this to true in a one-off `[core-only]` commit to print
     /// the full E4 sizes, then flip it back.
-    static let e4ForceFull = true
+    static let e4ForceFull = false
 
     static var e4Full: Bool {
         return fullRun || e4ForceFull
