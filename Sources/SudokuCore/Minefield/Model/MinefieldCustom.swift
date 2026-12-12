@@ -2,8 +2,8 @@ import Foundation
 
 /// Custom minefield difficulty (plan §4.3, D39): mines per unit, target clue count and highest technique.
 ///
-/// PROVISIONAL (K-M12, decided by KT after the M4 E4 experiment): the mine range 1...3, the clue ranges per mine
-/// count and the defaults. `Difficulty.customMinefield` and the settings field arrive in M5.
+/// K-M12, decided by KT on 2026-12-11/12 after the M4 E4 experiment: mines per unit 1...3 (no N=4), the clue ranges
+/// per mine count below and techniques up to L5. `Difficulty.customMinefield` and the settings field arrive in M5.
 public struct MinefieldCustom: Codable, Hashable, Sendable {
     public static let minesRange: ClosedRange<Int> = 1...3
     public static let techniqueRange: ClosedRange<Int> = 1...5
@@ -11,7 +11,7 @@ public struct MinefieldCustom: Codable, Hashable, Sendable {
     public static let defaultClues: Int = 24
     public static let defaultTechnique: Int = 3
 
-    /// PROVISIONAL clue range for `mines` (clamped into `minesRange` first): N=1 12...40, N=2 14...44, N=3 16...44.
+    /// Clue range for `mines` (clamped into `minesRange` first): N=1 12...40, N=2 14...44, N=3 16...44.
     public static func cluesRange(mines: Int) -> ClosedRange<Int> {
         switch clampInt(mines, minesRange) {
         case 1:

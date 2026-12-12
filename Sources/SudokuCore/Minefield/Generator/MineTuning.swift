@@ -57,12 +57,15 @@ public struct MineBand: Hashable, Sendable {
 /// **Changing anything that alters generated content (bands, budgets, attempts, the dig loop) requires bumping
 /// `seedNamespace`** (D23), never `SeedDerivation.version` (that would change every classic and killer level).
 ///
-/// PROVISIONAL (M4): the preset bands are the placeholder values of plan §4.1 and the budgets are first guesses.
-/// KT decides K-M2 (expert tier), K-M12 (custom difficulty), K-M16 (clue ranges) and K-M20 (L5 in expert) after
-/// the E4 experiment (`MineExperimentTests.testE4…`); the values are replaced then, before any level ships.
+/// Preset bands: decided by KT on 2026-12-11/12 after the E4 experiment (K-M2, K-M12, K-M16, K-M20), except the
+/// hard clue range and accept range, which stay PROVISIONAL until the E5 supplementary experiment
+/// (`MineExperimentTests.testE5HardExpertSupplementary`). The budgets and attempt counts are still PROVISIONAL.
 public enum MineTuning {
     /// Seed namespace of the minefield mode (D23). M5 makes `GameMode.minefield.seedName` return it, so the mode
     /// field of the `SeedDerivation` keys reads "minefield.v1" while classic and killer keep their raw values.
+    ///
+    /// The preset bands changed on 2026-12-12 (K-M2/K-M16/K-M20) before any minefield level shipped, so no bump was
+    /// needed for that change.
     public static let seedNamespace: String = "minefield.v1"
 
     /// Node cap of the uniqueness counter where a bounded check is wanted (debug assertion; plan §3.4).
@@ -85,29 +88,37 @@ public enum MineTuning {
 
     // MARK: Bands
 
-    /// PROVISIONAL preset bands (plan §4.1 placeholders; K-M2, K-M16, K-M20 pending):
-    /// easy N=1 clues 20–28 dig L2 accept L1–L2; medium N=2 20–30 L3 L2–L3; hard N=3 20–32 L4 L3–L4;
-    /// expert N=3 14–26 L5 L4–L5.
+    /// Preset bands (plan §4.1), decided by KT 2026-12-11/12:
+    /// - easy (K-M16): N=1, clues 20–28, dig L2, accept L1–L2, `zeroFirst` on.
+    /// - medium (K-M16): N=2, clues 20–30, dig L3, accept L2–L3.
+    /// - hard (K-M16, K-M20): N=3, dig L5 (L5 allowed); distinguished from expert by more clues.
+    ///   PROVISIONAL: clues 21–32 and accept L3–L5 are pending the E5 data. Accept L3–L5 because E4 showed that L4
+    ///   almost never is the hardest step in minefield (E4 hard, dig L4: 100/100 puzzles topped out at L3, none used
+    ///   L4), so a floor of L4 would in practice demand L5 and make hard an expert with more clues, while a floor of
+    ///   L3 is what every E4 hard puzzle already reached (N=3 digs to the bottom at the L5 cap ended at L2 in only
+    ///   4/200).
+    /// - expert (K-M2, K-M16, K-M20): N=3 (not N=4, not hidden), clues 14–20, dig L5, accept L4–L5.
     public static func band(_ preset: Preset) -> MineBand {
         switch preset {
         case .easy:
             return MineBand(n: 1, minClues: 20, maxClues: 28, digMaxLevel: 2, minLevel: 1, maxLevel: 2,
-                            maxAttempts: presetAttempts)
+                            maxAttempts: presetAttempts, zeroFirst: true)
         case .medium:
             return MineBand(n: 2, minClues: 20, maxClues: 30, digMaxLevel: 3, minLevel: 2, maxLevel: 3,
                             maxAttempts: presetAttempts)
         case .hard:
-            return MineBand(n: 3, minClues: 20, maxClues: 32, digMaxLevel: 4, minLevel: 3, maxLevel: 4,
+            // PROVISIONAL clue range 21–32 and accept range L3–L5 (pending E5).
+            return MineBand(n: 3, minClues: 21, maxClues: 32, digMaxLevel: 5, minLevel: 3, maxLevel: 5,
                             maxAttempts: presetAttempts)
         case .expert:
-            // K-M2: N=3 (alternative N=4); K-M20: L5 allowed.
-            return MineBand(n: 3, minClues: 14, maxClues: 26, digMaxLevel: 5, minLevel: 4, maxLevel: 5,
+            return MineBand(n: 3, minClues: 14, maxClues: 20, digMaxLevel: 5, minLevel: 4, maxLevel: 5,
                             maxAttempts: presetAttempts)
         }
     }
 
-    /// Custom (plan §4.3, PROVISIONAL with K-M12): dig down to `clues` with techniques up to `maxTechnique`, accept
-    /// any level up to it and at most `clues + 2` clues (the same rule as `Tuning.classicBand(custom:)`).
+    /// Custom (plan §4.3, K-M12 decided by KT 2026-12-11/12): dig down to `clues` with techniques up to
+    /// `maxTechnique`, accept any level up to it and at most `clues + 2` clues (the same rule as
+    /// `Tuning.classicBand(custom:)`).
     public static func band(custom: MinefieldCustom) -> MineBand {
         let c = custom.clamped
         return MineBand(n: c.mines, minClues: c.clues, maxClues: c.clues + 2, digMaxLevel: c.maxTechnique,

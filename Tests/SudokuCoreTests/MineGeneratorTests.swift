@@ -51,14 +51,16 @@ final class MineGeneratorTests: XCTestCase {
 
     // MARK: - Tuning, custom, seeds
 
-    func testPresetBandsAreTheProvisionalPlanValues() {
-        let expected: [(Preset, Int, Int, Int, Int, Int, Int)] = [
-            (.easy, 1, 20, 28, 2, 1, 2),
-            (.medium, 2, 20, 30, 3, 2, 3),
-            (.hard, 3, 20, 32, 4, 3, 4),
-            (.expert, 3, 14, 26, 5, 4, 5),
+    /// K-M2, K-M16, K-M20 (KT 2026-12-11/12). Hard's clue range 21–32 and accept range L3–L5 are still PROVISIONAL
+    /// (pending the E5 supplementary experiment); the rest is decided.
+    func testPresetBandsAreTheDecidedValues() {
+        let expected: [(Preset, Int, Int, Int, Int, Int, Int, Bool)] = [
+            (.easy, 1, 20, 28, 2, 1, 2, true),
+            (.medium, 2, 20, 30, 3, 2, 3, false),
+            (.hard, 3, 21, 32, 5, 3, 5, false),
+            (.expert, 3, 14, 20, 5, 4, 5, false),
         ]
-        for (preset, n, minClues, maxClues, dig, minLevel, maxLevel) in expected {
+        for (preset, n, minClues, maxClues, dig, minLevel, maxLevel, zeroFirst) in expected {
             let band = MineTuning.band(preset)
             XCTAssertEqual(band.n, n, "\(preset)")
             XCTAssertEqual(band.minClues, minClues, "\(preset)")
@@ -67,11 +69,15 @@ final class MineGeneratorTests: XCTestCase {
             XCTAssertEqual(band.minLevel, minLevel, "\(preset)")
             XCTAssertEqual(band.maxLevel, maxLevel, "\(preset)")
             XCTAssertEqual(band.maxAttempts, MineTuning.presetAttempts, "\(preset)")
-            XCTAssertFalse(band.zeroFirst, "\(preset)")
+            XCTAssertEqual(band.zeroFirst, zeroFirst, "\(preset)")
             XCTAssertLessThanOrEqual(band.minClues, band.maxClues)
             XCTAssertLessThanOrEqual(band.maxLevel, band.digMaxLevel, "every accepted level can be dug")
             XCTAssertLessThanOrEqual(band.digMaxLevel, MineTechniqueLevel.highest)
         }
+        // Hard and expert share N and the dig ceiling; hard is distinguished by more clues (K-M16).
+        XCTAssertGreaterThan(MineTuning.band(.hard).minClues, MineTuning.band(.expert).maxClues)
+        XCTAssertEqual(MineTuning.band(.hard).n, MineTuning.band(.expert).n)
+        XCTAssertEqual(MineTuning.band(.hard).digMaxLevel, MineTuning.band(.expert).digMaxLevel)
         XCTAssertEqual(MineTuning.presetAttempts, 24)
         XCTAssertEqual(MineTuning.customAttempts, 8)
         XCTAssertEqual(MineTuning.counterNodeCap, 100_000)
