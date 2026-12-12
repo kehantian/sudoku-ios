@@ -127,8 +127,8 @@ final class MineExperimentTests: XCTestCase {
         #endif
     }
 
-    /// E4-b: the full generator (attempts, acceptance, fallback) on the preset bands, two variants the plan names as
-    /// fallbacks (easy without `zeroFirst`, the opposite of the decided easy band, and expert with `minLevel` L3) and a
+    /// E4-b: the full generator (attempts, acceptance, fallback) on the preset bands, two comparison variants
+    /// (easy without `zeroFirst` and expert with `minLevel` L3) and a
     /// few custom settings (K-M12). One line per puzzle, then a summary per configuration (`generationRun`).
     func testE4PresetGeneration() {
         #if os(iOS)
@@ -137,16 +137,16 @@ final class MineExperimentTests: XCTestCase {
         let seeds = MineExperimentTests.e4Full ? 100 : 2
         let easy = MineTuning.band(.easy)
         let expert = MineTuning.band(.expert)
+        // Preserve E4's original labels and order. The decided easy preset is the easy+zeroFirst run.
+        let plainEasy = MineBand(n: easy.n, minClues: easy.minClues, maxClues: easy.maxClues,
+                                 digMaxLevel: easy.digMaxLevel, minLevel: easy.minLevel,
+                                 maxLevel: easy.maxLevel, maxAttempts: easy.maxAttempts, zeroFirst: false)
         var configs: [(name: String, key: String, band: MineBand)] = []
         for preset in Preset.allCases {
-            configs.append((name: preset.rawValue, key: MineTuning.difficultyKey(preset), band: MineTuning.band(preset)))
+            let band = preset == .easy ? plainEasy : MineTuning.band(preset)
+            configs.append((name: preset.rawValue, key: MineTuning.difficultyKey(preset), band: band))
         }
-        // The decided easy band digs zeroFirst (K-M16); the variant keeps the plain order for comparison.
-        configs.append((name: easy.zeroFirst ? "easy-zeroFirst" : "easy+zeroFirst", key: "easy",
-                        band: MineBand(n: easy.n, minClues: easy.minClues, maxClues: easy.maxClues,
-                                       digMaxLevel: easy.digMaxLevel, minLevel: easy.minLevel,
-                                       maxLevel: easy.maxLevel, maxAttempts: easy.maxAttempts,
-                                       zeroFirst: !easy.zeroFirst)))
+        configs.append((name: "easy+zeroFirst", key: "easy", band: easy))
         configs.append((name: "expert+minL3", key: "expert",
                         band: MineBand(n: expert.n, minClues: expert.minClues, maxClues: expert.maxClues,
                                        digMaxLevel: expert.digMaxLevel, minLevel: 3, maxLevel: expert.maxLevel,
