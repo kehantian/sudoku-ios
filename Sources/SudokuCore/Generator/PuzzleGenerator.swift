@@ -53,6 +53,14 @@ public enum PuzzleGenerator {
             let puzzle = Puzzle(mode: .killer, givens: r.givens, solution: r.solution, cages: r.cages)
             return GeneratedPuzzle(request: request, puzzle: puzzle, grade: r.grade, baseSeed: seed.baseSeed,
                                    subSeed: seed.subSeed, attempts: r.attempts, inBand: r.inBand, workNodes: r.nodes)
+        case .minefield:
+            let band = MineTuning.band(for: request.difficulty)
+            guard let r = MineGenerator.generate(baseSeed: seed.baseSeed, band: band, isCancelled: isCancelled) else {
+                return nil
+            }
+            // `workNodes` carries the generator's work units (deterministic, like the sudoku solver nodes).
+            return GeneratedPuzzle(request: request, puzzle: r.board.puzzle, grade: r.grade, baseSeed: seed.baseSeed,
+                                   subSeed: seed.subSeed, attempts: r.attempts, inBand: r.inBand, workNodes: r.work)
         }
     }
 
@@ -82,7 +90,10 @@ public enum PuzzleGenerator {
         }
     }
 
-    /// Base seed and sub-seed of a request (PLAN 2.3 / 2.9, PLAN-v2 §7.3).
+    /// Base seed and sub-seed of a request (PLAN 2.3 / 2.9, PLAN-v2 §7.3). The mode field of every seed key is
+    /// `request.mode.seedName` (the raw value for classic and killer, unchanged; "minefield.v1" for minefield, D23).
+    /// Minefield preset levels and infinite streams go through `LevelCatalog` / `InfiniteCatalog` with the layout
+    /// dedupe (M5b, plan §3.5); custom levels and random games use sub-seed 0 as in the sudoku modes.
     public static func seeds(for request: GenerationRequest) -> (baseSeed: UInt64, subSeed: Int) {
         switch request.source {
         case .level(let n):
@@ -91,13 +102,13 @@ public enum PuzzleGenerator {
             case .preset(let preset):
                 let resolved = LevelCatalog.baseSeed(mode: request.mode, preset: preset, level: level)
                 return (resolved.seed, resolved.subSeed)
-            case .customClassic, .customKiller:
-                let key = SeedDerivation.levelKey(mode: request.mode.rawValue, difficultyKey: request.difficulty.key,
+            case .customClassic, .customKiller, .customMinefield:
+                let key = SeedDerivation.levelKey(mode: request.mode.seedName, difficultyKey: request.difficulty.key,
                                                   level: level, sub: 0)
                 return (SeedDerivation.baseSeed(forKey: key), 0)
             }
         case .random(let value):
-            let key = SeedDerivation.randomKey(mode: request.mode.rawValue, difficultyKey: request.difficulty.key,
+            let key = SeedDerivation.randomKey(mode: request.mode.seedName, difficultyKey: request.difficulty.key,
                                                randomSeed: value)
             return (SeedDerivation.baseSeed(forKey: key), 0)
         case .infinite(let n):

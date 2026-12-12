@@ -8,6 +8,8 @@ enum S {
     static var appTitle: String { L10n.string("app.title", "数独") }
     static var modeClassic: String { L10n.string("mode.classic", "经典") }
     static var modeKiller: String { L10n.string("mode.killer", "杀手数独") }
+    /// Minefield mode name (K-M3). M5a placeholder: the mode is not reachable in the UI yet (M6 shows it).
+    static var modeMinefield: String { L10n.string("mode.minefield", "雷区数独") }
     static var easy: String { L10n.string("preset.easy", "简单") }
     static var medium: String { L10n.string("preset.medium", "中等") }
     static var hard: String { L10n.string("preset.hard", "困难") }
@@ -139,6 +141,8 @@ enum S {
             return modeClassic
         case .killer:
             return modeKiller
+        case .minefield:
+            return modeMinefield
         }
     }
 
@@ -191,7 +195,7 @@ enum S {
             case .infinite:
                 return dot(presetName(preset), infinitySymbol)
             }
-        case .customClassic, .customKiller:
+        case .customClassic, .customKiller, .customMinefield:
             switch request.source {
             case .level, .random:
                 return custom
@@ -416,7 +420,7 @@ enum S {
         switch difficulty {
         case .preset(let preset):
             return presetName(preset)
-        case .customClassic, .customKiller:
+        case .customClassic, .customKiller, .customMinefield:
             return custom
         }
     }

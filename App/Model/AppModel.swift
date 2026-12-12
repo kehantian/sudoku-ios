@@ -133,7 +133,8 @@ final class AppModel {
         self.settings = settingsStore
         self.infinite = InfiniteStore(files: store)
         self.history = HistoryStore(files: store)
-        self.selectedMode = settingsStore.lastMode
+        // Until M6, a restored setting must not route the home tiles to the sudoku UI with a minefield board.
+        self.selectedMode = settingsStore.lastMode == .minefield ? .classic : settingsStore.lastMode
 
         loadSlots()
 
@@ -455,13 +456,16 @@ final class AppModel {
         return GenerationRequest(mode: mode, difficulty: Difficulty.preset(preset), source: SeedSource.level(level))
     }
 
-    /// The (clamped) custom difficulty of `mode` for the given sheet values.
+    /// The (clamped) custom difficulty of `mode` for the given sheet values. Minefield: the default
+    /// `MinefieldCustom()` (M5a placeholder, never reached; M6 adds the minefield sheet values).
     static func customDifficulty(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) -> Difficulty {
         switch mode {
         case .classic:
             return Difficulty.customClassic(classic.clamped)
         case .killer:
             return Difficulty.customKiller(killer.clamped)
+        case .minefield:
+            return Difficulty.customMinefield(MinefieldCustom())
         }
     }
 
@@ -507,6 +511,8 @@ final class AppModel {
         } else {
             files.noteWriteFailure()
         }
+        // Until M6, keep minefield saves off Home and the Resume shortcut.
+        guard stamped.request.mode != .minefield else { return }
         let current: SaveSummary? = recent
         if refreshRecent || current?.slot != slot || current?.request != stamped.request {
             setRecent(SaveSummary(slot: slot, save: stamped))
@@ -702,7 +708,8 @@ final class AppModel {
     /// left alone.
     private func newestValidSummary(sparing pinned: Set<String> = []) -> SaveSummary? {
         var dated: [(key: String, date: Date)] = []
-        for key in slotKeys {
+        // Match storeSave's temporary M5a restriction when restoring or recomputing Continue.
+        for key in slotKeys where !SaveSlot.isMinefieldKey(key) {
             let date: Date = files.modificationDate(SaveSlot.fileName(key)) ?? Date.distantPast
             dated.append((key: key, date: date))
         }

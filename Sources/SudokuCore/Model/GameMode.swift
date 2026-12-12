@@ -1,9 +1,28 @@
 import Foundation
 
-/// Game mode: classic sudoku or killer sudoku.
+/// Game mode: classic sudoku, killer sudoku or minefield sudoku (「雷区数独」, plan §6.3).
+///
+/// Adding `minefield` is additive for the encoding: "classic" and "killer" encode exactly as before. An older build
+/// that meets "minefield" fails to decode it (plan §6.5), which is why minefield saves live in `mf-` files.
 public enum GameMode: String, Codable, Sendable, CaseIterable {
     case classic
     case killer
+    case minefield
+
+    /// The two sudoku modes (classic and killer), for code and tests that only make sense on a sudoku grid
+    /// (plan §6.4).
+    public static let sudokuModes: [GameMode] = [.classic, .killer]
+
+    /// Mode field of the `SeedDerivation` keys: the raw value for classic and killer (unchanged, so their levels stay
+    /// the same), `MineTuning.seedNamespace` ("minefield.v1") for minefield (D23).
+    public var seedName: String {
+        switch self {
+        case .classic, .killer:
+            return rawValue
+        case .minefield:
+            return MineTuning.seedNamespace
+        }
+    }
 }
 
 /// Difficulty presets that own a numbered level list.
@@ -65,8 +84,11 @@ public enum Difficulty: Codable, Hashable, Sendable {
     case preset(Preset)
     case customClassic(ClassicCustom)
     case customKiller(KillerCustom)
+    /// Custom minefield difficulty (plan §4.3, K-M12). Synthesized coding adds the JSON key "customMinefield"; the
+    /// encodings of the other cases are unchanged.
+    case customMinefield(MinefieldCustom)
 
-    /// Stable key used in seed strings: "easy" | ... | "custom-c32-t3" | "custom-m4-g0".
+    /// Stable key used in seed strings: "easy" | ... | "custom-c32-t3" | "custom-m4-g0" | "custom-n2-c24-t3".
     public var key: String {
         switch self {
         case .preset(let preset):
@@ -77,6 +99,8 @@ public enum Difficulty: Codable, Hashable, Sendable {
         case .customKiller(let custom):
             let c = custom.clamped
             return "custom-m\(c.maxCageSize)-g\(c.givens)"
+        case .customMinefield(let custom):
+            return custom.key
         }
     }
 
@@ -88,6 +112,8 @@ public enum Difficulty: Codable, Hashable, Sendable {
         case .customClassic:
             return nil
         case .customKiller:
+            return nil
+        case .customMinefield:
             return nil
         }
     }

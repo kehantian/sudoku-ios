@@ -58,6 +58,9 @@ struct CustomDifficultySheet: View {
             classicControls
         case .killer:
             killerControls
+        case .minefield:
+            // M5a placeholder: the sheet is never opened for minefield yet (M6 adds its controls).
+            EmptyView()
         }
     }
 

@@ -66,6 +66,8 @@ public enum Explainer {
         case .killer:
             return killerTrace(puzzle: puzzle, from: values, isCancelled: isCancelled, memoize: memoize,
                                killerExtras: killerExtras)
+        case .minefield:
+            return minefieldTrace()
         }
     }
 
@@ -94,7 +96,16 @@ public enum Explainer {
                                          subsetStores: memo.subsetStores, clears: memo.clears,
                                          recordedHitsLearnedUnrecorded: memo.recordedHitsLearnedUnrecorded)
             return (trace: trace, stats: stats)
+        case .minefield:
+            return (trace: minefieldTrace(), stats: ExplainMemoStats())
         }
+    }
+
+    /// Minefield puzzles are explained by `MineExplainer` (D16), never here: an empty `.invalid` trace (not reached
+    /// by the app; a safe answer for a wrong call).
+    private static func minefieldTrace() -> SolveTrace {
+        let empty: BoardSnapshot = CandidateGrid(classicGivens: []).snapshot
+        return invalidTrace(ExplainEngine(mode: .minefield), board: empty)
     }
 
     // MARK: - Classic and killer entry
@@ -344,13 +355,17 @@ struct ExplainEngine {
         case .killer:
             self.regions = Region45.all
             self.memo = memoize ? (memo ?? ExplainMemo()) : nil
+        case .minefield:
+            // Never used to run a trace (`Explainer.minefieldTrace`); shaped like classic.
+            self.regions = []
+            self.memo = nil
         }
     }
 
     /// The full technique set of `grade`'s default.
     var fullLevel: Int {
         switch mode {
-        case .classic: return ClassicTechnique.xWing
+        case .classic, .minefield: return ClassicTechnique.xWing
         case .killer: return KillerTechnique.triples
         }
     }
@@ -358,14 +373,14 @@ struct ExplainEngine {
     /// Singles only (killer: with cage combinations, which share level 1 with naked singles).
     var singlesLevel: Int {
         switch mode {
-        case .classic: return ClassicTechnique.hiddenSingle
+        case .classic, .minefield: return ClassicTechnique.hiddenSingle
         case .killer: return KillerTechnique.hiddenSingle
         }
     }
 
     var beyond: Int {
         switch mode {
-        case .classic: return ClassicTechnique.beyond
+        case .classic, .minefield: return ClassicTechnique.beyond
         case .killer: return KillerTechnique.beyond
         }
     }
@@ -384,6 +399,8 @@ struct ExplainEngine {
                 return ExplainEngine.killerStepMemo(&grid, maxLevel: maxLevel, regions: regions, memo: memo)
             }
             return KillerGrader.step(&grid, maxLevel: maxLevel, regions: regions)
+        case .minefield:
+            return 0
         }
     }
 
