@@ -88,10 +88,12 @@ struct HistoryView: View {
         var index: Int = 0
         for day in days {
             var items: [HistoryListItem] = []
-            for record in day.records {
+            // Until M6, keep persisted minefield rows in the log but out of the UI.
+            for record in day.records where record.request.mode != .minefield {
                 items.append(HistoryListItem(index: index, record: record))
                 index += 1
             }
+            if items.isEmpty { continue }
             let title: String = S.historyDayTitle(day.dayStart, now: now, calendar: calendar)
             result.append(HistoryListSection(dayStart: day.dayStart, title: title, items: items))
         }

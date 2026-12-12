@@ -516,6 +516,15 @@ final class MinePersistenceTests: XCTestCase {
 
     // MARK: - GameState: auto-safe and hints
 
+    func testAutoSafeFromAZeroClueWithoutAnyMineMarks() {
+        let board = MinefieldBoard(n: 1, mines: MinePersistenceTests.n1Board.mines, open: MineBits(cells: [8]))
+        var state = GameState(puzzle: board.puzzle)
+        XCTAssertEqual(board.clues[8], 0)
+        XCTAssertTrue(state.fillAutoSafe())
+        XCTAssertEqual(state.undoStack.first?.changes.map { $0.index }, [7, 16, 17])
+        XCTAssertEqual(state.minefieldBoard?.spec, board.spec, "safe marks never reveal additional clues")
+    }
+
     func testFillAutoSafeIsOneUndoEntryAndReadsOnlyTheMarks() {
         var state = GameState(puzzle: MinePersistenceTests.n1Puzzle)
         XCTAssertFalse(state.fillAutoSafe(), "no unit is full and no clue is satisfied yet")
@@ -625,7 +634,7 @@ final class MinePersistenceTests: XCTestCase {
         XCTAssertEqual(MineTuning.band(for: .customKiller(KillerCustom())), MineTuning.band(custom: MinefieldCustom()))
         XCTAssertEqual(Tuning.classicBand(for: .customMinefield(custom)), Tuning.classicBand(custom: ClassicCustom()))
         XCTAssertEqual(Tuning.killerConfig(for: .customMinefield(custom)), Tuning.killerConfig(custom: KillerCustom()))
-        // KT confirmed the hard band on 2026-12-12 (no longer provisional).
+        // KT confirmed the hard band on 2026-12-12.
         let hard = MineTuning.band(.hard)
         XCTAssertEqual([hard.n, hard.minClues, hard.maxClues, hard.digMaxLevel, hard.minLevel, hard.maxLevel],
                        [3, 21, 32, 5, 3, 5])

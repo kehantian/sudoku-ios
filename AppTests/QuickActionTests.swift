@@ -130,6 +130,33 @@ final class QuickActionTests: XCTestCase {
     }
 
     @MainActor
+    func testMinefieldDataStaysOffHomeUntilM6() {
+        let store = FileStore.temporary()
+        let app = QuickActionTests.makeModel(files: store)
+        app.settings.setLastMode(.minefield)
+        let mines = MineBits(cells: [0, 12, 24, 28, 40, 52, 56, 68, 80])
+        let board = MinefieldBoard(n: 1, mines: mines, open: .empty)
+        let request = GenerationRequest(mode: .minefield, difficulty: .preset(.easy), source: .level(1))
+        let save = SaveGame(request: request, baseSeed: 1, state: GameState(puzzle: board.puzzle), elapsedSeconds: 1)
+        app.storeSave(save, refreshRecent: true)
+        XCTAssertNil(app.recent)
+
+        let reopened = QuickActionTests.makeModel(files: FileStore(directory: store.directory))
+        XCTAssertEqual(reopened.settings.lastMode, .minefield)
+        XCTAssertEqual(reopened.selectedMode, .classic)
+        XCTAssertEqual(reopened.heroStartRequest().mode, .classic)
+        XCTAssertNil(reopened.recent)
+        reopened.perform(.resume)
+        XCTAssertTrue(reopened.path.isEmpty)
+        XCTAssertEqual(reopened.loadSave(SaveSlot.mine)?.request, request)
+
+        let record = HistoryLog.skipped(from: save, endedAt: 100, errorHints: true)
+        let date = Date(timeIntervalSince1970: 0)
+        let day = HistoryDay(dayStart: date, records: [record])
+        XCTAssertTrue(HistoryView.listSections(days: [day], now: date, calendar: .current).isEmpty)
+    }
+
+    @MainActor
     func testResumeOpensRecentSave() {
         let app: AppModel = QuickActionTests.makeModel()
         app.storeSave(QuickActionTests.levelSave(mode: GameMode.killer, level: 3), refreshRecent: true)
