@@ -81,6 +81,7 @@ final class MineSyncTests: XCTestCase {
         let customs = allMinefieldCustoms()
         // N=1: clues 12...40 (29), N=2: 14...44 (31), N=3: 16...44 (29); techniques 1...5.
         XCTAssertEqual(customs.count, (29 + 31 + 29) * 5)
+        XCTAssertEqual(Set(customs.map { infiniteSlot(.minefield, .customMinefield($0)) }).count, customs.count)
         for custom in customs {
             let difficulty = Difficulty.customMinefield(custom)
             XCTAssertTrue(SyncDocuments.isSupportedSlot(infiniteSlot(.minefield, difficulty)), difficulty.key)
@@ -218,36 +219,31 @@ final class MineSyncTests: XCTestCase {
         let historyData = try XCTUnwrap(SyncDocuments.encode(.history(records)))
         XCTAssertLessThan(historyData.count, SyncDocuments.maxPayloadBytes, "history \(historyData.count)")
 
-        var difficulties: [GameMode: [Difficulty]] = [:]
-        let presets: [Difficulty] = Preset.allCases.map { Difficulty.preset($0) }
-        var classic: [Difficulty] = presets
+        // Preserve the original size fixture's classic and killer custom cursor keys under every mode.
+        // InfiniteProgress retains arbitrary string keys even when there is no corresponding save slot.
+        var difficulties: [Difficulty] = Preset.allCases.map { Difficulty.preset($0) }
         for clues in ClassicCustom.cluesRange {
             for technique in ClassicCustom.techniqueRange {
-                classic.append(.customClassic(ClassicCustom(clues: clues, maxTechnique: technique)))
+                difficulties.append(.customClassic(ClassicCustom(clues: clues, maxTechnique: technique)))
             }
         }
-        var killer: [Difficulty] = presets
         for cageSize in KillerCustom.cageRange {
             for givens in KillerCustom.givensRange {
-                killer.append(.customKiller(KillerCustom(maxCageSize: cageSize, givens: givens)))
+                difficulties.append(.customKiller(KillerCustom(maxCageSize: cageSize, givens: givens)))
             }
         }
-        var minefield: [Difficulty] = presets
-        for custom in allMinefieldCustoms() {
-            minefield.append(.customMinefield(custom))
-        }
-        difficulties[.classic] = classic
-        difficulties[.killer] = killer
-        difficulties[.minefield] = minefield
+        let minefield = difficulties + allMinefieldCustoms().map { Difficulty.customMinefield($0) }
         let full = InfiniteStats(completed: int32Max, currentStreak: int32Max, bestStreak: int32Max,
                                  bestSeconds: int32Max, totalSeconds: int32Max, streakAt: SyncedSave.maxStamp)
         var infinite = InfiniteProgress()
         for mode in GameMode.allCases {
-            for difficulty in difficulties[mode] ?? [] {
+            let streams = mode == .minefield ? minefield : difficulties
+            for difficulty in streams {
                 infinite.cursors[InfiniteProgress.streamKey(mode: mode, difficulty: difficulty)] = int32Max
                 infinite.stats[InfiniteProgress.bucketKey(mode: mode, difficulty: difficulty)] = full
             }
         }
+        XCTAssertEqual(infinite.cursors.count, 3 * difficulties.count + 445)
         let infiniteData = try XCTUnwrap(SyncDocuments.encode(.infinite(infinite)))
         XCTAssertLessThan(infiniteData.count, SyncDocuments.maxPayloadBytes, "infinite \(infiniteData.count)")
         print("[size] three-mode worst case: progress \(progressData.count), history \(historyData.count), "
@@ -311,6 +307,7 @@ final class MineSyncTests: XCTestCase {
         XCTAssertEqual(plan.backUpSlots, [SaveSlot.mine])
         XCTAssertEqual(plan.writeSaves, [:])
         XCTAssertNil(upload(plan, "save-main"))
+        XCTAssertNil(upload(plan, "save-mine"))
 
         // The same level of classic completed does not end the minefield game.
         var classicOnly = LevelProgress()
@@ -320,6 +317,13 @@ final class MineSyncTests: XCTestCase {
         XCTAssertEqual(livePlan.retireSlots, [])
         XCTAssertNotNil(upload(livePlan, "save-mine"))
 
+        // Isolate the mode check from the separate requirement for a matching history row.
+        var wrongMode = live
+        wrongMode.history = .value(history)
+        let wrongModePlan = SyncPlanner.plan(local: wrongMode, server: [])
+        XCTAssertEqual(wrongModePlan.retireSlots, [])
+        XCTAssertNotNil(upload(wrongModePlan, "save-mine"))
+
         // Pinned: left alone.
         let pinned = SyncPlanner.plan(local: local, server: server, pinnedSlots: [SaveSlot.mine])
         XCTAssertEqual(pinned.retireSlots, [])
@@ -327,6 +331,34 @@ final class MineSyncTests: XCTestCase {
     }
 
     // MARK: - Old documents unchanged
+
+    /// Simulate a reader that does not recognize the mode of one record (plan §6.5).
+    func testUnknownHistoryModeIsSkippedLocallyAndBlocksLevelSync() throws {
+        let save = mineSave()
+        let row = completedRow(save)
+        var known = row
+        known.request.mode = .classic
+        let records = [known, row]
+        let payload = try XCTUnwrap(SyncDocuments.encode(.history(records)))
+        let text = String(decoding: payload, as: UTF8.self)
+        let future = text.replacingOccurrences(of: #""mode":"minefield""#, with: #""mode":"future""#)
+        XCTAssertNotEqual(text, future)
+
+        let file = Data(#"{"records":\#(future),"schemaVersion":1}"#.utf8)
+        let log = try XCTUnwrap(HistoryLog.decode(file))
+        XCTAssertEqual(log.records, [known])
+        XCTAssertEqual(log.droppedOnDecode, 1)
+
+        let server = SyncDocument(key: "history", payload: Data(future.utf8), schema: 1, tag: nil)
+        XCTAssertNil(SyncDocuments.decode(server))
+        let local = SyncLocal(history: .value([known]), saves: [SaveSlot.mine: .value(save)])
+        let plan = SyncPlanner.plan(local: local, server: [server])
+        XCTAssertEqual(plan.skipped["history"], .unreadableServer)
+        XCTAssertEqual(plan.skipped["save-mine"], .prerequisiteSkipped)
+        XCTAssertNil(plan.history)
+        XCTAssertNil(upload(plan, "history"))
+        XCTAssertNil(upload(plan, "save-mine"))
+    }
 
     /// A sudoku document set written before minefield existed decodes, validates and plans exactly as before.
     func testSudokuDocumentsAreUnchanged() throws {

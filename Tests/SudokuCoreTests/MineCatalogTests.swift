@@ -5,9 +5,8 @@ import SudokuCore
 /// Minefield M5b (plan §3.5, §6.3, §7.1 `MineCatalogTests`): the minefield levels and infinite streams go through
 /// `LevelCatalog` / `InfiniteCatalog` with the D4 layout dedupe (`MineGenerator.layoutFingerprint`, retry limit
 /// `MineTuning.dedupeMaxTries`), their seeds use the "minefield.v1" namespace, and the classic and killer catalogs are
-/// unchanged. Only seeds and layouts are computed here (no puzzle generation): two levels with different D4 layout
-/// classes can never be the same puzzle up to D4 (an equivalence of puzzles maps the layouts onto each other), so
-/// distinct layout fingerprints imply distinct `MineFingerprint.puzzle` values.
+/// unchanged. The large corpora need only layouts: equivalent puzzles must also have equivalent layouts.
+/// Only the two routing fixtures below generate puzzles.
 final class MineCatalogTests: XCTestCase {
 
     /// Indices of the N=1 (easy) infinite stream checked for distinctness: 2,000 per plan §7.1 on the Core job, fewer
@@ -89,6 +88,26 @@ final class MineCatalogTests: XCTestCase {
         XCTAssertEqual(random.subSeed, 0)
     }
 
+    /// The first easy collisions in minefield.v1. A generator that always uses sub-seed zero would otherwise
+    /// agree with the catalog for all the requests sampled in testGeneratorSeedsComeFromTheCatalogs.
+    func testGeneratorUsesRetriedSeeds() throws {
+        let cases: [(SeedSource, UInt64)] = [
+            (.level(40), MineTuning.levelSeed(difficultyKey: "easy", level: 40, sub: 1)),
+            (.infinite(3), MineTuning.infiniteSeed(difficultyKey: "easy", index: 3, sub: 1))
+        ]
+        for (source, expected) in cases {
+            let request = GenerationRequest(mode: .minefield, difficulty: .preset(.easy), source: source)
+            let seeds = PuzzleGenerator.seeds(for: request)
+            XCTAssertEqual(seeds.subSeed, 1)
+            XCTAssertEqual(seeds.baseSeed, expected)
+            let generated = try XCTUnwrap(PuzzleGenerator.generate(request, isCancelled: { false }))
+            XCTAssertEqual(generated.subSeed, 1)
+            XCTAssertEqual(generated.baseSeed, expected)
+            let board = try XCTUnwrap(MinefieldBoard(puzzle: generated.puzzle))
+            XCTAssertEqual(board.mines, MineGenerator.layout(n: 1, baseSeed: expected))
+        }
+    }
+
     // MARK: - Levels
 
     /// Every preset's 300 levels have pairwise different D4 layout classes, each level takes the smallest sub-seed
@@ -130,6 +149,7 @@ final class MineCatalogTests: XCTestCase {
         let all = LevelCatalog.allFingerprints(mode: .minefield)
         XCTAssertEqual(all, union)
         XCTAssertEqual(all.count, 4 * LevelCatalog.levelCount)
+        XCTAssertEqual(LevelCatalog.allFingerprints(mode: .minefield), all, "memoised value is stable")
         let ms = Int(Date().timeIntervalSince(start) * 1000)
         print("[perf] minefield level catalog 4 x 300: \(ms) ms")
     }
@@ -161,6 +181,11 @@ final class MineCatalogTests: XCTestCase {
                 XCTAssertLessThan(ks[index - 1], MineTuning.dedupeMaxTries)
                 let seed = InfiniteCatalog.seed(mode: .minefield, difficultyKey: preset.rawValue, index: index,
                                                 sub: ks[index - 1])
+                if index <= 300 {
+                    let resolved = InfiniteCatalog.baseSeed(mode: .minefield, difficulty: difficulty, index: index)
+                    XCTAssertEqual(resolved.subSeed, ks[index - 1])
+                    XCTAssertEqual(resolved.seed, seed)
+                }
                 fps.insert(layoutFingerprint(preset, seed))
             }
             XCTAssertEqual(fps.count, count, "minefield/\(preset.rawValue) repeats a layout class")

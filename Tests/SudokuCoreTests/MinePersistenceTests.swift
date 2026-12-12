@@ -708,6 +708,18 @@ final class MinePersistenceTests: XCTestCase {
         XCTAssertEqual(classic.digits.count, 81)
     }
 
+    func testMineHintChoosesAcrossBothKindsOfConclusion() throws {
+        // Pinned first steps from MineGraderTests. The smaller index belongs to a different mark in each.
+        let examples: [(String, Int, UInt8)] = [("overlap.both", 11, 1), ("cases.both", 58, 2)]
+        for (name, cell, digit) in examples {
+            let fixture = try XCTUnwrap(MineGraderTests.fixtures.first(where: { $0.name == name }))
+            let position = MineGraderFixtures.position(fixture.picture, n: fixture.n)
+            let trace = try XCTUnwrap(MineExplainer.trace(position.board, from: position.values))
+            let hint = NextHint.makeMine(board: position.board, values: position.values, trace: trace)
+            XCTAssertEqual(hint, .placement(step: 0, cell: cell, digit: digit), name)
+        }
+    }
+
     func testNextHintMakeMineNamesTheLowestCellOfTheFirstStep() throws {
         let board = MinePersistenceTests.n1Board
         var state = GameState(puzzle: MinePersistenceTests.n1Puzzle)

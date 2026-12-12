@@ -9,8 +9,8 @@ import Foundation
 ///
 /// "Solution fingerprint" is the dedupe fingerprint of the mode (`LevelCatalog.dedupe`): classic and killer use the
 /// sudoku solution fingerprint without a retry limit (unchanged); minefield (M5b, plan §3.5) uses the D4-canonical
-/// layout fingerprint with `MineTuning.dedupeMaxTries` retries per index, `n` taken from `MineTuning.band(for:)` of
-/// the stream's difficulty.
+/// layout fingerprint with `n` taken from `MineTuning.band(for:)` of the stream's difficulty. If all
+/// `MineTuning.dedupeMaxTries` attempts collide, the final attempt is accepted even though its layout repeats.
 ///
 /// `baseSeed` replays the stream prefix the first time an index is reached in a process, so it must
 /// only be called off the main thread (it is reached through `PuzzleGenerator.generate`).

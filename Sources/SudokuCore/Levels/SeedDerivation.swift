@@ -1,6 +1,6 @@
 import Foundation
 
-/// Seed formula for levels, random games and infinite streams. Callers pass `mode.rawValue` and `difficulty.key`.
+/// Seed formula for levels, random games and infinite streams. Callers pass `mode.seedName` and `difficulty.key`.
 ///
 ///     levelKey    = "sudoku-v1|<mode>|<difficultyKey>|<level>|<sub>"
 ///     randomKey   = "sudoku-v1|<mode>|<difficultyKey>|r<randomSeed>|0"
@@ -11,7 +11,7 @@ import Foundation
 /// Level and random keys have five fields with a mode name in field 2; infinite keys have six
 /// fields with the literal `inf` in field 2, so the key domains never overlap.
 ///
-/// Any change that alters generated content must bump `version`.
+/// Changes to generated classic or killer content must bump `version`. Minefield has its own `MineTuning.seedNamespace`.
 public enum SeedDerivation {
     public static let version: String = "sudoku-v1"
     public static let attemptMultiplier: UInt64 = 0xD1B5_4A32_D192_ED03
