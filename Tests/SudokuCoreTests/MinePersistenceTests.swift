@@ -419,7 +419,7 @@ final class MinePersistenceTests: XCTestCase {
         XCTAssertEqual(state.mistakes, 3, "undo never lowers the mistake count")
     }
 
-    func testSudokuMutatorsRefuseMinefield() {
+    func testSudokuMutatorsRefuseMinefield() throws {
         var state = GameState(puzzle: MinePersistenceTests.n1Puzzle)
         let before = state
         XCTAssertFalse(state.setValue(1, at: 2, countMistake: true))
@@ -437,7 +437,7 @@ final class MinePersistenceTests: XCTestCase {
         // And the minefield operations refuse the sudoku modes.
         var classic = GameState(puzzle: MinePersistenceTests.classicPuzzle)
         let classicBefore = classic
-        let empty = (0..<81).first { MinePersistenceTests.classicPuzzle.givens[$0] == 0 } ?? 0
+        let empty: Int = try XCTUnwrap(classic.puzzle.givens.firstIndex(of: 0))
         XCTAssertFalse(classic.setMark(.mine, at: empty, countMistake: true))
         XCTAssertFalse(classic.setMark(.unknown, at: empty, countMistake: true))
         XCTAssertFalse(classic.fillAutoSafe(primary: empty))
