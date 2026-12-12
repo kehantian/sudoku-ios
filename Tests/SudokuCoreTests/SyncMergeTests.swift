@@ -650,7 +650,8 @@ final class SyncMergeTests: XCTestCase {
     /// each file stays below the 700 KB document cap (`SyncDocumentsTests` checks the payloads themselves).
     func testWorstCaseProgressAndHistorySizes() throws {
         var progress = LevelProgress()
-        for mode in GameMode.allCases {
+        // Sudoku modes here; the three-mode worst case (minefield included) is in MineSyncTests (plan §6.4).
+        for mode in GameMode.sudokuModes {
             for preset in Preset.allCases {
                 for level in 1...LevelCatalog.levelCount {
                     progress.markCompleted(mode: mode, preset: preset, level: level, seconds: 35_999, hints: 99)

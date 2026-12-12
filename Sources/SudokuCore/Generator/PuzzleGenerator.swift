@@ -68,7 +68,7 @@ public enum PuzzleGenerator {
     /// (fix-review H1). With `isCancelled` nil, or for sources without a resolution, it is `seeds(for:)` itself.
     static func cancellableSeeds(for request: GenerationRequest,
                                  isCancelled: (() -> Bool)?) -> (baseSeed: UInt64, subSeed: Int)? {
-        guard isCancelled != nil, request.mode != .minefield else { return seeds(for: request) }
+        guard isCancelled != nil else { return seeds(for: request) }
         switch request.source {
         case .level(let n):
             if case .preset(let preset) = request.difficulty {
@@ -90,9 +90,11 @@ public enum PuzzleGenerator {
         }
     }
 
-    /// Base seed and sub-seed of a request (PLAN 2.3 / 2.9, PLAN-v2 §7.3). Minefield: `minefieldSeeds(for:)`.
+    /// Base seed and sub-seed of a request (PLAN 2.3 / 2.9, PLAN-v2 §7.3). The mode field of every seed key is
+    /// `request.mode.seedName` (the raw value for classic and killer, unchanged; "minefield.v1" for minefield, D23).
+    /// Minefield preset levels and infinite streams go through `LevelCatalog` / `InfiniteCatalog` with the layout
+    /// dedupe (M5b, plan §3.5); custom levels and random games use sub-seed 0 as in the sudoku modes.
     public static func seeds(for request: GenerationRequest) -> (baseSeed: UInt64, subSeed: Int) {
-        if request.mode == .minefield { return minefieldSeeds(for: request) }
         switch request.source {
         case .level(let n):
             let level = max(1, n)
@@ -101,33 +103,17 @@ public enum PuzzleGenerator {
                 let resolved = LevelCatalog.baseSeed(mode: request.mode, preset: preset, level: level)
                 return (resolved.seed, resolved.subSeed)
             case .customClassic, .customKiller, .customMinefield:
-                let key = SeedDerivation.levelKey(mode: request.mode.rawValue, difficultyKey: request.difficulty.key,
+                let key = SeedDerivation.levelKey(mode: request.mode.seedName, difficultyKey: request.difficulty.key,
                                                   level: level, sub: 0)
                 return (SeedDerivation.baseSeed(forKey: key), 0)
             }
         case .random(let value):
-            let key = SeedDerivation.randomKey(mode: request.mode.rawValue, difficultyKey: request.difficulty.key,
+            let key = SeedDerivation.randomKey(mode: request.mode.seedName, difficultyKey: request.difficulty.key,
                                                randomSeed: value)
             return (SeedDerivation.baseSeed(forKey: key), 0)
         case .infinite(let n):
             let resolved = InfiniteCatalog.baseSeed(mode: request.mode, difficulty: request.difficulty, index: max(1, n))
             return (resolved.seed, resolved.subSeed)
-        }
-    }
-
-    /// Minefield seeds (M5a): the `MineTuning` seed helpers ("minefield.v1" in the mode field, `GameMode.seedName`)
-    /// with sub-seed 0 for every source. There is no catalog dedupe yet: the `LevelCatalog` / `InfiniteCatalog` hooks
-    /// (`fingerprintOf:`, `maxTries:`) arrive in M5b and may then pick a sub-seed above 0 for some levels. Nothing
-    /// shipped with these seeds; classic and killer never come here.
-    static func minefieldSeeds(for request: GenerationRequest) -> (baseSeed: UInt64, subSeed: Int) {
-        let key: String = request.difficulty.key
-        switch request.source {
-        case .level(let n):
-            return (MineTuning.levelSeed(difficultyKey: key, level: max(1, n), sub: 0), 0)
-        case .random(let value):
-            return (MineTuning.randomSeed(difficultyKey: key, randomSeed: value), 0)
-        case .infinite(let n):
-            return (MineTuning.infiniteSeed(difficultyKey: key, index: max(1, n), sub: 0), 0)
         }
     }
 }

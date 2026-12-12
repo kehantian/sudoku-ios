@@ -82,8 +82,8 @@ public enum MineTuning {
     public static let presetAttempts: Int = 24
     public static let customAttempts: Int = 8
 
-    /// Sub-seed retries per stream index before a repeated layout class is accepted (D22, plan §3.5). Used by the
-    /// catalog dedupe in M5.
+    /// Sub-seed retries per level / stream index before a repeated layout class is accepted (D22, plan §3.5): the
+    /// `maxTries` of the minefield catalog dedupe (`LevelCatalog.dedupe`, M5b).
     public static let dedupeMaxTries: Int = 64
 
     // MARK: Bands

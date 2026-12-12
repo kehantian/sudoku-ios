@@ -611,6 +611,9 @@ final class MinePersistenceTests: XCTestCase {
         let customLevel = PuzzleGenerator.seeds(for: GenerationRequest(mode: .minefield, difficulty: custom,
                                                                        source: .level(0)))
         XCTAssertEqual(customLevel.baseSeed, MineTuning.levelSeed(difficultyKey: "custom-n3-c20-t5", level: 1, sub: 0))
+        // Since M5b the infinite seed comes from `InfiniteCatalog` (layout dedupe); with N=3 a repeated D4 layout class
+        // among these few hundred seeds is not expected, so index 17 keeps sub-seed 0 (`MineCatalogTests` checks the
+        // catalog itself).
         let infinite = PuzzleGenerator.seeds(for: GenerationRequest(mode: .minefield, difficulty: .preset(.hard),
                                                                     source: .infinite(17)))
         XCTAssertEqual(infinite.baseSeed, MineTuning.infiniteSeed(difficultyKey: "hard", index: 17, sub: 0))
@@ -671,5 +674,77 @@ final class MinePersistenceTests: XCTestCase {
         let stats = Explainer.traceWithMemoStats(puzzle: MinePersistenceTests.n1Puzzle)
         XCTAssertEqual(stats.trace?.outcome, .invalid)
         XCTAssertEqual(stats.trace?.steps.isEmpty, true)
+    }
+
+    // MARK: - M5b: share card facts and the idle hint
+
+    func testShareCardFactsCarryTheMinefieldLayoutAndClues() {
+        let facts = VictoryFacts(seconds: 90, hints: 0, mistakes: 0, isNewBestTime: false, hadBestTime: false,
+                                 streak: nil, isNewBestStreak: false)
+        let state = GameState(puzzle: MinePersistenceTests.n1Puzzle)
+        let card = ShareCardFacts(state: state, request: MinePersistenceTests.levelRequest, facts: facts)
+        XCTAssertEqual(card.mode, .minefield)
+        XCTAssertEqual(card.mineLayout.count, 81)
+        XCTAssertEqual(card.clueNumbers.count, 81)
+        let board = MinePersistenceTests.n1Board
+        for i in 0..<81 {
+            XCTAssertEqual(card.mineLayout[i], MinePersistenceTests.n1Mines.contains(i), "cell \(i)")
+            if MinePersistenceTests.n1Open.contains(i) {
+                XCTAssertEqual(Int(card.clueNumbers[i]), MineRules.clue(at: i, mines: board.mines), "cell \(i)")
+            } else {
+                XCTAssertEqual(card.clueNumbers[i], -1, "cell \(i)")
+            }
+        }
+        XCTAssertEqual(card.clueNumbers, board.clues)
+        XCTAssertEqual(card.cages, [])
+        XCTAssertFalse(card.hasCages)
+
+        // Sudoku modes: both empty.
+        let classicRequest = GenerationRequest(mode: .classic, difficulty: .preset(.easy), source: .level(1))
+        let classic = ShareCardFacts(state: GameState(puzzle: MinePersistenceTests.classicPuzzle),
+                                     request: classicRequest, facts: facts)
+        XCTAssertEqual(classic.mineLayout, [])
+        XCTAssertEqual(classic.clueNumbers, [])
+        XCTAssertEqual(classic.digits.count, 81)
+    }
+
+    func testNextHintMakeMineNamesTheLowestCellOfTheFirstStep() throws {
+        let board = MinePersistenceTests.n1Board
+        var state = GameState(puzzle: MinePersistenceTests.n1Puzzle)
+        let values: [UInt8] = state.cells.map { (cell: CellState) -> UInt8 in cell.value }
+        let trace = try XCTUnwrap(MineExplainer.trace(board, from: values))
+        XCTAssertEqual(trace.outcome, .solved)
+
+        // Expected independently: the first step that decides a cell, and its lowest cell.
+        let k = try XCTUnwrap(trace.steps.firstIndex(where: { (step: MineStep) -> Bool in
+            return !(step.mines + step.safes).isEmpty
+        }))
+        let cell: Int = try XCTUnwrap((trace.steps[k].mines + trace.steps[k].safes).min())
+        let digit: UInt8 = board.mines.contains(cell) ? MineMark.mine.rawValue : MineMark.safe.rawValue
+        let hint = NextHint.makeMine(board: board, values: values, trace: trace)
+        XCTAssertEqual(hint, NextHint.placement(step: k, cell: cell, digit: digit))
+        XCTAssertEqual(hint.cell, cell)
+        XCTAssertEqual(values[cell], 0)
+        XCTAssertFalse(board.open.contains(cell))
+
+        // No trace, or a trace that is not solved: nothing.
+        XCTAssertEqual(NextHint.makeMine(board: board, values: values, trace: nil), NextHint.none)
+        let invalid = MineTrace(start: trace.start, steps: [], outcome: .invalid, gradedLevel: MineTechniqueLevel.beyond,
+                                gradedSolved: false, passCounts: trace.passCounts, gradedStepCount: 0)
+        XCTAssertEqual(NextHint.makeMine(board: board, values: values, trace: invalid), NextHint.none)
+
+        // The named cell already marked (an outdated trace): nothing.
+        var marked = values
+        marked[cell] = digit
+        XCTAssertEqual(NextHint.makeMine(board: board, values: marked, trace: trace), NextHint.none)
+
+        // Wrong marks win, with or without a trace (cell 2 is safe, cell 3 is safe).
+        XCTAssertFalse(board.mines.contains(2))
+        XCTAssertFalse(board.mines.contains(3))
+        state.setMark(.mine, at: 2, countMistake: false)
+        state.setMark(.mine, at: 3, countMistake: false)
+        let wrongValues: [UInt8] = state.cells.map { (cell: CellState) -> UInt8 in cell.value }
+        XCTAssertEqual(NextHint.makeMine(board: board, values: wrongValues, trace: nil), NextHint.mistakes([2, 3]))
+        XCTAssertEqual(NextHint.makeMine(board: board, values: wrongValues, trace: trace), NextHint.mistakes([2, 3]))
     }
 }

@@ -151,13 +151,15 @@ public enum SyncDocuments {
         return maxPayloadBytes
     }
 
-    /// The main slot and one slot per infinite stream (every preset and every custom parameter set of both modes).
+    /// The level slots (`main`, and `mine` for minefield) and one slot per infinite stream: every preset of every mode
+    /// plus every custom parameter set of the mode's own custom kind (classic: `ClassicCustom`, killer:
+    /// `KillerCustom`, minefield: `MinefieldCustom`, M5b). A custom kind of another mode is never a supported slot.
     public static func isSupportedSlot(_ slot: String) -> Bool {
         return supportedSlots.contains(slot)
     }
 
     private static let supportedSlots: Set<String> = {
-        var slots: Set<String> = [SaveSlot.main]
+        var slots: Set<String> = [SaveSlot.main, SaveSlot.mine]
         let presets: [Difficulty] = Preset.allCases.map { Difficulty.preset($0) }
         var classic: [Difficulty] = []
         for clues in ClassicCustom.cluesRange {
@@ -171,8 +173,27 @@ public enum SyncDocuments {
                 killer.append(Difficulty.customKiller(KillerCustom(maxCageSize: cageSize, givens: givens)))
             }
         }
+        var minefield: [Difficulty] = []
+        for mines in MinefieldCustom.minesRange {
+            for clues in MinefieldCustom.cluesRange(mines: mines) {
+                for technique in MinefieldCustom.techniqueRange {
+                    let custom = MinefieldCustom(mines: mines, clues: clues, maxTechnique: technique)
+                    minefield.append(Difficulty.customMinefield(custom))
+                }
+            }
+        }
         for mode in GameMode.allCases {
-            for difficulty in presets + (mode == .classic ? classic : killer) {
+            // Per-mode switch (plan §6.4): a ternary here once handed minefield the killer custom slots.
+            let customs: [Difficulty]
+            switch mode {
+            case .classic:
+                customs = classic
+            case .killer:
+                customs = killer
+            case .minefield:
+                customs = minefield
+            }
+            for difficulty in presets + customs {
                 let request = GenerationRequest(mode: mode, difficulty: difficulty, source: .infinite(1))
                 slots.insert(SaveSlot.key(for: request))
             }

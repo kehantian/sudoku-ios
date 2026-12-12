@@ -394,6 +394,7 @@ final class SettingsStore {
         // Decoded custom values are not clamped automatically.
         loaded.classicCustom = loaded.classicCustom.clamped
         loaded.killerCustom = loaded.killerCustom.clamped
+        loaded.minefieldCustom = loaded.minefieldCustom.clamped
         loaded.schemaVersion = SettingsData.currentVersion
         return loaded
     }
@@ -402,6 +403,8 @@ final class SettingsStore {
     var lastMode: GameMode { return data.lastMode }
     var classicCustom: ClassicCustom { return data.classicCustom }
     var killerCustom: KillerCustom { return data.killerCustom }
+    /// Minefield custom values (M5b: stored and clamped only; M6 adds the panel that reads and writes them).
+    var minefieldCustom: MinefieldCustom { return data.minefieldCustom }
     var showTimer: Bool { return data.showTimer }
     var haptics: Bool { return data.haptics }
     var appearance: AppearanceSetting { return data.appearance }

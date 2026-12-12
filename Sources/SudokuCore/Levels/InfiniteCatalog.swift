@@ -7,6 +7,11 @@ import Foundation
 /// nor one of indices 1...n-1 of the same stream. The sequence is a pure function of the stream,
 /// identical on every device.
 ///
+/// "Solution fingerprint" is the dedupe fingerprint of the mode (`LevelCatalog.dedupe`): classic and killer use the
+/// sudoku solution fingerprint without a retry limit (unchanged); minefield (M5b, plan §3.5) uses the D4-canonical
+/// layout fingerprint with `MineTuning.dedupeMaxTries` retries per index, `n` taken from `MineTuning.band(for:)` of
+/// the stream's difficulty.
+///
 /// `baseSeed` replays the stream prefix the first time an index is reached in a process, so it must
 /// only be called off the main thread (it is reached through `PuzzleGenerator.generate`).
 public enum InfiniteCatalog {
@@ -17,10 +22,18 @@ public enum InfiniteCatalog {
         return mode.rawValue + "/" + difficulty.key
     }
 
-    /// Base seed of (mode, difficultyKey, index, sub-seed k).
+    /// Base seed of (mode, difficultyKey, index, sub-seed k). The mode field is `mode.seedName` (unchanged for classic
+    /// and killer; "minefield.v1" for minefield, the same as `MineTuning.infiniteSeed`).
     public static func seed(mode: GameMode, difficultyKey: String, index: Int, sub: Int) -> UInt64 {
-        let key = SeedDerivation.infiniteKey(mode: mode.rawValue, difficultyKey: difficultyKey, index: index, sub: sub)
+        let key = SeedDerivation.infiniteKey(mode: mode.seedName, difficultyKey: difficultyKey, index: index, sub: sub)
         return SeedDerivation.baseSeed(forKey: key)
+    }
+
+    /// The dedupe rule of a stream (`LevelCatalog.dedupe(mode:n:)`); minefield uses the mines per unit of the
+    /// stream's band.
+    static func dedupe(mode: GameMode, difficulty: Difficulty) -> (fingerprintOf: (UInt64) -> UInt64, maxTries: Int?) {
+        let n: Int = mode == .minefield ? MineTuning.band(for: difficulty).n : 0
+        return LevelCatalog.dedupe(mode: mode, n: n)
     }
 
     /// Sub-seeds k for indices 1...n of one stream (memoised per stream).
@@ -30,7 +43,9 @@ public enum InfiniteCatalog {
         let excluded: Set<UInt64> = LevelCatalog.allFingerprints(mode: mode)
         let difficultyKey: String = difficulty.key
         let key: String = streamKey(mode: mode, difficulty: difficulty)
-        return cache.subSeeds(key: key, through: n, excluded: excluded) { (index: Int, k: Int) -> UInt64 in
+        let rule = dedupe(mode: mode, difficulty: difficulty)
+        return cache.subSeeds(key: key, through: n, excluded: excluded, fingerprintOf: rule.fingerprintOf,
+                              maxTries: rule.maxTries) { (index: Int, k: Int) -> UInt64 in
             return InfiniteCatalog.seed(mode: mode, difficultyKey: difficultyKey, index: index, sub: k)
         }
     }
@@ -49,8 +64,11 @@ public enum InfiniteCatalog {
         }
         let difficultyKey: String = difficulty.key
         let key: String = streamKey(mode: mode, difficulty: difficulty)
+        let rule = dedupe(mode: mode, difficulty: difficulty)
         let resolved: [Int]? = cache.subSeedsUnlessCancelled(key: key, through: n, excluded: excluded,
-                                                             isCancelled: cancelled) {
+                                                             isCancelled: cancelled,
+                                                             fingerprintOf: rule.fingerprintOf,
+                                                             maxTries: rule.maxTries) {
             (i: Int, k: Int) -> UInt64 in
             return InfiniteCatalog.seed(mode: mode, difficultyKey: difficultyKey, index: i, sub: k)
         }

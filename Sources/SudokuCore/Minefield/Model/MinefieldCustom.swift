@@ -3,8 +3,8 @@ import Foundation
 /// Custom minefield difficulty (plan §4.3, D39): mines per unit, target clue count and highest technique.
 ///
 /// K-M12, decided by KT on 2026-12-11/12 after the M4 E4 experiment: mines per unit 1...3 (no N=4), the clue ranges
-/// per mine count below and techniques up to L5. `Difficulty.customMinefield` carries it (M5a); the settings field
-/// arrives in M5b.
+/// per mine count below and techniques up to L5. `Difficulty.customMinefield` carries it (M5a) and
+/// `SettingsData.minefieldCustom` stores the last one (M5b).
 public struct MinefieldCustom: Codable, Hashable, Sendable {
     public static let minesRange: ClosedRange<Int> = 1...3
     public static let techniqueRange: ClosedRange<Int> = 1...5
