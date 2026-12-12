@@ -374,6 +374,14 @@ final class MineSyncTests: XCTestCase {
         XCTAssertEqual(SyncDocuments.decode(.infinite, payload: Data(infiniteLiteral.utf8)), .infinite(infinite))
         XCTAssertTrue(SyncDocuments.isSupportedSlot("inf-killer-custom-m4-g0"))
         XCTAssertTrue(SyncDocuments.isSupportedSlot("inf-classic-custom-c32-t3"))
+
+        // Matching local values must leave both legacy documents untouched.
+        let local = SyncLocal(progress: .value(progress), infinite: .value(infinite))
+        let server = [
+            SyncDocument(key: "progress", payload: Data(literal.utf8), schema: 1, tag: nil),
+            SyncDocument(key: "infinite", payload: Data(infiniteLiteral.utf8), schema: 1, tag: nil)
+        ]
+        XCTAssertEqual(SyncPlanner.plan(local: local, server: server), SyncPlan())
     }
 
     // MARK: - Settings

@@ -102,8 +102,8 @@ public enum SyncDocuments {
     public static let historyKey: String = "history"
     public static let savePrefix: String = "save-"
 
-    /// Byte cap of the `progress`, `infinite` and `history` payloads. Their measured worst cases (2 400 level records,
-    /// 1 000 history records) stay below it; a save is capped by `SyncedSave.maxEncodedBytes`.
+    /// Byte cap of the `progress`, `infinite` and `history` payloads. `MineSyncTests` checks all three modes
+    /// (3 600 level records and 1 000 history records). A save is capped by `SyncedSave.maxEncodedBytes`.
     public static let maxPayloadBytes: Int = 700_000
 
     /// §6: every counter and duration. Leaves headroom for gameplay increments, duration sums and the clock's

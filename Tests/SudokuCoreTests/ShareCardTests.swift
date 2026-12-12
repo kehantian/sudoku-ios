@@ -154,6 +154,8 @@ final class ShareCardTests: XCTestCase {
         let card: ShareCardFacts = ShareCardFacts(state: solved(puzzle), request: levelRequest(.killer, .expert, 84),
                                                   facts: victory(newBest: true))
         XCTAssertEqual(card.mode, GameMode.killer)
+        XCTAssertTrue(card.mineLayout.isEmpty)
+        XCTAssertTrue(card.clueNumbers.isEmpty)
         XCTAssertEqual(card.digits, SamplePuzzles.grid(SamplePuzzles.killerSolution))
         XCTAssertEqual(card.cages, puzzle.cages)
         XCTAssertEqual(card.cages.count, 30)
