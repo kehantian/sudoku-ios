@@ -264,6 +264,7 @@ final class ExplainCensusTests: XCTestCase {
         switch mode {
         case .classic: list = ExplainCensusTests.classicTechniques
         case .killer: list = ExplainCensusTests.killerTechniques
+        case .minefield: list = []  // The census covers the sudoku modes only (minefield has `MineTechnique`).
         }
         let techniques: [String] = list.map { (t: Technique) -> String in "\(t.rawValue)=\(tally.techniques[t] ?? 0)" }
         print("[census] \(title) techniques: " + techniques.joined(separator: " "))

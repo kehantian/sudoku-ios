@@ -455,13 +455,16 @@ final class AppModel {
         return GenerationRequest(mode: mode, difficulty: Difficulty.preset(preset), source: SeedSource.level(level))
     }
 
-    /// The (clamped) custom difficulty of `mode` for the given sheet values.
+    /// The (clamped) custom difficulty of `mode` for the given sheet values. Minefield: the default
+    /// `MinefieldCustom()` (M5a placeholder, never reached; M6 adds the minefield sheet values).
     static func customDifficulty(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) -> Difficulty {
         switch mode {
         case .classic:
             return Difficulty.customClassic(classic.clamped)
         case .killer:
             return Difficulty.customKiller(killer.clamped)
+        case .minefield:
+            return Difficulty.customMinefield(MinefieldCustom())
         }
     }
 

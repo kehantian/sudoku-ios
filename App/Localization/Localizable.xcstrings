@@ -9677,6 +9677,30 @@
         }
       }
     },
+    "mode.minefield" : {
+      "comment" : "App/Support/Strings.swift · modeMinefield",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Minefield"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷区数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷區數獨"
+          }
+        }
+      }
+    },
     "more.version" : {
       "comment" : "App/Support/Strings.swift · versionCaption · args 1=String, 2=String, 3=String",
       "extractionState" : "manual",

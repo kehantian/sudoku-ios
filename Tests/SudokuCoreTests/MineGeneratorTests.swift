@@ -51,8 +51,8 @@ final class MineGeneratorTests: XCTestCase {
 
     // MARK: - Tuning, custom, seeds
 
-    /// K-M2, K-M16, K-M20 (KT 2026-12-11/12). Hard's clue range 21–32 and accept range L3–L5 are still PROVISIONAL
-    /// (pending the E5 supplementary experiment); the rest is decided.
+    /// K-M2, K-M16, K-M20 (KT 2026-12-11/12). Hard's clue range 21–32 and accept range L3–L5 were confirmed by KT on
+    /// 2026-12-12 after the E5 supplementary experiment; every value here is decided.
     func testPresetBandsAreTheDecidedValues() {
         let expected: [(Preset, Int, Int, Int, Int, Int, Int, Bool)] = [
             (.easy, 1, 20, 28, 2, 1, 2, true),

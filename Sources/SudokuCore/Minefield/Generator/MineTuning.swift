@@ -57,11 +57,11 @@ public struct MineBand: Hashable, Sendable {
 /// **Changing anything that alters generated content (bands, budgets, attempts, the dig loop) requires bumping
 /// `seedNamespace`** (D23), never `SeedDerivation.version` (that would change every classic and killer level).
 ///
-/// Preset bands: decided by KT on 2026-12-11/12 after the E4 experiment (K-M2, K-M12, K-M16, K-M20), except the
-/// hard clue range and accept range, which stay PROVISIONAL until the E5 supplementary experiment
+/// Preset bands: decided by KT on 2026-12-11/12 after the E4 experiment (K-M2, K-M12, K-M16, K-M20); the hard band
+/// (clues 21–32, accept L3–L5) was confirmed by KT on 2026-12-12 after the E5 supplementary experiment
 /// (`MineExperimentTests.testE5HardExpertSupplementary`). The budgets and attempt counts are still PROVISIONAL.
 public enum MineTuning {
-    /// Seed namespace of the minefield mode (D23). M5 makes `GameMode.minefield.seedName` return it, so the mode
+    /// Seed namespace of the minefield mode (D23). `GameMode.minefield.seedName` returns it (M5a), so the mode
     /// field of the `SeedDerivation` keys reads "minefield.v1" while classic and killer keep their raw values.
     ///
     /// The preset bands changed on 2026-12-12 (K-M2/K-M16/K-M20) before any minefield level shipped, so no bump was
@@ -92,7 +92,7 @@ public enum MineTuning {
     /// - easy (K-M16): N=1, clues 20–28, dig L2, accept L1–L2, `zeroFirst` on.
     /// - medium (K-M16): N=2, clues 20–30, dig L3, accept L2–L3.
     /// - hard (K-M16, K-M20): N=3, dig L5 (L5 allowed); distinguished from expert by more clues.
-    ///   PROVISIONAL: clues 21–32 and accept L3–L5 are pending the E5 data. Accept L3–L5 because E4 showed that L4
+    ///   Clues 21–32 and accept L3–L5, confirmed by KT 2026-12-12 after E5. Accept L3–L5 because E4 showed that L4
     ///   almost never is the hardest step in minefield (E4 hard, dig L4: 100/100 puzzles topped out at L3, none used
     ///   L4), so a floor of L4 would in practice demand L5 and make hard an expert with more clues, while a floor of
     ///   L3 is what every E4 hard puzzle already reached (N=3 digs to the bottom at the L5 cap ended at L2 in only
@@ -107,7 +107,7 @@ public enum MineTuning {
             return MineBand(n: 2, minClues: 20, maxClues: 30, digMaxLevel: 3, minLevel: 2, maxLevel: 3,
                             maxAttempts: presetAttempts)
         case .hard:
-            // PROVISIONAL clue range 21–32 and accept range L3–L5 (pending E5).
+            // Clue range 21–32 and accept range L3–L5 (KT confirmed 2026-12-12 after E5).
             return MineBand(n: 3, minClues: 21, maxClues: 32, digMaxLevel: 5, minLevel: 3, maxLevel: 5,
                             maxAttempts: presetAttempts)
         case .expert:
@@ -123,6 +123,20 @@ public enum MineTuning {
         let c = custom.clamped
         return MineBand(n: c.mines, minClues: c.clues, maxClues: c.clues + 2, digMaxLevel: c.maxTechnique,
                         minLevel: 0, maxLevel: c.maxTechnique, maxAttempts: customAttempts)
+    }
+
+    /// The band of any difficulty in minefield mode: a preset's band, a minefield custom's band, and the default
+    /// `MinefieldCustom()` for a classic or killer custom difficulty (the same cross-fallback as
+    /// `Tuning.classicBand(for:)` and `Tuning.killerConfig(for:)`).
+    public static func band(for difficulty: Difficulty) -> MineBand {
+        switch difficulty {
+        case .preset(let preset):
+            return band(preset)
+        case .customMinefield(let custom):
+            return band(custom: custom)
+        case .customClassic, .customKiller:
+            return band(custom: MinefieldCustom())
+        }
     }
 
     // MARK: Seeds

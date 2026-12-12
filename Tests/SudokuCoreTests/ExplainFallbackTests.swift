@@ -78,6 +78,8 @@ final class ExplainFallbackTests: XCTestCase {
                 case .killer:
                     XCTAssertEqual(KillerSolver.solve(cages: p.cages, givens: board, limit: 1).count, 0,
                                    "\(name) step \(k)")
+                case .minefield:
+                    XCTFail("\(name): the sudoku explainer has no minefield fixtures")
                 }
             }
             XCTAssertGreaterThan(trials, 0, name)

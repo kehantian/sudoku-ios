@@ -106,13 +106,16 @@ enum MeshMotion {
         return on ? Animation.easeInOut(duration: duration) : nil
     }
 
-    /// The settled blend of a mode: 0 = classic, 1 = killer.
+    /// The settled blend of a mode: 0 = classic, 1 = killer. Minefield: 0 (M5a placeholder, the classic mesh; M6
+    /// replaces the blend with barycentric weights and gives minefield its own palette).
     static func blend(mode: GameMode) -> Double {
         switch mode {
         case .classic:
             return 0.0
         case .killer:
             return 1.0
+        case .minefield:
+            return 0.0
         }
     }
 }
@@ -162,6 +165,9 @@ enum MeshPalette {
             return Anchors(a: blue, b: cyan, c: indigo)
         case .killer:
             return Anchors(a: indigo, b: purple, c: pink)
+        case .minefield:
+            // M5a placeholder: the classic hues until M6 adds the minefield palette (plan §5.1, K-M7).
+            return Anchors(a: blue, b: cyan, c: indigo)
         }
     }
 

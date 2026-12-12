@@ -38,8 +38,8 @@ public struct MineSpec: Hashable, Sendable {
     public var openCells: [Int] { open.cells }
 }
 
-/// Typed view of a minefield puzzle with its answer (plan §2.1, D25). M2 only has the memberwise initializer; the
-/// bridge from `Puzzle` (`init?(puzzle:)`) arrives with `GameMode.minefield` in M5.
+/// Typed view of a minefield puzzle with its answer (plan §2.1, D25). Built with the memberwise initializer (M2) or
+/// from a `Puzzle` of mode `.minefield` with `init?(puzzle:)` (M5a); `puzzle` is the inverse.
 public struct MinefieldBoard: Hashable, Sendable {
     /// Mines per row, column and box.
     public let n: Int
@@ -72,5 +72,32 @@ public struct MinefieldBoard: Hashable, Sendable {
         var result: [MineMark] = Array(repeating: .safe, count: 81)
         for i in mines.cells { result[i] = .mine }
         return result
+    }
+}
+
+// MARK: - Puzzle bridge (M5a, plan D25)
+
+extension MinefieldBoard {
+    /// The board of a minefield `puzzle` (encoding in `Puzzle`: givens 0 closed / 2 open, solution 1 mine / 2 safe);
+    /// nil unless `MineRules.isValidPuzzle(puzzle)`.
+    public init?(puzzle: Puzzle) {
+        guard MineRules.isValidPuzzle(puzzle) else { return nil }
+        var mines = MineBits.empty
+        var open = MineBits.empty
+        for i in 0..<81 {
+            if puzzle.solution[i] == MineRules.mineValue { mines.insert(i) }
+            if puzzle.givens[i] == MineRules.safeValue { open.insert(i) }
+        }
+        self.init(n: mines.count / 9, mines: mines, open: open)
+    }
+
+    /// The `Puzzle` encoding of this board (mode `.minefield`, no cages). `MinefieldBoard(puzzle: board.puzzle)`
+    /// equals `board` for every board that passes `MineRules.isValidBoard`.
+    public var puzzle: Puzzle {
+        var givens: [UInt8] = Array(repeating: 0, count: 81)
+        var solution: [UInt8] = Array(repeating: MineRules.safeValue, count: 81)
+        for i in open.cells { givens[i] = MineRules.safeValue }
+        for i in mines.cells { solution[i] = MineRules.mineValue }
+        return Puzzle(mode: .minefield, givens: givens, solution: solution, cages: [])
     }
 }

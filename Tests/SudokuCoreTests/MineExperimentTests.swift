@@ -166,8 +166,9 @@ final class MineExperimentTests: XCTestCase {
     // MARK: - E5 (K-M16 supplementary, plan §4.1)
 
     /// E5: 100 fixed level seeds each for the hard band exactly as `MineTuning.band(.hard)` returns it (N=3, dig L5,
-    /// PROVISIONAL clues 21–32) and the decided expert band (clues 14–20), through the real generator. Runs in the
-    /// default test run (no flag; skipped on iOS like E4) because it supplies the data that settles the hard band.
+    /// clues 21–32, confirmed by KT 2026-12-12 after E5) and the decided expert band (clues 14–20), through the real
+    /// generator. Runs in the default test run (no flag; skipped on iOS like E4); it supplied the data that settled
+    /// the hard band.
     /// Measurement only: asserts that nothing is nil and every puzzle is solved, never rates, L5 shares or timing.
     func testE5HardExpertSupplementary() {
         #if os(iOS)

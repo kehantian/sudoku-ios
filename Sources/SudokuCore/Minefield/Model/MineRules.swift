@@ -1,8 +1,8 @@
 import Foundation
 
 /// Rules of the minefield mode (plan §1.1, §1.6).
-/// Layout validity and clue numbers (M1); spec, board, answer and mark checks (M2, see the extension below).
-/// Puzzle-encoding checks (`isValidPuzzle`) come with `GameMode.minefield` in M5.
+/// Layout validity and clue numbers (M1); spec, board, answer and mark checks (M2, see the extension below);
+/// the `Puzzle` encoding check, resolved units and auto-safe cells (M5a, last extension).
 public enum MineRules {
     /// Mines per unit supported by the layout code (`MineLayoutSampler`). Presets use 1...3 (plan §4).
     public static let supportedMinesPerUnit: ClosedRange<Int> = 1...8
@@ -138,5 +138,81 @@ extension MineRules {
     /// safe mark can only sit on a mine, which then lacks its mine mark, so a complete board has no wrong mark.
     public static func isComplete(_ marks: [MineMark], board: MinefieldBoard) -> Bool {
         return cells(marks, marked: .mine) == board.mines
+    }
+}
+
+// MARK: - Puzzle encoding, resolved units and auto-safe (M5a)
+
+extension MineRules {
+    /// Value of an open cell in `Puzzle.givens` and of a safe cell in `Puzzle.solution` / `CellState.value` (D25).
+    public static let safeValue: UInt8 = MineMark.safe.rawValue
+    /// Value of a mine in `Puzzle.solution` and of a mine mark in `CellState.value` (D25).
+    public static let mineValue: UInt8 = MineMark.mine.rawValue
+
+    /// True when `puzzle` is a well-formed minefield puzzle (plan D25): mode `.minefield`, no cages, 81 givens in
+    /// {0, 2} and 81 solution values in {1, 2}, the mines (solution 1) form a valid layout with `n` =
+    /// mines / 9 in `supportedMinesPerUnit`, and every open cell (given 2) is safe. Says nothing about uniqueness.
+    public static func isValidPuzzle(_ puzzle: Puzzle) -> Bool {
+        guard puzzle.mode == .minefield, puzzle.cages.isEmpty else { return false }
+        guard puzzle.givens.count == 81, puzzle.solution.count == 81 else { return false }
+        var mines = MineBits.empty
+        for i in 0..<81 {
+            let answer = puzzle.solution[i]
+            let given = puzzle.givens[i]
+            if answer != mineValue && answer != safeValue { return false }
+            if given != 0 && given != safeValue { return false }
+            if given == safeValue && answer != safeValue { return false }
+            if answer == mineValue { mines.insert(i) }
+        }
+        let count = mines.count
+        if count % 9 != 0 { return false }
+        let n = count / 9
+        if !supportedMinesPerUnit.contains(n) { return false }
+        return isValidLayout(mines, n: n)
+    }
+
+    /// True when unit `unit` (index into `Board.units`) is resolved (plan D35): exactly `n` mine marks and every
+    /// other cell open or marked safe. Reads only the marks (open cells must be `.safe` in `marks`), never the answer.
+    public static func isResolvedUnit(_ unit: Int, marks: [MineMark], n: Int) -> Bool {
+        precondition(marks.count == 81, "MineRules: marks need 81 entries")
+        guard unit >= 0 && unit < Board.units.count else { return false }
+        var mineCount = 0
+        for i in Board.units[unit] {
+            switch marks[i] {
+            case .mine: mineCount += 1
+            case .safe: break
+            case .unknown: return false
+            }
+        }
+        return mineCount == n
+    }
+
+    /// The units containing `cell` (row, column, box; indices into `Board.units`, ascending) that are resolved
+    /// (`isResolvedUnit`). [] when `cell` is out of range or undecided in `marks`.
+    public static func resolvedUnits(containing cell: Int, marks: [MineMark], n: Int) -> [Int] {
+        precondition(marks.count == 81, "MineRules: marks need 81 entries")
+        guard cell >= 0 && cell < 81, marks[cell] != .unknown else { return [] }
+        let own: [Int] = [Board.rowOf[cell], 9 + Board.colOf[cell], 18 + Board.boxOf[cell]]
+        return own.filter { isResolvedUnit($0, marks: marks, n: n) }
+    }
+
+    /// Cells 「自动标安全」 marks safe (D11, K-M5): every undecided cell of a unit that already has exactly `n` mine
+    /// marks, and every undecided neighbour of an open cell whose mine-marked neighbours already equal its clue.
+    /// Reads only the marks and the visible puzzle, never the answer (so a wrong mine mark can make it mark a mine
+    /// safe, which then counts as a wrong mark). Open cells are never returned.
+    public static func autoSafeCells(_ marks: [MineMark], spec: MineSpec) -> MineBits {
+        let mineMarks = cells(marks, marked: .mine)
+        let undecided = cells(marks, marked: .unknown).subtracting(spec.open)
+        var result = MineBits.empty
+        for unit in MineGeometry.unitBits where mineMarks.intersectionCount(unit) == spec.n {
+            result = result.union(unit.intersection(undecided))
+        }
+        for i in spec.open.cells {
+            let neighbours = MineGeometry.neighborBits[i]
+            if mineMarks.intersectionCount(neighbours) == Int(spec.clues[i]) {
+                result = result.union(neighbours.intersection(undecided))
+            }
+        }
+        return result
     }
 }

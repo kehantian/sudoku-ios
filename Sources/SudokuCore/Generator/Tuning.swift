@@ -113,14 +113,15 @@ public enum Tuning {
                            maxClues: c.clues + 2, maxAttempts: classicCustomAttempts)
     }
 
-    /// Band for any difficulty in classic mode (a killer custom difficulty falls back to the default classic custom).
+    /// Band for any difficulty in classic mode (a killer or minefield custom difficulty falls back to the default
+    /// classic custom).
     public static func classicBand(for difficulty: Difficulty) -> ClassicBand {
         switch difficulty {
         case .preset(let preset):
             return classicBand(preset)
         case .customClassic(let custom):
             return classicBand(custom: custom)
-        case .customKiller:
+        case .customKiller, .customMinefield:
             return classicBand(custom: ClassicCustom())
         }
     }
@@ -173,14 +174,15 @@ public enum Tuning {
                             minLevel: 0, maxLevel: KillerTechnique.beyond, maxAttempts: killerMaxAttempts)
     }
 
-    /// Config for any difficulty in killer mode (a classic custom difficulty falls back to the default killer custom).
+    /// Config for any difficulty in killer mode (a classic or minefield custom difficulty falls back to the default
+    /// killer custom).
     public static func killerConfig(for difficulty: Difficulty) -> KillerConfig {
         switch difficulty {
         case .preset(let preset):
             return killerConfig(preset)
         case .customKiller(let custom):
             return killerConfig(custom: custom)
-        case .customClassic:
+        case .customClassic, .customMinefield:
             return killerConfig(custom: KillerCustom())
         }
     }
