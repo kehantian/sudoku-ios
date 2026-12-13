@@ -58,6 +58,11 @@ enum SyncTriggerResult: Hashable {
     case idle(SyncIdleReason)
 }
 
+/// The account-binding checkpoint of a pass (M-01) could not write `sync/state.json`: the pass stops before step C.
+private enum SyncCheckpointFailure: Error {
+    case stateNotWritten
+}
+
 /// Builds the sync store of one account. Called again after `SyncState.resetForEnable()` (sync turned on again), so
 /// that a store bound to an earlier account (`.accountChanged` for good) is replaced (§3.5, §11 Y3b).
 typealias SyncStoreFactory = () -> any SyncStore
@@ -72,6 +77,11 @@ typealias SyncStoreFactory = () -> any SyncStore
 /// - Guard (S8 / K20), checked before a pass starts and again, synchronously, at the start of step C: a store exists,
 ///   the toggle is on, no halt, the v0.1 migration is complete, `sync/state.json` was readable, and no file write or
 ///   delete failed in this session.
+/// - Account binding (M-01 / DATA-01): when a pass's fetch binds the account (first sync, or the first after
+///   `resetForEnable`), the engine's checkpoint step writes `sync/state.json` here, on the main actor, before step C
+///   may read or write a store. A failed write (or a pass turned off meanwhile) stops the pass: nothing downloaded is
+///   applied and nothing is uploaded, and the failed write latches `sessionWriteFailed`. So a relaunch on another
+///   account always finds the account whose data this device may hold (and halts), or finds no binding and no data.
 /// - Step C runs here on the main actor with no `await` inside: the stores are read as they are now, the planner runs
 ///   against the documents just fetched with the slot of the game on screen pinned (`AppModel.syncPinnedSlots`),
 ///   and the plan is applied.
@@ -276,10 +286,26 @@ final class SyncCoordinator {
             }
             let result: SyncPassResult = await engine.runResolvingConflict(
                 state: startState,
+                checkpoint: { (bound: SyncState) async throws -> Void in
+                    try await coordinator.checkpoint(bound, pass: pass)
+                },
                 exchange: { (documents: [SyncDocument]) async throws -> SyncExchangeResult in
                     return try await coordinator.exchange(documents, pass: pass)
                 })
             coordinator.finish(result, pass: pass)
+        }
+    }
+
+    /// Step B1 (M-01): makes the account binding of this pass durable before step C. Throws `CancellationError` when
+    /// the pass was cancelled or the guard no longer holds (nothing is written then), and `SyncCheckpointFailure` when
+    /// `sync/state.json` could not be written (the state is still kept in memory, and the failed write latches
+    /// `sessionWriteFailed`, so this session runs no further pass).
+    private func checkpoint(_ bound: SyncState, pass: Int) throws {
+        guard pass == generation, !Task.isCancelled, blockReason() == nil, app != nil else {
+            throw CancellationError()
+        }
+        guard persist(bound) else {
+            throw SyncCheckpointFailure.stateNotWritten
         }
     }
 
