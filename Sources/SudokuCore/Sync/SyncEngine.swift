@@ -28,7 +28,7 @@ public enum SyncOutcome: Hashable, Sendable {
     case pending(SyncPendingReason)
     /// The fetch failed: nothing was read or written. The next trigger retries (`SyncPassResult.retryAfter`).
     case offline
-    /// Signed out, restricted, or iCloud off for this app: the store was not asked for documents.
+    /// Signed out, restricted, or iCloud off for this app. Any documents already fetched were discarded.
     case unavailable
     /// The pass was cancelled (sync turned off): from that point on nothing was exchanged or uploaded. One upload
     /// already in flight may have finished (N4).

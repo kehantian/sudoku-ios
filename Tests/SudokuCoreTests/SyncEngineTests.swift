@@ -248,12 +248,14 @@ final class SyncEngineTests: XCTestCase {
         let server = InMemorySyncStore()
         let a = richDevice("a", on: server)
         let instance: InMemorySyncStore = a.server
-        a.store.setHooks(afterFetch: {
+        // Switch after the pre-exchange account check so the store must reject the upload itself.
+        a.store.setHooks(beforeSave: { _, _ in
             instance.setAccount(.available(userHash: "user-2"))
         })
 
         let result = await a.sync()
         XCTAssertEqual(result.outcome, SyncOutcome.halted(.accountChanged))
+        XCTAssertFalse(instance.savedKeys.isEmpty, "the pass must reach the store's save guard")
         XCTAssertEqual(result.uploaded, [])
         XCTAssertEqual(a.state.halt, SyncHalt.accountChanged)
         XCTAssertEqual(server.keys, [], "nothing reached the other account")
@@ -487,6 +489,7 @@ final class SyncEngineTests: XCTestCase {
 
         let result = await a.syncResolvingConflict()
         XCTAssertEqual(result.outcome, SyncOutcome.synced)
+        XCTAssertEqual(a.checkpointCount, 1, "the retry reuses the first pass's durable binding")
         XCTAssertEqual(result.uploaded, ["progress"])
         XCTAssertEqual(levels(server), [1, 2])
         XCTAssertEqual(levels(a), [1, 2])
@@ -691,7 +694,7 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(levels(a), [1, 2])
         XCTAssertEqual(levels(server), [1, 2])
 
-        // Bound already: later passes (and the conflict re-run) need no checkpoint.
+        // Bound already: later passes through either entry point need no checkpoint.
         await assertQuiet(a)
         _ = await a.syncResolvingConflict()
         XCTAssertEqual(a.checkpointCount, 1)
