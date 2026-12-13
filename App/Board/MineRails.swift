@@ -35,6 +35,17 @@ enum MineRailMetrics {
         return max(2, min(preferred, fit))
     }
 
+    /// At the 7 pt font minimum the over-count can exceed the nominal 1.6 beads. Reserve its measured
+    /// length, including a small gap after the last bead, before centring the group in its segment.
+    static func segment(length: CGFloat, n: Int, preferred: CGFloat, labelLength: CGFloat)
+        -> (bead: CGFloat, used: CGFloat) {
+        let slots = 1 + CGFloat(max(1, n) - 1) * 4 / 3
+        guard labelLength > 0 else { return (preferred, slots * preferred) }
+        let span = slots + 0.15
+        let bead = min(preferred, max(0, length * 0.95 - labelLength) / span)
+        return (bead, span * bead + labelLength)
+    }
+
     /// The fill of the per-unit accessibility elements over the Canvas: practically invisible, but not `Color.clear`
     /// or opacity 0, so the elements are never dropped from the accessibility tree (UI tests read them).
     static let probeFill: Color = Color.primary.opacity(0.001)
@@ -48,10 +59,19 @@ enum MineRailMetrics {
 
 /// Draws one unit's beads along a segment (shared by the rails and the dial).
 enum MineCountDrawing {
+    static func overLabel(_ count: MineUnitCount, in context: GraphicsContext, bead: CGFloat,
+                          errors: Bool) -> GraphicsContext.ResolvedText? {
+        guard let text = MineRailMetrics.overText(count, highlightErrors: errors) else { return nil }
+        let label: Text = Text(verbatim: text)
+            .font(.system(size: max(7, bead * 1.1), weight: .bold, design: .rounded))
+            .foregroundStyle(errors ? Color.red : Color.secondary)
+        return context.resolve(label)
+    }
+
     /// `first` is the centre of the first bead; beads advance by 4/3 of a bead down (`vertical`) or to the right, and
     /// the over-count label follows the last slot.
     static func draw(_ count: MineUnitCount, in context: inout GraphicsContext, first: CGPoint, vertical: Bool,
-                     bead: CGFloat, ink: Color, ring: Color, overText: String?, overColor: Color,
+                     bead: CGFloat, ink: Color, ring: Color, label: GraphicsContext.ResolvedText?,
                      labelBelow: Bool = false) {
         let step: CGFloat = bead * 4 / 3
         let line: CGFloat = max(0.75, bead * 0.14)
@@ -65,15 +85,11 @@ enum MineCountDrawing {
                 MineGlyph.drawRing(in: &context, center: center, diameter: bead, lineWidth: line, color: ring)
             }
         }
-        if let text = overText {
-            // Just past the last slot's edge: the label takes about 1.45 beads of the 1.6 the callers reserve.
+        if let resolved = label {
+            // Just past the last slot's edge, with the gap included in MineRailMetrics.segment.
             let offset: CGFloat = CGFloat(max(1, count.n) - 1) * step + bead / 2 + bead * 0.15
             let at: CGPoint = vertical ? CGPoint(x: first.x, y: first.y + offset)
                 : CGPoint(x: first.x + offset, y: first.y)
-            let label: Text = Text(verbatim: text)
-                .font(.system(size: max(7, bead * 1.1), weight: .bold, design: .rounded))
-                .foregroundStyle(overColor)
-            let resolved: GraphicsContext.ResolvedText = context.resolve(label)
             if labelBelow {
                 let midX = first.x + CGFloat(count.n - 1) * step / 2
                 context.draw(resolved, at: CGPoint(x: midX, y: first.y + bead * 0.65), anchor: UnitPoint.top)
@@ -131,16 +147,15 @@ struct MineRail: View {
                                     thickness: CGFloat, vertical: Bool, errors: Bool, ink: Color) {
         for u in 0..<min(9, list.count) {
             let count: MineUnitCount = list[u]
-            let bead: CGFloat = MineRailMetrics.beadDiameter(thickness: thickness, length: cell, n: count.n)
-            let step: CGFloat = bead * 4 / 3
-            let extra: CGFloat = count.over > 0 ? bead * 1.6 : 0
-            let used: CGFloat = CGFloat(max(1, count.n) - 1) * step + bead + extra
+            let preferred = MineRailMetrics.beadDiameter(thickness: thickness, length: cell, n: count.n)
+            let label = MineCountDrawing.overLabel(count, in: context, bead: preferred, errors: errors)
+            let size = label?.measure(in: CGSize(width: cell, height: cell)) ?? CGSize.zero
+            let (bead, used) = MineRailMetrics.segment(length: cell, n: count.n, preferred: preferred,
+                                                       labelLength: vertical ? size.height : size.width)
             let start: CGFloat = CGFloat(u) * cell + (cell - used) / 2 + bead / 2
             let first: CGPoint = vertical ? CGPoint(x: thickness / 2, y: start) : CGPoint(x: start, y: thickness / 2)
-            let text: String? = MineRailMetrics.overText(count, highlightErrors: errors)
             MineCountDrawing.draw(count, in: &context, first: first, vertical: vertical, bead: bead, ink: ink,
-                                  ring: MineGlyph.ringColor, overText: text,
-                                  overColor: errors ? Color.red : Color.secondary)
+                                  ring: MineGlyph.ringColor, label: label)
         }
     }
 
@@ -245,10 +260,9 @@ struct MineBoxCounter: View {
             let used: CGFloat = CGFloat(max(1, count.n) - 1) * step + bead + extra
             let x0: CGFloat = CGFloat(b % 3) * box + (box - used) / 2 + bead / 2
             let y0: CGFloat = CGFloat(b / 3) * box + box / 2 - (below ? 5 : 0)
-            let text: String? = MineRailMetrics.overText(count, highlightErrors: errors)
+            let label = MineCountDrawing.overLabel(count, in: context, bead: bead, errors: errors)
             MineCountDrawing.draw(count, in: &context, first: CGPoint(x: x0, y: y0), vertical: false, bead: bead,
-                                  ink: ink, ring: MineGlyph.ringColor, overText: text,
-                                  overColor: errors ? Color.red : Color.secondary, labelBelow: below)
+                                  ink: ink, ring: MineGlyph.ringColor, label: label, labelBelow: below)
         }
     }
 

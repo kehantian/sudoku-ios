@@ -135,6 +135,14 @@ final class MineLayoutMetricsTests: XCTestCase {
                 let used: CGFloat = CGFloat(n - 1) * bead * 4 / 3 + bead + bead * 1.6
                 XCTAssertLessThanOrEqual(used, cell, "\(size) n=\(n)")
                 XCTAssertLessThanOrEqual(bead, rails, "\(size) n=\(n)")
+                // Exercise both axes with a 12 × 10 pt label, including the 500 × 320 window.
+                for length in [CGFloat(12), CGFloat(10)] {
+                    let segment = MineRailMetrics.segment(length: cell, n: n, preferred: bead, labelLength: length)
+                    let slots: CGFloat = CGFloat(n - 1) * segment.bead * 4 / 3 + segment.bead
+                    XCTAssertGreaterThanOrEqual(segment.bead, 2)
+                    XCTAssertEqual(segment.used, slots + 0.15 * segment.bead + length, accuracy: 0.001)
+                    XCTAssertLessThanOrEqual(segment.used, cell, "\(size) n=\(n)")
+                }
             }
         }
         XCTAssertNil(MineRailMetrics.overText(MineUnitCount(marked: 2, n: 2), highlightErrors: true))

@@ -167,6 +167,19 @@ final class MineInputTests: XCTestCase {
         wrong.undo()
         XCTAssertEqual(wrong.mineMarkCount, 18)
         XCTAssertEqual(wrong.noticeToken, before + 3, "undo restored a safe mark")
+        wrong.mark(.mine)
+        XCTAssertEqual(wrong.mineMarkCount, 19)
+        wrong.mark(.safe)
+        XCTAssertEqual(wrong.mineMarkCount, 18)
+        XCTAssertEqual(wrong.noticeToken, before + 4, "replacing the excess mine with a safe mark")
+
+        wrong.select(36)
+        wrong.erase()
+        wrong.select(78)
+        wrong.mark(.mine)
+        XCTAssertTrue(wrong.isCompleted)
+        XCTAssertEqual(wrong.noticeToken, before + 4, "completion takes priority over the paper notice")
+        XCTAssertFalse(app.settings.highlightErrors)
     }
 
     func testHintAndIdleHintStayOffUntilM7() {
