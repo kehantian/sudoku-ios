@@ -108,6 +108,45 @@ final class EngineInputTests: XCTestCase {
         XCTAssertEqual(g.level, KillerTechnique.beyond)
     }
 
+    func testKillerDuplicateOutsideSharedUnitsIsRejectedAtStart() {
+        let p = SamplePuzzles.killerFixture
+        // Both cells belong to cage G (24), but share no row, column or box.
+        // Even the remaining sum 14 is reachable with unused digits 6 and 8.
+        XCTAssertTrue(p.cages.contains(Cage(cells: [14, 15, 24, 33], sum: 24)))
+        var givens = p.givens
+        givens[14] = 5
+        givens[24] = 5
+        let grade = KillerGrader.grade(cages: p.cages, givens: givens)
+        XCTAssertFalse(grade.solved)
+        XCTAssertEqual(grade.techniqueCounts, [Int](repeating: 0, count: 7))
+        let puzzle = Puzzle(mode: .killer, givens: givens, solution: p.solution, cages: p.cages)
+        let trace = Explainer.trace(puzzle: puzzle)
+        XCTAssertEqual(trace?.outcome, .invalid)
+        XCTAssertEqual(trace?.steps.count, 0)
+    }
+
+    func testKillerWrongSumAfterLastPlacementIsNotSolved() {
+        let p = SamplePuzzles.killerFixture
+        var cages = p.cages
+        XCTAssertEqual(cages[2], Cage(cells: [2, 11], sum: 6))
+        cages[2] = Cage(cells: [2, 11], sum: 9)
+        var givens = p.solution
+        for i in [1, 2, 10, 11, 38, 74] { givens[i] = 0 }
+        // Cells 2 and 11 start with {5,8} and {1,4}. Both 5+4 and 8+1 survive the
+        // combination pass. Singles at 1 and 10 then force 5+1 in the same pass.
+        let grade = KillerGrader.grade(cages: cages, givens: givens)
+        XCTAssertFalse(grade.solved)
+        XCTAssertEqual(grade.level, KillerTechnique.beyond)
+        XCTAssertEqual(grade.techniqueCounts[KillerTechnique.nakedSingle], 1)
+        let puzzle = Puzzle(mode: .killer, givens: givens, solution: p.solution, cages: cages)
+        guard let trace = Explainer.trace(puzzle: puzzle) else { return XCTFail("missing trace") }
+        XCTAssertEqual(trace.end.values, p.solution)
+        XCTAssertEqual(trace.outcome, .invalid)
+        XCTAssertFalse(trace.gradedSolved)
+        XCTAssertEqual(trace.gradedLevel, grade.level)
+        XCTAssertEqual(trace.passCounts, grade.techniqueCounts)
+    }
+
     // MARK: - M-13 / CORE-13: abnormal cage sums are rejected before any arithmetic
 
     func testAbnormalCageSumsAreRejectedWithoutOverflow() {
@@ -155,6 +194,36 @@ final class EngineInputTests: XCTestCase {
             cages[single] = Cage(cells: p.cages[single].cells, sum: sum)
             XCTAssertEqual(KillerSolver.solve(cages: cages, givens: p.solution, nodeCap: 10_000).nodes, 0, "sum \(sum)")
             XCTAssertFalse(KillerGrader.grade(cages: cages, givens: p.solution).solved, "sum \(sum)")
+        }
+    }
+
+    func testDirectReplayAndStepConsumersRejectAbnormalSums() {
+        // Explainer's invalid trace drops malformed cages. Supply them directly to the public APIs.
+        let p = SamplePuzzles.killerFixture
+        var givens = p.givens
+        givens[0] = 9
+        var candidates = [UInt16](repeating: Board.allDigits, count: 81)
+        candidates[0] = 0
+        for i in Board.peers[0] { candidates[i] &= ~Board.bit(9) }
+        let board = BoardSnapshot(values: givens, candidates: candidates)
+        let combo = SolveStep(technique: .cageCombination, variant: .plain, placements: [],
+                              eliminations: [CellDigit(cell: 9, digit: 1)], cells: [9],
+                              digits: Board.bit(2), houses: [], cages: [0])
+        let region = SolveStep(technique: .ruleOf45, variant: .innie, placements: [], eliminations: [],
+                               cells: [], digits: 0, houses: [.row(0)])
+        XCTAssertEqual(StepEvidence.make(step: combo, board: board, cages: p.cages).cage?.remaining, 2)
+        XCTAssertNotNil(StepEvidence.make(step: region, board: board, cages: p.cages).region)
+        XCTAssertNotNil(LessonPractice.make(goal: .cageEliminations, step: combo, board: board, cages: p.cages))
+        for sum in [Int.min, Int.max] {
+            var cages = p.cages
+            cages[0] = Cage(cells: [0, 9], sum: sum)
+            let trace = SolveTrace(start: board, steps: [], outcome: .invalid, gradedLevel: KillerTechnique.beyond,
+                                   gradedSolved: false, passCounts: [], gradedStepCount: 0, end: board, cages: cages)
+            XCTAssertEqual(trace.board(before: 0), board)
+            XCTAssertNil(KillerExtras.step(board: board, cages: cages))
+            XCTAssertNil(StepEvidence.make(step: combo, board: board, cages: cages).cage)
+            XCTAssertNil(StepEvidence.make(step: region, board: board, cages: cages).region)
+            XCTAssertNil(LessonPractice.make(goal: .cageEliminations, step: combo, board: board, cages: cages))
         }
     }
 

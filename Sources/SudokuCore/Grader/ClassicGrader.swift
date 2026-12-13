@@ -26,7 +26,7 @@ public enum ClassicGrader {
             counts[used] += 1
             if used > highest { highest = used }
         }
-        // Never reached for consistent givens (every technique is sound); kept so "solved" always means a valid grid.
+        // Require a valid grid even when the last pass filled every cell.
         guard grid.isCompleteAndValid() else {
             return Grade(level: beyond, solved: false, techniqueCounts: counts)
         }

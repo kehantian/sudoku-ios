@@ -13,12 +13,12 @@ public struct BoardSnapshot: Hashable, Sendable {
 
 /// How a trace ended.
 public enum TraceOutcome: Hashable, Sendable {
-    /// Every cell is filled.
+    /// Every cell is filled and all units and killer cages are valid.
     case solved
     /// Tiers 1 and 2 are stuck and tier 3 cannot reveal: there is no 81-digit solution, or its digit is not a
     /// candidate (the board contradicts the attached solution). Since teach E2 a puzzle with its solution never ends here.
     case unfinished
-    /// The start contradicts itself (a cell without candidates, or not 81 cells).
+    /// Malformed input, a contradiction during solving, or a completed grid that violates a constraint.
     case invalid
 }
 
@@ -107,11 +107,10 @@ public struct SolveTrace: Hashable, Sendable {
         return grid
     }
 
-    /// True if every cage cell is a valid cell index (the killer grid indexes by them) and every sum is in 0...45
-    /// (M-13 / CORE-13: the replay subtracts placed digits from the sums, which must not overflow).
+    /// Replay indexes the grid by cage cells and subtracts placed digits from the sums.
     private static func cagesFit(_ cages: [Cage]) -> Bool {
         for cage in cages {
-            if cage.sum < 0 || cage.sum > CageCombinations.maxSum { return false }
+            guard CageCombinations.isFeasible(count: cage.cells.count, sum: cage.sum) else { return false }
             for c in cage.cells where c < 0 || c >= 81 {
                 return false
             }

@@ -9,13 +9,10 @@ import Foundation
 /// - a band triple `t_b` (row profiles of boxes (b, 0), (b, 1), (b, 2), summing to (n, n, n)) for every band,
 /// - a stack triple `c_s` (column profiles of boxes (0, s), (1, s), (2, s), summing to (n, n, n)) for every stack,
 /// - one 3x3 pattern with profiles (R, C) for every box.
-/// Sampling draws these in that order with exact integer weights (the exact layout counts), so with an ideal uniform
-/// `below` every layout would have probability exactly 1 / count. In practice the draws come from `SplitMix64.below`,
-/// whose multiply-high mapping has no rejection step: an outcome of `below(m)` has floor or ceil(2^64 / m)
-/// preimages, a relative bias below m / 2^64 per draw, and a deterministic map from 64-bit seeds cannot spread
-/// them exactly evenly over all layouts either (review M-29 / CORE-17). The resulting deviation from 1 / count is
-/// negligible for gameplay; it is documented rather than removed, since a rejection-based mapping would change the
-/// shared RNG's golden vectors.
+/// Exact integer weights give every layout probability 1 / count under independent uniform draws.
+/// For a uniform 64-bit input, the multiply-high mapping in `SplitMix64.below(m)` has negligible relative
+/// bias below m / 2^64 per draw. Also, none of the supported layout counts divides 2^64, so a deterministic
+/// sampler cannot distribute all 64-bit seeds exactly evenly across layouts (M-29 / CORE-17).
 /// Integer arithmetic and fixed enumeration orders only; randomness only from `SplitMix64.below` (15 calls).
 public enum MineLayoutSampler {
     /// Number of valid layouts (exact). 46,656 for n = 1, 731,659,392 for n = 2, 398,298,015,072 for n = 3.
@@ -23,8 +20,7 @@ public enum MineLayoutSampler {
         return tables(n: n).total
     }
 
-    /// Random layout for `n` mines per unit, drawn from `rng` with exact combinatorial weights (uniform up to the
-    /// negligible `SplitMix64.below` rounding bias described above).
+    /// Random layout for `n` mines per unit, drawn from `rng` with the combinatorial weights described above.
     public static func sample(n: Int, using rng: inout SplitMix64) -> MineBits {
         let t = tables(n: n)
         let bCount = t.bandTriples.count
@@ -67,7 +63,7 @@ public enum MineLayoutSampler {
         return sample(n: n, using: &rng)
     }
 
-    /// Index `i` in `0..<count` chosen with probability `weight(i) / total`; `total` must equal the weight sum.
+    /// Index `i` owns `weight(i)` of the `total` possible draw values. The weights must sum to `total`.
     private static func pick(count: Int, total: Int, rng: inout SplitMix64, weight: (Int) -> Int) -> Int {
         precondition(total >= 1, "MineLayoutSampler: empty weight table")
         var r = rng.below(total)
