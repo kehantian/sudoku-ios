@@ -79,14 +79,14 @@ typealias SyncStoreFactory = () -> any SyncStore
 ///   delete failed in this session.
 /// - Account binding (M-01 / DATA-01): when a pass's fetch binds the account (first sync, or the first after
 ///   `resetForEnable`), the engine's checkpoint step writes `sync/state.json` here, on the main actor, before step C
-///   may read or write a store. A failed write (or a pass turned off meanwhile) stops the pass: nothing downloaded is
-///   applied and nothing is uploaded, and the failed write latches `sessionWriteFailed`. So a relaunch on another
-///   account always finds the account whose data this device may hold (and halts), or finds no binding and no data.
+///   may read or write a store. A failed checkpoint write latches `sessionWriteFailed` and stops the pass before
+///   any merge or upload. A successful checkpoint lets the next launch check the binding even if the process
+///   exits before the pass finishes.
 /// - Step C runs here on the main actor with no `await` inside: the stores are read as they are now, the planner runs
 ///   against the documents just fetched with the slot of the game on screen pinned (`AppModel.syncPinnedSlots`),
 ///   and the plan is applied.
-/// - Toggle off cancels the running pass; its step C applies nothing, and its result is ignored (one upload already
-///   in flight may finish, N4). A later pass waits for the cancelled one to end, so passes never overlap.
+/// - Toggle off prevents any further checkpoint or exchange and discards the pass result. Completed writes survive
+///   cancellation, and one upload already in flight may finish (N4). A later pass waits for the cancelled one to end.
 /// - A halt (`.accountChanged`, `.zoneDeleted`) is persisted and turns 「iCloud 同步」 off (B4). Turning it on again
 ///   resets the state (`resetForEnable`) and makes a new store and engine.
 ///
@@ -224,7 +224,7 @@ final class SyncCoordinator {
         return SyncTriggerResult.started
     }
 
-    /// Toggle off: the running pass is cancelled and nothing of it is applied or kept (§7 "Toggle off during a pass").
+    /// Cancels the pass and leaves any completed account checkpoint in place (§7 "Toggle off during a pass").
     func disable() {
         generation += 1
         rerunRequested = false
@@ -319,7 +319,7 @@ final class SyncCoordinator {
     }
 
     private func finish(_ result: SyncPassResult, pass: Int) {
-        // Turned off meanwhile: nothing of this pass is kept (a later toggle-on starts from a reset state anyway).
+        // Ignore stale results so they cannot overwrite a binding reset by a later toggle-on.
         guard pass == generation else { return }
         running = nil
         lastResult = result
