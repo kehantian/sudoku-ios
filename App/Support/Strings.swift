@@ -8,7 +8,7 @@ enum S {
     static var appTitle: String { L10n.string("app.title", "数独") }
     static var modeClassic: String { L10n.string("mode.classic", "经典") }
     static var modeKiller: String { L10n.string("mode.killer", "杀手数独") }
-    /// Minefield mode name (K-M3). M5a placeholder: the mode is not reachable in the UI yet (M6 shows it).
+    /// Minefield mode name (K-M3); the third segment of the home mode switch (K-M18, M6).
     static var modeMinefield: String { L10n.string("mode.minefield", "雷区数独") }
     static var easy: String { L10n.string("preset.easy", "简单") }
     static var medium: String { L10n.string("preset.medium", "中等") }

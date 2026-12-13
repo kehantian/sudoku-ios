@@ -337,7 +337,8 @@ struct HomeView: View {
     private var customSheet: some View {
         CustomDifficultySheet(mode: app.selectedMode,
                               classic: app.settings.classicCustom,
-                              killer: app.settings.killerCustom)
+                              killer: app.settings.killerCustom,
+                              minefield: app.settings.minefieldCustom)
             .environment(app)
             .presentationDetents([.medium, .large])
     }
@@ -354,21 +355,26 @@ struct HomeView: View {
         }
         let line: String = S.heroLine(request)
         return HomeHero(summary: summary, line: line, height: m.heroHeight, boardSide: m.miniBoardSide,
-                        vertical: m.wide, large: m.regular, action: { app.startHero() })
+                        vertical: m.wide, large: m.regular, minefield: app.selectedMode == GameMode.minefield,
+                        action: { app.startHero() })
     }
 
     // MARK: - Mode switch
 
-    /// Classic / killer: the Liquid Glass switch `GlassModeSwitch` (APP-11, all glass calls in `GlassStyles.swift`):
-    /// a glass capsule track and a tinted interactive glass thumb that morphs between the two segments, the labels
-    /// drawn above the glass. Same 48 / 60 pt height as before (`HomeMetrics.switchHeight`). The segments keep their
-    /// identifiers `mode_classic` / `mode_killer`; a tap goes through `app.selectMode` (persists the mode).
+    /// Classic / killer / minefield (K-M18, minefield M6): the Liquid Glass switch `GlassModeSwitch` (APP-11, all glass
+    /// calls in `GlassStyles.swift`): a glass capsule track and a tinted interactive glass thumb that morphs between
+    /// the three segments, the labels drawn above the glass. Same 48 / 60 pt height as before
+    /// (`HomeMetrics.switchHeight`). The segments' identifiers are `mode_classic` / `mode_killer` / `mode_minefield`; a
+    /// tap goes through `app.selectMode` (persists the mode). The label size stops at `.xxxLarge` (as the game's timer
+    /// capsule), so four characters still fit a third of the switch at the accessibility sizes.
     private func modeSwitch(_ m: HomeMetrics) -> some View {
         let segments: [GlassSwitchSegment<GameMode>] = [
             GlassSwitchSegment<GameMode>(value: GameMode.classic, title: S.modeName(GameMode.classic),
                                          identifier: "mode_" + GameMode.classic.rawValue),
             GlassSwitchSegment<GameMode>(value: GameMode.killer, title: S.modeName(GameMode.killer),
-                                         identifier: "mode_" + GameMode.killer.rawValue)
+                                         identifier: "mode_" + GameMode.killer.rawValue),
+            GlassSwitchSegment<GameMode>(value: GameMode.minefield, title: S.modeName(GameMode.minefield),
+                                         identifier: "mode_" + GameMode.minefield.rawValue)
         ]
         return GlassModeSwitch<GameMode>(segments: segments,
                                          selection: app.selectedMode,
@@ -380,6 +386,7 @@ struct HomeView: View {
                                                  app.selectMode(mode)
                                              }
                                          })
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     // MARK: - Tiles

@@ -2,7 +2,7 @@
   "sourceLanguage" : "zh-Hans",
   "strings" : {
     "a11y.cell" : {
-      "comment" : "App/Support/Strings.swift · cellLabel · args 1=Int, 2=Int",
+      "comment" : "App/Support/Strings+Minefield.swift · mineCellLabel · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -765,6 +765,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最大籠"
+          }
+        }
+      }
+    },
+    "custom.mineClues" : {
+      "comment" : "App/Support/Strings+Minefield.swift · customMineClues",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Clues"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线索数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "線索數"
+          }
+        }
+      }
+    },
+    "custom.mines" : {
+      "comment" : "App/Support/Strings+Minefield.swift · customMines",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mines"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷數"
           }
         }
       }
@@ -9361,6 +9409,462 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "mine.a11y.box" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineBoxLabel · args 1=Int, 2=Int, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Box %1$lld, mines marked: %2$lld of %3$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 宫，已标 %2$lld 颗雷，共 %3$lld 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 宮，已標 %2$lld 顆雷，共 %3$lld 顆"
+          }
+        }
+      }
+    },
+    "mine.a11y.clue" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineClue · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "number %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数字 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "數字 %lld"
+          }
+        }
+      }
+    },
+    "mine.a11y.column" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineColumnLabel · args 1=Int, 2=Int, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Column %1$lld, mines marked: %2$lld of %3$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 列，已标 %2$lld 颗雷，共 %3$lld 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 行，已標 %2$lld 顆雷，共 %3$lld 顆"
+          }
+        }
+      }
+    },
+    "mine.a11y.hinted" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineHinted",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "hint"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "提示"
+          }
+        }
+      }
+    },
+    "mine.a11y.mine" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineMarkMine",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "mine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷"
+          }
+        }
+      }
+    },
+    "mine.a11y.over" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineOver",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "over"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "超出"
+          }
+        }
+      }
+    },
+    "mine.a11y.row" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineRowLabel · args 1=Int, 2=Int, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Row %1$lld, mines marked: %2$lld of %3$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 行，已标 %2$lld 颗雷，共 %3$lld 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 列，已標 %2$lld 顆雷，共 %3$lld 顆"
+          }
+        }
+      }
+    },
+    "mine.a11y.safe" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineMarkSafe",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "safe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "安全"
+          }
+        }
+      }
+    },
+    "mine.a11y.unknown" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineUnknown",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "undecided"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "未定"
+          }
+        }
+      }
+    },
+    "mine.boxCounter" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineBoxCounter",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Box Counts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宫计数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "宮計數"
+          }
+        }
+      }
+    },
+    "mine.key.latch" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineKeyLatch",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Multi-Tap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "連點"
+          }
+        }
+      }
+    },
+    "mine.key.mine" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineKeyMine",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷"
+          }
+        }
+      }
+    },
+    "mine.key.remaining" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineRemaining · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还剩 %lld 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "還剩 %lld 顆"
+          }
+        }
+      }
+    },
+    "mine.key.safe" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineKeySafe",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Safe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "安全"
+          }
+        }
+      }
+    },
+    "mine.technique.cases" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Case Check"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排查"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "排查"
+          }
+        }
+      }
+    },
+    "mine.technique.overlap" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Overlap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交叠"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "交疊"
+          }
+        }
+      }
+    },
+    "mine.technique.region" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Region Count"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区域计数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "區域計數"
+          }
+        }
+      }
+    },
+    "mine.technique.saturation" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Saturation"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "饱和"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "飽和"
+          }
+        }
+      }
+    },
+    "mine.technique.subset" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Subset"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "包含"
           }
         }
       }

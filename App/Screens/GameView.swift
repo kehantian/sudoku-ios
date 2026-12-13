@@ -39,7 +39,7 @@ struct GameView: View {
                 GameContent(model: model, launch: launch)
                     .transition(BoardMotion.arriveTransition(fades))
             } else {
-                GeneratingPlaceholder()
+                GeneratingPlaceholder(minefield: backgroundMode == GameMode.minefield)
                     .transition(BoardMotion.arriveTransition(fades))
             }
         }
@@ -176,7 +176,8 @@ struct GameContent: View {
 
     var body: some View {
         GeometryReader { geo in
-            let metrics = GameMetrics(size: geo.size)
+            let rails: CGFloat = model.isMinefield ? MineRailMetrics.thickness(for: geo.size) : 0
+            let metrics = GameMetrics(size: geo.size, rails: rails)
             layout(metrics)
                 .frame(width: geo.size.width, height: geo.size.height)
                 .allowsHitTesting(!model.showsCompletion)
@@ -349,9 +350,7 @@ struct GameContent: View {
         let gap: CGFloat = metrics.boardToActions
         let shown: IdleHintState? = model.idleHint
         let level: Double = flashSequence.level(serial: shown?.serial ?? 0, still: flashStill)
-        return BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
-                         flash: shown?.flash ?? [], flashLevel: level, sweeps: shownSweeps,
-                         sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
+        return boardView(metrics, highlight: highlight, flash: shown?.flash ?? [], level: level)
             .victoryBoardSensor(enabled: VictoryHost.probe(app.config), frame: $boardFrame)
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
@@ -365,6 +364,49 @@ struct GameContent: View {
                 idleTopOverlay(metrics)
             }
             .zIndex(1)
+    }
+
+    /// The sudoku `BoardView`, or in the minefield mode the board block with its bead rails (`MineBoardBlock`; no
+    /// idle-hint flash until M7).
+    @ViewBuilder
+    private func boardView(_ metrics: GameMetrics, highlight: Bool, flash: [Int], level: Double) -> some View {
+        if model.isMinefield {
+            MineBoardBlock(model: model, boardSide: metrics.boardSide, rails: metrics.rails,
+                           highlightErrors: highlight, sweeps: shownSweeps,
+                           sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
+        } else {
+            BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
+                      flash: flash, flashLevel: level, sweeps: shownSweeps,
+                      sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
+        }
+    }
+
+    /// The action row: `ActionBar`, or `MineActionBar` (撤销 / 擦除 / 连点 / 提示) in the minefield mode.
+    @ViewBuilder
+    private func actionBar(_ metrics: GameMetrics, columns: Int) -> some View {
+        if model.isMinefield {
+            MineActionBar(model: model, columns: columns, height: metrics.actionHeight,
+                          spacing: metrics.actionSpacing, cornerRadius: metrics.actionCornerRadius)
+        } else {
+            ActionBar(model: model, columns: columns, height: metrics.actionHeight, spacing: metrics.actionSpacing,
+                      cornerRadius: metrics.actionCornerRadius)
+        }
+    }
+
+    /// The key block under the action row: `NumberPad`, or in the minefield mode `MineToolPad` (box count dial,
+    /// 「雷」, 「安全」) in the number pad's frame.
+    @ViewBuilder
+    private func keyPad(_ metrics: GameMetrics) -> some View {
+        if model.isMinefield {
+            MineToolPad(model: model, arrangement: MineToolArrangement.make(metrics), width: metrics.controlsWidth,
+                        height: MineToolArrangement.height(metrics), keyHeight: metrics.padButtonHeight,
+                        spacing: metrics.padSpacing, cornerRadius: metrics.keyCornerRadius,
+                        highlightErrors: app.settings.highlightErrors)
+        } else {
+            NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
+                      buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
+                      cornerRadius: metrics.keyCornerRadius, motion: boardMotion)
+        }
     }
 
     // MARK: - Hardware keyboard (improvement plan A2-2)
@@ -396,7 +438,7 @@ struct GameContent: View {
         let eligible: Bool = IdleHintGate.isEligible(
             setting: app.settings.idleHint, isUITest: app.config.isUITest, uiTestSeconds: app.config.idleHintSeconds,
             sceneActive: scenePhase == ScenePhase.active, visible: model.idleScreenVisible,
-            explainOpen: model.explain != nil,
+            explainOpen: model.explain != nil, minefield: model.isMinefield,
             lessonOpen: model.explainLesson != nil, dialogOpen: confirmsRestart || confirmsSkip,
             completed: model.isCompleted || model.showsCompletion)
         return IdleTaskKey(serial: model.idleSerial, eligible: eligible)
@@ -578,11 +620,8 @@ struct GameContent: View {
                     explainPanel(current, metrics: metrics)
                 } else {
                     VStack(spacing: metrics.stackSpacing) {
-                        ActionBar(model: model, columns: 2, height: metrics.actionHeight,
-                                  spacing: metrics.actionSpacing, cornerRadius: metrics.actionCornerRadius)
-                        NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
-                                  buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
-                                  cornerRadius: metrics.keyCornerRadius, motion: boardMotion)
+                        actionBar(metrics, columns: 2)
+                        keyPad(metrics)
                     }
                     .frame(width: metrics.controlsWidth)
                     // Board-high and centred, as the row centres the column beside the board: the same position,
@@ -605,17 +644,14 @@ struct GameContent: View {
                     explainPanel(current, metrics: metrics)
                         .padding(.top, metrics.boardToActions)
                 } else {
-                    ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing,
-                              cornerRadius: metrics.actionCornerRadius)
+                    actionBar(metrics, columns: 4)
                         .frame(width: metrics.controlsWidth)
                         .padding(.top, metrics.boardToActions)
                         .overlay(alignment: .top) {
                             idleGapOverlay(metrics)
                         }
                         .zIndex(actionRowLayer(metrics))
-                    NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
-                              buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
-                              cornerRadius: metrics.keyCornerRadius, motion: boardMotion)
+                    keyPad(metrics)
                         .padding(.top, metrics.groupGap)
                 }
             }
@@ -627,12 +663,9 @@ struct GameContent: View {
                 if let current = model.explain {
                     explainPanel(current, metrics: metrics)
                 } else {
-                    ActionBar(model: model, columns: 4, height: metrics.actionHeight, spacing: metrics.actionSpacing,
-                              cornerRadius: metrics.actionCornerRadius)
+                    actionBar(metrics, columns: 4)
                         .frame(width: metrics.controlsWidth)
-                    NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
-                              buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
-                              cornerRadius: metrics.keyCornerRadius, motion: boardMotion)
+                    keyPad(metrics)
                 }
             }
         }
@@ -714,13 +747,16 @@ struct GameContent: View {
                 Label(S.errorHighlight, systemImage: "exclamationmark.triangle")
             }
             // 自动笔记 (improvement plan A4-1): candidates of every empty cell, one undo entry; not help (K12).
-            Button {
-                model.autoNotes()
-            } label: {
-                Label(S.autoNotes, systemImage: "square.grid.3x3")
+            // Minefield has no notes (its 「自动标安全」 is M8).
+            if !model.isMinefield {
+                Button {
+                    model.autoNotes()
+                } label: {
+                    Label(S.autoNotes, systemImage: "square.grid.3x3")
+                }
+                .disabled(!model.canAutoNote)
+                .accessibilityIdentifier("game_auto_notes")
             }
-            .disabled(!model.canAutoNote)
-            .accessibilityIdentifier("game_auto_notes")
             Button(role: .destructive) {
                 confirmsRestart = true
             } label: {
@@ -1027,9 +1063,14 @@ struct TimerLabel: View {
 /// will (follow-up F1): the three arrangements of `GameContent.layout`, with empty space of the controls' size
 /// beside (wide) or below (tall iPad) the board, so the two grids coincide during the A1-4 cross-fade.
 struct GeneratingPlaceholder: View {
+    /// Minefield (M6, plan §5.3): the rails' space is reserved too (`GameMetrics.rails`), so the empty board stands
+    /// exactly where the minefield board will.
+    var minefield: Bool = false
+
     var body: some View {
         GeometryReader { geo in
-            let metrics = GameMetrics(size: geo.size)
+            let rails: CGFloat = minefield ? MineRailMetrics.thickness(for: geo.size) : 0
+            let metrics = GameMetrics(size: geo.size, rails: rails)
             arranged(metrics)
                 .frame(width: geo.size.width, height: geo.size.height,
                        alignment: metrics.topAligned ? Alignment.top : Alignment.center)
@@ -1060,6 +1101,8 @@ struct GeneratingPlaceholder: View {
             BoardPlaceholder(boardSide: metrics.boardSide)
             GeneratingOverlay()
         }
+        .padding(.leading, metrics.rails)
+        .padding(.top, metrics.rails)
     }
 }
 
@@ -1067,7 +1110,11 @@ struct GeneratingPlaceholder: View {
 /// Small tall sizes (iPhone) put the board at the top under the navigation bar, then a 4-key action row and a
 /// 3×3 grid of wide digit keys (`phonePad == .grid`; `.row` = the round-3 single row); large sizes (iPad) scale
 /// board and controls together and stay centred.
-struct GameMetrics {
+/// Minefield (M6, plan §5.3): `rails` is the thickness of the bead rails (a column rail above the board, a row rail on
+/// its left). The board block (board + rails) takes the place the board has in the sudoku modes, and the controls are
+/// as wide as that block where they are as wide as the board. `rails == 0` (classic, killer) gives exactly the old
+/// numbers (`MineLayoutMetricsTests`).
+struct GameMetrics: Equatable {
     /// Arrangement of the iPhone (width < 700) number pad.
     enum PhonePad {
         /// Board · action row · 3×3 grid of wide keys (v0.2).
@@ -1080,7 +1127,10 @@ struct GameMetrics {
     static let phonePad: PhonePad = PhonePad.grid
 
     let isWide: Bool
+    /// Side of the 9×9 board alone (without the minefield rails).
     let boardSide: CGFloat
+    /// Thickness of the minefield bead rails; 0 in the sudoku modes.
+    let rails: CGFloat
     let controlsWidth: CGFloat
     let padButtonWidth: CGFloat
     let padButtonHeight: CGFloat
@@ -1118,7 +1168,12 @@ struct GameMetrics {
     /// above-controls capsule finds its clearance), or the controls' own height when that is greater (compact
     /// windows, e.g. 500 × 320: 284 > 270), so the host's bounds contain every key.
     var controlsHostHeight: CGFloat {
-        return max(boardSide, controlsHeight)
+        return max(boardBlock, controlsHeight)
+    }
+
+    /// Side of the board block: the board plus the minefield rails (`boardSide` in the sudoku modes).
+    var boardBlock: CGFloat {
+        return boardSide + rails
     }
 
     /// The space the controls take beside the board (wide: the controls host, `controlsHostHeight`) or below it (tall
@@ -1141,20 +1196,23 @@ struct GameMetrics {
         }
     }
 
-    init(size: CGSize) {
+    init(size: CGSize, rails railWidth: CGFloat = 0) {
         let width: CGFloat = max(size.width, 1)
         let height: CGFloat = max(size.height, 1)
         let wide: Bool = width > height * 1.1
         let gap: CGFloat = 32
+        // Subtracting 0 and adding 0 are exact, so `rails == 0` reproduces every number of the sudoku layout.
+        let rails: CGFloat = max(0, railWidth)
         isWide = wide
         columnGap = gap
+        self.rails = rails
         if wide {
             let pad: CGFloat = 24
             let spacing: CGFloat = 12
             let stack: CGFloat = 20
-            let rawSide: CGFloat = min(height - 2 * pad, width * 0.64, 1000)
+            let rawSide: CGFloat = min(height - 2 * pad - rails, width * 0.64 - rails, 1000)
             let side: CGFloat = GameMetrics.snap(max(rawSide, 120))
-            let column: CGFloat = max(150, min(width - side - gap - 2 * pad, 440))
+            let column: CGFloat = max(150, min(width - side - rails - gap - 2 * pad, 440))
             var button: CGFloat = min((column - 2 * spacing) / 3, 128)
             let firstAction: CGFloat = GameMetrics.wideActionHeight(button)
             // Two action rows + three pad rows must fit in the height as well.
@@ -1190,15 +1248,16 @@ struct GameMetrics {
                 let minAction: CGFloat = 44
                 let keyBlockMin: CGFloat = group + 3 * minKey + 2 * spacing
                 let minControls: CGFloat = minAction + keyBlockMin
-                let rawSide: CGFloat = min(width - 2 * pad, height - topMin - bottomMin - gapMin - minControls, 720)
+                let rawSide: CGFloat = min(width - 2 * pad - rails,
+                                           height - topMin - bottomMin - gapMin - minControls - rails, 720)
                 let side: CGFloat = GameMetrics.snap(max(rawSide, 120))
-                let free: CGFloat = height - topMin - side - bottomMin
+                let free: CGFloat = height - topMin - side - rails - bottomMin
                 let preferredAction: CGFloat = GameMetrics.clamp(side * 0.145, 44, 60)
                 let action: CGFloat = max(minAction, min(preferredAction, free - gapMin - keyBlockMin))
                 let keyMax: CGFloat = max(minKey, min(72, side * 0.175))
                 let key: CGFloat = GameMetrics.clamp((free - gapTarget - action - group - 2 * spacing) / 3,
                                                      minKey, keyMax)
-                let keyWidth: CGFloat = (side - 2 * spacing) / 3
+                let keyWidth: CGFloat = (side + rails - 2 * spacing) / 3
                 let controls: CGFloat = action + group + 3 * key + 2 * spacing
                 let slack: CGFloat = free - controls
                 var top: CGFloat = topMin
@@ -1214,7 +1273,7 @@ struct GameMetrics {
                     top = topMin + rest * 0.4
                 }
                 boardSide = side
-                controlsWidth = side
+                controlsWidth = side + rails
                 padSpacing = spacing
                 padButtonWidth = keyWidth
                 padButtonHeight = key
@@ -1232,12 +1291,12 @@ struct GameMetrics {
                 let pad: CGFloat = 12
                 let action: CGFloat = 52
                 let padGuess: CGFloat = 64
-                let rawSide: CGFloat = min(width - 2 * pad, height - action - padGuess - 3 * 16, 720)
+                let rawSide: CGFloat = min(width - 2 * pad - rails, height - action - padGuess - 3 * 16 - rails, 720)
                 let side: CGFloat = GameMetrics.snap(max(rawSide, 120))
                 let spacing: CGFloat = 6
-                let buttonWidth: CGFloat = max(20, (side - 8 * spacing) / 9)
+                let buttonWidth: CGFloat = max(20, (side + rails - 8 * spacing) / 9)
                 boardSide = side
-                controlsWidth = side
+                controlsWidth = side + rails
                 padSpacing = spacing
                 padButtonWidth = buttonWidth
                 let buttonHeight: CGFloat = min(buttonWidth * 1.5, 64)
@@ -1247,7 +1306,7 @@ struct GameMetrics {
                 stackSpacing = 16
                 // Spare height: a modest gap under the navigation bar, 40 % of the rest (at most 80 pt)
                 // between board and controls, the remainder below the number pad.
-                let spare: CGFloat = max(0, height - (side + action + buttonHeight + 2 * 16))
+                let spare: CGFloat = max(0, height - (side + rails + action + buttonHeight + 2 * 16))
                 let top: CGFloat = min(16, spare * 0.1)
                 topAligned = true
                 topInset = top
@@ -1261,22 +1320,23 @@ struct GameMetrics {
             let pad: CGFloat = 24
             let spacing: CGFloat = 10
             let stack: CGFloat = 20
-            var rawSide: CGFloat = min(width - 2 * pad, 1100)
-            let available: CGFloat = height - 2 * stack - pad
-            let firstControls: CGFloat = GameMetrics.tallActionHeight(rawSide)
-                + GameMetrics.tallPadHeight(GameMetrics.tallPadWidth(rawSide, spacing: spacing))
+            var rawSide: CGFloat = min(width - 2 * pad - rails, 1100)
+            let available: CGFloat = height - 2 * stack - pad - rails
+            let firstControls: CGFloat = GameMetrics.tallActionHeight(rawSide + rails)
+                + GameMetrics.tallPadHeight(GameMetrics.tallPadWidth(rawSide + rails, spacing: spacing))
             if rawSide + firstControls > available {
                 // Controls shrink with the board, so the second pass always fits.
                 rawSide = available - firstControls
             }
             let side: CGFloat = GameMetrics.snap(max(rawSide, 120))
-            let buttonWidth: CGFloat = GameMetrics.tallPadWidth(side, spacing: spacing)
+            let block: CGFloat = side + rails
+            let buttonWidth: CGFloat = GameMetrics.tallPadWidth(block, spacing: spacing)
             boardSide = side
-            controlsWidth = side
+            controlsWidth = block
             padSpacing = spacing
             padButtonWidth = buttonWidth
             padButtonHeight = GameMetrics.tallPadHeight(buttonWidth)
-            actionHeight = GameMetrics.tallActionHeight(side)
+            actionHeight = GameMetrics.tallActionHeight(block)
             actionSpacing = spacing
             stackSpacing = stack
             topAligned = false

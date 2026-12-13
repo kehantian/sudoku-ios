@@ -129,31 +129,46 @@ final class QuickActionTests: XCTestCase {
         XCTAssertEqual(app.quickActionToken, 1)
     }
 
+    /// Minefield M6 removed the M5a guards: a minefield save is the home's Continue (its own `mine` slot, with the
+    /// clues for the mini board), a restored minefield `lastMode` selects minefield, Resume opens the save, the level
+    /// grid ring finds it, and its history rows are listed. The sudoku main slot is untouched.
     @MainActor
-    func testMinefieldDataStaysOffHomeUntilM6() {
+    func testMinefieldDataIsOnHomeAndHistory() {
         let store = FileStore.temporary()
         let app = QuickActionTests.makeModel(files: store)
         app.settings.setLastMode(.minefield)
-        let mines = MineBits(cells: [0, 12, 24, 28, 40, 52, 56, 68, 80])
-        let board = MinefieldBoard(n: 1, mines: mines, open: .empty)
-        let request = GenerationRequest(mode: .minefield, difficulty: .preset(.easy), source: .level(1))
+        let board: MinefieldBoard = MineSamplePuzzles.fixture
+        let request = GenerationRequest(mode: .minefield, difficulty: .preset(.medium), source: .level(1))
         let save = SaveGame(request: request, baseSeed: 1, state: GameState(puzzle: board.puzzle), elapsedSeconds: 1)
         app.storeSave(save, refreshRecent: true)
-        XCTAssertNil(app.recent)
+        XCTAssertEqual(app.recent?.slot, SaveSlot.mine)
+        XCTAssertEqual(app.recent?.request, request)
+        XCTAssertEqual(app.recent?.clues, board.clues)
+        XCTAssertEqual(app.recent?.progress ?? -1, 0, accuracy: 1e-12)
+        XCTAssertEqual(app.mineRequest, request)
+        XCTAssertNil(app.mainRequest)
+        XCTAssertTrue(app.isSavedLevel(mode: .minefield, preset: .medium, level: 1))
+        XCTAssertFalse(app.isSavedLevel(mode: .classic, preset: .medium, level: 1))
 
         let reopened = QuickActionTests.makeModel(files: FileStore(directory: store.directory))
         XCTAssertEqual(reopened.settings.lastMode, .minefield)
-        XCTAssertEqual(reopened.selectedMode, .classic)
-        XCTAssertEqual(reopened.heroStartRequest().mode, .classic)
-        XCTAssertNil(reopened.recent)
+        XCTAssertEqual(reopened.selectedMode, .minefield)
+        XCTAssertEqual(reopened.heroStartRequest().mode, .minefield)
+        XCTAssertEqual(reopened.recent?.slot, SaveSlot.mine)
+        XCTAssertEqual(reopened.mineRequest, request)
+        XCTAssertNil(reopened.mainRequest)
         reopened.perform(.resume)
-        XCTAssertTrue(reopened.path.isEmpty)
+        XCTAssertEqual(reopened.selectedTab, AppTab.play)
+        XCTAssertEqual(reopened.path, [Route.game(GameLaunch.resume(SaveSlot.mine))])
         XCTAssertEqual(reopened.loadSave(SaveSlot.mine)?.request, request)
 
         let record = HistoryLog.skipped(from: save, endedAt: 100, errorHints: true)
         let date = Date(timeIntervalSince1970: 0)
         let day = HistoryDay(dayStart: date, records: [record])
-        XCTAssertTrue(HistoryView.listSections(days: [day], now: date, calendar: .current).isEmpty)
+        let sections: [HistoryListSection] = HistoryView.listSections(days: [day], now: date, calendar: .current)
+        XCTAssertEqual(sections.count, 1)
+        XCTAssertEqual(sections.first?.items.count, 1)
+        XCTAssertEqual(sections.first?.items.first?.record.request, request)
     }
 
     @MainActor

@@ -13,6 +13,11 @@ struct SaveSummary: Equatable {
     let givens: [Bool]
     /// Number of non-empty cells.
     let filled: Int
+    /// Minefield (M6): the 81 clues of the puzzle (0...8 on open cells, -1 elsewhere), so the home mini board draws
+    /// numbers, beads and rings; [] in the sudoku modes.
+    let clues: [Int8]
+    /// The hero's fill ring: filled cells / 81; minefield: mine marks / 9N (at most 1).
+    let progress: Double
 
     init(slot: String, save: SaveGame) {
         let cells: [CellState] = save.state.cells
@@ -34,6 +39,18 @@ struct SaveSummary: Equatable {
         self.values = values
         self.givens = givens
         self.filled = filled
+        if save.request.mode == GameMode.minefield, let board = MinefieldBoard(puzzle: save.state.puzzle) {
+            self.clues = board.clues
+            var marked: Int = 0
+            for cell in cells where cell.value == MineRules.mineValue {
+                marked += 1
+            }
+            let total: Int = max(1, 9 * board.n)
+            self.progress = min(1.0, Double(marked) / Double(total))
+        } else {
+            self.clues = []
+            self.progress = Double(filled) / 81.0
+        }
     }
 }
 
@@ -84,6 +101,8 @@ final class AppModel {
     private(set) var recent: SaveSummary? = nil
     /// Request of the game in the main slot (level grid ring). Observable.
     private(set) var mainRequest: GenerationRequest? = nil
+    /// Request of the game in the minefield level slot `mine` (M6, K-M8: the minefield level grid ring). Observable.
+    private(set) var mineRequest: GenerationRequest? = nil
     /// Raised by every home-screen quick action (APP-14, `perform`): screens close their own presentations (自定义
     /// sheet, lesson sheet, the game menu's confirmation dialogs) when it changes.
     private(set) var quickActionToken: Int = 0
@@ -133,8 +152,7 @@ final class AppModel {
         self.settings = settingsStore
         self.infinite = InfiniteStore(files: store)
         self.history = HistoryStore(files: store)
-        // Until M6, a restored setting must not route the home tiles to the sudoku UI with a minefield board.
-        self.selectedMode = settingsStore.lastMode == .minefield ? .classic : settingsStore.lastMode
+        self.selectedMode = settingsStore.lastMode
 
         loadSlots()
 
@@ -196,9 +214,13 @@ final class AppModel {
     }
 
     /// Custom sheet: remembers the values, then starts (or resumes) the stream of exactly these parameters.
-    func startCustomInfinite(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) {
-        settings.setCustom(classic: classic, killer: killer)
-        startInfinite(mode: mode, difficulty: AppModel.customDifficulty(mode: mode, classic: classic, killer: killer))
+    /// `minefield` nil keeps (and uses) the stored minefield values.
+    func startCustomInfinite(mode: GameMode, classic: ClassicCustom, killer: KillerCustom,
+                             minefield: MinefieldCustom? = nil) {
+        settings.setCustom(classic: classic, killer: killer, minefield: minefield)
+        let mine: MinefieldCustom = minefield ?? settings.minefieldCustom
+        startInfinite(mode: mode, difficulty: AppModel.customDifficulty(mode: mode, classic: classic, killer: killer,
+                                                                        minefield: mine))
     }
 
     /// Home's continue button: the most recently written slot. The slot is read first (fix-review H2): a stale
@@ -456,16 +478,17 @@ final class AppModel {
         return GenerationRequest(mode: mode, difficulty: Difficulty.preset(preset), source: SeedSource.level(level))
     }
 
-    /// The (clamped) custom difficulty of `mode` for the given sheet values. Minefield: the default
-    /// `MinefieldCustom()` (M5a placeholder, never reached; M6 adds the minefield sheet values).
-    static func customDifficulty(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) -> Difficulty {
+    /// The (clamped) custom difficulty of `mode` for the given sheet values (`minefield` defaults to
+    /// `MinefieldCustom()` for callers that have no minefield values).
+    static func customDifficulty(mode: GameMode, classic: ClassicCustom, killer: KillerCustom,
+                                 minefield: MinefieldCustom = MinefieldCustom()) -> Difficulty {
         switch mode {
         case .classic:
             return Difficulty.customClassic(classic.clamped)
         case .killer:
             return Difficulty.customKiller(killer.clamped)
         case .minefield:
-            return Difficulty.customMinefield(MinefieldCustom())
+            return Difficulty.customMinefield(minefield.clamped)
         }
     }
 
@@ -503,16 +526,12 @@ final class AppModel {
         if !slotKeys.contains(slot) {
             slotKeys.insert(slot)
         }
-        if slot == SaveSlot.main && mainRequest != stamped.request {
-            mainRequest = stamped.request
-        }
+        noteLevelSlot(slot, request: stamped.request)
         if let data = try? SaveCodec.encode(stamped) {
             files.write(data, to: SaveSlot.fileName(slot))
         } else {
             files.noteWriteFailure()
         }
-        // Until M6, keep minefield saves off Home and the Resume shortcut.
-        guard stamped.request.mode != .minefield else { return }
         let current: SaveSummary? = recent
         if refreshRecent || current?.slot != slot || current?.request != stamped.request {
             setRecent(SaveSummary(slot: slot, save: stamped))
@@ -607,13 +626,30 @@ final class AppModel {
         if slot == SaveSlot.main, let request = mainRequest {
             return request
         }
+        if slot == SaveSlot.mine, let request = mineRequest {
+            return request
+        }
         return slotCache[slot]?.request
     }
 
-    /// True if the main slot holds level `level` of (mode, preset).
+    /// True if the level slot of `mode` (main for classic and killer, mine for minefield) holds level `level` of
+    /// (mode, preset).
     func isSavedLevel(mode: GameMode, preset: Preset, level: Int) -> Bool {
-        guard let request = mainRequest else { return false }
-        return request == AppModel.levelRequest(mode: mode, preset: preset, level: level)
+        let wanted: GenerationRequest = AppModel.levelRequest(mode: mode, preset: preset, level: level)
+        let slot: String = SaveSlot.key(for: wanted)
+        let stored: GenerationRequest? = slot == SaveSlot.mine ? mineRequest : mainRequest
+        guard let request = stored else { return false }
+        return request == wanted
+    }
+
+    /// Keeps `mainRequest` / `mineRequest` in step with what a level slot now holds (no-op for other slots).
+    private func noteLevelSlot(_ slot: String, request: GenerationRequest?) {
+        if slot == SaveSlot.main && mainRequest != request {
+            mainRequest = request
+        }
+        if slot == SaveSlot.mine && mineRequest != request {
+            mineRequest = request
+        }
     }
 
     /// Launch scan (F5): slot files newest first, decoded until one is valid (unreadable ones are quarantined);
@@ -630,6 +666,9 @@ final class AppModel {
         setRecent(newestValidSummary())
         if slotKeys.contains(SaveSlot.main) {
             _ = readSlot(SaveSlot.main)
+        }
+        if slotKeys.contains(SaveSlot.mine) {
+            _ = readSlot(SaveSlot.mine)
         }
     }
 
@@ -664,9 +703,7 @@ final class AppModel {
             if !slotKeys.contains(slot) {
                 slotKeys.insert(slot)
             }
-            if slot == SaveSlot.main && mainRequest != save.request {
-                mainRequest = save.request
-            }
+            noteLevelSlot(slot, request: save.request)
             return save
         }
         if !files.quarantine(name) {
@@ -697,9 +734,7 @@ final class AppModel {
         if slotKeys.contains(slot) {
             slotKeys.remove(slot)
         }
-        if slot == SaveSlot.main && mainRequest != nil {
-            mainRequest = nil
-        }
+        noteLevelSlot(slot, request: nil)
     }
 
     /// Newest slot file (modification date, ties by key) whose save is valid; invalid ones are dropped on the way.
@@ -708,8 +743,7 @@ final class AppModel {
     /// left alone.
     private func newestValidSummary(sparing pinned: Set<String> = []) -> SaveSummary? {
         var dated: [(key: String, date: Date)] = []
-        // Match storeSave's temporary M5a restriction when restoring or recomputing Continue.
-        for key in slotKeys where !SaveSlot.isMinefieldKey(key) {
+        for key in slotKeys {
             let date: Date = files.modificationDate(SaveSlot.fileName(key)) ?? Date.distantPast
             dated.append((key: key, date: date))
         }
@@ -823,9 +857,7 @@ final class AppModel {
                 if !slotKeys.contains(slot) {
                     slotKeys.insert(slot)
                 }
-                if slot == SaveSlot.main && mainRequest != save.request {
-                    mainRequest = save.request
-                }
+                noteLevelSlot(slot, request: save.request)
             }
         }
 

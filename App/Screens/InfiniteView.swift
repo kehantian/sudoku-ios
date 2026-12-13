@@ -46,7 +46,8 @@ struct InfiniteView: View {
     private var customSheet: some View {
         CustomDifficultySheet(mode: mode,
                               classic: app.settings.classicCustom,
-                              killer: app.settings.killerCustom)
+                              killer: app.settings.killerCustom,
+                              minefield: app.settings.minefieldCustom)
             .environment(app)
             .presentationDetents([.medium, .large])
     }
@@ -85,7 +86,8 @@ struct InfiniteView: View {
     /// All custom parameter sets of the mode share one stats bucket.
     private func customRow(height: CGFloat, large: Bool) -> some View {
         let difficulty: Difficulty = AppModel.customDifficulty(mode: mode, classic: app.settings.classicCustom,
-                                                               killer: app.settings.killerCustom)
+                                                               killer: app.settings.killerCustom,
+                                                               minefield: app.settings.minefieldCustom)
         let stats: InfiniteStats = app.infinite.stats(mode: mode, difficulty: difficulty)
         return Button {
             showsCustom = true

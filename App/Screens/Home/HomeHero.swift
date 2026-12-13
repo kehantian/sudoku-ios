@@ -15,16 +15,19 @@ struct HomeHero: View {
     let boardSide: CGFloat
     let vertical: Bool
     let large: Bool
+    /// Without a save: the decorative preview is a minefield board (the selected mode is minefield, M6).
+    let minefield: Bool
     let action: () -> Void
 
     init(summary: SaveSummary?, line: String, height: CGFloat, boardSide: CGFloat, vertical: Bool, large: Bool,
-         action: @escaping () -> Void) {
+         minefield: Bool = false, action: @escaping () -> Void) {
         self.summary = summary
         self.line = line
         self.height = height
         self.boardSide = boardSide
         self.vertical = vertical
         self.large = large
+        self.minefield = minefield
         self.action = action
     }
 
@@ -40,7 +43,7 @@ struct HomeHero: View {
 
     private var fillFraction: Double {
         guard let save = summary else { return 0 }
-        return Double(save.filled) / 81.0
+        return save.progress
     }
 
     private var accessibilityText: String {
@@ -117,10 +120,15 @@ struct HomeHero: View {
     }
 
     private var board: some View {
-        let values: [UInt8] = summary?.values ?? HomeHero.decorativeValues
+        var values: [UInt8] = summary?.values ?? HomeHero.decorativeValues
         let givens: [Bool] = summary?.givens ?? []
+        var clues: [Int8] = summary?.clues ?? []
+        if summary == nil && minefield {
+            values = HomeHero.decorativeMineValues
+            clues = HomeHero.decorativeMineClues
+        }
         let badge: CGFloat = badgeSide
-        return MiniBoardView(values: values, givens: givens, side: boardSide, muted: summary == nil)
+        return MiniBoardView(values: values, givens: givens, side: boardSide, muted: summary == nil, clues: clues)
             .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
             .overlay(alignment: .bottomTrailing) {
                 Image(systemName: "play.fill")
@@ -145,6 +153,24 @@ struct HomeHero: View {
         0, 0, 0, 0, 0, 9, 0, 3, 0,
         3, 0, 0, 0, 8, 0, 0, 0, 9
     ]
+
+    /// Minefield start-state preview (M6): the clues of the UI-test fixture board with a few beads and rings
+    /// (decoration only, not the game it starts).
+    private static var decorativeMineClues: [Int8] {
+        return MineSamplePuzzles.fixture.clues
+    }
+
+    /// Marks of the preview: beads (1) on four of the fixture's mines, rings (2) on three safe cells.
+    private static var decorativeMineValues: [UInt8] {
+        var values: [UInt8] = Array(repeating: 0, count: 81)
+        for i in [1, 8, 40, 72] {
+            values[i] = MineRules.mineValue
+        }
+        for i in [2, 39, 73] {
+            values[i] = MineRules.safeValue
+        }
+        return values
+    }
 
     private var titles: some View {
         VStack(alignment: .leading, spacing: large ? 6 : 2) {

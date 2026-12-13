@@ -130,6 +130,13 @@ final class GameModel {
     let persists: Bool
     /// Cage index per cell (killer), [] for classic.
     let cageOf: [Int]
+    /// The typed minefield puzzle (minefield M6), computed once: nil in the sudoku modes.
+    let mineBoard: MinefieldBoard?
+    /// 「连点」 (minefield M6, K-M4: offered, off by default): a tap on an unknown cell applies `mineTool`. In memory
+    /// only; never saved.
+    private(set) var mineLatch: Bool = false
+    /// The last tool used (「雷」 or 「安全」): what 连点 applies. In memory only.
+    private(set) var mineTool: MineMark = MineMark.mine
 
     @ObservationIgnored private weak var app: AppModel?
 
@@ -151,6 +158,7 @@ final class GameModel {
         self.persists = persists
         self.title = S.gameTitle(request)
         self.cageOf = state.puzzle.cageIndexByCell()
+        self.mineBoard = state.minefieldBoard
         // UI tests: `-uitest-idle-hint <seconds>` (without it the hint is off there, `IdleHintGate`).
         self.idleTimer = IdleHintTimer(delay: app?.config.idleHintSeconds ?? IdleHintTimer.defaultDelay)
         self.app = app
@@ -171,6 +179,11 @@ final class GameModel {
 
     var isKiller: Bool {
         return state.puzzle.mode == GameMode.killer
+    }
+
+    /// The minefield mode (M6): its own board, rails and controls; no number pad, notes or explain mode yet.
+    var isMinefield: Bool {
+        return state.puzzle.mode == GameMode.minefield
     }
 
     private var highlightErrors: Bool {
@@ -270,7 +283,8 @@ final class GameModel {
     /// explanation is computed as for 提示.
     func openExplain(focus: Technique? = nil, preloaded: (data: ExplainData, values: [UInt8])? = nil) {
         noteActivity()
-        guard !isCompleted, explain == nil else { return }
+        // Minefield: 提示 is disabled until M7 (`MineExplainModel`); never the sudoku explanation.
+        guard !isCompleted, explain == nil, !isMinefield else { return }
         let values: [UInt8] = currentValues
         var ready: ExplainData? = nil
         if let pre = preloaded, focus == nil, pre.values == values {
@@ -395,7 +409,8 @@ final class GameModel {
     /// and kept for the tap. A result is dropped if anything happened meanwhile (`idleSerial`), the task was cancelled
     /// or the game changed state. Nothing here counts as help, and nothing is saved.
     func idleFire(now: Date) async {
-        guard idleTimer.isDue(at: now), idleHint == nil, !isCompleted, explain == nil else { return }
+        // Minefield: no idle hint until M7 (`IdleHintGate` keeps it ineligible; this is a second guard).
+        guard idleTimer.isDue(at: now), idleHint == nil, !isCompleted, explain == nil, !isMinefield else { return }
         let serial: Int = idleSerial
         let values: [UInt8] = currentValues
         let puzzle: Puzzle = state.puzzle
@@ -524,6 +539,8 @@ final class GameModel {
 
     func toggleNotes() {
         noteActivity()
+        // Minefield has no notes (D12): the N key and a stale call change nothing.
+        guard !isMinefield else { return }
         noteMode.toggle()
         save()
     }
@@ -544,7 +561,7 @@ final class GameModel {
 
     /// 自动笔记 can do something now: not after completion and not in explain mode (which shows its own board).
     var canAutoNote: Bool {
-        return !isCompleted && explain == nil
+        return !isCompleted && explain == nil && !isMinefield
     }
 
     /// ⋯ → 「自动笔记」 (improvement plan A4-1, K12): the candidates of every empty cell by the row / column / box /
@@ -575,6 +592,149 @@ final class GameModel {
 
     var canUndo: Bool {
         return !isCompleted && !state.undoStack.isEmpty
+    }
+
+    // MARK: - Minefield input (M6, plan §1.4, §5.6, D5)
+
+    /// A tap on a minefield cell: selects it; with 连点 on, an unknown (unmarked, editable) cell also gets the current
+    /// tool's mark (`mineTool`). Open cells, marked cells and hinted cells are only selected.
+    func tapMineCell(_ i: Int) {
+        select(i)
+        guard isMinefield, mineLatch, !isCompleted, i >= 0, i < state.cells.count else { return }
+        let cell: CellState = state.cells[i]
+        guard state.isEditable(i), cell.value == 0 else { return }
+        applyMark(mineTool, at: i)
+    }
+
+    /// 「雷」 / 「安全」 key. 连点 off: marks the selected cell (pressing the mark it already carries clears it,
+    /// `GameState.setMark`) and remembers the tool. 连点 on: only chooses the tool, which the next taps on unknown
+    /// cells apply (so switching tools never re-marks the cell tapped last). A wrong mark counts a mistake (D8).
+    func mark(_ mark: MineMark) {
+        noteActivity()
+        guard isMinefield, mark != MineMark.unknown else { return }
+        if mineTool != mark {
+            mineTool = mark
+        }
+        if mineLatch { return }
+        guard !isCompleted, let i = selected else { return }
+        applyMark(mark, at: i)
+    }
+
+    /// 「连点」 (K-M4): toggles the latch. Not saved.
+    func toggleLatch() {
+        noteActivity()
+        guard isMinefield else { return }
+        mineLatch.toggle()
+    }
+
+    private func applyMark(_ mark: MineMark, at i: Int) {
+        guard state.setMark(mark, at: i, countMistake: true) else { return }
+        inputTick &+= 1
+        afterMineMark(i)
+    }
+
+    /// After a mark: completion, else the 「还有错误」 notice (D9: the mine marks just reached 9N while the puzzle is
+    /// not complete and 错误提示 is off) and saving; then the unit sweep of the units this mark resolved (D35).
+    private func afterMineMark(_ i: Int) {
+        if state.isComplete {
+            complete()
+        } else {
+            let placedMine: Bool = i < state.cells.count && state.cells[i].value == MineRules.mineValue
+            if placedMine && !highlightErrors, let board = mineBoard, mineMarkCount == 9 * board.n {
+                noticeToken &+= 1
+            }
+            save()
+        }
+        let units: [Int] = state.resolvedUnits(afterMarking: i)
+        if !units.isEmpty {
+            unitSweepSerial &+= 1
+            unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units, start: Date()))
+        }
+    }
+
+    /// Mine marks on the board (hinted ones included).
+    var mineMarkCount: Int {
+        guard isMinefield else { return 0 }
+        var count: Int = 0
+        for cell in state.cells where cell.value == MineRules.mineValue {
+            count += 1
+        }
+        return count
+    }
+
+    /// Mines still to mark, shown on the 「雷」 key: 9N minus the mine marks, at least 0.
+    var minesRemaining: Int {
+        guard let board = mineBoard else { return 0 }
+        return max(0, 9 * board.n - mineMarkCount)
+    }
+
+    /// Mines per unit (0 in the sudoku modes).
+    var minesPerUnit: Int {
+        return mineBoard?.n ?? 0
+    }
+
+    /// The 27 unit counts in `Board.units` order (rows, columns, boxes), from the marks only; [] in the sudoku modes.
+    var mineUnitCounts: [MineUnitCount] {
+        guard let board = mineBoard else { return [] }
+        let counts: [Int] = state.unitMineCounts
+        return counts.map { (marked: Int) -> MineUnitCount in MineUnitCount(marked: marked, n: board.n) }
+    }
+
+    /// The tool keys act on the selection: false while the selected cell cannot take a mark (open or hinted), so the
+    /// keys dim (plan §1.4). With 连点 on they only choose the tool and stay enabled.
+    var canMarkSelection: Bool {
+        if isCompleted { return false }
+        if mineLatch { return true }
+        guard let i = selected else { return true }
+        return state.isEditable(i)
+    }
+
+    /// The minefield board's cells (plan §5.4). Highlight: the selected cell; a selected clue lights its neighbours
+    /// (reading a number needs them), any other selection its row, column and box. Wrong marks are shown only while
+    /// 错误提示 is on (paper mode shows nothing red); hinted marks are never wrong.
+    func mineDisplays(highlightErrors showWrong: Bool) -> [MineCellDisplay] {
+        let cells: [CellState] = state.cells
+        guard let board = mineBoard, cells.count == 81 else { return [] }
+        let sel: Int? = selected
+        var selectedIsClue: Bool = false
+        if let s = sel, s >= 0, s < 81 {
+            selectedIsClue = board.open.contains(s)
+        }
+        var result: [MineCellDisplay] = []
+        result.reserveCapacity(81)
+        for i in 0..<81 {
+            let cell: CellState = cells[i]
+            let kind: MineCellKind
+            if board.open.contains(i) {
+                kind = MineCellKind.clue(Int(board.clues[i]))
+            } else if cell.value == MineRules.mineValue {
+                kind = MineCellKind.mine
+            } else if cell.value == MineRules.safeValue {
+                kind = MineCellKind.safe
+            } else {
+                kind = MineCellKind.unknown
+            }
+            var isError: Bool = false
+            if showWrong && cell.value != 0 && !cell.isGiven && !cell.isHinted {
+                isError = state.isWrong(i)
+            }
+            var fill: CellFill = CellFill.none
+            if let s = sel {
+                if i == s {
+                    fill = CellFill.selected
+                } else if selectedIsClue {
+                    if MineGeometry.neighborBits[s].contains(i) {
+                        fill = CellFill.peer
+                    }
+                } else if Board.rowOf[i] == Board.rowOf[s] || Board.colOf[i] == Board.colOf[s]
+                            || Board.boxOf[i] == Board.boxOf[s] {
+                    fill = CellFill.peer
+                }
+            }
+            result.append(MineCellDisplay(index: i, kind: kind, hinted: cell.isHinted, isError: isError, fill: fill,
+                                          isSelected: sel == i))
+        }
+        return result
     }
 
     // MARK: - Timer

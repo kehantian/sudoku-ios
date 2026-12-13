@@ -403,7 +403,7 @@ final class SettingsStore {
     var lastMode: GameMode { return data.lastMode }
     var classicCustom: ClassicCustom { return data.classicCustom }
     var killerCustom: KillerCustom { return data.killerCustom }
-    /// Minefield custom values (M5b: stored and clamped only; M6 adds the panel that reads and writes them).
+    /// Minefield custom values (M5b: stored and clamped; M6: the custom sheet reads and writes them).
     var minefieldCustom: MinefieldCustom { return data.minefieldCustom }
     var showTimer: Bool { return data.showTimer }
     var haptics: Bool { return data.haptics }
@@ -438,9 +438,13 @@ final class SettingsStore {
         save()
     }
 
-    func setCustom(classic: ClassicCustom, killer: KillerCustom) {
+    /// `minefield` nil keeps the stored minefield values (callers from before M6).
+    func setCustom(classic: ClassicCustom, killer: KillerCustom, minefield: MinefieldCustom? = nil) {
         data.classicCustom = classic.clamped
         data.killerCustom = killer.clamped
+        if let mine = minefield {
+            data.minefieldCustom = mine.clamped
+        }
         save()
     }
 

@@ -88,8 +88,7 @@ struct HistoryView: View {
         var index: Int = 0
         for day in days {
             var items: [HistoryListItem] = []
-            // Until M6, keep persisted minefield rows in the log but out of the UI.
-            for record in day.records where record.request.mode != .minefield {
+            for record in day.records {
                 items.append(HistoryListItem(index: index, record: record))
                 index += 1
             }
