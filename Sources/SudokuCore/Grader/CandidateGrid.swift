@@ -117,6 +117,70 @@ struct CandidateGrid {
         }
     }
 
+    // MARK: - Input and completion checks (M-13 / CORE-06, CORE-13)
+
+    /// Shared start check of `ClassicGrader`, `KillerGrader` and the explainer: 81 entries, each 0...9, no digit
+    /// twice in a row, column or box. For killer (`cages` non-empty; the caller has already checked
+    /// `CageLayout.isPartition`, so every sum is in 0...45 and every cage has 1...9 cells), additionally no digit twice
+    /// in a cage and every cage's remainder reachable by distinct digits (not already in the cage) in its empty cells;
+    /// a cage filled by givens must hit its sum exactly. Valid puzzles (givens taken from a solution) always pass.
+    static func startIsConsistent(_ givens: [UInt8], cages: [Cage]) -> Bool {
+        guard givens.count == 81 else { return false }
+        for unit in Board.units {
+            var seen: UInt16 = 0
+            for i in unit {
+                let v: UInt8 = givens[i]
+                if v == 0 { continue }
+                if v > 9 { return false }
+                let bit: UInt16 = Board.bit(v)
+                if seen & bit != 0 { return false }
+                seen |= bit
+            }
+        }
+        for cage in cages {
+            // Range-check the sum before any subtraction (no overflow for malformed direct input).
+            guard cage.sum >= 0 && cage.sum <= CageCombinations.maxSum else { return false }
+            var used: UInt16 = 0
+            var placed: Int = 0
+            var open: Int = 0
+            for c in cage.cells {
+                guard c >= 0 && c < 81 else { return false }
+                let v: UInt8 = givens[c]
+                if v == 0 {
+                    open += 1
+                    continue
+                }
+                let bit: UInt16 = Board.bit(v)
+                if used & bit != 0 { return false }
+                used |= bit
+                placed += Int(v)
+            }
+            let remaining: Int = cage.sum - placed
+            if open == 0 {
+                if remaining != 0 { return false }
+                continue
+            }
+            var reachable: Bool = false
+            for m in CageCombinations.masks(count: open, sum: remaining) where m & used == 0 {
+                reachable = true
+                break
+            }
+            if !reachable { return false }
+        }
+        return true
+    }
+
+    /// Shared completion check: no empty cell, every row, column and box holds 1...9 exactly once and (killer) every
+    /// cage holds distinct digits whose sum equals its cage sum. A grade or trace is "solved" only if this holds.
+    func isCompleteAndValid() -> Bool {
+        guard empty == 0, Puzzle.isValidSolution(values) else { return false }
+        for k in 0..<cageCells.count {
+            if cageRem[k] != 0 { return false }
+            if cageUsed[k].nonzeroBitCount != cageCells[k].count { return false }
+        }
+        return true
+    }
+
     /// True if an unsolved cell has no candidate left.
     func hasContradiction() -> Bool {
         for i in 0..<81 where values[i] == 0 && cand[i] == 0 {

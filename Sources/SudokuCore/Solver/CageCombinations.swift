@@ -22,6 +22,14 @@ public enum CageCombinations {
         return table[count][sum]
     }
 
+    /// True if `count` (1...9) distinct digits 1...9 can sum to `sum` (M-13 / CORE-13): the range is checked before
+    /// any table lookup, so every `Int` (including `Int.min` / `Int.max`) is safe. For `count` digits this is exactly
+    /// `count * (count + 1) / 2 ... count * (19 - count) / 2`.
+    static func isFeasible(count: Int, sum: Int) -> Bool {
+        guard count >= 1 && count <= 9 && sum >= 0 && sum <= maxSum else { return false }
+        return !table[count][sum].isEmpty
+    }
+
     /// Sum of the digits in a mask.
     public static func digitSum(_ mask: UInt16) -> Int {
         var s = 0

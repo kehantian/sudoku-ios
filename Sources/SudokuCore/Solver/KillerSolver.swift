@@ -16,7 +16,9 @@ struct CageLayout {
     let start: [Int]
     let sums: [Int]
 
-    /// Nil unless the cages partition 0...80 and every cage has 1...9 cells.
+    /// Nil unless the cages partition 0...80, every cage has 1...9 cells and every sum is reachable by that many
+    /// distinct digits (M-13 / CORE-13: a sum such as `Int.min` is rejected here, before any remainder arithmetic in
+    /// the solver, the graders or the explainer can overflow).
     init?(cages: [Cage]) {
         var owner = [Int](repeating: -1, count: 81)
         var flatCells: [Int] = []
@@ -24,6 +26,7 @@ struct CageLayout {
         var cageSums: [Int] = []
         for (k, cage) in cages.enumerated() {
             if cage.cells.isEmpty || cage.cells.count > 9 { return nil }
+            if !CageCombinations.isFeasible(count: cage.cells.count, sum: cage.sum) { return nil }
             starts.append(flatCells.count)
             for c in cage.cells {
                 if c < 0 || c >= 81 || owner[c] != -1 { return nil }
@@ -40,6 +43,8 @@ struct CageLayout {
         sums = cageSums
     }
 
+    /// True if `CageLayout(cages:)` accepts `cages`: a partition with 1...9 cells and a feasible sum per cage.
+    /// Shared by `KillerSolver`, `KillerGrader`, the explainer and the killer extras.
     static func isPartition(_ cages: [Cage]) -> Bool {
         return CageLayout(cages: cages) != nil
     }

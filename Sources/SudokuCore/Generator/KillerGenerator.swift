@@ -71,6 +71,9 @@ enum KillerGenerator {
         }
 
         // Last resort: the unrepaired partition of attempt 0, made unique by revealing digits.
+        // Known deviation (review M-26 / CORE-10, unchanged pending a product decision): this path starts from no
+        // givens and reveals as many as uniqueness needs, so its givens count can differ from `config.givens`
+        // (the result is marked `inBand == false`). Whether custom requests must keep the exact count is undecided.
         if let cancelled = isCancelled, cancelled() { return nil }
         var rng0 = SplitMix64(seed: SeedDerivation.attemptSeed(base: baseSeed, attempt: 0))
         let lists0 = CagePartitioner.cellLists(solution: solution, rng: &rng0, weights: config.weights)

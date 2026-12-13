@@ -107,9 +107,11 @@ public struct SolveTrace: Hashable, Sendable {
         return grid
     }
 
-    /// True if every cage cell is a valid cell index (the killer grid indexes by them).
+    /// True if every cage cell is a valid cell index (the killer grid indexes by them) and every sum is in 0...45
+    /// (M-13 / CORE-13: the replay subtracts placed digits from the sums, which must not overflow).
     private static func cagesFit(_ cages: [Cage]) -> Bool {
         for cage in cages {
+            if cage.sum < 0 || cage.sum > CageCombinations.maxSum { return false }
             for c in cage.cells where c < 0 || c >= 81 {
                 return false
             }

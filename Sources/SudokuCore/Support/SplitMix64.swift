@@ -18,6 +18,9 @@ public struct SplitMix64: Sendable {
     }
 
     /// Integer in `0..<n` (n >= 1): high word of the 128-bit product `next() * n`.
+    /// No rejection step: when `n` does not divide 2^64, each result has either floor(2^64 / n) or ceil(2^64 / n)
+    /// preimages, a relative bias below n / 2^64 (negligible for every `n` used here, but not exactly uniform).
+    /// Kept as is: changing the mapping would change every seeded golden vector.
     public mutating func below(_ n: Int) -> Int {
         precondition(n >= 1, "below(n) requires n >= 1")
         let product = next().multipliedFullWidth(by: UInt64(n))

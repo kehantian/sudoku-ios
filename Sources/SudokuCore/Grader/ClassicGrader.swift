@@ -2,13 +2,15 @@ import Foundation
 
 /// Classic difficulty grader (PLAN 2.6). Repeatedly applies the lowest-level technique
 /// that makes progress; the grade is the highest level that was needed, or 7 if stuck.
+/// Givens with a repeated digit in a unit or a value above 9 grade as 7, `solved == false` (M-13).
 public enum ClassicGrader {
     /// `maxLevel < 6` restricts the technique set: the result is `solved == false`
     /// (level 7) as soon as the techniques up to `maxLevel` are stuck.
     public static func grade(_ givens: [UInt8], maxLevel: Int = 6) -> Grade {
         var counts = [Int](repeating: 0, count: 8)
         let beyond = ClassicTechnique.beyond
-        guard givens.count == 81 else {
+        // M-13: duplicate or out-of-range givens are rejected up front (a full board of 1s is not "solved").
+        guard givens.count == 81, CandidateGrid.startIsConsistent(givens, cages: []) else {
             return Grade(level: beyond, solved: false, techniqueCounts: counts)
         }
         var grid = CandidateGrid(classicGivens: givens)
@@ -23,6 +25,10 @@ public enum ClassicGrader {
             }
             counts[used] += 1
             if used > highest { highest = used }
+        }
+        // Never reached for consistent givens (every technique is sound); kept so "solved" always means a valid grid.
+        guard grid.isCompleteAndValid() else {
+            return Grade(level: beyond, solved: false, techniqueCounts: counts)
         }
         return Grade(level: highest, solved: true, techniqueCounts: counts)
     }

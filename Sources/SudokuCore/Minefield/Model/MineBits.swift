@@ -3,9 +3,13 @@ import Foundation
 /// 81-bit cell set for the minefield mode: `lo` holds cells 0...63, `hi` holds cells 64...80 (bits 0...16).
 /// Two words instead of `UInt128`, which the package's macOS 13 deployment target does not guarantee.
 /// Cell index `i = row * 9 + col`, as in `Board`.
+///
+/// Invariant (M-25 / CORE-12): `hi & ~hiMask == 0`, so the set never holds a cell outside 0...80. The words are
+/// publicly read-only; every mutation goes through `init(lo:hi:)` (which masks `hi`) or the range-checked
+/// `insert` / `remove`, and every set operation below rebuilds through `init(lo:hi:)`.
 public struct MineBits: Hashable, Sendable {
-    public var lo: UInt64
-    public var hi: UInt64
+    public private(set) var lo: UInt64
+    public private(set) var hi: UInt64
 
     /// Valid bits of `hi` (cells 64...80).
     public static let hiMask: UInt64 = (UInt64(1) << 17) - 1

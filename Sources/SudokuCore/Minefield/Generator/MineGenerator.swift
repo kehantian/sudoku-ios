@@ -47,7 +47,7 @@ public struct MineGenerationResult: Hashable, Sendable {
 
 /// Minefield generator (plan §3.2, D19, D21). Pure, synchronous and deterministic.
 ///
-/// - The layout comes from `SplitMix64(seed: baseSeed)` through the exact uniform `MineLayoutSampler`; every attempt
+/// - The layout comes from `SplitMix64(seed: baseSeed)` through the exact-weight `MineLayoutSampler`; every attempt
 ///   of a seed digs the same layout (as `ClassicGenerator` keeps one solution per seed).
 /// - Attempt `a` shuffles the safe cells with `SplitMix64(seed: SeedDerivation.attemptSeed(base:attempt:))` (the
 ///   existing formula), starts with every safe cell open and closes the cells in that order; a cell stays closed only
