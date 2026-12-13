@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import SudokuCore
 
 /// Minefield action row (plan §5.6, D32; K-M15 provisional pending KT's screenshot review): 撤销 / 擦除 / 连点 / 提示,
@@ -52,7 +53,8 @@ struct MineActionBar: View {
     }
 
     private var latchButton: some View {
-        ActionButton(icon: "hand.tap", label: S.mineKeyLatch, identifier: "action_latch",
+        let icon = UIImage(systemName: "hand.tap") == nil ? "hand.raised" : "hand.tap"
+        return ActionButton(icon: icon, label: S.mineKeyLatch, identifier: "action_latch",
                      selected: model.mineLatch, height: height, cornerRadius: cornerRadius) {
             model.toggleLatch()
         }

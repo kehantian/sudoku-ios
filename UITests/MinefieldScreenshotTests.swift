@@ -31,10 +31,12 @@ final class MinefieldScreenshotTests: XCTestCase {
             tap(app, "mode_minefield")
             waitForSelected(app, "mode_minefield")
             waitFor(app, "difficulty_expert")
+            waitForLabel(waitFor(app, "home_start"), contains: "雷区数独", "home_start")
             snap("44-home-minefield", appearance: appearance)
             if appearance == "light" {
                 tap(app, "difficulty_easy")
                 waitFor(app, "level_1")
+                waitForHomeTitle(app, title: "雷区数独 · 简单")
                 snap("45-levels-minefield", appearance: appearance)
             }
             app.terminate()
@@ -71,6 +73,7 @@ final class MinefieldScreenshotTests: XCTestCase {
             waitFor(app, "tool_safe")
             waitFor(app, "mine_box_counter")
             waitFor(app, "action_latch")
+            XCTAssertFalse(waitFor(app, "action_hint").isEnabled, "minefield hints stay disabled until M7")
             snap("46-mine-board", appearance: appearance)
             checkLayout(app, moment: "portrait")
             if isPad {
@@ -126,8 +129,12 @@ final class MinefieldScreenshotTests: XCTestCase {
         XCTAssertFalse(latch.isSelected, "连点 should start off")
         latch.tap()
         waitForSelected(app, "action_latch")
+        // The last tool before undo was safe. Require an actual tool change in each direction.
+        tap(app, "tool_mine")
+        waitForSelected(app, "tool_mine")
         tap(app, "tool_safe")
         waitForSelected(app, "tool_safe")
+        waitForLabel(target, contains: MinefieldScreenshotTests.unknownWord, "changing tools with the latch on")
         let next: XCUIElement = waitFor(app, "cell_6_2")
         waitForLabel(next, contains: MinefieldScreenshotTests.unknownWord, "cell_6_2 before the latched tap")
         next.tap()
@@ -153,6 +160,14 @@ final class MinefieldScreenshotTests: XCTestCase {
             frames[id] = frame
             XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(frame),
                           id + " \(frame) outside the window \(window) " + moment)
+        }
+        // An unrotated portrait layout also passes containment and non-overlap. Use the column rail's
+        // long axis as the board's horizontal direction even when XCTest rotates the coordinate space.
+        if let board = frames["board"], let columns = frames["mine_col_rail"], let tool = frames["tool_mine"] {
+            let beside = columns.width > columns.height
+                ? abs(tool.midX - board.midX) > board.width / 2
+                : abs(tool.midY - board.midY) > board.height / 2
+            XCTAssertEqual(beside, moment == "landscape", "unexpected tool arrangement " + moment)
         }
         for i in 0..<ids.count {
             for j in (i + 1)..<ids.count {

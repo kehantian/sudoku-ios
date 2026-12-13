@@ -247,18 +247,20 @@ final class GameModel {
     func erase() {
         noteActivity()
         guard !isCompleted, let i = selected else { return }
+        let previousMines = mineMarkCount
         if state.erase(at: i) {
             inputTick &+= 1
-            afterMutation()
+            afterMutation(previousMines: previousMines)
         }
     }
 
     func undo() {
         noteActivity()
         guard !isCompleted else { return }
+        let previousMines = mineMarkCount
         if let i = state.undo() {
             selected = i
-            afterMutation()
+            afterMutation(previousMines: previousMines)
         }
     }
 
@@ -583,6 +585,10 @@ final class GameModel {
         selected = nil
         unitSweeps.removeAll()
         noteMode = false
+        if isMinefield {
+            mineLatch = false
+            mineTool = .mine
+        }
         isCompleted = false
         showsCompletion = false
         finalSeconds = 0
@@ -611,7 +617,7 @@ final class GameModel {
     /// cells apply (so switching tools never re-marks the cell tapped last). A wrong mark counts a mistake (D8).
     func mark(_ mark: MineMark) {
         noteActivity()
-        guard isMinefield, mark != MineMark.unknown else { return }
+        guard isMinefield, mark != MineMark.unknown, canMarkSelection else { return }
         if mineTool != mark {
             mineTool = mark
         }
@@ -628,23 +634,10 @@ final class GameModel {
     }
 
     private func applyMark(_ mark: MineMark, at i: Int) {
+        let previousMines = mineMarkCount
         guard state.setMark(mark, at: i, countMistake: true) else { return }
         inputTick &+= 1
-        afterMineMark(i)
-    }
-
-    /// After a mark: completion, else the 「还有错误」 notice (D9: the mine marks just reached 9N while the puzzle is
-    /// not complete and 错误提示 is off) and saving; then the unit sweep of the units this mark resolved (D35).
-    private func afterMineMark(_ i: Int) {
-        if state.isComplete {
-            complete()
-        } else {
-            let placedMine: Bool = i < state.cells.count && state.cells[i].value == MineRules.mineValue
-            if placedMine && !highlightErrors, let board = mineBoard, mineMarkCount == 9 * board.n {
-                noticeToken &+= 1
-            }
-            save()
-        }
+        afterMutation(previousMines: previousMines)
         let units: [Int] = state.resolvedUnits(afterMarking: i)
         if !units.isEmpty {
             unitSweepSerial &+= 1
@@ -776,12 +769,16 @@ final class GameModel {
         save()
     }
 
-    /// Every digit placement can complete a unit. Only a number-pad placement can raise the "还有错误" notice (F3).
-    private func afterMutation(placedCell: Int? = nil, fromPad: Bool = false) {
+    /// Sudoku raises "还有错误" only on a number-pad placement (F3). Minefield raises it when a move brings
+    /// the mine count to 9N (D9), including undo or removing an excess mark. Safe-only edits do not repeat it.
+    private func afterMutation(placedCell: Int? = nil, fromPad: Bool = false, previousMines: Int? = nil) {
         if state.isComplete {
             complete()
         } else {
             if fromPad && placedCell != nil && state.isFull && !highlightErrors {
+                noticeToken &+= 1
+            } else if let previous = previousMines, let board = mineBoard, !highlightErrors,
+                      previous != 9 * board.n, mineMarkCount == 9 * board.n {
                 noticeToken &+= 1
             }
             save()

@@ -17,6 +17,12 @@ extension S {
     static func mineRemaining(_ n: Int) -> String {
         return L10n.string("mine.key.remaining", "还剩 %lld 颗", .int(n))
     }
+    static func mineRemainingShort(_ n: Int) -> String {
+        return L10n.string("mine.key.remainingShort", "剩 %lld", .int(n))
+    }
+    static var mineRestartConfirmMessage: String {
+        return L10n.string("mine.restart.confirmMessage", "已做的标记和用时都会清空，无法撤销。")
+    }
     /// The box count dial (tool pad) as one accessibility container.
     static var mineBoxCounter: String { L10n.string("mine.boxCounter", "宫计数") }
 

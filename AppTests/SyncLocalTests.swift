@@ -333,6 +333,36 @@ final class SyncLocalTests: XCTestCase {
         return Data(good.replacingOccurrences(of: #"{"records":["#, with: #"{"records":[42,"#).utf8)
     }
 
+    /// A custom minefield stream is restored from its mf- file. The level slot is checked at launch even when
+    /// the stream is newer, and a broken level file cannot supply a level ring or displace Continue.
+    @MainActor
+    func testMinefieldCustomStreamAndCorruptLevelAtLaunch() throws {
+        let store = makeStore()
+        let app = SyncLocalTests.makeModel(files: store)
+        let garbage = Data("bad level".utf8)
+        XCTAssertTrue(store.write(garbage, to: "mf-mine.json"))
+        let custom = MinefieldCustom(mines: 2, clues: 24, maxTechnique: 1)
+        let request = GenerationRequest(mode: .minefield, difficulty: .customMinefield(custom), source: .infinite(1))
+        app.startCustomInfinite(mode: .minefield, classic: ClassicCustom(), killer: KillerCustom(), minefield: custom)
+        XCTAssertEqual(app.path, [Route.game(.generate(request))])
+        let save = SaveGame(request: request, baseSeed: 1, state: UITestFixtures.mineProgressState(), elapsedSeconds: 186)
+        app.storeSave(save, refreshRecent: true)
+        let slot = "inf-minefield-custom-n2-c24-t1"
+        XCTAssertTrue(store.exists("mf-" + slot + ".json"))
+
+        let reopened = SyncLocalTests.makeModel(files: FileStore(directory: store.directory))
+        XCTAssertEqual(reopened.settings.minefieldCustom, custom)
+        XCTAssertEqual(reopened.slotKeys, [slot])
+        XCTAssertNil(reopened.mineRequest)
+        XCTAssertFalse(store.exists("mf-mine.json"))
+        XCTAssertEqual(store.read("mf-mine.json" + StoreMigration.unreadableSuffix), garbage)
+        let recent = try XCTUnwrap(reopened.recent)
+        XCTAssertEqual(recent.slot, slot)
+        XCTAssertEqual(recent.progress, 6.0 / 18.0, accuracy: 1e-12)
+        reopened.startCustomInfinite(mode: .minefield, classic: ClassicCustom(), killer: KillerCustom())
+        XCTAssertEqual(reopened.path, [Route.game(.resume(slot))])
+    }
+
     /// Non-empty store and slot files that fail to decode: quarantined when the folder allows it (then empty, i.e.
     /// `.value`), otherwise left in place and `.unreadable` for sync.
     @MainActor

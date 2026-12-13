@@ -47,6 +47,8 @@ final class MineInputTests: XCTestCase {
         game.mark(MineMark.mine)
         XCTAssertEqual(game.state.cells[0].value, MineRules.safeValue)
         XCTAssertTrue(game.state.cells[0].isGiven)
+        game.mark(MineMark.safe)
+        XCTAssertEqual(game.mineTool, .mine, "a disabled tool must not change the next latched tap")
         // Notes do not exist in the minefield mode.
         game.toggleNotes()
         XCTAssertFalse(game.noteMode)
@@ -76,6 +78,19 @@ final class MineInputTests: XCTestCase {
         game.tapMineCell(36)  // off again: a tap only selects
         XCTAssertEqual(game.selected, 36)
         XCTAssertEqual(game.state.cells[36].value, 0)
+    }
+
+    func testRestartClearsMultiTapAndRestoresInitialTool() {
+        let game = UITestFixtures.mineProgress(app: MineInputTests.makeApp())
+        game.toggleLatch()
+        game.mark(.safe)
+        game.restart()
+        XCTAssertFalse(game.mineLatch)
+        XCTAssertEqual(game.mineTool, .mine)
+        XCTAssertFalse(game.canUndo)
+        XCTAssertEqual(game.mineMarkCount, 0)
+        game.tapMineCell(38)
+        XCTAssertEqual(game.state.cells[38].value, 0)
     }
 
     func testDisplaysAndUnitCounts() {
@@ -138,6 +153,20 @@ final class MineInputTests: XCTestCase {
         XCTAssertFalse(wrong.isCompleted)
         XCTAssertEqual(wrong.mineMarkCount, 18)
         XCTAssertEqual(wrong.noticeToken, before + 1)
+        wrong.select(37)
+        wrong.mark(.safe)
+        XCTAssertEqual(wrong.noticeToken, before + 1, "unchanged mine count")
+        wrong.mark(.mine)
+        XCTAssertEqual(wrong.mineMarkCount, 19)
+        XCTAssertEqual(wrong.minesRemaining, 0)
+        XCTAssertEqual(wrong.noticeToken, before + 1)
+        wrong.erase()
+        XCTAssertEqual(wrong.mineMarkCount, 18)
+        XCTAssertEqual(wrong.noticeToken, before + 2, "removing the excess still leaves an error")
+        wrong.undo()
+        wrong.undo()
+        XCTAssertEqual(wrong.mineMarkCount, 18)
+        XCTAssertEqual(wrong.noticeToken, before + 3, "undo restored a safe mark")
     }
 
     func testHintAndIdleHintStayOffUntilM7() {

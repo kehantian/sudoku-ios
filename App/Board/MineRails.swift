@@ -7,7 +7,7 @@ import SudokuCore
 // player's marks, never the answer.
 
 /// One unit's count as the rails and the dial draw it.
-struct MineUnitCount: Equatable {
+struct MineUnitCount: Hashable {
     /// Mine marks in the unit.
     let marked: Int
     /// Mines per unit.
@@ -51,7 +51,8 @@ enum MineCountDrawing {
     /// `first` is the centre of the first bead; beads advance by 4/3 of a bead down (`vertical`) or to the right, and
     /// the over-count label follows the last slot.
     static func draw(_ count: MineUnitCount, in context: inout GraphicsContext, first: CGPoint, vertical: Bool,
-                     bead: CGFloat, ink: Color, ring: Color, overText: String?, overColor: Color) {
+                     bead: CGFloat, ink: Color, ring: Color, overText: String?, overColor: Color,
+                     labelBelow: Bool = false) {
         let step: CGFloat = bead * 4 / 3
         let line: CGFloat = max(0.75, bead * 0.14)
         for k in 0..<max(0, count.n) {
@@ -73,8 +74,12 @@ enum MineCountDrawing {
                 .font(.system(size: max(7, bead * 1.1), weight: .bold, design: .rounded))
                 .foregroundStyle(overColor)
             let resolved: GraphicsContext.ResolvedText = context.resolve(label)
-            let anchor: UnitPoint = vertical ? UnitPoint.top : UnitPoint.leading
-            context.draw(resolved, at: at, anchor: anchor)
+            if labelBelow {
+                let midX = first.x + CGFloat(count.n - 1) * step / 2
+                context.draw(resolved, at: CGPoint(x: midX, y: first.y + bead * 0.65), anchor: UnitPoint.top)
+            } else {
+                context.draw(resolved, at: at, anchor: vertical ? UnitPoint.top : UnitPoint.leading)
+            }
         }
     }
 }
@@ -91,6 +96,7 @@ struct MineRail: View {
     let cell: CGFloat
     let thickness: CGFloat
     let highlightErrors: Bool
+    let motion: Bool
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -110,9 +116,12 @@ struct MineRail: View {
                                  ink: ink)
             }
             .frame(width: width, height: height)
+            .id(list)
+            .transition(motion ? AnyTransition.opacity : AnyTransition.identity)
             .accessibilityHidden(true)
             elements
         }
+        .animation(BoardMotion.fillAnimation(motion), value: list)
         .frame(width: width, height: height)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(rows ? "mine_row_rail" : "mine_col_rail")
@@ -230,14 +239,16 @@ struct MineBoxCounter: View {
             let count: MineUnitCount = list[b]
             let bead: CGFloat = max(3, min(box * 0.2, box * 0.8 / (CGFloat(max(1, count.n)) * 4 / 3 + 1.6)))
             let step: CGFloat = bead * 4 / 3
-            let extra: CGFloat = count.over > 0 ? bead * 1.6 : 0
+            // A compact dial can have 3 pt beads. The 7 pt minimum font needs more than 1.6 beads for "+k".
+            let below = count.over > 0 && !errors && box < 32
+            let extra: CGFloat = count.over > 0 && !below ? bead * 1.6 : 0
             let used: CGFloat = CGFloat(max(1, count.n) - 1) * step + bead + extra
             let x0: CGFloat = CGFloat(b % 3) * box + (box - used) / 2 + bead / 2
-            let y0: CGFloat = CGFloat(b / 3) * box + box / 2
+            let y0: CGFloat = CGFloat(b / 3) * box + box / 2 - (below ? 5 : 0)
             let text: String? = MineRailMetrics.overText(count, highlightErrors: errors)
             MineCountDrawing.draw(count, in: &context, first: CGPoint(x: x0, y: y0), vertical: false, bead: bead,
                                   ink: ink, ring: MineGlyph.ringColor, overText: text,
-                                  overColor: errors ? Color.red : Color.secondary)
+                                  overColor: errors ? Color.red : Color.secondary, labelBelow: below)
         }
     }
 

@@ -166,12 +166,29 @@ struct MineToolKey: View {
             }
             .padding(.vertical, 6)
         } else {
-            HStack(alignment: .center, spacing: 10) {
-                glyph
-                titleText
-                countText
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    glyph
+                    titleText
+                    countText
+                }
+                .padding(.horizontal, 6)
+                // Compact wide windows can have 72 × 44 pt keys. Stack both lines beside a smaller glyph.
+                HStack(spacing: 4) {
+                    toolGlyph(size: 16)
+                    VStack(spacing: 0) {
+                        Text(verbatim: title).fontWeight(.semibold)
+                        if let n = count {
+                            Text(verbatim: S.mineRemainingShort(n)).monospacedDigit()
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(selected ? Color.white : Color.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                }
+                .padding(.horizontal, 2)
             }
-            .padding(.horizontal, 6)
         }
     }
 
@@ -179,13 +196,17 @@ struct MineToolKey: View {
         return selected ? Color.white : nil
     }
 
-    @ViewBuilder
     private var glyph: some View {
+        toolGlyph(size: glyphBase)
+    }
+
+    @ViewBuilder
+    private func toolGlyph(size: CGFloat) -> some View {
         switch kind {
         case .mine:
-            MineBead(diameter: glyphBase, color: ink)
+            MineBead(diameter: size, color: ink)
         case .safe:
-            MineRing(diameter: glyphBase * 0.8, lineWidth: max(2, glyphBase * 0.1),
+            MineRing(diameter: size * 0.8, lineWidth: max(2, size * 0.1),
                      color: selected ? Color.white : Color.primary.opacity(0.7))
         case .unknown:
             EmptyView()
@@ -204,10 +225,11 @@ struct MineToolKey: View {
     @ViewBuilder
     private var countText: some View {
         if let n = count {
-            Text(verbatim: String(n))
+            Text(verbatim: S.mineRemainingShort(n))
                 .font(Font.body.monospacedDigit())
                 .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
     }
 }

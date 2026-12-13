@@ -9725,6 +9725,30 @@
         }
       }
     },
+    "mine.key.remainingShort" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineRemainingShort · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "剩 %lld"
+          }
+        }
+      }
+    },
     "mine.key.safe" : {
       "comment" : "App/Support/Strings+Minefield.swift · mineKeySafe",
       "extractionState" : "manual",
@@ -9745,6 +9769,30 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "安全"
+          }
+        }
+      }
+    },
+    "mine.restart.confirmMessage" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineRestartConfirmMessage",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This will clear your marks and reset the timer. This can’t be undone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已做的标记和用时都会清空，无法撤销。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已做的標記和用時都會清除，無法復原。"
           }
         }
       }

@@ -697,7 +697,7 @@ struct GameContent: View {
                             titleVisibility: Visibility.visible) {
             restartDialogButtons
         } message: {
-            Text(S.restartConfirmMessage)
+            Text(model.isMinefield ? S.mineRestartConfirmMessage : S.restartConfirmMessage)
         }
         .confirmationDialog(S.skipConfirmTitle, isPresented: $confirmsSkip, titleVisibility: Visibility.visible) {
             skipDialogButtons

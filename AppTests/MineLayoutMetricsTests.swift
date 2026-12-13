@@ -14,6 +14,7 @@ final class MineLayoutMetricsTests: XCTestCase {
         (402, 724, 378.0, 378.0, 54.81, 66.15, 8.0, 38.37),
         (390, 709, 364.5, 364.5, 52.8525, 63.7875, 8.0, 42.1425),
         (440, 805, 414.0, 414.0, 60, 72, 8.0, 49.5),
+        (440, 806, 414.0, 414.0, 60, 72, 8.0, 50.0),
         (320, 558, 292.5, 292.5, 44, 49.833333, 8.0, 28.0),
         (390, 609, 364.5, 364.5, 52.5, 44, 8, 16.0),
         (1032, 1282, 981.0, 981.0, 73.575, 85.094444, 0, 0),
@@ -28,6 +29,7 @@ final class MineLayoutMetricsTests: XCTestCase {
     /// landscape window and a compact wide window.
     private static let ciSizes: [CGSize] = [
         CGSize(width: 402, height: 724), CGSize(width: 390, height: 709), CGSize(width: 440, height: 805),
+        CGSize(width: 440, height: 806),
         CGSize(width: 390, height: 609), CGSize(width: 320, height: 558), CGSize(width: 1032, height: 1282),
         CGSize(width: 1032, height: 1219), CGSize(width: 1376, height: 938), CGSize(width: 1376, height: 878),
         CGSize(width: 1133, height: 590), CGSize(width: 500, height: 320)

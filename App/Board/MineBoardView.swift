@@ -81,10 +81,11 @@ struct MineBoardBlock: View {
                 Color.clear
                     .frame(width: rails, height: rails)
                 MineRail(rows: false, counts: columnCounts, cell: cell, thickness: rails,
-                         highlightErrors: highlightErrors)
+                         highlightErrors: highlightErrors, motion: motion)
             }
             HStack(alignment: .top, spacing: 0) {
-                MineRail(rows: true, counts: rowCounts, cell: cell, thickness: rails, highlightErrors: highlightErrors)
+                MineRail(rows: true, counts: rowCounts, cell: cell, thickness: rails,
+                         highlightErrors: highlightErrors, motion: motion)
                 MineBoardView(model: model, boardSide: boardSide, highlightErrors: highlightErrors, sweeps: sweeps,
                               sweepUniform: sweepUniform, motion: motion)
             }

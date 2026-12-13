@@ -152,7 +152,7 @@ struct MineCellView: View {
             ZStack {
                 glyph
                     .id(glyphKey)
-                    .transition(BoardMotion.digitTransition(motion))
+                    .transition(motion && display.kind == .safe ? AnyTransition.opacity : BoardMotion.digitTransition(motion))
             }
             .frame(width: side, height: side)
             .animation(BoardMotion.digitAnimation(motion), value: glyphKey)
