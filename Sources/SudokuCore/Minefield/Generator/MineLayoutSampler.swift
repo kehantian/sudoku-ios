@@ -1,6 +1,6 @@
 import Foundation
 
-/// Exact uniform sampler and exact counter for mine layouts with `n` mines in every row, column and box
+/// Exact-weight sampler and exact counter for mine layouts with `n` mines in every row, column and box
 /// (plan §1.2.1, §3.1 method A, D18).
 ///
 /// Each box (b, s) (band b, stack s) has a row profile R (mines in its three rows) and a column profile C (mines in
@@ -9,7 +9,10 @@ import Foundation
 /// - a band triple `t_b` (row profiles of boxes (b, 0), (b, 1), (b, 2), summing to (n, n, n)) for every band,
 /// - a stack triple `c_s` (column profiles of boxes (0, s), (1, s), (2, s), summing to (n, n, n)) for every stack,
 /// - one 3x3 pattern with profiles (R, C) for every box.
-/// Sampling draws these in that order with exact integer weights, so every layout has probability 1 / count.
+/// Exact integer weights give every layout probability 1 / count under independent uniform draws.
+/// For a uniform 64-bit input, the multiply-high mapping in `SplitMix64.below(m)` has negligible relative
+/// bias below m / 2^64 per draw. Also, none of the supported layout counts divides 2^64, so a deterministic
+/// sampler cannot distribute all 64-bit seeds exactly evenly across layouts (M-29 / CORE-17).
 /// Integer arithmetic and fixed enumeration orders only; randomness only from `SplitMix64.below` (15 calls).
 public enum MineLayoutSampler {
     /// Number of valid layouts (exact). 46,656 for n = 1, 731,659,392 for n = 2, 398,298,015,072 for n = 3.
@@ -17,7 +20,7 @@ public enum MineLayoutSampler {
         return tables(n: n).total
     }
 
-    /// Uniform random layout for `n` mines per unit, drawn from `rng`.
+    /// Random layout for `n` mines per unit, drawn from `rng` with the combinatorial weights described above.
     public static func sample(n: Int, using rng: inout SplitMix64) -> MineBits {
         let t = tables(n: n)
         let bCount = t.bandTriples.count
@@ -60,7 +63,7 @@ public enum MineLayoutSampler {
         return sample(n: n, using: &rng)
     }
 
-    /// Index `i` in `0..<count` chosen with probability `weight(i) / total`; `total` must equal the weight sum.
+    /// Index `i` owns `weight(i)` of the `total` possible draw values. The weights must sum to `total`.
     private static func pick(count: Int, total: Int, rng: inout SplitMix64, weight: (Int) -> Int) -> Int {
         precondition(total >= 1, "MineLayoutSampler: empty weight table")
         var r = rng.below(total)

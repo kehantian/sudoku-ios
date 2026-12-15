@@ -435,7 +435,7 @@ fileprivate final class SyncWorld {
         let after = SyncServerValues(server)
         let context: String = "\(device.name), outcome \(result.outcome)"
         switch result.outcome {
-        case .halted, .unavailable, .disabled:
+        case .halted, .unavailable, .disabled, .checkpointFailed:
             note("\(context): unexpected outcome")
         default:
             break

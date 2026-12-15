@@ -118,6 +118,10 @@ public enum Explainer {
             return invalidTrace(engine, board: empty)
         }
         let grid = CandidateGrid(classicGivens: board)
+        // M-13: the same start check as `ClassicGrader.grade` (repeated or out-of-range digits are invalid).
+        guard CandidateGrid.startIsConsistent(board, cages: []) else {
+            return invalidTrace(engine, board: grid.snapshot)
+        }
         return run(engine, grid: grid, solution: puzzle.solution, cages: [], isCancelled: isCancelled)
     }
 
@@ -136,6 +140,10 @@ public enum Explainer {
             return invalidTrace(engine, board: empty)
         }
         let grid = CandidateGrid(cages: puzzle.cages, givens: board)
+        // M-13: the same start check as `KillerGrader.grade` (repeated digits, unreachable cage remainders).
+        guard CandidateGrid.startIsConsistent(board, cages: puzzle.cages) else {
+            return invalidTrace(engine, board: grid.snapshot)
+        }
         return run(engine, grid: grid, solution: puzzle.solution, cages: puzzle.cages, isCancelled: isCancelled,
                    recording: recording, killerExtras: killerExtras)
     }
@@ -225,6 +233,10 @@ public enum Explainer {
                 outcome = .unfinished
                 break rounds
             }
+        }
+        // M-13: "solved" only for a valid full grid (all units and cage sums), as in the graders.
+        if outcome == .solved && !grid.isCompleteAndValid() {
+            outcome = .invalid
         }
         let steps: [SolveStep] = grid.trace ?? []
         let solved: Bool = outcome == .solved

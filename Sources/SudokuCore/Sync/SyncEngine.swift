@@ -28,7 +28,7 @@ public enum SyncOutcome: Hashable, Sendable {
     case pending(SyncPendingReason)
     /// The fetch failed: nothing was read or written. The next trigger retries (`SyncPassResult.retryAfter`).
     case offline
-    /// Signed out, restricted, or iCloud off for this app: the store was not asked for documents.
+    /// Signed out, restricted, or iCloud off for this app. Any documents already fetched were discarded.
     case unavailable
     /// The pass was cancelled (sync turned off): from that point on nothing was exchanged or uploaded. One upload
     /// already in flight may have finished (N4).
@@ -37,6 +37,9 @@ public enum SyncOutcome: Hashable, Sendable {
     case halted(SyncHalt)
     /// The exchange step (step C) threw: no upload was attempted. The next pass starts from scratch.
     case applyFailed
+    /// The account binding learned in step B could not be saved (the `checkpoint` step threw, M-01 / DATA-01):
+    /// nothing was applied locally and nothing was uploaded. The next pass starts from scratch.
+    case checkpointFailed
 }
 
 /// What one pass returns (Y2 redesign §3.1 step E). Nothing about the server is in it except the keys of this pass.
@@ -71,6 +74,9 @@ public struct SyncPassResult: Hashable, Sendable {
 /// ```
 /// A  availability()                          unavailable → stop; another account than state.userHash → halt
 /// B  fetchAll(createZone: !state.hasSynced)  every document with its tag; zone missing after a sync → halt
+/// B1 checkpoint(state)                       only when B bound the account (userHash / hasSynced new): the caller
+///                                            makes the binding durable; a throw stops the pass (nothing applied)
+/// B2 availability() again                    unavailable → stop; another account → halt (nothing applied)
 /// C  exchange(documents) -> SyncExchangeResult   the caller reads its stores, plans, writes local files
 /// D  save every upload (it carries the tag read in B)
 ///      saved → done · conflict → key stays pending · quota / offline / account / zone → stop
@@ -100,11 +106,17 @@ public actor SyncEngine {
     /// Runs one pass.
     /// - Parameters:
     ///   - state: the persisted `sync/state.json` (`SyncState()` on a device that never synced).
+    ///   - checkpoint: step B1 (M-01 / DATA-01), called at most once, after a successful fetch that bound the account
+    ///     (`userHash` or `hasSynced` differ from `state`), with the state to keep. It returns only once that state is
+    ///     durable (written to disk): a later launch, on whatever account, must see this binding before it can see any
+    ///     data of this account. It throws when the write failed (`.checkpointFailed`), or `CancellationError` when
+    ///     sync was turned off (`.disabled`); either way nothing is applied or uploaded.
     ///   - exchange: step C, called at most once, with every document of the zone as fetched in step B. It reads the
     ///     local stores as they are now, plans with `SyncPlanner.plan(local:server:pinnedSlots:)` against exactly
     ///     these documents, backs up and writes local files, and returns the plan's `exchangeResult`. It throws to
     ///     report a failed local apply (`.applyFailed`), or `CancellationError` when sync was turned off (`.disabled`).
     public func run(state: SyncState,
+                    checkpoint: @Sendable (SyncState) async throws -> Void,
                     exchange: @Sendable ([SyncDocument]) async throws -> SyncExchangeResult) async -> SyncPassResult {
         var state: SyncState = state
         if let halt = state.halt {
@@ -137,8 +149,38 @@ public actor SyncEngine {
         } catch {
             return fetchFailed(error, state: state)
         }
+        let bindsAccount: Bool = state.userHash != userHash || !state.hasSynced
         state.userHash = userHash
         state.hasSynced = true
+        if Task.isCancelled {
+            return SyncPassResult(outcome: SyncOutcome.disabled, state: state)
+        }
+
+        // B1. Account-binding checkpoint (M-01): the binding is durable before any data of this account is applied.
+        if bindsAccount {
+            do {
+                try await checkpoint(state)
+            } catch {
+                let outcome: SyncOutcome = (error is CancellationError || Task.isCancelled)
+                    ? SyncOutcome.disabled : SyncOutcome.checkpointFailed
+                return SyncPassResult(outcome: outcome, state: state)
+            }
+            if Task.isCancelled {
+                return SyncPassResult(outcome: SyncOutcome.disabled, state: state)
+            }
+        }
+
+        // B2. The account again, after the download and right before applying it (DATA-12): a sign-out or switch
+        // since step A means the fetched documents may belong to an account this device no longer serves.
+        switch await store.availability() {
+        case .unavailable:
+            return SyncPassResult(outcome: SyncOutcome.unavailable, state: state)
+        case .available(let hash):
+            if hash != userHash {
+                state.halt = SyncHalt.accountChanged
+                return SyncPassResult(outcome: SyncOutcome.halted(SyncHalt.accountChanged), state: state)
+            }
+        }
         if Task.isCancelled {
             return SyncPassResult(outcome: SyncOutcome.disabled, state: state)
         }
@@ -249,11 +291,12 @@ public actor SyncEngine {
     /// once (from the first pass's state, with a fresh exchange). Anything still pending waits for the next trigger.
     /// The result is the second pass's, with the keys uploaded by both passes.
     public func runResolvingConflict(state: SyncState,
+                                     checkpoint: @Sendable (SyncState) async throws -> Void,
                                      exchange: @Sendable ([SyncDocument]) async throws -> SyncExchangeResult) async
         -> SyncPassResult {
-        let first: SyncPassResult = await run(state: state, exchange: exchange)
+        let first: SyncPassResult = await run(state: state, checkpoint: checkpoint, exchange: exchange)
         guard first.outcome == SyncOutcome.pending(SyncPendingReason.conflict) else { return first }
-        var second: SyncPassResult = await run(state: first.state, exchange: exchange)
+        var second: SyncPassResult = await run(state: first.state, checkpoint: checkpoint, exchange: exchange)
         second.uploaded = first.uploaded + second.uploaded
         return second
     }
