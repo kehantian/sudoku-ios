@@ -12,6 +12,15 @@ struct LevelGridView: View {
 
     private let columns: [GridItem] = [GridItem(.adaptive(minimum: 64), spacing: 10)]
 
+    /// Gap between 下一关 and the bottom edge of the screen, equal to its side margin. The docked band ignores the
+    /// bottom safe area (34 pt on an iPhone, 20 pt on an iPad); the home indicator ends about 13 pt above the edge.
+    private static let nextBottomGap: CGFloat = 20
+
+    /// The band ignores the bottom safe area only while 下一关 exists; without it the list keeps the system inset.
+    private var dockEdges: Edge.Set {
+        return app.progress.nextLevel(mode: mode, preset: preset) == nil ? [] : Edge.Set.bottom
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
@@ -31,6 +40,7 @@ struct LevelGridView: View {
             .softScrollEdges(Edge.Set.bottom)
             nextButton
         }
+        .ignoresSafeArea(.container, edges: dockEdges)
         .background { PageBackground(mode: mode, style: BackgroundStyle.list) }
         .navigationTitle(S.levelsTitle(mode, preset))
         .navigationBarTitleDisplayMode(.inline)
@@ -71,7 +81,7 @@ struct LevelGridView: View {
             .frame(maxWidth: 520)
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 8)
+            .padding(.bottom, LevelGridView.nextBottomGap)
         }
     }
 
