@@ -712,7 +712,7 @@ extension S {
     }
 
     /// "3、5、6" (numbers, not digits: cage sums, columns).
-    private static func explainNumberList(_ numbers: [Int]) -> String {
+    static func explainNumberList(_ numbers: [Int]) -> String {
         return L10n.list(numbers.map { (n: Int) -> String in String(n) }, .plain)
     }
 
@@ -781,7 +781,7 @@ extension S {
     /// Cells inside `unit` by their varying coordinate: row unit "第 3 列" / "第 3、5、6 列", column unit "第 2 行" /
     /// "第 2、4 行" (one key for one cell, one for a list, so a language can tell "column 3" from "columns 3 and 5");
     /// nil in a box.
-    private static func explainCellsInUnit(_ cells: [Int], unit: House) -> String? {
+    static func explainCellsInUnit(_ cells: [Int], unit: House) -> String? {
         let list: [Int] = cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }.sorted()
         if list.isEmpty { return nil }
         switch unit {

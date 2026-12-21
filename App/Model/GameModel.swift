@@ -98,6 +98,9 @@ final class GameModel {
     private(set) var isClosed: Bool = false
     /// Explain mode (teach E3, PLAN-teach §3.7); nil = the normal controls. Never saved (D9).
     private(set) var explain: ExplainModel? = nil
+    /// Minefield explain mode (minefield M7); nil = the normal controls. Always nil in the sudoku modes, as `explain`
+    /// is always nil in minefield. Never saved.
+    private(set) var mineExplain: MineExplainModel? = nil
     /// The lesson sheet opened from explain mode (teach E4b, PLAN-e4 §8.1); the clock is paused while it is set.
     /// Never saved.
     private(set) var explainLesson: LessonLink? = nil
@@ -181,9 +184,15 @@ final class GameModel {
         return state.puzzle.mode == GameMode.killer
     }
 
-    /// The minefield mode (M6): its own board, rails and controls; no number pad, notes or explain mode yet.
+    /// The minefield mode (M6): its own board, rails and controls; no number pad or notes. Its explain mode is
+    /// `mineExplain` (M7c: the model; the 提示 key and the views follow in M7d).
     var isMinefield: Bool {
         return state.puzzle.mode == GameMode.minefield
+    }
+
+    /// Explain mode is open, of either kind (M7 plan §3.1). In Classic and Killer this is `explain != nil`.
+    var explainOpen: Bool {
+        return explain != nil || mineExplain != nil
     }
 
     private var highlightErrors: Bool {
@@ -285,8 +294,9 @@ final class GameModel {
     /// explanation is computed as for 提示.
     func openExplain(focus: Technique? = nil, preloaded: (data: ExplainData, values: [UInt8])? = nil) {
         noteActivity()
-        // Minefield: 提示 is disabled until M7 (`MineExplainModel`); never the sudoku explanation.
-        guard !isCompleted, explain == nil, !isMinefield else { return }
+        // Minefield: the 提示 key stays disabled until M7d routes it to `openMineExplain`; never the sudoku
+        // explanation.
+        guard !isCompleted, !explainOpen, !isMinefield else { return }
         let values: [UInt8] = currentValues
         var ready: ExplainData? = nil
         if let pre = preloaded, focus == nil, pre.values == values {
@@ -299,15 +309,37 @@ final class GameModel {
         save()
     }
 
+    /// Minefield 提示 (M7, plan §3.2): opens the minefield explain mode on card 0: the mistake card if the board has
+    /// wrong marks, else the first hint step. Like `openExplain`: every open explains the board as it is now, sets the
+    /// sticky `assisted` flag and saves at once; `hintsUsed` grows only with 「填入」. `preloaded` (the idle hint's, M7e)
+    /// is used only while the board still holds exactly the 81 values it was computed from. No-op in the sudoku
+    /// modes, after completion and while explain mode is open.
+    /// M7c: nothing on screen calls this yet (the 提示 key is still disabled and the idle hint off in minefield).
+    func openMineExplain(preloaded: (data: MineExplainData, values: [UInt8])? = nil) {
+        noteActivity()
+        guard !isCompleted, !explainOpen, let board = mineBoard else { return }
+        let values: [UInt8] = currentValues
+        var ready: MineExplainData? = nil
+        if let pre = preloaded, pre.values == values {
+            ready = pre.data
+        }
+        explainSerial += 1
+        mineExplain = MineExplainModel(board: board, playerValues: values, loadKey: explainSerial, preloaded: ready)
+        assisted = true
+        save()
+    }
+
     /// ◀ ▶ ⏭ of the explain panel: activity before anything else (APP-18 D1, re-review R3), then the move.
     func explainGoBack() {
         noteActivity()
         explain?.goBack()
+        mineExplain?.goBack()
     }
 
     func explainGoForward() {
         noteActivity()
         explain?.goForward()
+        mineExplain?.goForward()
     }
 
     func explainNextDigit() {
@@ -411,8 +443,8 @@ final class GameModel {
     /// and kept for the tap. A result is dropped if anything happened meanwhile (`idleSerial`), the task was cancelled
     /// or the game changed state. Nothing here counts as help, and nothing is saved.
     func idleFire(now: Date) async {
-        // Minefield: no idle hint until M7 (`IdleHintGate` keeps it ineligible; this is a second guard).
-        guard idleTimer.isDue(at: now), idleHint == nil, !isCompleted, explain == nil, !isMinefield else { return }
+        // Minefield: no idle hint until M7e (`IdleHintGate` keeps it ineligible; this is a second guard).
+        guard idleTimer.isDue(at: now), idleHint == nil, !isCompleted, !explainOpen, !isMinefield else { return }
         let serial: Int = idleSerial
         let values: [UInt8] = currentValues
         let puzzle: Puzzle = state.puzzle
@@ -421,7 +453,7 @@ final class GameModel {
             return
         }
         let loaded: ExplainData? = await ExplainLoader.load(puzzle: puzzle, values: values)
-        guard !Task.isCancelled, serial == idleSerial, idleHint == nil, !isCompleted, explain == nil,
+        guard !Task.isCancelled, serial == idleSerial, idleHint == nil, !isCompleted, !explainOpen,
               idleTimer.deadline != nil else { return }
         guard let data = loaded else { return }
         let hint: NextHint = NextHint.make(puzzle: puzzle, values: values, trace: data.trace)
@@ -464,6 +496,7 @@ final class GameModel {
         noteActivity()
         closeExplainLesson()
         explain = nil
+        mineExplain = nil
     }
 
     /// 「教学 ›」 (teach E4b, PLAN-e4 §8.1, §8.2): opens the lesson of the current step's technique as a sheet. The
@@ -501,6 +534,18 @@ final class GameModel {
     /// with 「填入」 since opening included, mistakes re-checked).
     func toggleExplainSource() {
         noteActivity()
+        if let mine = mineExplain {
+            // Minefield (M7 decision 2): the same rule. 「从头讲」 keeps the model and explains from the open cells;
+            // 「从当前讲」 is a new explanation of the board as it is now.
+            guard let board = mineBoard else { return }
+            explainSerial += 1
+            if mine.fromGivens {
+                mineExplain = MineExplainModel(board: board, playerValues: currentValues, loadKey: explainSerial)
+            } else {
+                mine.toggleSource(newKey: explainSerial)
+            }
+            return
+        }
         guard let current = explain else { return }
         explainSerial += 1
         if current.fromGivens {
@@ -539,6 +584,49 @@ final class GameModel {
         afterMutation(placedCell: i)
     }
 
+    /// The cells the minefield 「填入」 would write: the conclusions of the current hint step that are still editable
+    /// and do not yet hold their answer (a wrong mark on one is overwritten). [] on the mistake card, while loading,
+    /// when told from the open cells (decision 2), after completion and when every conclusion is already there: the
+    /// ✓ key is then disabled (and hidden while `MineExplainModel.showsApply` is false).
+    var mineExplainApplyCells: [Int] {
+        guard !isCompleted, let current = mineExplain, state.puzzle.solution.count == 81,
+              state.cells.count == 81 else { return [] }
+        var result: [Int] = []
+        for i in current.applyCells where i >= 0 && i < 81 && !result.contains(i) {
+            if state.isEditable(i) && state.cells[i].value != state.puzzle.solution[i] {
+                result.append(i)
+            }
+        }
+        return result
+    }
+
+    /// Minefield 「填入」 (M7, plan §3.2): writes every conclusion of the current hint step as one hint (counted once,
+    /// not undoable, `GameState.applyMineHint`), selects the first cell written and moves to the next card. Units
+    /// the step resolves sweep once. Completing the puzzle closes explain mode (see `complete()`).
+    func applyMineExplainedStep() {
+        noteActivity()
+        let targets: [Int] = mineExplainApplyCells
+        guard !targets.isEmpty, let current = mineExplain else { return }
+        let previousMines = mineMarkCount
+        let changed: [Int] = state.applyMineHint(cells: targets)
+        guard let first = changed.first else { return }
+        selected = first
+        assisted = true
+        current.noteApplied(changed)
+        current.advanceAfterApply()
+        afterMutation(previousMines: previousMines)
+        var units: [Int] = []
+        for i in changed {
+            for u in state.resolvedUnits(afterMarking: i) where !units.contains(u) {
+                units.append(u)
+            }
+        }
+        if !units.isEmpty {
+            unitSweepSerial &+= 1
+            unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units.sorted(), start: Date()))
+        }
+    }
+
     func toggleNotes() {
         noteActivity()
         // Minefield has no notes (D12): the N key and a stale call change nothing.
@@ -563,7 +651,7 @@ final class GameModel {
 
     /// 自动笔记 can do something now: not after completion and not in explain mode (which shows its own board).
     var canAutoNote: Bool {
-        return !isCompleted && explain == nil && !isMinefield
+        return !isCompleted && !explainOpen && !isMinefield
     }
 
     /// ⋯ → 「自动笔记」 (improvement plan A4-1, K12): the candidates of every empty cell by the row / column / box /
@@ -581,6 +669,7 @@ final class GameModel {
         noteActivity()
         closeExplainLesson()
         explain = nil
+        mineExplain = nil
         state.restart()
         selected = nil
         unitSweeps.removeAll()
@@ -811,6 +900,7 @@ final class GameModel {
     private func complete() {
         closeExplainLesson()
         explain = nil
+        mineExplain = nil
         idleHint = nil
         let now: Date = Date()
         clock.stop(at: now)
