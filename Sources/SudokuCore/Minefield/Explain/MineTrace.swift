@@ -29,6 +29,18 @@ public struct MineTrace: Hashable, Sendable {
         self.gradedStepCount = gradedStepCount
     }
 
+    /// Indices of the hint steps, ascending: every step that is not routine (`MineStep.isRoutine`). Hints, the
+    /// explanation cards and the idle hint use these (M7, decision 1 = option B); the routine steps between them
+    /// only tidy up cells that are safe because a unit or clue already has all its mines. Empty when every
+    /// remaining step is routine, e.g. when all mines are already marked.
+    public var hintSteps: [Int] {
+        var result: [Int] = []
+        for k in 0..<steps.count where !steps[k].isRoutine {
+            result.append(k)
+        }
+        return result
+    }
+
     /// The marks before `steps[index]`: `start` with the conclusions of `steps[0..<index]` applied. `index` is
     /// clamped to 0...steps.count; `steps.count` gives the board after the last step.
     public func board(before index: Int) -> [MineMark] {

@@ -6,11 +6,13 @@ extension NextHint {
     /// The idle hint of a minefield board, with the same cases as `make(puzzle:values:trace:)`:
     /// - `.mistakes(cells)`: the player's wrong marks (`MineExplainer.check`), ascending. Wrong marks win and need no
     ///   trace.
-    /// - `.placement(step: k, cell:, digit:)`: `k` is the first step of `trace` that decides a cell, `cell` the lowest
-    ///   cell it decides (mines and safes together) and `digit` its mark value (`MineMark.mine.rawValue` = 1 or
-    ///   `MineMark.safe.rawValue` = 2, the D25 encoding). The capsule text stays 「试试第 r 行第 c 列」.
-    /// - `.none`: no trace, a trace that is not `.solved`, no deciding step, or the named cell is open or already
-    ///   marked in `values`.
+    /// - `.placement(step: k, cell:, digit:)`: `k` is the first hint step of `trace` (`MineTrace.hintSteps.first`:
+    ///   routine "the rest is safe" saturation steps are skipped, M7 decision 1 = option B; `k` stays an index into
+    ///   `trace.steps`), `cell` the lowest cell it decides (mines and safes together) and `digit` its mark value
+    ///   (`MineMark.mine.rawValue` = 1 or `MineMark.safe.rawValue` = 2, the D25 encoding). The capsule text stays
+    ///   「试试第 r 行第 c 列」.
+    /// - `.none`: no trace, a trace that is not `.solved`, no hint step (no step at all, or only routine ones), a
+    ///   hint step that decides nothing, or the named cell is open or already marked in `values`.
     ///
     /// `values` = the player's 81 values (D25: 0 undecided, 1 mine, 2 safe; open cells hold 2); `trace` =
     /// `MineExplainer.trace(board, from: values)` of the same values, or nil when it is not computed.
@@ -24,9 +26,7 @@ extension NextHint {
         guard let t = trace, t.outcome == TraceOutcome.solved else {
             return NextHint.none
         }
-        guard let k = t.steps.firstIndex(where: { (step: MineStep) -> Bool in
-            return !step.mines.isEmpty || !step.safes.isEmpty
-        }) else {
+        guard let k = t.hintSteps.first else {
             return NextHint.none
         }
         let step: MineStep = t.steps[k]

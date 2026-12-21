@@ -720,17 +720,23 @@ final class MinePersistenceTests: XCTestCase {
         }
     }
 
-    func testNextHintMakeMineNamesTheLowestCellOfTheFirstStep() throws {
+    /// M7a (decision 1 = option B): the hint is the first hint step, i.e. the first step that is not a routine
+    /// "all mines found, the rest is safe" saturation step, no longer simply the first step of the trace.
+    func testNextHintMakeMineNamesTheLowestCellOfTheFirstHintStep() throws {
         let board = MinePersistenceTests.n1Board
         var state = GameState(puzzle: MinePersistenceTests.n1Puzzle)
         let values: [UInt8] = state.cells.map { (cell: CellState) -> UInt8 in cell.value }
         let trace = try XCTUnwrap(MineExplainer.trace(board, from: values))
         XCTAssertEqual(trace.outcome, .solved)
 
-        // Expected independently: the first step that decides a cell, and its lowest cell.
+        // Expected independently: the first step that is not routine (a saturation step without mines), and its
+        // lowest cell.
         let k = try XCTUnwrap(trace.steps.firstIndex(where: { (step: MineStep) -> Bool in
-            return !(step.mines + step.safes).isEmpty
+            let saturation: Bool = step.technique == .unitSaturation || step.technique == .clueSaturation
+            return !(saturation && step.mines.isEmpty)
         }))
+        XCTAssertEqual(trace.hintSteps.first, k)
+        XCTAssertFalse((trace.steps[k].mines + trace.steps[k].safes).isEmpty)
         let cell: Int = try XCTUnwrap((trace.steps[k].mines + trace.steps[k].safes).min())
         let digit: UInt8 = board.mines.contains(cell) ? MineMark.mine.rawValue : MineMark.safe.rawValue
         let hint = NextHint.makeMine(board: board, values: values, trace: trace)
@@ -738,6 +744,22 @@ final class MinePersistenceTests: XCTestCase {
         XCTAssertEqual(hint.cell, cell)
         XCTAssertEqual(values[cell], 0)
         XCTAssertFalse(board.open.contains(cell))
+
+        // A trace whose first steps are routine: they are skipped, and `step` stays an index into `trace.steps`.
+        let routine = MineStep(technique: .unitSaturation, variant: .allSafe,
+                               premises: [MinePremise(ref: .unit(.row(0)), total: 1, knownMines: 1, unknown: [2, 3])],
+                               firstGroup: 1, mines: [], safes: [2, 3])
+        XCTAssertTrue(routine.isRoutine)
+        let padded = MineTrace(start: trace.start, steps: [routine, routine] + trace.steps, outcome: .solved,
+                               gradedLevel: trace.gradedLevel, gradedSolved: trace.gradedSolved,
+                               passCounts: trace.passCounts, gradedStepCount: trace.gradedStepCount + 2)
+        XCTAssertEqual(NextHint.makeMine(board: board, values: values, trace: padded),
+                       NextHint.placement(step: k + 2, cell: cell, digit: digit))
+        // Only routine steps: nothing.
+        let routineOnly = MineTrace(start: trace.start, steps: [routine, routine], outcome: .solved,
+                                    gradedLevel: MineTechniqueLevel.saturation, gradedSolved: true,
+                                    passCounts: trace.passCounts, gradedStepCount: 2)
+        XCTAssertEqual(NextHint.makeMine(board: board, values: values, trace: routineOnly), NextHint.none)
 
         // No trace, or a trace that is not solved: nothing.
         XCTAssertEqual(NextHint.makeMine(board: board, values: values, trace: nil), NextHint.none)

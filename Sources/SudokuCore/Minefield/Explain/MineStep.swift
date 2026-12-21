@@ -44,8 +44,8 @@ public enum MineTechnique: String, Codable, Hashable, Sendable, CaseIterable {
         }
     }
 
-    /// Catalog key of the technique title (plan §2.6 `mine.technique.*`). Keys only: the strings themselves are
-    /// added with the App work (M7), not in Core.
+    /// Catalog key of the technique title (plan §2.6 `mine.technique.*`). Keys only: the strings themselves live
+    /// in the App's catalog, not in Core.
     public var titleKey: String {
         switch self {
         case .unitSaturation, .clueSaturation: return "mine.technique.saturation"
@@ -174,9 +174,25 @@ public struct MineStep: Hashable, Sendable {
         self.trial = trial
     }
 
+    /// True for a routine "整理步" (M7, decision 1 = option B): an L1 saturation step (`unitSaturation` or
+    /// `clueSaturation`) that decides no mine, i.e. "every mine of this unit / clue is already found (or the clue is
+    /// 0), so its other undecided cells are safe". Such steps stay in the trace, but they are not hint steps
+    /// (`MineTrace.hintSteps`): hints and the idle hint skip them. A saturation step that decides mines, and every
+    /// step of another technique (L2–L5, trial, reveal) whatever it concludes, is not routine.
+    public var isRoutine: Bool {
+        switch technique {
+        case .unitSaturation, .clueSaturation:
+            return mines.isEmpty
+        case .subset, .overlap, .region, .cases, .trial, .reveal:
+            return false
+        }
+    }
+
     /// Catalog key of the sentence that explains this step (plan §2.6). Keys only; the App (M7) owns the strings
-    /// and fills the arguments from the step's structured data. L3 steps whose conclusions are only the shared cells
-    /// use the same keys by shape (`overlap.safe` / `overlap.mines`); M7 may give them their own wording.
+    /// and fills the arguments from the step's structured data. The App does not need a string for every key:
+    /// routine steps (`isRoutine`: `unit.safe`, `clue.zero`, `clue.safe`) get no card of their own, and L3 steps in
+    /// real traces always conclude on both sides, so only `overlap.both` has its own wording (`overlap.safe` /
+    /// `overlap.mines` are named here by shape only).
     public var templateKey: String {
         let shape: String
         if mines.isEmpty {
