@@ -15,11 +15,8 @@ enum IdleHintGate {
     /// - `sceneActive`: not in the background, the app switcher, Control Center or a call.
     /// - `visible`: the game screen is on screen (its view can stay alive in a hidden tab).
     /// - `explainOpen`, `lessonOpen`, `dialogOpen` (重新开始 / 跳过), `completed` (or the victory screen).
-    /// - `minefield`: the minefield mode has no idle hint until M7 routes it to `NextHint.makeMine`.
     static func isEligible(setting: Bool, isUITest: Bool, uiTestSeconds: Double?, sceneActive: Bool, visible: Bool,
-                           explainOpen: Bool, minefield: Bool = false, lessonOpen: Bool, dialogOpen: Bool,
-                           completed: Bool) -> Bool {
-        if minefield { return false }
+                           explainOpen: Bool, lessonOpen: Bool, dialogOpen: Bool, completed: Bool) -> Bool {
         if !setting { return false }
         if isUITest && uiTestSeconds == nil { return false }
         if !sceneActive || !visible { return false }

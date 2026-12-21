@@ -49,8 +49,20 @@ struct IdleHintState {
     let flash: [Int]
     /// The explanation the trace was computed for (placement only), opened by a tap with no spinner.
     let preloaded: ExplainData?
-    /// The 81 digits `hint` and `preloaded` were computed from.
+    /// Minefield: the explanation the hint was computed from (placement only); `preloaded` is nil there.
+    let minePreloaded: MineExplainData?
+    /// The 81 values `hint` and the preloaded explanation were computed from.
     let values: [UInt8]
+
+    init(serial: Int, hint: NextHint, flash: [Int], preloaded: ExplainData?, minePreloaded: MineExplainData? = nil,
+         values: [UInt8]) {
+        self.serial = serial
+        self.hint = hint
+        self.flash = flash
+        self.preloaded = preloaded
+        self.minePreloaded = minePreloaded
+        self.values = values
+    }
 
     /// Cells to flash for `hint` (PLAN-idle-hint §5; KT): a placement flashes its cell; wrong digits flash only while
     /// 错误提示 is on (paper mode never reveals where a mistake is); nothing otherwise.
@@ -446,10 +458,13 @@ final class GameModel {
     /// and kept for the tap. A result is dropped if anything happened meanwhile (`idleSerial`), the task was cancelled
     /// or the game changed state. Nothing here counts as help, and nothing is saved.
     func idleFire(now: Date) async {
-        // Minefield: no idle hint until M7e (`IdleHintGate` keeps it ineligible; this is a second guard).
-        guard idleTimer.isDue(at: now), idleHint == nil, !isCompleted, !explainOpen, !isMinefield else { return }
+        guard idleTimer.isDue(at: now), idleHint == nil, !isCompleted, !explainOpen else { return }
         let serial: Int = idleSerial
         let values: [UInt8] = currentValues
+        if isMinefield {
+            await idleFireMine(serial: serial, values: values)
+            return
+        }
         let puzzle: Puzzle = state.puzzle
         if case .wrong(let cells) = Explainer.check(values, puzzle: puzzle) {
             showIdleHint(NextHint.mistakes(cells), preloaded: nil, values: values)
@@ -470,17 +485,50 @@ final class GameModel {
         }
     }
 
-    private func showIdleHint(_ hint: NextHint, preloaded: ExplainData?, values: [UInt8]) {
+    /// The minefield branch of `idleFire` (M7 plan §3.3), under the same rules: wrong marks give 「还有错误」 at once;
+    /// otherwise the hint is the first hint step of the board's trace (`NextHint.makeMine`; routine "the rest is
+    /// safe" steps are skipped), named by its lowest conclusion cell, and the explanation is kept for the tap.
+    private func idleFireMine(serial: Int, values: [UInt8]) async {
+        guard let board = mineBoard else { return }
+        if case .wrong(let cells) = MineExplainer.check(values, board: board) {
+            showIdleHint(NextHint.mistakes(cells), preloaded: nil, values: values)
+            return
+        }
+        let loaded: MineExplainData? = await ExplainLoader.loadMine(board: board, values: values)
+        guard !Task.isCancelled, serial == idleSerial, idleHint == nil, !isCompleted, !explainOpen,
+              idleTimer.deadline != nil else { return }
+        guard let data = loaded else { return }
+        let hint: NextHint = NextHint.makeMine(board: board, values: values, trace: data.trace)
+        switch hint {
+        case .placement:
+            showIdleHint(hint, preloaded: nil, minePreloaded: data, values: values)
+        case .mistakes:
+            showIdleHint(hint, preloaded: nil, values: values)
+        case .none:
+            idleTimer.suppress()
+        }
+    }
+
+    private func showIdleHint(_ hint: NextHint, preloaded: ExplainData?, minePreloaded: MineExplainData? = nil,
+                              values: [UInt8]) {
         idleTimer.markShown()
         idleShownCount &+= 1
         let cells: [Int] = IdleHintState.flashCells(hint, highlightErrors: highlightErrors)
         idleHint = IdleHintState(serial: idleShownCount, hint: hint, flash: cells, preloaded: preloaded,
-                                 values: values)
+                                 minePreloaded: minePreloaded, values: values)
     }
 
     /// Tap on the capsule (D9, D10): exactly 提示 (sticky `assisted`, save; `hintsUsed` only with 「填入」), opening on
     /// card 0 with the hint's explanation when it still fits the board.
     func openIdleHint() {
+        if isMinefield {
+            var ready: (data: MineExplainData, values: [UInt8])? = nil
+            if let shown = idleHint, let data = shown.minePreloaded {
+                ready = (data: data, values: shown.values)
+            }
+            openMineExplain(preloaded: ready)
+            return
+        }
         var pre: (data: ExplainData, values: [UInt8])? = nil
         if let shown = idleHint, let data = shown.preloaded {
             pre = (data: data, values: shown.values)

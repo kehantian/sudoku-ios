@@ -124,7 +124,7 @@ final class MineExplainFlowTests: XCTestCase {
         XCTAssertEqual(model.applyCells, [28])
         XCTAssertEqual(game.mineExplainApplyCells, [28])
 
-        // The idle hint (M7e) will name the same step and cell.
+        // The idle hint (M7e) names the same step and cell.
         XCTAssertEqual(NextHint.makeMine(board: model.board, values: model.playerValues, trace: data.trace),
                        NextHint.placement(step: 2, cell: 28, digit: 1))
 
@@ -219,6 +219,181 @@ final class MineExplainFlowTests: XCTestCase {
         other[28] = MineRules.mineValue
         game.openMineExplain(preloaded: (data: data, values: other))
         XCTAssertEqual(game.mineExplain?.isLoading, true)
+    }
+
+    // MARK: - Idle hint (M7e, plan §3.3)
+
+    /// Makes the countdown run and fires it as if its deadline had passed long ago (as `IdleHintTests.show`).
+    @MainActor
+    private static func showIdleHint(_ game: GameModel) async {
+        game.setIdleEligible(true, at: Date())
+        await game.idleFire(now: Date().addingTimeInterval(10_000))
+    }
+
+    /// `mine-progress`: the capsule names the lowest conclusion cell of the first hint step (r4c2; the two routine
+    /// steps before it are skipped, decision 1 = option B), that cell flashes and the explanation is kept. Showing
+    /// counts nothing. The tap is 提示: card 0 with no spinner.
+    @MainActor
+    func testIdleHintNamesTheFirstHintStepAndTapOpensCardZero() async {
+        L10n.use(language: "zh-Hans")
+        let game: GameModel = UITestFixtures.mineProgress(app: MineExplainFlowTests.makeApp())
+        await MineExplainFlowTests.showIdleHint(game)
+        guard let shown = game.idleHint else {
+            XCTFail("no idle hint")
+            return
+        }
+        XCTAssertEqual(shown.serial, 1)
+        XCTAssertEqual(shown.hint, NextHint.placement(step: 2, cell: 28, digit: 1))
+        XCTAssertEqual(shown.flash, [28])
+        XCTAssertEqual(shown.values, MineExplainFlowTests.values(game))
+        XCTAssertNil(shown.preloaded, "no sudoku explanation in the minefield mode")
+        XCTAssertEqual(shown.minePreloaded?.hintSteps, MineExplainFlowTests.progressHintSteps)
+        XCTAssertEqual(shown.minePreloaded?.trace.steps[2].mines, [28])
+        XCTAssertEqual(IdleHintCopy.text(shown.hint, voice: S.ExplainVoice.visible), "试试第 4 行第 2 列")
+        XCTAssertNil(game.idleDeadline, "one hint per quiet stretch")
+        // Showing is not help and opens nothing.
+        XCTAssertFalse(game.assisted)
+        XCTAssertFalse(game.snapshot().isAssisted)
+        XCTAssertEqual(game.state.hintsUsed, 0)
+        XCTAssertFalse(game.explainOpen)
+        XCTAssertEqual(game.state.cells[28].value, 0)
+
+        game.openIdleHint()
+        XCTAssertNil(game.idleHint)
+        XCTAssertNil(game.explain, "never the sudoku explanation")
+        XCTAssertTrue(game.assisted)
+        XCTAssertTrue(game.snapshot().isAssisted)
+        XCTAssertEqual(game.state.hintsUsed, 0)
+        guard let model = game.mineExplain else {
+            XCTFail("explain did not open")
+            return
+        }
+        XCTAssertFalse(model.isLoading, "preloaded: no spinner")
+        XCTAssertTrue(model.claimAnnouncement())
+        XCTAssertFalse(model.claimAnnouncement())
+        XCTAssertEqual(model.position, 0)
+        XCTAssertEqual(model.currentCard, MineExplainCard.step(2))
+        XCTAssertEqual(model.sentence, MineExplainFlowTests.firstSentence)
+        await model.load()
+        XCTAssertEqual(model.position, 0)
+        XCTAssertEqual(game.mineExplainApplyCells, [28])
+        // Explain open: nothing fires.
+        await MineExplainFlowTests.showIdleHint(game)
+        XCTAssertNil(game.idleHint)
+        // 「填入」 is what counts a hint.
+        game.applyMineExplainedStep()
+        XCTAssertEqual(game.state.hintsUsed, 1)
+        XCTAssertEqual(game.state.cells[28].value, MineRules.mineValue)
+    }
+
+    /// Any input hides the capsule; the preloaded explanation is used only for the very board it was computed from.
+    @MainActor
+    func testIdleHintPreloadOnlyForTheSameBoard() async {
+        L10n.use(language: "zh-Hans")
+        let game: GameModel = UITestFixtures.mineProgress(app: MineExplainFlowTests.makeApp())
+        await MineExplainFlowTests.showIdleHint(game)
+        guard let shown = game.idleHint, let data = shown.minePreloaded else {
+            XCTFail("no preloaded idle hint")
+            return
+        }
+        // A mark is activity: the capsule goes and a new countdown starts.
+        game.select(28)
+        game.mark(MineMark.mine)
+        XCTAssertNil(game.idleHint)
+        XCTAssertNotNil(game.idleDeadline)
+        XCTAssertNotEqual(MineExplainFlowTests.values(game), shown.values)
+        XCTAssertFalse(game.assisted)
+        // The old data does not fit the changed board: computed again, as for 提示.
+        game.openMineExplain(preloaded: (data: data, values: shown.values))
+        guard let model = game.mineExplain else {
+            XCTFail("explain did not open")
+            return
+        }
+        XCTAssertTrue(model.isLoading, "stale preloaded data must not be used")
+        await model.load()
+        XCTAssertFalse(model.isLoading)
+        guard let fresh = model.data, let first = fresh.hintSteps.first, let board = game.mineBoard else {
+            XCTFail("no explanation of the changed board")
+            return
+        }
+        XCTAssertEqual(model.playerValues, MineExplainFlowTests.values(game))
+        XCTAssertEqual(model.currentCard, MineExplainCard.step(first))
+        XCTAssertFalse(model.applyCells.contains(28), "r4c2 is marked now")
+        let expected: NextHint = NextHint.makeMine(board: board, values: model.playerValues, trace: fresh.trace)
+        game.closeExplain()
+
+        // The next quiet stretch names the first hint step of the changed board, with its own explanation.
+        await MineExplainFlowTests.showIdleHint(game)
+        guard let next = game.idleHint else {
+            XCTFail("no second idle hint")
+            return
+        }
+        XCTAssertEqual(next.serial, 2)
+        XCTAssertEqual(next.hint, expected)
+        guard case .placement(let step, let cell, _) = next.hint else {
+            XCTFail("the second hint is not a placement")
+            return
+        }
+        XCTAssertEqual(step, first)
+        XCTAssertEqual(cell, model.applyCells.min())
+        XCTAssertNotEqual(cell, 28)
+        XCTAssertEqual(next.flash, [cell])
+        XCTAssertEqual(next.values, MineExplainFlowTests.values(game))
+        XCTAssertEqual(next.minePreloaded?.hintSteps, fresh.hintSteps)
+    }
+
+    /// `mine-errors` (a wrong mine mark on r3c2): 「还有错误」 at once, with no trace; the wrong cell flashes only while
+    /// 错误提示 is on. The tap opens the mistake card.
+    @MainActor
+    func testIdleHintMistakesFlashOnlyWithErrorHighlight() async {
+        L10n.use(language: "zh-Hans")
+        let app: AppModel = MineExplainFlowTests.makeApp()
+        app.settings.setHighlightErrors(true)
+        let game: GameModel = UITestFixtures.mineErrors(app: app)
+        await MineExplainFlowTests.showIdleHint(game)
+        XCTAssertEqual(game.idleHint?.hint, NextHint.mistakes([19]))
+        XCTAssertEqual(game.idleHint?.flash, [19])
+        XCTAssertNil(game.idleHint?.preloaded)
+        XCTAssertNil(game.idleHint?.minePreloaded)
+        XCTAssertFalse(game.assisted)
+
+        let paperApp: AppModel = MineExplainFlowTests.makeApp()
+        paperApp.settings.setHighlightErrors(false)
+        let paper: GameModel = UITestFixtures.mineErrors(app: paperApp)
+        await MineExplainFlowTests.showIdleHint(paper)
+        guard let shown = paper.idleHint else {
+            XCTFail("no idle hint in paper mode")
+            return
+        }
+        XCTAssertEqual(shown.hint, NextHint.mistakes([19]))
+        XCTAssertEqual(shown.flash, [], "paper mode never shows where the mistake is")
+        XCTAssertEqual(IdleHintCopy.text(shown.hint, voice: S.ExplainVoice.visible), "还有错误")
+        XCTAssertFalse(paper.assisted)
+        paper.openIdleHint()
+        XCTAssertNil(paper.idleHint)
+        XCTAssertTrue(paper.assisted)
+        XCTAssertEqual(paper.state.hintsUsed, 0)
+        guard let model = paper.mineExplain else {
+            XCTFail("explain did not open")
+            return
+        }
+        XCTAssertTrue(model.isLoading, "a mistakes hint keeps no explanation")
+        await model.load()
+        XCTAssertTrue(model.isMistakeCard)
+        XCTAssertEqual(model.position, 0)
+        XCTAssertEqual(model.wrongCells, [19])
+    }
+
+    /// A completed game shows no idle hint.
+    @MainActor
+    func testIdleHintStaysOffAfterCompletion() async {
+        let game: GameModel = UITestFixtures.mineAlmost(app: MineExplainFlowTests.makeApp())
+        game.select(78)
+        game.mark(MineMark.mine)
+        XCTAssertTrue(game.isCompleted)
+        await MineExplainFlowTests.showIdleHint(game)
+        XCTAssertNil(game.idleHint)
+        XCTAssertFalse(game.assisted)
     }
 
     // MARK: - 「填入」

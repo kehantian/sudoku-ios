@@ -20,6 +20,8 @@ final class MinefieldScreenshotTests: XCTestCase {
     private static let explainFirstCell: String = "第 4 行第 2 列"
     private static let explainSecondLead: String = "第 1 列还差"
     private static let explainFromStartCell: String = "第 1 行第 2 列"
+    /// The idle hint's capsule on `mine-progress` (`S.idleHintTry(28)`): the first card's lowest conclusion cell.
+    private static let idleHintText: String = "试试第 4 行第 2 列"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -158,8 +160,10 @@ final class MinefieldScreenshotTests: XCTestCase {
     /// decision 2), one sentence and ✕ ◀ ▶ ✓; no ⏭, counter, lesson chip or chips. Layout probe (also in iPad
     /// landscape, no shot): the explain board, both rails and the panel are inside the window and apart. Shot
     /// 48-mine-explain. Light only: 「从头讲」 hides ✓ and explains from the open cells, 「从当前讲」 brings both back;
-    /// ✓ moves to the next card; after ✕ r4c2 is a hinted mine; 提示 opens again. Then `mine-almost` (light): marking
-    /// r9c7 completes the game, shot 49-mine-completion. The share page is not opened (M8).
+    /// ✓ moves to the next card; after ✕ r4c2 is a hinted mine; 提示 opens again. Then `mine-progress` with
+    /// `-uitest-idle-hint 3` (light): the capsule 「试试第 4 行第 2 列」 appears and a tap on it opens the same first
+    /// card. Then `mine-almost` (light): marking r9c7 completes the game, shot 49-mine-completion. The share page is
+    /// not opened (M8).
     @MainActor
     func test27_MinefieldHintVictory() throws {
         for appearance in UITestSupport.appearances {
@@ -213,6 +217,22 @@ final class MinefieldScreenshotTests: XCTestCase {
                 waitFor(app, "explain_text", timeout: 30)
             }
             app.terminate()
+
+            if appearance == "light" {
+                var idleArguments: [String] = UITestSupport.fixtureArguments("mine-progress")
+                idleArguments.append(contentsOf: UITestSupport.idleHintArguments)
+                let idle = launchApp(appearance: appearance, extraArguments: idleArguments)
+                waitFor(idle, "cell_5_2")
+                let banner: XCUIElement = waitFor(idle, "idle_hint", timeout: UITestSupport.idleHintTimeout)
+                XCTAssertEqual(banner.label, MinefieldScreenshotTests.idleHintText)
+                banner.tap()
+                waitFor(idle, "explain_panel")
+                waitFor(idle, "explain_text", timeout: 30)
+                waitForLabel(idle, "explain_title", containing: MinefieldScreenshotTests.explainTitle)
+                waitForLabel(idle, "explain_text", containing: MinefieldScreenshotTests.explainFirstCell)
+                waitForDisappearance(idle, "idle_hint")
+                idle.terminate()
+            }
 
             if appearance == "light" {
                 let almost = launchApp(appearance: appearance,

@@ -9,6 +9,10 @@ struct MineBoardView: View {
     /// Side of the board alone (`GameMetrics.boardSide`).
     let boardSide: CGFloat
     let highlightErrors: Bool
+    /// Cells flashed by the idle hint (`HintFlashLayer`, as in `BoardView`); [] builds no layer.
+    var flash: [Int] = []
+    /// The flash fill's opacity (`HintFlashSequence.level`).
+    var flashLevel: Double = HintFlashSequence.restLevel
     /// Active unit sweeps (D35); [] builds no layer.
     var sweeps: [UnitSweep] = []
     var sweepUniform: Bool = false
@@ -36,6 +40,10 @@ struct MineBoardView: View {
                 .frame(width: total, height: total)
             if !sweeps.isEmpty {
                 UnitSweepLayer(sweeps: sweeps, uniform: sweepUniform)
+                    .frame(width: total, height: total)
+            }
+            if !flash.isEmpty {
+                HintFlashLayer(cells: flash, side: side, level: flashLevel)
                     .frame(width: total, height: total)
             }
         }
@@ -67,6 +75,9 @@ struct MineBoardBlock: View {
     let boardSide: CGFloat
     let rails: CGFloat
     let highlightErrors: Bool
+    /// The idle hint's flash, passed on to the board (cell indices, so the rails do not shift it).
+    var flash: [Int] = []
+    var flashLevel: Double = HintFlashSequence.restLevel
     var sweeps: [UnitSweep] = []
     var sweepUniform: Bool = false
     var motion: Bool = false
@@ -86,8 +97,8 @@ struct MineBoardBlock: View {
             HStack(alignment: .top, spacing: 0) {
                 MineRail(rows: true, counts: rowCounts, cell: cell, thickness: rails,
                          highlightErrors: highlightErrors, motion: motion)
-                MineBoardView(model: model, boardSide: boardSide, highlightErrors: highlightErrors, sweeps: sweeps,
-                              sweepUniform: sweepUniform, motion: motion)
+                MineBoardView(model: model, boardSide: boardSide, highlightErrors: highlightErrors, flash: flash,
+                              flashLevel: flashLevel, sweeps: sweeps, sweepUniform: sweepUniform, motion: motion)
             }
         }
         .frame(width: cell * 9 + rails, height: cell * 9 + rails, alignment: .topLeading)

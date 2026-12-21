@@ -372,13 +372,13 @@ struct GameContent: View {
             .zIndex(1)
     }
 
-    /// The sudoku `BoardView`, or in the minefield mode the board block with its bead rails (`MineBoardBlock`; no
-    /// idle-hint flash until M7).
+    /// The sudoku `BoardView`, or in the minefield mode the board block with its bead rails (`MineBoardBlock`),
+    /// both with the idle hint's flash.
     @ViewBuilder
     private func boardView(_ metrics: GameMetrics, highlight: Bool, flash: [Int], level: Double) -> some View {
         if model.isMinefield {
             MineBoardBlock(model: model, boardSide: metrics.boardSide, rails: metrics.rails,
-                           highlightErrors: highlight, sweeps: shownSweeps,
+                           highlightErrors: highlight, flash: flash, flashLevel: level, sweeps: shownSweeps,
                            sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
         } else {
             BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
@@ -444,8 +444,8 @@ struct GameContent: View {
         let eligible: Bool = IdleHintGate.isEligible(
             setting: app.settings.idleHint, isUITest: app.config.isUITest, uiTestSeconds: app.config.idleHintSeconds,
             sceneActive: scenePhase == ScenePhase.active, visible: model.idleScreenVisible,
-            explainOpen: model.explainOpen, minefield: model.isMinefield,
-            lessonOpen: model.explainLesson != nil, dialogOpen: confirmsRestart || confirmsSkip,
+            explainOpen: model.explainOpen, lessonOpen: model.explainLesson != nil,
+            dialogOpen: confirmsRestart || confirmsSkip,
             completed: model.isCompleted || model.showsCompletion)
         return IdleTaskKey(serial: model.idleSerial, eligible: eligible)
     }

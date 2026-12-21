@@ -6,7 +6,7 @@ import SudokuCore
 /// Minefield M6 (plan §1.4, §1.6, §5.4–§5.6): the game model's minefield input on the UI-test fixtures
 /// (`MineSamplePuzzles.fixture`, N = 2): marks and their toggle, undo and mistakes, 连点, the tool keys' gate, the
 /// cells' presentation, the unit counts, the 「还有错误」 notice, completion, and 提示 opening the
-/// minefield explain mode (M7d; the idle hint stays off until M7e).
+/// minefield explain mode (M7d) and the idle hint's gate (M7e).
 @MainActor
 final class MineInputTests: XCTestCase {
 
@@ -184,7 +184,7 @@ final class MineInputTests: XCTestCase {
     }
 
     /// M7d: the 提示 key (`openExplain`) opens the minefield explain mode; it does nothing once the game is completed.
-    /// The idle hint's gate is unchanged here (M7e).
+    /// M7e: the idle hint's gate has no mode parameter any more, so the minefield mode is eligible like the others.
     func testHintOpensTheMinefieldExplanation() {
         let app: AppModel = MineInputTests.makeApp()
         let game: GameModel = UITestFixtures.mineProgress(app: app)
@@ -208,11 +208,12 @@ final class MineInputTests: XCTestCase {
         XCTAssertFalse(done.explainOpen)
         XCTAssertFalse(done.assisted)
 
-        XCTAssertFalse(IdleHintGate.isEligible(setting: true, isUITest: false, uiTestSeconds: nil, sceneActive: true,
-                                               visible: true, explainOpen: false, minefield: true, lessonOpen: false,
-                                               dialogOpen: false, completed: false))
         XCTAssertTrue(IdleHintGate.isEligible(setting: true, isUITest: false, uiTestSeconds: nil, sceneActive: true,
-                                              visible: true, explainOpen: false, minefield: false, lessonOpen: false,
+                                              visible: true, explainOpen: false, lessonOpen: false,
                                               dialogOpen: false, completed: false))
+        XCTAssertFalse(IdleHintGate.isEligible(setting: true, isUITest: false, uiTestSeconds: nil, sceneActive: true,
+                                               visible: true, explainOpen: true, lessonOpen: false,
+                                               dialogOpen: false, completed: false),
+                       "an open explanation (of either kind, `GameModel.explainOpen`) closes the gate")
     }
 }
