@@ -122,9 +122,9 @@ struct ExplainBoardView: View {
 
     /// Solid accent outline of one cage, on the dashed outline's inset (same segment rules as `drawCages`).
     /// `dashed`: 笼间组合's other cage (FINAL §5.3), the same path in the accent colour dashed 4 / 3 (the lesson
-    /// figures' cage dash).
-    private nonisolated static func drawOutline(in context: inout GraphicsContext, cells: [Int], side: CGFloat,
-                                                dashed: Bool = false) {
+    /// figures' cage dash). Also the region outline of the minefield explain board (`MineExplainBoardView`, M7d).
+    nonisolated static func drawOutline(in context: inout GraphicsContext, cells: [Int], side: CGFloat,
+                                        dashed: Bool = false) {
         let members: Set<Int> = Set(cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 })
         let e: CGFloat = CageLabelMetrics.dashInset(side)
         var path = Path()

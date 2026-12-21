@@ -1,6 +1,6 @@
 import XCTest
 
-/// Minefield screenshots and checks (plan §7.4, slice M6). Not in shard 1's list of `run-ui-tests.sh`, so shard 2 runs
+/// Minefield screenshots and checks (plan §7.4, slices M6 and M7d). Not in shard 1's list of `run-ui-tests.sh`, so shard 2 runs
 /// them. Fixtures use the fixed board `MineSamplePuzzles.fixture` (N = 2), so the shots never depend on the generator.
 final class MinefieldScreenshotTests: XCTestCase {
 
@@ -11,6 +11,15 @@ final class MinefieldScreenshotTests: XCTestCase {
     private static let errorWord: String = "错误"
     /// `mine.a11y.over`: a rail over its count while 错误提示 is on.
     private static let overWord: String = "超出"
+    /// `mine.a11y.hinted`: a mark written by 「填入」.
+    private static let hintedWord: String = "提示"
+    /// test27, `mine-progress` (hand-derived in M7c, to confirm on the first macOS run): the title of the first card,
+    /// the cell it concludes (r4c2, a mine), the start of the second card's sentence, and the cell the first card
+    /// concludes when told from the open cells (r1c2).
+    private static let explainTitle: String = "饱和"
+    private static let explainFirstCell: String = "第 4 行第 2 列"
+    private static let explainSecondLead: String = "第 1 列还差"
+    private static let explainFromStartCell: String = "第 1 行第 2 列"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -73,7 +82,7 @@ final class MinefieldScreenshotTests: XCTestCase {
             waitFor(app, "tool_safe")
             waitFor(app, "mine_box_counter")
             waitFor(app, "action_latch")
-            XCTAssertFalse(waitFor(app, "action_hint").isEnabled, "minefield hints stay disabled until M7")
+            XCTAssertTrue(waitFor(app, "action_hint").isEnabled, "the minefield 提示 key is enabled (M7d)")
             snap("46-mine-board", appearance: appearance)
             checkLayout(app, moment: "portrait")
             if isPad {
@@ -142,7 +151,121 @@ final class MinefieldScreenshotTests: XCTestCase {
         tap(app, "action_latch")
     }
 
+    // MARK: - test27: hint, explanation, victory
+
+    /// `mine-progress`, light and dark: 提示 opens the minefield explain mode on the first hint step (a saturation
+    /// card that concludes r4c2). The panel is clean: the technique name, the 「从头讲」 toggle (`explain_restart`, KT
+    /// decision 2), one sentence and ✕ ◀ ▶ ✓; no ⏭, counter, lesson chip or chips. Layout probe (also in iPad
+    /// landscape, no shot): the explain board, both rails and the panel are inside the window and apart. Shot
+    /// 48-mine-explain. Light only: 「从头讲」 hides ✓ and explains from the open cells, 「从当前讲」 brings both back;
+    /// ✓ moves to the next card; after ✕ r4c2 is a hinted mine; 提示 opens again. Then `mine-almost` (light): marking
+    /// r9c7 completes the game, shot 49-mine-completion. The share page is not opened (M8).
+    @MainActor
+    func test27_MinefieldHintVictory() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchApp(appearance: appearance, extraArguments: UITestSupport.fixtureArguments("mine-progress"))
+            waitFor(app, "cell_5_2")
+            let hint: XCUIElement = waitFor(app, "action_hint")
+            XCTAssertTrue(hint.isEnabled, "action_hint is disabled")
+            hint.tap()
+            waitFor(app, "explain_panel")
+            waitFor(app, "explain_text", timeout: 30)
+            waitFor(app, "explain_board")
+            waitForLabel(app, "explain_title", containing: MinefieldScreenshotTests.explainTitle)
+            waitForLabel(app, "explain_text", containing: MinefieldScreenshotTests.explainFirstCell)
+            for absent in ["explain_next_digit", "explain_counter", "explain_lesson", "explain_chips"] {
+                XCTAssertFalse(element(app, absent).exists, absent + " must not exist in the minefield panel")
+            }
+            for present in ["explain_restart", "explain_close", "explain_prev", "explain_next"] {
+                waitFor(app, present)
+            }
+            XCTAssertTrue(waitFor(app, "explain_apply").isEnabled, "✓ is disabled on the first hint step")
+            XCTAssertFalse(element(app, "board").exists, "the game board must be replaced by explain_board in explain mode")
+            checkExplainLayout(app, moment: "portrait")
+            if isPad {
+                XCUIDevice.shared.orientation = .landscapeLeft
+                let board: XCUIElement = waitFor(app, "explain_board")
+                XCTAssertFalse(board.frame.isEmpty, "explain_board has no frame after rotation")
+                checkExplainLayout(app, moment: "landscape")
+                XCUIDevice.shared.orientation = .portrait
+                _ = waitFor(app, "explain_board").frame
+            }
+            snap("48-mine-explain", appearance: appearance)
+            if appearance == "light" {
+                // Decision 2: told from the open cells there is no ✓; back to the current board it returns.
+                tap(app, "explain_restart")
+                waitForLabel(app, "explain_text", containing: MinefieldScreenshotTests.explainFromStartCell,
+                             timeout: 30)
+                waitForDisappearance(app, "explain_apply")
+                tap(app, "explain_restart")
+                waitForLabel(app, "explain_text", containing: MinefieldScreenshotTests.explainFirstCell, timeout: 30)
+                waitFor(app, "explain_apply")
+
+                tap(app, "explain_apply")
+                waitForLabel(app, "explain_text", containing: MinefieldScreenshotTests.explainSecondLead)
+                tap(app, "explain_close")
+                waitForDisappearance(app, "explain_panel")
+                let filled: XCUIElement = waitFor(app, "cell_4_2")
+                waitForLabel(filled, contains: MinefieldScreenshotTests.mineWord, "cell_4_2 after 填入")
+                waitForLabel(filled, contains: MinefieldScreenshotTests.hintedWord, "cell_4_2 after 填入")
+                tap(app, "action_hint")
+                waitFor(app, "explain_panel")
+                waitFor(app, "explain_text", timeout: 30)
+            }
+            app.terminate()
+
+            if appearance == "light" {
+                let almost = launchApp(appearance: appearance,
+                                       extraArguments: UITestSupport.fixtureArguments("mine-almost"))
+                completeFixture(almost, cell: "cell_9_7", digit: "tool_mine")
+                waitFor(almost, "completion_next")
+                snap("49-mine-completion", appearance: appearance)
+                almost.terminate()
+            }
+        }
+    }
+
     // MARK: - Helpers
+
+    /// Explain mode: the explain board, both rails and the panel have frames inside the window (1 pt slack) and are
+    /// pairwise apart (overlap of at most 1 pt; the rails touch the board's edges).
+    @MainActor
+    private func checkExplainLayout(_ app: XCUIApplication, moment: String) {
+        let ids: [String] = ["explain_board", "mine_row_rail", "mine_col_rail", "explain_panel"]
+        let window: CGRect = app.windows.firstMatch.frame
+        XCTAssertFalse(window.isEmpty, "no window frame " + moment)
+        var frames: [String: CGRect] = [:]
+        for id in ids {
+            let el: XCUIElement = waitFor(app, id)
+            let frame: CGRect = el.frame
+            XCTAssertFalse(frame.isNull || frame.isEmpty, id + " has no frame " + moment)
+            frames[id] = frame
+            XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(frame),
+                          id + " \(frame) outside the window \(window) " + moment)
+        }
+        for i in 0..<ids.count {
+            for j in (i + 1)..<ids.count {
+                guard let a = frames[ids[i]], let b = frames[ids[j]] else { continue }
+                let overlap: CGRect = a.intersection(b)
+                let apart: Bool = overlap.isNull || overlap.width <= 1 || overlap.height <= 1
+                XCTAssertTrue(apart, ids[i] + " \(a) overlaps " + ids[j] + " \(b) " + moment)
+            }
+        }
+    }
+
+    /// Waits until an element with the identifier exists whose label contains `text` (safe while the element is
+    /// replaced, e.g. by the loading spinner); fails with the last label otherwise.
+    @MainActor
+    private func waitForLabel(_ app: XCUIApplication, _ identifier: String, containing text: String,
+                              timeout: TimeInterval = UITestSupport.defaultTimeout) {
+        let predicate = NSPredicate(format: "identifier == %@ AND label CONTAINS %@", identifier, text)
+        let match: XCUIElement = app.descendants(matching: .any).matching(predicate).firstMatch
+        if !match.waitForExistence(timeout: timeout) {
+            let el: XCUIElement = element(app, identifier)
+            let shown: String = el.exists ? el.label : "(missing)"
+            XCTFail(identifier + " label lacks '" + text + "': '" + shown + "'")
+        }
+    }
 
     /// Frames of the board, both rails, both tool keys and the box dial: present, inside the window (1 pt slack) and
     /// pairwise apart (overlap of at most 1 pt; the rails touch the board's edges). All frames come from one query

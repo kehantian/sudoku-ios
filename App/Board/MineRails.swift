@@ -113,6 +113,9 @@ struct MineRail: View {
     let thickness: CGFloat
     let highlightErrors: Bool
     let motion: Bool
+    /// Explain mode (M7 plan §3.2): nine flags in unit order; a segment whose flag is false is drawn at
+    /// `Theme.explainDimOpacity`. nil (the game board) draws every segment as before.
+    var emphasized: [Bool]? = nil
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -126,10 +129,11 @@ struct MineRail: View {
         let vertical: Bool = rows
         let errors: Bool = highlightErrors
         let ink: Color = MineGlyph.ink(dark: colorScheme == ColorScheme.dark)
+        let kept: [Bool]? = emphasized
         ZStack(alignment: .topLeading) {
             Canvas { (context: inout GraphicsContext, _: CGSize) in
                 MineRail.drawAll(list, in: &context, cell: side, thickness: rail, vertical: vertical, errors: errors,
-                                 ink: ink)
+                                 ink: ink, emphasized: kept)
             }
             .frame(width: width, height: height)
             .id(list)
@@ -144,7 +148,8 @@ struct MineRail: View {
     }
 
     nonisolated static func drawAll(_ list: [MineUnitCount], in context: inout GraphicsContext, cell: CGFloat,
-                                    thickness: CGFloat, vertical: Bool, errors: Bool, ink: Color) {
+                                    thickness: CGFloat, vertical: Bool, errors: Bool, ink: Color,
+                                    emphasized: [Bool]? = nil) {
         for u in 0..<min(9, list.count) {
             let count: MineUnitCount = list[u]
             let preferred = MineRailMetrics.beadDiameter(thickness: thickness, length: cell, n: count.n)
@@ -154,8 +159,21 @@ struct MineRail: View {
                                                        labelLength: vertical ? size.height : size.width)
             let start: CGFloat = CGFloat(u) * cell + (cell - used) / 2 + bead / 2
             let first: CGPoint = vertical ? CGPoint(x: thickness / 2, y: start) : CGPoint(x: start, y: thickness / 2)
-            MineCountDrawing.draw(count, in: &context, first: first, vertical: vertical, bead: bead, ink: ink,
-                                  ring: MineGlyph.ringColor, label: label)
+            var dimmed: Bool = false
+            if let flags = emphasized {
+                dimmed = !(u < flags.count && flags[u])
+            }
+            if dimmed {
+                // Explain mode: a unit that is not a premise of the step. A copy of the context, so the other
+                // segments keep the full opacity.
+                var faded: GraphicsContext = context
+                faded.opacity = Theme.explainDimOpacity
+                MineCountDrawing.draw(count, in: &faded, first: first, vertical: vertical, bead: bead, ink: ink,
+                                      ring: MineGlyph.ringColor, label: label)
+            } else {
+                MineCountDrawing.draw(count, in: &context, first: first, vertical: vertical, bead: bead, ink: ink,
+                                      ring: MineGlyph.ringColor, label: label)
+            }
         }
     }
 

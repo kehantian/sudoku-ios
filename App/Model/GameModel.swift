@@ -185,7 +185,7 @@ final class GameModel {
     }
 
     /// The minefield mode (M6): its own board, rails and controls; no number pad or notes. Its explain mode is
-    /// `mineExplain` (M7c: the model; the 提示 key and the views follow in M7d).
+    /// `mineExplain` (M7).
     var isMinefield: Bool {
         return state.puzzle.mode == GameMode.minefield
     }
@@ -293,10 +293,14 @@ final class GameModel {
     /// holds exactly the 81 digits it was computed from, so it opens on card 0 with no spinner. Otherwise the
     /// explanation is computed as for 提示.
     func openExplain(focus: Technique? = nil, preloaded: (data: ExplainData, values: [UInt8])? = nil) {
+        if isMinefield {
+            // Minefield (M7d): 提示 opens the minefield explanation, never the sudoku one. `focus` (a sudoku
+            // technique) and a sudoku `preloaded` do not apply.
+            openMineExplain()
+            return
+        }
         noteActivity()
-        // Minefield: the 提示 key stays disabled until M7d routes it to `openMineExplain`; never the sudoku
-        // explanation.
-        guard !isCompleted, !explainOpen, !isMinefield else { return }
+        guard !isCompleted, !explainOpen else { return }
         let values: [UInt8] = currentValues
         var ready: ExplainData? = nil
         if let pre = preloaded, focus == nil, pre.values == values {
@@ -313,8 +317,7 @@ final class GameModel {
     /// wrong marks, else the first hint step. Like `openExplain`: every open explains the board as it is now, sets the
     /// sticky `assisted` flag and saves at once; `hintsUsed` grows only with 「填入」. `preloaded` (the idle hint's, M7e)
     /// is used only while the board still holds exactly the 81 values it was computed from. No-op in the sudoku
-    /// modes, after completion and while explain mode is open.
-    /// M7c: nothing on screen calls this yet (the 提示 key is still disabled and the idle hint off in minefield).
+    /// modes, after completion and while explain mode is open. The 提示 key reaches it through `openExplain` (M7d).
     func openMineExplain(preloaded: (data: MineExplainData, values: [UInt8])? = nil) {
         noteActivity()
         guard !isCompleted, !explainOpen, let board = mineBoard else { return }

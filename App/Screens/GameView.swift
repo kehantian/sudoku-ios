@@ -225,6 +225,12 @@ struct GameContent: View {
                 await current.load()
             }
         }
+        .task(id: model.mineExplain?.loadKey) {
+            // The minefield explanation (M7d), under the same rule.
+            if let mine = model.mineExplain {
+                await mine.load()
+            }
+        }
         .onChange(of: app.quickActionToken) { _, _ in
             // A home-screen quick action (APP-14) closes this screen's presentations before it navigates.
             closePresentations()
@@ -422,7 +428,7 @@ struct GameContent: View {
     /// share page).
     private var keysOpen: Bool {
         let onScreen: Bool = GameModel.isActiveDestination(tab: app.selectedTab, path: app.path, launch: launch)
-        return GameKeys.isOpen(onScreen: onScreen, explainOpen: model.explain != nil,
+        return GameKeys.isOpen(onScreen: onScreen, explainOpen: model.explainOpen,
                                lessonOpen: model.explainLesson != nil, dialogOpen: confirmsRestart || confirmsSkip,
                                completed: model.isCompleted || model.showsCompletion)
     }
@@ -438,7 +444,7 @@ struct GameContent: View {
         let eligible: Bool = IdleHintGate.isEligible(
             setting: app.settings.idleHint, isUITest: app.config.isUITest, uiTestSeconds: app.config.idleHintSeconds,
             sceneActive: scenePhase == ScenePhase.active, visible: model.idleScreenVisible,
-            explainOpen: model.explain != nil, minefield: model.isMinefield,
+            explainOpen: model.explainOpen, minefield: model.isMinefield,
             lessonOpen: model.explainLesson != nil, dialogOpen: confirmsRestart || confirmsSkip,
             completed: model.isCompleted || model.showsCompletion)
         return IdleTaskKey(serial: model.idleSerial, eligible: eligible)
@@ -504,7 +510,7 @@ struct GameContent: View {
 
     /// Where the capsule goes now; nil = no capsule (none shown, or the 「还有错误」 toast wins, PLAN-idle-hint §4.4).
     private func idlePlacement(_ metrics: GameMetrics) -> IdleHintPlacement? {
-        guard let shown = model.idleHint, !showsNotice, model.explain == nil else { return nil }
+        guard let shown = model.idleHint, !showsNotice, !model.explainOpen else { return nil }
         return IdleHintPlacement.choose(metrics: metrics, height: idleBannerHeight(metrics), flashed: shown.flash)
     }
 
@@ -573,13 +579,23 @@ struct GameContent: View {
         return 0
     }
 
-    /// The board slot: `BoardView`, or in explain mode the read-only `ExplainBoardView` with the same frame and shadow.
+    /// The board slot: `BoardView`, or in explain mode the read-only `ExplainBoardView` (minefield:
+    /// `MineExplainBoardBlock`) with the same frame and shadow.
     @ViewBuilder
     private func boardSlot(_ metrics: GameMetrics, highlight: Bool) -> some View {
         if let current = model.explain {
             ExplainBoardView(scene: current.scene(cages: model.state.puzzle.cages), cages: model.state.puzzle.cages,
                              cageOf: model.cageOf, isKiller: model.isKiller, boardSide: metrics.boardSide,
                              sweeps: shownSweeps, sweepUniform: sweepMode == UnitSweepMode.fade)
+                .compositingGroup()
+                .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+                .zIndex(1)
+        } else if let mine = model.mineExplain {
+            // Minefield (M7d): the read-only explain board with its rails, in `MineBoardBlock`'s frame.
+            MineExplainBoardBlock(scene: mine.scene, n: mine.board.n,
+                                  hinted: model.state.cells.map { (cell: CellState) -> Bool in cell.isHinted },
+                                  boardSide: metrics.boardSide, rails: metrics.rails, sweeps: shownSweeps,
+                                  sweepUniform: sweepMode == UnitSweepMode.fade)
                 .compositingGroup()
                 .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
                 .zIndex(1)
@@ -593,6 +609,13 @@ struct GameContent: View {
         return ExplainPanel(model: model, explain: current, width: metrics.controlsWidth,
                             height: metrics.controlsHeight, keyHeight: min(metrics.actionHeight, 60),
                             keyCornerRadius: metrics.actionCornerRadius)
+    }
+
+    /// The minefield explain panel (M7d) in the same frame.
+    private func mineExplainPanel(_ current: MineExplainModel, metrics: GameMetrics) -> some View {
+        return MineExplainPanel(model: model, explain: current, width: metrics.controlsWidth,
+                                height: metrics.controlsHeight, keyHeight: min(metrics.actionHeight, 60),
+                                keyCornerRadius: metrics.actionCornerRadius)
     }
 
     @ViewBuilder
@@ -618,6 +641,8 @@ struct GameContent: View {
                 boardSlot(metrics, highlight: highlight)
                 if let current = model.explain {
                     explainPanel(current, metrics: metrics)
+                } else if let mine = model.mineExplain {
+                    mineExplainPanel(mine, metrics: metrics)
                 } else {
                     VStack(spacing: metrics.stackSpacing) {
                         actionBar(metrics, columns: 2)
@@ -643,6 +668,9 @@ struct GameContent: View {
                 if let current = model.explain {
                     explainPanel(current, metrics: metrics)
                         .padding(.top, metrics.boardToActions)
+                } else if let mine = model.mineExplain {
+                    mineExplainPanel(mine, metrics: metrics)
+                        .padding(.top, metrics.boardToActions)
                 } else {
                     actionBar(metrics, columns: 4)
                         .frame(width: metrics.controlsWidth)
@@ -662,6 +690,8 @@ struct GameContent: View {
                 boardSlot(metrics, highlight: highlight)
                 if let current = model.explain {
                     explainPanel(current, metrics: metrics)
+                } else if let mine = model.mineExplain {
+                    mineExplainPanel(mine, metrics: metrics)
                 } else {
                     actionBar(metrics, columns: 4)
                         .frame(width: metrics.controlsWidth)

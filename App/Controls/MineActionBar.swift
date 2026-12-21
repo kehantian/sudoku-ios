@@ -4,7 +4,7 @@ import SudokuCore
 
 /// Minefield action row (plan §5.6, D32, K-M15): 撤销 / 擦除 / 连点 / 提示,
 /// the `ActionButton`s of the sudoku `ActionBar` in the same places. 连点 (K-M4) is a toggle, off by default.
-/// 提示 stays disabled until M7 brings the minefield explanation.
+/// 提示 opens the minefield explain mode (M7d).
 struct MineActionBar: View {
     let model: GameModel
     /// 4 = one row (tall layouts), 2 = 2×2 grid (wide layout).
@@ -60,11 +60,13 @@ struct MineActionBar: View {
         }
     }
 
-    /// Disabled until M7 (`MineExplainModel`); the key keeps its place so the row does not change then.
+    /// 提示 (M7 plan §3.2): the mistake card if the board has wrong marks, else the first hint step; 「填入」 in the
+    /// panel writes the step. `openExplain` routes to `openMineExplain` in the minefield mode.
     private var hintButton: some View {
         ActionButton(icon: "lightbulb", label: S.hint, identifier: "action_hint",
                      selected: false, height: height, cornerRadius: cornerRadius) {
+            model.openExplain()
         }
-        .disabled(true)
+        .disabled(model.isCompleted)
     }
 }
