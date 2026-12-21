@@ -103,7 +103,8 @@ Generation is deterministic. Budgets are counted in solver work units, never in 
 
 ## CI
 
-GitHub Actions runs these jobs:
+CI runs automatically only on pushes to `main`; on any other branch, start it manually (Actions → CI → Run workflow,
+or `gh workflow run ci.yml --ref <branch>`). GitHub Actions runs these jobs:
 
 1. **Core** (`macos-26`): `swift build` and `swift test -c release` for the core package (artifact `logs-core`).
 2. **App**, eight jobs in parallel (`macos-26`): two shards for each simulator (iPhone 17, iPhone 17e, iPhone 17
@@ -125,7 +126,7 @@ GitHub Actions runs these jobs:
 4. **Result** (`ubuntu-latest`): the run is green only if Core, all eight app jobs and Collect succeeded.
 
 Commit messages: if the message of the pushed head commit contains `[core-only]` (case-insensitive), only Core
-runs; the app jobs and Collect are skipped and Result checks Core alone. Pull requests and manual runs always
+runs; the app jobs and Collect are skipped and Result checks Core alone. Manual runs always
 run everything. The last push of a change should run everything. The check is a plain substring match, so a
 commit that merely mentions the token in square brackets (for example while describing it) is treated as Core-only
 too.

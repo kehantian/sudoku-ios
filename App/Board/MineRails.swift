@@ -1,7 +1,7 @@
 import SwiftUI
 import SudokuCore
 
-// Minefield unit counts (plan §5.5, D10). K-M6 provisional pending KT's screenshot review: a bead rail above the board
+// Minefield unit counts (plan §5.5, D10, K-M6): a bead rail above the board
 // (columns) and one on its left (rows), plus the box count dial in the tool pad. Each unit shows N bead slots; marked
 // mines fill them. Over N: a neutral "+k" in paper mode, a red "!" while 错误提示 is on. The counts read only the
 // player's marks, never the answer.

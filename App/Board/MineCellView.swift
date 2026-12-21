@@ -30,7 +30,7 @@ struct MineCellDisplay: Equatable {
     var col: Int { return index % 9 + 1 }
 }
 
-/// Colours and proportions of the minefield glyphs (plan §5.1). K-M7 provisional pending KT's screenshot review:
+/// Colours and proportions of the minefield glyphs (plan §5.1, K-M7):
 /// ink beads, empty rings, one colour for every digit, 0 in the secondary colour; no Minesweeper imagery.
 enum MineGlyph {
     /// Bead (mine) diameter in cell sides.

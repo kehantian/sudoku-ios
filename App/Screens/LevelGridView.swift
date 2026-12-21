@@ -2,7 +2,8 @@ import SwiftUI
 import SudokuCore
 
 /// Numbered level list of one (mode, preset), PLAN-v2 §3.2: glass summary header (`levels_header`), 300 plain
-/// tinted tiles (no glass: far too many), floating 下一关 and the ∞ toolbar button (`levels_random`).
+/// tinted tiles (no glass: far too many), 下一关 in a bottom band below the list and the ∞ toolbar button
+/// (`levels_random`).
 struct LevelGridView: View {
     let mode: GameMode
     let preset: Preset
@@ -12,21 +13,24 @@ struct LevelGridView: View {
     private let columns: [GridItem] = [GridItem(.adaptive(minimum: 64), spacing: 10)]
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                header
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(Array(1...LevelCatalog.levelCount), id: \.self) { level in
-                        levelButton(level)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    header
+                    LazyVGrid(columns: columns, spacing: 10) {
+                        ForEach(Array(1...LevelCatalog.levelCount), id: \.self) { level in
+                            levelButton(level)
+                        }
                     }
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(maxWidth: 900)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: 900)
-            .frame(maxWidth: .infinity)
+            .softScrollEdges(Edge.Set.bottom)
+            nextButton
         }
-        .softScrollEdges(Edge.Set.bottom)
         .background { PageBackground(mode: mode, style: BackgroundStyle.list) }
         .navigationTitle(S.levelsTitle(mode, preset))
         .navigationBarTitleDisplayMode(.inline)
@@ -40,9 +44,6 @@ struct LevelGridView: View {
                 .accessibilityLabel(S.infiniteMode)
                 .accessibilityIdentifier("levels_random")
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            nextButton
         }
     }
 
@@ -69,6 +70,7 @@ struct LevelGridView: View {
             .accessibilityIdentifier("levels_next")
             .frame(maxWidth: 520)
             .padding(.horizontal, 20)
+            .padding(.top, 8)
             .padding(.bottom, 8)
         }
     }

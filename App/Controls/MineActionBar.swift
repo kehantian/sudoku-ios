@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import SudokuCore
 
-/// Minefield action row (plan §5.6, D32; K-M15 provisional pending KT's screenshot review): 撤销 / 擦除 / 连点 / 提示,
+/// Minefield action row (plan §5.6, D32, K-M15): 撤销 / 擦除 / 连点 / 提示,
 /// the `ActionButton`s of the sudoku `ActionBar` in the same places. 连点 (K-M4) is a toggle, off by default.
 /// 提示 stays disabled until M7 brings the minefield explanation.
 struct MineActionBar: View {

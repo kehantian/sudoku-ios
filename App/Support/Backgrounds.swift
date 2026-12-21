@@ -184,7 +184,7 @@ enum MeshPalette {
     static let indigo: RGB = RGB(0.36, 0.34, 0.90)
     static let purple: RGB = RGB(0.62, 0.36, 0.92)
     static let pink: RGB = RGB(0.93, 0.36, 0.62)
-    /// Minefield anchors A cyan, B jade, C ink blue (plan §5.1; K-M7 provisional pending KT's screenshot review).
+    /// Minefield anchors A cyan, B jade, C ink blue (plan §5.1, K-M7).
     static let mineCyan: RGB = RGB(0.08, 0.56, 0.58)
     static let mineJade: RGB = RGB(0.33, 0.73, 0.55)
     static let mineInkBlue: RGB = RGB(0.27, 0.36, 0.60)
@@ -205,7 +205,7 @@ enum MeshPalette {
         case .killer:
             return Anchors(a: indigo, b: purple, c: pink)
         case .minefield:
-            // K-M7 provisional pending KT's screenshot review (plan §5.1): placeholder anchors, tweakable.
+            // K-M7 (plan §5.1).
             return Anchors(a: mineCyan, b: mineJade, c: mineInkBlue)
         }
     }

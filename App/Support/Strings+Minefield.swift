@@ -5,7 +5,7 @@ import SudokuCore
 /// `needs_review` in the catalog (zh-Hant and en drafts) until KT reviews them (K-M17). The mode name stays
 /// `S.modeMinefield` (`mode.minefield`).
 extension S {
-    // MARK: - Controls (K-M15, provisional pending KT's screenshot review)
+    // MARK: - Controls (K-M15)
 
     /// 「雷」 key (tool pad).
     static var mineKeyMine: String { L10n.string("mine.key.mine", "雷") }
@@ -60,7 +60,7 @@ extension S {
         return L10n.list(parts, .label)
     }
 
-    // MARK: - Rails and the box dial (K-M6, provisional pending KT's screenshot review)
+    // MARK: - Rails and the box dial (K-M6)
 
     /// 「第 3 行，已标 1 颗雷，共 2 颗」 (+ 「，超出」 when over the count while 错误提示 is on).
     static func mineRowLabel(_ row: Int, marked: Int, n: Int, over: Bool) -> String {

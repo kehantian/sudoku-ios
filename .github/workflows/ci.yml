@@ -3,7 +3,6 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -55,7 +54,7 @@ jobs:
 
   app:
     name: App (${{ matrix.slug }} ${{ matrix.shard }}/2)
-    # Skipped when the head commit message contains [core-only] (case-insensitive; PR and manual runs have no
+    # Skipped when the head commit message contains [core-only] (case-insensitive; manual runs have no
     # head commit message, so they always run everything).
     if: ${{ !contains(github.event.head_commit.message, '[core-only]') }}
     runs-on: macos-26

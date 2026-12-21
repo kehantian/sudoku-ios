@@ -17,7 +17,7 @@ final class MinePaletteTests: XCTestCase {
         XCTAssertEqual(got.b, want.b, accuracy: 1e-12, what + " b", file: file, line: line)
     }
 
-    /// K-M7 provisional anchors (placeholders until KT reviews the screenshots).
+    /// K-M7 anchors.
     func testMinefieldAnchors() {
         let anchors: MeshPalette.Anchors = MeshPalette.anchors(mode: GameMode.minefield)
         assertRGB(anchors.a, MeshPalette.RGB(0.08, 0.56, 0.58), "A cyan")

@@ -39,7 +39,7 @@ enum MineToolArrangement: Equatable {
     }
 }
 
-/// Minefield tool pad (plan §5.6; K-M15 provisional pending KT's screenshot review): the box count dial
+/// Minefield tool pad (plan §5.6, K-M15): the box count dial
 /// (`mine_box_counter`) and the 「雷」 (`tool_mine`) and 「安全」 (`tool_safe`) keys. The 「雷」 key shows the mines still
 /// to mark (9N minus the mine marks). With 连点 on, the current tool's key is selected.
 struct MineToolPad: View {
