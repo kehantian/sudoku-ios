@@ -5,7 +5,8 @@ import SudokuCore
 
 /// Minefield M6 (plan §1.4, §1.6, §5.4–§5.6): the game model's minefield input on the UI-test fixtures
 /// (`MineSamplePuzzles.fixture`, N = 2): marks and their toggle, undo and mistakes, 连点, the tool keys' gate, the
-/// cells' presentation, the unit counts, the 「还有错误」 notice, completion, and 提示 / the idle hint staying off until M7.
+/// cells' presentation, the unit counts, the 「还有错误」 notice, completion, and 提示 opening the
+/// minefield explain mode (M7d; the idle hint stays off until M7e).
 @MainActor
 final class MineInputTests: XCTestCase {
 
@@ -182,11 +183,31 @@ final class MineInputTests: XCTestCase {
         XCTAssertFalse(app.settings.highlightErrors)
     }
 
-    func testHintAndIdleHintStayOffUntilM7() {
-        let game: GameModel = UITestFixtures.mineProgress(app: MineInputTests.makeApp())
+    /// M7d: the 提示 key (`openExplain`) opens the minefield explain mode; it does nothing once the game is completed.
+    /// The idle hint's gate is unchanged here (M7e).
+    func testHintOpensTheMinefieldExplanation() {
+        let app: AppModel = MineInputTests.makeApp()
+        let game: GameModel = UITestFixtures.mineProgress(app: app)
+        XCTAssertFalse(game.explainOpen)
         game.openExplain()
-        XCTAssertNil(game.explain)
-        XCTAssertFalse(game.assisted)
+        XCTAssertNil(game.explain, "never the sudoku explanation")
+        XCTAssertNotNil(game.mineExplain)
+        XCTAssertTrue(game.explainOpen)
+        XCTAssertTrue(game.assisted)
+        XCTAssertEqual(game.state.hintsUsed, 0)
+        game.closeExplain()
+        XCTAssertNil(game.mineExplain)
+        XCTAssertFalse(game.explainOpen)
+
+        let done: GameModel = UITestFixtures.mineAlmost(app: app)
+        done.select(78)
+        done.mark(.mine)
+        XCTAssertTrue(done.isCompleted)
+        done.openExplain()
+        XCTAssertNil(done.mineExplain)
+        XCTAssertFalse(done.explainOpen)
+        XCTAssertFalse(done.assisted)
+
         XCTAssertFalse(IdleHintGate.isEligible(setting: true, isUITest: false, uiTestSeconds: nil, sceneActive: true,
                                                visible: true, explainOpen: false, minefield: true, lessonOpen: false,
                                                dialogOpen: false, completed: false))

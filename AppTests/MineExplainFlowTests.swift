@@ -53,14 +53,8 @@ final class MineExplainFlowTests: XCTestCase {
         XCTAssertFalse(game.explainOpen)
         XCTAssertFalse(game.assisted)
 
-        // M7c: the 提示 key's entry point still does nothing in minefield.
+        // M7d: the 提示 key's entry point opens the minefield explanation (never the sudoku one).
         game.openExplain()
-        XCTAssertNil(game.explain)
-        XCTAssertNil(game.mineExplain)
-        XCTAssertFalse(game.explainOpen)
-        XCTAssertFalse(game.assisted)
-
-        game.openMineExplain()
         XCTAssertTrue(game.explainOpen)
         XCTAssertNil(game.explain)
         XCTAssertTrue(game.assisted, "opening is help (sticky)")
