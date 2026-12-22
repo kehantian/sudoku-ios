@@ -5,7 +5,7 @@ import SudokuCore
 /// Teach E6 sentences (COPY-E5-E6-FINAL §5): the zh-Hans text of each hand-built position (the boards of
 /// `KillerExtrasTests`) is byte for byte FINAL's filled example; every E6 step of the lessons' fixture
 /// (`SamplePuzzles.killerE6`, explained with `killerExtras` as the app does) renders in every language with no
-/// placeholder, key or (in English) CJK left. Ports: orch scratch/e6/handbuilt.py, widths_l10n.py.
+/// placeholder or key left, in the script of the language. Ports: orch scratch/e6/handbuilt.py, widths_l10n.py.
 final class ExplainE6Tests: XCTestCase {
 
     override func tearDown() {
@@ -125,11 +125,7 @@ final class ExplainE6Tests: XCTestCase {
                     XCTAssertFalse(text.isEmpty, language)
                     XCTAssertFalse(text.contains("%"), language + ": " + text)
                     XCTAssertFalse(text.contains("explain."), language + ": " + text)
-                    if language == "en" {
-                        XCTAssertFalse(L10nGoldens.hasCJK(text), "en: " + text)
-                    } else {
-                        XCTAssertTrue(L10nGoldens.hasCJK(text), language + ": " + text)
-                    }
+                    XCTAssertNil(L10nGoldens.scriptProblem(text, language: language), language + ": " + text)
                 }
             }
         }

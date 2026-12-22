@@ -370,7 +370,7 @@ struct LessonMetrics {
     static let maxColumn: CGFloat = 440
     /// Caption 66 + demo row 36 + text 56 + stepper 56 + gaps and insets 60 (PLAN-e4 §7.6).
     static let reserved: CGFloat = 274
-    /// A third card-text line outside CJK languages (APP-7, PLAN-app7 §9.3: English card texts take up to 3 lines);
+    /// A third card-text line outside Chinese (APP-7, PLAN-app7 §9.3: English card texts take up to 3 lines);
     /// taken from the figure in the tall arrangement only.
     static let extraTextLine: CGFloat = 22
     static let columnGap: CGFloat = 32
@@ -387,8 +387,8 @@ struct LessonMetrics {
     let figureSide: CGFloat
     let columnWidth: CGFloat
 
-    /// `cjk`: the shown language is written in CJK characters (zh-Hans, zh-Hant: the reserve stays 274 pt).
-    init(size: CGSize, cjk: Bool = L10n.isCJK) {
+    /// `chinese`: the shown language is zh-Hans or zh-Hant (the reserve stays 274 pt).
+    init(size: CGSize, chinese: Bool = L10n.isChinese) {
         let width: CGFloat = max(size.width, 1)
         let height: CGFloat = max(size.height, 1)
         let wide: Bool = width >= 700 && width > height * 1.1
@@ -402,7 +402,7 @@ struct LessonMetrics {
             columnWidth = column
         } else {
             let column: CGFloat = max(120, min(width - 32, 560))
-            let reserve: CGFloat = LessonMetrics.reserved + (cjk ? 0 : LessonMetrics.extraTextLine)
+            let reserve: CGFloat = LessonMetrics.reserved + (chinese ? 0 : LessonMetrics.extraTextLine)
             let raw: CGFloat = min(column, LessonMetrics.maxFigure, height - reserve)
             figureSide = GameMetrics.snap(max(raw, 120))
             columnWidth = column

@@ -28,7 +28,7 @@ struct ExplainPanelSource {
 /// it takes the frame of the action bar + number pad. Title row (technique name, the 「教学 ›」 chip since teach E4b,
 /// 「从头讲」, counter), one sentence (spinner while the trace is computed), a chip row, then the keys. Only the
 /// existing `glassCard` / `glassKey` wrappers. Since teach E4a the compact arrangement has a fixed height of its own
-/// (`compactHeight`, at most the slot): 3 sentence lines at scale ≥ 0.85 (4 in English, APP-7) and a chip row.
+/// (`compactHeight`, at most the slot): 3 sentence lines at scale ≥ 0.85 (4 outside Chinese, APP-7) and a chip row.
 ///
 /// The game supplies the values: `ExplainPanel` (Classic and Killer) passes what it showed before the extraction;
 /// the Minefield panel will pass its own title, sentence, keys and, optionally, `source`.
@@ -105,11 +105,11 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
         return keys.count
     }
 
-    /// Sentence lines of the compact arrangement (APP-7, PLAN-app7 §9.2): 3 in CJK languages (zh-Hans layout
+    /// Sentence lines of the compact arrangement (APP-7, PLAN-app7 §9.2): 3 in Chinese (zh-Hans layout
     /// unchanged), 4 otherwise. English sentences are worded to fit 3 lines at scale 0.85 on the iPhone 17e (KT Q4);
     /// the fourth line lets them stay at full size.
     private var compactLines: Int {
-        return L10n.isCJK ? 3 : 4
+        return L10n.isChinese ? 3 : 4
     }
 
     /// Fixed height of the compact arrangement (teach E4a, option F): insets, title row, the sentence lines, the chip

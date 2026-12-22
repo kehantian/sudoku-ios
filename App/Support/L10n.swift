@@ -61,8 +61,9 @@ enum L10n {
         return state.resolved().received
     }
 
-    /// True for languages written in CJK characters (the layout keeps its Chinese measures).
-    static var isCJK: Bool {
+    /// True for zh-Hans and zh-Hant, whose short texts keep the tighter Chinese measures. Every other language,
+    /// Japanese and Korean included, gets the taller text reserves.
+    static var isChinese: Bool {
         return language.hasPrefix("zh")
     }
 

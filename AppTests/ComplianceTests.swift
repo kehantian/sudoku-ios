@@ -11,8 +11,13 @@ final class ComplianceTests: XCTestCase {
             ("zh-Hant", "https://sudoku.shricl.com/privacy/zh-hant/", "https://sudoku.shricl.com/support/zh-hant/"),
             ("en", "https://sudoku.shricl.com/privacy/en/", "https://sudoku.shricl.com/support/en/"),
             ("zh-Hans", "https://sudoku.shricl.com/privacy/", "https://sudoku.shricl.com/support/"),
-            ("ja", "https://sudoku.shricl.com/privacy/", "https://sudoku.shricl.com/support/"),
-            ("", "https://sudoku.shricl.com/privacy/", "https://sudoku.shricl.com/support/"),
+            // Languages without pages of their own open the English ones (S3), never the zh-Hans root.
+            ("ja", "https://sudoku.shricl.com/privacy/en/", "https://sudoku.shricl.com/support/en/"),
+            ("ko", "https://sudoku.shricl.com/privacy/en/", "https://sudoku.shricl.com/support/en/"),
+            ("es", "https://sudoku.shricl.com/privacy/en/", "https://sudoku.shricl.com/support/en/"),
+            ("fr", "https://sudoku.shricl.com/privacy/en/", "https://sudoku.shricl.com/support/en/"),
+            ("de", "https://sudoku.shricl.com/privacy/en/", "https://sudoku.shricl.com/support/en/"),
+            ("", "https://sudoku.shricl.com/privacy/en/", "https://sudoku.shricl.com/support/en/"),
         ]
         for (language, privacy, support) in cases {
             XCTAssertEqual(SupportLinks.privacyURL(language: language).absoluteString, privacy, language)

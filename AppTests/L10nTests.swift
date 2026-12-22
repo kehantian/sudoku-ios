@@ -113,15 +113,15 @@ final class L10nTests: XCTestCase {
     func testOverrideSwitchesLanguage() {
         L10n.use(language: "en")
         XCTAssertEqual(L10n.language, "en")
-        XCTAssertFalse(L10n.isCJK)
+        XCTAssertFalse(L10n.isChinese)
         XCTAssertEqual(S.tabPlay, "Play")
         L10n.use(language: "zh-Hant")
         XCTAssertEqual(L10n.language, "zh-Hant")
-        XCTAssertTrue(L10n.isCJK)
+        XCTAssertTrue(L10n.isChinese)
         XCTAssertEqual(S.tabPlay, "遊戲")
         L10n.use(language: "zh-Hans")
         XCTAssertEqual(L10n.language, "zh-Hans")
-        XCTAssertTrue(L10n.isCJK)
+        XCTAssertTrue(L10n.isChinese)
         XCTAssertEqual(S.tabPlay, "游戏")
         // An unsupported language goes to English (KT Q5).
         L10n.use(language: "nl-NL")
@@ -215,6 +215,56 @@ final class L10nTests: XCTestCase {
         XCTAssertEqual(S.historyDayTitle(day, now: sameYear, calendar: calendar), "Nov 28")
         XCTAssertEqual(S.historyDayTitle(day, now: nextYear, calendar: calendar), "Nov 28, 2025")
         XCTAssertEqual(S.historyDayTitle(today, now: sameYear, calendar: calendar), "Today")
+    }
+
+    // MARK: - Scripts and numbers
+
+    /// The per-language script check the explain tests rely on (i18n S3), for the shipped languages and the five to come:
+    /// the zh-Hans source text, which a missing translation shows, is a problem in every language but Chinese.
+    func testScriptProblem() {
+        let source: String = "第 3 行还差 1 颗雷，所以是雷。"
+        let texts: [(String, String)] = [
+            ("zh-Hans", source), ("zh-Hant", "第 3 列還差 1 顆雷，所以是雷。"), ("en", "Row 3 needs 1 more mine."),
+            ("ja", "行 3 にはあと 1 個の地雷が必要です。"), ("ko", "3행에 지뢰가 1개 더 필요합니다."),
+            ("es", "La fila 3 necesita 1 mina más."), ("fr", "Il manque 1 mine à la ligne 3."),
+            ("de", "Zeile 3 fehlt noch 1 Mine."),
+        ]
+        for (language, text) in texts {
+            XCTAssertNil(L10nGoldens.scriptProblem(text, language: language), language)
+            if !language.hasPrefix("zh") {
+                XCTAssertNotNil(L10nGoldens.scriptProblem(source, language: language), language + " accepts zh-Hans")
+            }
+        }
+        XCTAssertNil(L10nGoldens.scriptProblem("地雷", language: "ja"), "a kanji-only name")
+        for language in ["zh-Hans", "zh-Hant", "ja", "ko"] {
+            XCTAssertNotNil(L10nGoldens.scriptProblem("Row 3", language: language), language + " accepts English")
+        }
+    }
+
+    /// The numbers the 数学 figures draw (i18n S3): the three shipped languages keep the Core text byte for byte, German
+    /// and French take their own separators.
+    func testFigureNumbersFollowTheLanguage() {
+        let numbers: [Int] = [7, 288, 729, 1_296, 4_096, 15_625, 3_359_232, 5_472_730_538, 800_000_000_000]
+        for language in ["zh-Hans", "zh-Hant", "en"] {
+            L10n.use(language: language)
+            for n in numbers {
+                XCTAssertEqual(MathFigures.number(n), LessonMath.grouped(n), language)
+            }
+            XCTAssertEqual(MathFigures.regrouped(LessonMath.filledGridsText), LessonMath.filledGridsText, language)
+            XCTAssertEqual(MathFigures.scientific(LessonMath.filledGrids), "≈ 6.7 × 10²¹", language)
+        }
+        let german: Locale = Locale(identifier: "de")
+        XCTAssertEqual(MathFigures.number(1_296, locale: german), "1.296")
+        XCTAssertEqual(MathFigures.number(5_472_730_538, locale: german), "5.472.730.538")
+        XCTAssertEqual(MathFigures.regrouped(LessonMath.filledGridsText, locale: german),
+                       "6.670.903.752.021.072.936.960")
+        XCTAssertEqual(MathFigures.scientific(LessonMath.filledGrids, locale: german), "≈ 6,7 × 10²¹")
+        // French groups with a (narrow no-break) space, whichever one the system uses.
+        let french: Locale = Locale(identifier: "fr")
+        let space: String = french.groupingSeparator ?? ""
+        XCTAssertTrue(space.count == 1 && space.allSatisfy { (ch: Character) -> Bool in ch.isWhitespace }, space)
+        XCTAssertEqual(MathFigures.number(3_359_232, locale: french), "3" + space + "359" + space + "232")
+        XCTAssertEqual(MathFigures.scientific(LessonMath.filledGrids, locale: french), "≈ 6,7 × 10²¹")
     }
 
     // MARK: - Lessons

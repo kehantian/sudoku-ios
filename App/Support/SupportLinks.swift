@@ -2,20 +2,21 @@ import Foundation
 
 /// Web pages behind the 「隐私政策」 and 「技术支持」 rows of 「更多」 (TestFlight compliance). They open in the
 /// system browser through SwiftUI `Link`; the app itself makes no network connection. The page language follows
-/// the language the app shows (`L10n.language`): zh-Hant and en have their own folder, zh-Hans and every other
-/// language use the root page. Addresses keep their trailing slash.
+/// the language the app shows (`L10n.language`): zh-Hans is the root page, zh-Hant has its own folder, and en and every
+/// other language (ja, ko, es, fr, de until the website has their pages) open the English one. Addresses keep their
+/// trailing slash.
 enum SupportLinks {
     static let site: String = "https://sudoku.shricl.com"
 
-    /// Folder of the website for an app language: "zh-hant/", "en/", or "" (zh-Hans and any other language).
+    /// Folder of the website for an app language: "" (zh-Hans), "zh-hant/", or "en/" (English and any other language).
     static func folder(language: String) -> String {
         switch language {
+        case "zh-Hans":
+            return ""
         case "zh-Hant":
             return "zh-hant/"
-        case "en":
-            return "en/"
         default:
-            return ""
+            return "en/"
         }
     }
 

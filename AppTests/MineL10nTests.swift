@@ -7,7 +7,8 @@ import SudokuCore
 /// four L2 variants, L3, L4 band / stack / fish, L5 three shapes (one with more than two constraints), the four trial
 /// forms, the two reveals and the two mistake sentences.
 /// - zh-Hans: word-for-word goldens.
-/// - Every language: non-empty, no leftover placeholder or key; English without Han characters; Chinese with them.
+/// - Every language: non-empty, no leftover placeholder or key, the script of the language
+///   (`L10nGoldens.scriptProblem`).
 /// - zh-Hant: samples with rows and columns swapped (行 ↔ 列).
 /// - Keys: the key the app picks equals `MineStep.templateKey`, except the documented differences (trial `.now` /
 ///   `.chain`; shapes without their own wording fall back to 直接给出).
@@ -21,7 +22,7 @@ final class MineL10nTests: XCTestCase {
 
     // MARK: - Samples
 
-    private struct Sample {
+    struct Sample {
         let name: String
         let step: MineStep
         /// The zh-Hans sentence.
@@ -63,7 +64,8 @@ final class MineL10nTests: XCTestCase {
                    unit(.column(5), total: 2, known: 1, unknown: [14, 41])],
         firstGroup: 2, mines: [], safes: [64], region: [64], regionMines: 0, regionMaxMines: 0)
 
-    private static func samples() -> [Sample] {
+    /// One step per sentence form (also measured by `L10nFitTests`).
+    static func samples() -> [Sample] {
         let brokenRow: MinePremise = unit(.row(2), total: 2, known: 3, unknown: [18])
         let brokenColumn: MinePremise = unit(.column(1), total: 2, known: 0, unknown: [1])
         let brokenClue: MinePremise = clue(10, total: 2, known: 3, unknown: [])
@@ -315,13 +317,7 @@ final class MineL10nTests: XCTestCase {
             || text.contains("list.") {
             return "key left"
         }
-        if language == "en" && L10nGoldens.hasCJK(text) {
-            return "CJK in English"
-        }
-        if language != "en" && !L10nGoldens.hasCJK(text) {
-            return "no CJK in Chinese"
-        }
-        return nil
+        return L10nGoldens.scriptProblem(text, language: language)
     }
 
     @MainActor
