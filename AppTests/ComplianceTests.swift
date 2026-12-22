@@ -3,7 +3,8 @@ import XCTest
 
 /// TestFlight compliance: the website addresses of 「隐私政策」 / 「技术支持」 per app language (`SupportLinks`), the
 /// generated Info.plist key `ITSAppUsesNonExemptEncryption = NO` (project.yml) and the privacy manifest
-/// `PrivacyInfo.xcprivacy` at the root of the built app, and the add-only Photos usage key of the share page. Hosted in Sudoku.app, so `Bundle.main` is the app.
+/// `PrivacyInfo.xcprivacy` at the root of the built app, the add-only Photos usage key of the share page, and the 120 Hz key
+/// `CADisableMinimumFrameDurationOnPhone` of `Config/Sudoku-Info.plist`. Hosted in Sudoku.app, so `Bundle.main` is the app.
 final class ComplianceTests: XCTestCase {
 
     func testLinkAddressesPerLanguage() {
@@ -40,6 +41,14 @@ final class ComplianceTests: XCTestCase {
         XCTAssertFalse((add ?? "").isEmpty, "NSPhotoLibraryAddUsageDescription is empty")
         XCTAssertNil(Bundle.main.infoDictionary?["NSPhotoLibraryUsageDescription"],
                      "NSPhotoLibraryUsageDescription must stay absent: the app only adds an image")
+    }
+
+    /// Polish P5 (C2): `Config/Sudoku-Info.plist` is merged into the generated Info.plist, so ProMotion iPhones may
+    /// draw the sweep and the confetti above 60 Hz. The generated keys above must survive the merge (their own tests).
+    func testHighFrameRateKeyIsInTheBundle() {
+        let value: Any? = Bundle.main.infoDictionary?["CADisableMinimumFrameDurationOnPhone"]
+        XCTAssertNotNil(value, "CADisableMinimumFrameDurationOnPhone is missing from the app's Info.plist")
+        XCTAssertEqual(value as? Bool, true, "CADisableMinimumFrameDurationOnPhone must be YES")
     }
 
     func testPrivacyManifestIsBundled() throws {

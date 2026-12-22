@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import SudokuCore
 
 /// What the home screen needs of the most recently written save slot (no full `GameState`).
@@ -523,6 +524,9 @@ final class AppModel {
     /// replaces in this slot, and within `0...SyncedSave.maxStamp`. A failed write stops sync for the session
     /// (`FileStore.sessionWriteFailed`, S8).
     func storeSave(_ save: SaveGame, refreshRecent: Bool, now: Int = AppModel.nowSeconds()) {
+        // Polish P5 (C6): measure only. Instruments shows how long one save (encode + write) takes.
+        let signpost: OSSignpostIntervalState = AppModel.saveSignposter.beginInterval("storeSave")
+        defer { AppModel.saveSignposter.endInterval("storeSave", signpost) }
         let slot: String = SaveSlot.key(for: save.request)
         var stamped: SaveGame = save
         stamped.updatedAt = AppModel.nextSaveStamp(previous: previousSaveStamp(slot: slot, incoming: save), now: now)
@@ -541,6 +545,10 @@ final class AppModel {
             setRecent(SaveSummary(slot: slot, save: stamped))
         }
     }
+
+    /// Signposts of `storeSave` (polish P5, C6; Instruments > os_signpost, category "Save"). Measuring only.
+    nonisolated static let saveSignposter: OSSignposter = OSSignposter(subsystem: "com.kehantian.sudoku",
+                                                                       category: "Save")
 
     /// The stamp a save written at `now` gets (Y2 redesign §6): `min(maxStamp, max(now, previous + 1))`, never
     /// negative. So continuing a game that came from a device with a fast clock still wins afterwards.

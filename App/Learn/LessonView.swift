@@ -93,8 +93,7 @@ struct LessonView: View {
             }
         case .practice:
             practiceView(card, side: side)
-                .compositingGroup()
-                .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+                .boardShadow()
         case .board, .pattern, .demo, .figure:
             if let drawing = model.drawing(for: card) {
                 drawnView(card, drawing, side: side)
@@ -112,8 +111,7 @@ struct LessonView: View {
         let probe: Bool = app.config.isUITest && app.config.motion && !still
         return FigurePlayer(drawing: drawing, side: side, frozen: still, probe: probe, cardText: card.text)
             .id("drawn-" + String(card.index))
-            .compositingGroup()
-            .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+            .boardShadow()
     }
 
     /// The explain sheet (`close` set) keeps E4b's figure: the final scene, not animated, and of the overlay marks
@@ -135,8 +133,21 @@ struct LessonView: View {
         return FigurePlayer(stages: figure.stages, marks: marks, side: side, frozen: still, probe: probe,
                             cages: figure.cages)
             .id(identity)
-            .compositingGroup()
-            .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+            .boardShadow(insets: LessonView.figureBoardInsets(tagged: !marks.stageTags.isEmpty, side: side))
+    }
+
+    /// Where the board sits inside a `FigurePlayer` of side `side` (polish P5, C1: the static board shadow goes
+    /// behind the board only). A figure without stage tags is the board. With stage tags `BoardAnimationView` is a
+    /// `side` square holding the tag line (`BoardAnimationView.tagHeight`), a 6-pt gap and a smaller board, centred;
+    /// this mirrors that layout.
+    static func figureBoardInsets(tagged: Bool, side: CGFloat) -> EdgeInsets {
+        guard tagged else { return EdgeInsets() }
+        let lead: CGFloat = BoardAnimationView.tagHeight + 6
+        let cell: CGFloat = floor(max(120, side - lead) / 9 * 2) / 2
+        let total: CGFloat = cell * 9
+        let across: CGFloat = (side - total) / 2
+        let down: CGFloat = (side - lead - total) / 2
+        return EdgeInsets(top: down + lead, leading: across, bottom: down, trailing: across)
     }
 
     @ViewBuilder

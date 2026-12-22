@@ -24,7 +24,8 @@ struct CellDisplay: Equatable {
     let style: DigitStyle
     let isError: Bool
     let fill: CellFill
-    /// Value of the selected cell (0 = none); matching notes are accented.
+    /// Value of the selected cell where this cell shows it as a note; 0 = none (no digit selected, a filled cell, or
+    /// no such note). The matching note is accented.
     let accentDigit: UInt8
     let isSelected: Bool
 
@@ -1058,8 +1059,15 @@ final class GameModel {
                 isError = state.isWrong(i)
             }
             let fill = fillFor(i, selected: sel, selectedValue: selectedValue, value: cell.value)
+            // Polish P5 (C3): only a cell that shows this digit as a note uses the accent, so only the displays of
+            // those cells change when the selected digit changes (the other cells stay equal and are not redrawn).
+            var accent: UInt8 = 0
+            if selectedValue >= 1 && selectedValue <= 9 && cell.value == 0
+                && cell.notes & (UInt16(1) << UInt16(selectedValue - 1)) != 0 {
+                accent = selectedValue
+            }
             result.append(CellDisplay(index: i, value: cell.value, notes: cell.notes, style: style,
-                                      isError: isError, fill: fill, accentDigit: selectedValue,
+                                      isError: isError, fill: fill, accentDigit: accent,
                                       isSelected: sel == i))
         }
         return result

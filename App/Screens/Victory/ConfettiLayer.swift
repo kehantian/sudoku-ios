@@ -1,7 +1,8 @@
 import SwiftUI
 import SudokuCore
 
-/// The victory confetti (APP-8, PLAN-app8 §6, D7): one `Canvas` in a 60 Hz `TimelineView`; every piece is drawn from
+/// The victory confetti (APP-8, PLAN-app8 §6, D7): one `Canvas` in a display-paced `TimelineView(.animation)`
+/// (polish P5, C2: the display's frame clock, up to 120 Hz); every piece is drawn from
 /// the closed form `Confetti.state` (no per-frame state, no layout). Plain values only (pieces, colours, start), so
 /// nothing observable is read inside the Canvas (R11). The owner removes the layer when the last piece has ended or
 /// the scene is not active; it never takes taps and is hidden from accessibility.
@@ -16,7 +17,7 @@ struct ConfettiLayer: View {
         let list: [ConfettiPiece] = pieces
         let palette: [Color] = colors
         let origin: Date = start
-        TimelineView(.periodic(from: origin, by: 1.0 / 60.0)) { context in
+        TimelineView(.animation) { context in
             Canvas { gc, size in
                 ConfettiLayer.draw(in: &gc, size: size, time: context.date.timeIntervalSince(origin), pieces: list,
                                    colors: palette)

@@ -358,8 +358,8 @@ struct GameContent: View {
         let level: Double = flashSequence.level(serial: shown?.serial ?? 0, still: flashStill)
         return boardView(metrics, highlight: highlight, flash: shown?.flash ?? [], level: level)
             .victoryBoardSensor(enabled: VictoryHost.probe(app.config), frame: $boardFrame)
-            .compositingGroup()
-            .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+            // C1: one static plate behind the board grid (not the minefield rails) casts the shadow.
+            .boardShadow(insets: BoardSurface.railInsets(metrics.rails))
             .overlay(alignment: .bottom) {
                 noticeOverlay(inside: inside, gap: gap)
             }
@@ -587,8 +587,7 @@ struct GameContent: View {
             ExplainBoardView(scene: current.scene(cages: model.state.puzzle.cages), cages: model.state.puzzle.cages,
                              cageOf: model.cageOf, isKiller: model.isKiller, boardSide: metrics.boardSide,
                              sweeps: shownSweeps, sweepUniform: sweepMode == UnitSweepMode.fade)
-                .compositingGroup()
-                .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+                .boardShadow()
                 .zIndex(1)
         } else if let mine = model.mineExplain {
             // Minefield (M7d): the read-only explain board with its rails, in `MineBoardBlock`'s frame.
@@ -596,8 +595,7 @@ struct GameContent: View {
                                   hinted: model.state.cells.map { (cell: CellState) -> Bool in cell.isHinted },
                                   boardSide: metrics.boardSide, rails: metrics.rails, sweeps: shownSweeps,
                                   sweepUniform: sweepMode == UnitSweepMode.fade)
-                .compositingGroup()
-                .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 6)
+                .boardShadow(insets: BoardSurface.railInsets(metrics.rails))
                 .zIndex(1)
         } else {
             board(metrics, highlight: highlight)

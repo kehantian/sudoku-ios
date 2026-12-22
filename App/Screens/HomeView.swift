@@ -391,8 +391,16 @@ struct HomeView: View {
 
     // MARK: - Tiles
 
-    @ViewBuilder
+    /// The six tiles in one `GlassGroup(spacing: 0)` (polish P5, C5): their glass renders together; spacing 0 keeps
+    /// the shapes from merging.
     private func tileGrid(_ m: HomeMetrics) -> some View {
+        return GlassGroup(spacing: 0) {
+            tileStack(m)
+        }
+    }
+
+    @ViewBuilder
+    private func tileStack(_ m: HomeMetrics) -> some View {
         if m.singleColumn {
             VStack(spacing: m.rowGap) {
                 presetTile(Preset.easy, m)
