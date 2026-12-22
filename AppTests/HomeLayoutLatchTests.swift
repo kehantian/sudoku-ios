@@ -1019,6 +1019,12 @@ final class HomeLayoutLatchTests: XCTestCase {
         func offset(_ m: HomeMetrics) -> CGFloat {
             return (top + m.topInset + bottom - m.bottomInset) / 2 - size.height / 2
         }
+
+        /// iPhone: the middle of 「数独」. The system centres a title on the upper 44 pt of the bar row, the height of its
+        /// buttons; `HomeTitle` stands `titleDrop` lower.
+        var titleMiddle: CGFloat {
+            return top - HomeMetrics.compactTitleBarAllowance + 44 / 2 + HomeMetrics.titleDrop
+        }
     }
 
     private let phone17e = Screen(name: "17e", size: CGSize(width: 390, height: 844), top: 101, bottom: 761)
@@ -1146,6 +1152,42 @@ final class HomeLayoutLatchTests: XCTestCase {
             XCTAssertEqual(m.topInset, 12, accuracy: 0.001)
             XCTAssertEqual(m.sectionGap, 12, accuracy: 0.001)
             XCTAssertEqual(m.bottomInset, 12, accuracy: 0.001)
+        }
+    }
+
+    // MARK: - The title's height (KT: 「"数独"需要在略微往下一点」)
+
+    /// "A little lower": 10 to 18 pt. The title's middle is 34 pt under the status bar (22 where the system puts it),
+    /// as in the layout KT had approved in tab T5. `checkHomeTitle` in the UI tests reads it from the pixels.
+    func testTheTitleStandsALittleLower() {
+        XCTAssertGreaterThanOrEqual(HomeMetrics.titleDrop, 10)
+        XCTAssertLessThanOrEqual(HomeMetrics.titleDrop, 18)
+        XCTAssertEqual(phone17e.titleMiddle, 81, accuracy: 0.001)
+        XCTAssertEqual(phone17.titleMiddle, 96, accuracy: 0.001)
+        XCTAssertEqual(phoneMax.titleMiddle, 96, accuracy: 0.001)
+    }
+
+    /// Lowered, the title still ends inside the bar row and clear of the hero, on every iPhone height from the SE to
+    /// the Pro Max: by 16 pt at the default text size (34 pt), and by the 12 pt between two tiles at the largest size
+    /// that keeps the title in the bar row (`.xxxLarge`, 40 pt).
+    func testTheLoweredTitleKeepsClearOfTheHero() {
+        // 数独 reaches 15.7 pt below its middle at 34 pt (read off the iPhone 17 screenshots).
+        let reach: CGFloat = 15.7 / 34
+        let titles: [(points: CGFloat, clear: CGFloat)] = [(points: 34, clear: 16), (points: 40, clear: 12)]
+        for title in titles {
+            let what: String = String(describing: title.points) + " pt title"
+            // The lower edge of its glyphs, measured from the page's top edge (negative: inside the bar row).
+            let middle: CGFloat = 44 / 2 + HomeMetrics.titleDrop
+            let edge: CGFloat = middle + reach * title.points - HomeMetrics.compactTitleBarAllowance
+            XCTAssertLessThanOrEqual(edge, 0, what + " leaves the bar row")
+            for height in stride(from: CGFloat(510), through: 760, by: 5) {
+                for start in [true, false] {
+                    let m = HomeMetrics(size: CGSize(width: 390, height: height), accessibilitySize: false,
+                                        compactHero: start)
+                    XCTAssertGreaterThanOrEqual(m.topInset - edge, title.clear,
+                                                what + " above the hero at " + String(describing: height))
+                }
+            }
         }
     }
 }

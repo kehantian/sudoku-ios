@@ -9,8 +9,8 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Batch 6: home, level grid, custom sheet
 
-    /// Home without a saved game (the start card), classic and killer. Light also checks where the cards stand on the
-    /// screen, in all three modes (`checkHomeBalance`).
+    /// Home without a saved game (the start card), classic and killer. Light also checks where the title and the cards
+    /// stand on the screen, in all three modes (`checkHomeBalance`).
     @MainActor
     func test01_Home() throws {
         for appearance in UITestSupport.appearances {
@@ -36,13 +36,10 @@ final class ScreenshotTests: XCTestCase {
     /// the numbers go to the log (`HOME-BALANCE …`).
     /// - The hero starts below the title bar, and the clear height above it is at most `homeMaxSpaceAbove` of the clear
     ///   height below the tiles.
-    /// - iPhone: the middle of the cards is about the middle of the screen, and the tab bar is at least as far from the
-    ///   tiles as the switch is from the hero.
+    /// - iPhone: the middle of the cards is about the middle of the screen, the tab bar is at least as far from the
+    ///   tiles as the switch is from the hero, and 「数独」 stands where `checkHomeTitle` wants it.
     @MainActor
     private func checkHomeBalance(_ app: XCUIApplication, hero: String) {
-        func points(_ value: CGFloat) -> String {
-            return String(format: "%.1f", Double(value))
-        }
         var before: [CGRect] = []
         for mode in ["mode_classic", "mode_killer", "mode_minefield"] {
             // Every frame is read after the tap, which waits for the app to be idle (iPad: rotated back to portrait).
@@ -60,7 +57,8 @@ final class ScreenshotTests: XCTestCase {
             let below: CGFloat = pageEnd - tile.maxY
             // How far the middle of the cards lies below the middle of the screen.
             let offset: CGFloat = (card.minY + tile.maxY) / 2 - app.frame.midY
-            var line: String = UITestSupport.deviceSlug + " " + hero + " " + mode
+            let what: String = UITestSupport.deviceSlug + " " + hero + " " + mode
+            var line: String = what
             line += " cards=" + points(card.minY) + "-" + points(tile.maxY) + " above=" + points(above)
             line += " gap=" + points(gap) + " below=" + points(below) + " offset=" + points(offset)
             print("HOME-BALANCE " + line)
@@ -72,6 +70,7 @@ final class ScreenshotTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(offset, -UITestSupport.homeMaxAboveMiddle,
                                             "the cards sit too high: " + line)
                 XCTAssertGreaterThanOrEqual(below, gap - 1, "the tab bar crowds the tiles: " + line)
+                checkHomeTitle(app, bar: titleBar, card: card, what)
             }
 
             let now: [CGRect] = [card, segment, tile]
@@ -83,14 +82,57 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// One decimal, e.g. `131.4`.
+    private func points(_ value: CGFloat) -> String {
+        return String(format: "%.1f", Double(value))
+    }
+
+    /// iPhone: 「数独」 stands in the bar row, a little lower than the system would put it (KT: 「"数独"需要在略微往下一点」).
+    /// Its height is read from the pixels between the status bar and the hero, so glyphs that are cut off fail too; the
+    /// numbers go to the log (`HOME-TITLE …`).
+    /// - Lowering the title did not make the bar any higher than on the pushed screens.
+    /// - VoiceOver finds the title (`home_title`) as the name of the app, with its frame around the glyphs.
+    /// - The glyphs are whole, their middle is `homeTitleMiddle` below the status bar, and they end at least
+    ///   `homeTitleMinGap` above the hero.
+    @MainActor
+    private func checkHomeTitle(_ app: XCUIApplication, bar: CGRect, card: CGRect, _ what: String) {
+        let title: XCUIElement = waitFor(app, UITestSupport.homeTitleIdentifier)
+        let frame: CGRect = title.frame
+        let strip: CGRect = CGRect(x: frame.minX, y: bar.minY, width: frame.width, height: card.minY - 1 - bar.minY)
+        guard let pixels = ScreenPixels(png: XCUIScreen.main.screenshot().pngRepresentation, screen: app.frame),
+              let ink = pixels.inkEdges(in: strip, step: 0.35) else {
+            XCTFail("no title above the hero: " + what)
+            return
+        }
+
+        let middle: CGFloat = (ink.top + ink.bottom) / 2 - bar.minY
+        let gap: CGFloat = card.minY - ink.bottom
+        var line: String = what + " ink=" + points(ink.top) + "-" + points(ink.bottom) + " middle=" + points(middle)
+        line += " gap=" + points(gap) + " element=" + points(frame.minY) + "-" + points(frame.maxY)
+        line += " bar=" + points(bar.minY) + "-" + points(bar.maxY)
+        print("HOME-TITLE " + line)
+
+        XCTAssertEqual(Double(bar.height), UITestSupport.compactTitleBarAllowance, accuracy: 1,
+                       "the bar is not as high as on the pushed screens: " + line)
+        XCTAssertEqual(title.label, UITestSupport.homeTitle, "the title for VoiceOver: " + line)
+        XCTAssertGreaterThanOrEqual(ink.bottom - ink.top, UITestSupport.homeTitleMinHeight,
+                                    "the title is cut off: " + line)
+        XCTAssertTrue(UITestSupport.homeTitleMiddle.contains(middle), "the title stands too high or too low: " + line)
+        XCTAssertGreaterThanOrEqual(gap, UITestSupport.homeTitleMinGap, "the title crowds the hero: " + line)
+        XCTAssertTrue(frame.minY <= ink.top && ink.bottom <= frame.maxY, "VoiceOver's frame is off the title: " + line)
+    }
+
     /// The level list with the next level near the top (8: the list opens at level 1) and far down
-    /// (`checkFarLevels`).
+    /// (`checkFarLevels`). The back button carries the name of the home (for VoiceOver; iOS 26 draws only the chevron).
     @MainActor
     func test02_LevelGrid() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance, extraArguments: UITestSupport.progressArguments)
             tap(app, "difficulty_easy")
             waitFor(app, "levels_next")
+            let back: XCUIElement = app.navigationBars.buttons
+                .matching(NSPredicate(format: "label CONTAINS %@", UITestSupport.homeTitle)).firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 5), "no back button named " + UITestSupport.homeTitle)
             XCTAssertTrue(waitUntilHittable(element(app, "level_1"), timeout: UITestSupport.defaultTimeout),
                           "level_1 is not on the first screen (next level 8)")
             snap("03-levels", appearance: appearance)
@@ -294,7 +336,7 @@ final class ScreenshotTests: XCTestCase {
     // MARK: - v0.2 B6: home continue card, settings, infinite picker
 
     /// Home with a level save, seeded progress and infinite stats: continue card with the mini board, 无限 tile. Light
-    /// also checks where the cards stand on the screen, in all three modes (`checkHomeBalance`).
+    /// also checks where the title and the cards stand on the screen, in all three modes (`checkHomeBalance`).
     @MainActor
     func test10_HomeContinue() throws {
         for appearance in UITestSupport.appearances {
@@ -1417,10 +1459,11 @@ final class ScreenshotTests: XCTestCase {
 
     /// The home's measured layout (Y3c plan §1.4 B, updated Y3d), light, no snaps, with the hidden home probe
     /// (`-uitest-home-probe on`).
-    /// 1. The title-bar allowance: a launch with the system large title (`shown`) and one without the navigation bar
+    /// 1. The title-bar allowance: a launch with the navigation bar and its title (`shown`) and one without the bar
     ///    (`-uitest-home-title hidden`, the pre-F1a chrome). Same width, the hidden one starts higher; compact width
     ///    (iPhone) checks `shown.ta == 54` and `hidden.h − shown.h` against it (± 8 pt): the title stands in the bar
-    ///    row, not in a second row below it (106); regular width (iPad, portrait and landscape) checks
+    ///    row, not in a second row below it (106), and lowering it in that row (`HomeMetrics.titleDrop`, 12 pt) did not
+    ///    make the row higher (66); regular width (iPad, portrait and landscape) checks
     ///    `shown.ta == 96` (the KT design choice), `hidden.h − shown.h` against the physically
     ///    measured iPad delta (`UITestSupport.measuredRegularTitleBarDelta`, 42 ± 8 pt), and on tall launches that
     ///    `shown.hero` matches `clamp((shown.h + 96) * 0.18, 180, 240)`. iPad: also in landscape (both launches), where
@@ -1503,8 +1546,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Checks the title-bar allowance and measured delta between the bar-shown and bar-hidden launches:
-    /// - Compact width (iPhone): `shown.ta` is `UITestSupport.compactTitleBarAllowance` (54, the bar row with the large
-    ///   title in it) and `hidden.h − shown.h` matches it within `UITestSupport.homeAllowanceTolerance` (8 pt).
+    /// - Compact width (iPhone): `shown.ta` is `UITestSupport.compactTitleBarAllowance` (54, the bar row with the title
+    ///   in it) and `hidden.h − shown.h` matches it within `UITestSupport.homeAllowanceTolerance` (8 pt).
     /// - Regular width (iPad, portrait and landscape): `shown.ta` is `UITestSupport.regularTitleBarAllowance` (96, KT
     ///   design choice), `hidden.h − shown.h` matches `UITestSupport.measuredRegularTitleBarDelta` (42 ± 8 pt), and on
     ///   tall launches (`!shown.wide`, no save so `compactHero == true`) `shown.hero` matches the regular tall start

@@ -304,19 +304,24 @@ final class L10nFitTests: XCTestCase {
         return HomeMetrics(size: homeSize, accessibilitySize: false, compactHero: true)
     }
 
-    /// The large title in the bar row (`HomeView.titleMode`): one line, which iOS 26 cuts off with 「…」 instead of
-    /// shrinking it. The home has no toolbar item, so it has the whole row less the 16 pt margins, also at the largest
-    /// text size that keeps it in that row (`.xxxLarge`).
+    /// The title in the bar row (`HomeTitle`), at the default text size and at the largest one that keeps it in that
+    /// row (`.xxxLarge`): one line that is never shortened, so it has to fit the row less the 16 pt margins (the home
+    /// has no other item there). It fills that width, so the text starts at the leading margin, and it is as high as
+    /// the plain text: `HomeMetrics.titleDrop` lowers the glyphs without making the item, and so the bar, any taller.
     @MainActor
     func testHomeTitleFitsTheBarRow() {
         XCTAssertTrue(HomeMetrics.titleInBarRow(regularWidth: false, accessibilitySize: false))
-        let largest: UITraitCollection = UITraitCollection(
-            preferredContentSizeCategory: UIContentSizeCategory.extraExtraExtraLarge)
-        let style: UIFont = UIFont.preferredFont(forTextStyle: UIFont.TextStyle.largeTitle, compatibleWith: largest)
-        checkSlots("home title") { () -> [Slot] in
-            let font: UIFont = UIFont.systemFont(ofSize: style.pointSize, weight: UIFont.Weight.bold)
-            return [Slot(name: "title", text: S.appTitle, natural: L10nFitTests.width(S.appTitle, font),
-                         available: L10nFitTests.homeSize.width - 2 * 16, scale: 1)]
+        let row: CGFloat = L10nFitTests.homeSize.width - 2 * 16
+        for text in [DynamicTypeSize.large, DynamicTypeSize.xxxLarge] {
+            checkSlots("home title at \(text)") { () -> [Slot] in
+                let plain = Text(S.appTitle).font(Font.largeTitle.weight(.bold))
+                let line: CGFloat = L10nFitTests.naturalSize(plain, text: text).height
+                let natural: CGFloat = L10nFitTests.naturalSize(HomeTitle(), text: text).width
+                let shown: CGSize = L10nFitTests.fittedSize(HomeTitle(), width: row, text: text)
+                XCTAssertEqual(shown.width, row, accuracy: 0.5, "the title does not fill the row in " + L10n.language)
+                XCTAssertEqual(shown.height, line, accuracy: 0.5, "the drop makes the title taller in " + L10n.language)
+                return [Slot(name: "title", text: S.appTitle, natural: natural, available: row, scale: 1)]
+            }
         }
     }
 

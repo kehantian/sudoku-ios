@@ -138,9 +138,11 @@ enum UITestSupport {
         static let lessonFirstCard: String = "第 1 張，"
     }
 
-    /// `S.appTitle` (zh-Hans): the home's system large title (APP-21 F1a). It replaced the custom header whose
-    /// `home_title` identifier the tests waited on; the system title carries no identifier, only its text.
+    /// `S.appTitle` (zh-Hans): the home's title. It names the home's navigation bar, which the tests wait on (APP-21
+    /// F1a), and the back button of a screen pushed from the home.
     static let homeTitle: String = "数独"
+    /// The title itself on iPhone (`HomeTitle` in the app); on iPad the system draws it, without an identifier.
+    static let homeTitleIdentifier: String = "home_title"
 
     /// Tab titles, equal to `S.tabPlay`, `S.tabHistory`, `S.more` in the app (UI tests cannot import `S`).
     static let tabPlayTitle: String = "游戏"
@@ -400,6 +402,14 @@ enum UITestSupport {
     /// gives 2 pt below (iPhone 17) to 19 pt above (Pro Max); it gave up to 43 pt below.
     static let homeMaxBelowMiddle: CGFloat = 8
     static let homeMaxAboveMiddle: CGFloat = 24
+    /// iPhone: how far the middle of the glyphs of 「数独」 lies below the status bar (`checkHomeTitle`), in points. The
+    /// system puts a title in the bar row at 22.7; KT wanted it "a little lower" (「"数独"需要在略微往下一点」), taken as 10
+    /// to 18 pt. `HomeMetrics.titleDrop` (12) gives 34.7.
+    static let homeTitleMiddle: ClosedRange<CGFloat> = 32.7...40.7
+    /// The glyphs of 「数独」 are 30 pt high at the default text size; less means that they are cut off.
+    static let homeTitleMinHeight: CGFloat = 28
+    /// The least clear height between those glyphs and the hero. The layout gives 17.7 pt (17e) to 27.3 pt (Pro Max).
+    static let homeTitleMinGap: CGFloat = 16
 
     /// A short device name for log lines ("iPhone-17e"): the simulator's name without spaces.
     @MainActor
@@ -855,10 +865,9 @@ extension XCTestCase {
         return el
     }
 
-    /// The home screen is showing: waits for its system large title (APP-21 F1a), the navigation bar titled `title`
-    /// (the app title in the launch language; `UITestSupport.homeTitle` is the zh-Hans one) or, failing that, a static
-    /// text of that title inside a navigation bar. A pushed screen has a bar of its own title, so this is only found
-    /// on the home.
+    /// The home screen is showing: waits for the navigation bar titled `title` (APP-21 F1a; the app title in the launch
+    /// language, `UITestSupport.homeTitle` is the zh-Hans one) or, failing that, a static text of that title inside a
+    /// navigation bar. A pushed screen has a bar of its own title, so this is only found on the home.
     @MainActor
     @discardableResult
     func waitForHomeTitle(_ app: XCUIApplication, title: String = UITestSupport.homeTitle,
@@ -1287,17 +1296,23 @@ struct ScreenPixels {
                            blue: Double(bytes[o + 2]) / 255)
     }
 
-    /// Every pixel of a rectangle given in screen points, as RGB bytes; nil if no pixel of it is in the screenshot.
-    private func samples(in rect: CGRect) -> [(r: UInt8, g: UInt8, b: UInt8)]? {
+    /// The pixel columns and rows of a rectangle given in screen points; nil if no pixel of it is in the screenshot.
+    private func pixelArea(of rect: CGRect) -> (columns: Range<Int>, rows: Range<Int>)? {
         let left: Int = max(0, Int(((rect.minX - origin.x) * scale).rounded(.up)))
         let right: Int = min(width, Int(((rect.maxX - origin.x) * scale).rounded(.down)))
         let top: Int = max(0, Int(((rect.minY - origin.y) * scale).rounded(.up)))
         let bottom: Int = min(height, Int(((rect.maxY - origin.y) * scale).rounded(.down)))
         guard left < right, top < bottom else { return nil }
+        return (columns: left..<right, rows: top..<bottom)
+    }
+
+    /// Every pixel of a rectangle given in screen points, as RGB bytes; nil if no pixel of it is in the screenshot.
+    private func samples(in rect: CGRect) -> [(r: UInt8, g: UInt8, b: UInt8)]? {
+        guard let area = pixelArea(of: rect) else { return nil }
         var list: [(r: UInt8, g: UInt8, b: UInt8)] = []
-        list.reserveCapacity((right - left) * (bottom - top))
-        for row in top..<bottom {
-            for column in left..<right {
+        list.reserveCapacity(area.columns.count * area.rows.count)
+        for row in area.rows {
+            for column in area.columns {
                 let o: Int = (row * width + column) * 4
                 list.append((r: bytes[o], g: bytes[o + 1], b: bytes[o + 2]))
             }
@@ -1333,6 +1348,28 @@ struct ScreenPixels {
         steps.sort()
         let index: Int = min(steps.count - 1, Int((Double(steps.count) * 0.995).rounded(.down)))
         return steps[index]
+    }
+
+    /// The upper and the lower edge, in screen points, of what is drawn on the surface of a rectangle: its first and
+    /// its last pixel row with a pixel more than `step` (largest channel difference, 0...1) from the median colour. nil
+    /// if nothing is drawn there.
+    func inkEdges(in rect: CGRect, step: Double) -> (top: CGFloat, bottom: CGFloat)? {
+        guard let area = pixelArea(of: rect), let list = samples(in: rect), let surface = median(in: rect) else {
+            return nil
+        }
+        var first: Int? = nil
+        var last: Int = 0
+        for (index, sample) in list.enumerated() {
+            let color: ScreenColor = ScreenColor(red: Double(sample.r) / 255, green: Double(sample.g) / 255,
+                                                 blue: Double(sample.b) / 255)
+            guard surface.step(to: color) > step else { continue }
+            // `samples` lists the pixels row by row.
+            let row: Int = area.rows.lowerBound + index / area.columns.count
+            first = first ?? row
+            last = row
+        }
+        guard let start = first else { return nil }
+        return (top: origin.y + CGFloat(start) / scale, bottom: origin.y + CGFloat(last + 1) / scale)
     }
 }
 
