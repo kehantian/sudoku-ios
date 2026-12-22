@@ -153,7 +153,9 @@ jobs:
         run: |
           awk '/knownRegions = \(/,/\);/' Sudoku.xcodeproj/project.pbxproj
           FAIL=0
-          for L in en zh-Hans zh-Hant; do
+          REGIONS=$(sed -e 's/#.*//' scripts/l10n-languages.txt | xargs)
+          [ -n "$REGIONS" ] || { echo "::error::scripts/l10n-languages.txt lists no language"; exit 1; }
+          for L in $REGIONS; do
             awk '/knownRegions = \(/,/\);/' Sudoku.xcodeproj/project.pbxproj | grep -qE "^[[:space:]]*\"?$L\"?,?[[:space:]]*$" \
               || { echo "::error::knownRegions lacks $L"; FAIL=1; }
           done
