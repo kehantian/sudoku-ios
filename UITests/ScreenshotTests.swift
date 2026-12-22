@@ -26,13 +26,16 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// The level list with the next level near the top (8: the list opens at level 1) and far down
+    /// (`checkFarLevels`).
     @MainActor
     func test02_LevelGrid() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance, extraArguments: UITestSupport.progressArguments)
             tap(app, "difficulty_easy")
-            waitFor(app, "level_1")
             waitFor(app, "levels_next")
+            XCTAssertTrue(waitUntilHittable(element(app, "level_1"), timeout: UITestSupport.defaultTimeout),
+                          "level_1 is not on the first screen (next level 8)")
             snap("03-levels", appearance: appearance)
             if appearance == "dark" {
                 // Polish P1 (A2): the main button is the deep blue in dark too, so its white label stays readable.
@@ -40,7 +43,28 @@ final class ScreenshotTests: XCTestCase {
                                   "dark levels_next")
             }
             app.terminate()
+            checkFarLevels(appearance: appearance)
         }
+    }
+
+    /// Polish P4 (A8): with 140 levels done the list opens with level 141 in view, whole and above the docked 下一关
+    /// (on an iPad in portrait it is on the first screen anyway). Shot `57-levels-far`; then a tap on the tile, with no
+    /// scrolling before it, opens the game.
+    @MainActor
+    private func checkFarLevels(appearance: String) {
+        let app = launchApp(appearance: appearance, extraArguments: UITestSupport.farProgressArguments)
+        tap(app, "difficulty_easy")
+        waitForLabel(app, "levels_next", containing: String(UITestSupport.farLevel))
+        let identifier: String = "level_" + String(UITestSupport.farLevel)
+        let level: XCUIElement = element(app, identifier)
+        XCTAssertTrue(waitUntilHittable(level, timeout: UITestSupport.defaultTimeout),
+                      identifier + " is not in view when the list opens")
+        let dock: CGRect = waitFor(app, "levels_next").frame
+        XCTAssertLessThanOrEqual(level.frame.maxY, dock.minY, identifier + " lies behind 下一关")
+        snap("57-levels-far", appearance: appearance)
+        level.tap()
+        waitFor(app, "cell_1_1", timeout: 30)
+        app.terminate()
     }
 
     @MainActor

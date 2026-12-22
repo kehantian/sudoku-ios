@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import UIKit
 import SudokuCore
 @testable import Sudoku
@@ -341,6 +342,173 @@ final class L10nFitTests: XCTestCase {
                               available: inner - symbol - 6, scale: 0.7))
             return slots
         }
+    }
+
+    /// 「开始」 / 「继续」 on the home card (`HomeHero.titles`: bold title 2, down to 0.6) with the play symbol beside it
+    /// (small scale, spacing 6), next to the small board: card padding and gap 16 pt.
+    @MainActor
+    func testHomeHeroTitleFitsBesideThePlaySymbol() throws {
+        let font: UIFont = UIFont.systemFont(ofSize: L10nFitTests.size(UIFont.TextStyle.title2),
+                                             weight: UIFont.Weight.bold)
+        let play: UIImage = try XCTUnwrap(UIImage(
+            systemName: "play.fill", withConfiguration: UIImage.SymbolConfiguration(font: font, scale: .small)))
+        checkSlots("home hero title") { () -> [Slot] in
+            let titles: [(text: String, compact: Bool)] = [(text: S.start, compact: true),
+                                                           (text: S.resume, compact: false)]
+            return titles.map { (title: (text: String, compact: Bool)) -> Slot in
+                let m = HomeMetrics(size: L10nFitTests.homeSize, accessibilitySize: false, compactHero: title.compact)
+                let room: CGFloat = m.contentWidth - 2 * 16 - m.miniBoardSide - 16 - 6 - play.size.width
+                return Slot(name: title.compact ? "start" : "resume", text: title.text,
+                            natural: L10nFitTests.width(title.text, font), available: room,
+                            scale: HomeHero.titleScale)
+            }
+        }
+    }
+
+    // MARK: - 无限
+
+    /// Row names of the infinite picker (semibold title 3, down to 0.7) beside three figures of three digits, which take
+    /// their width first (`InfiniteRowContent`).
+    @MainActor
+    func testInfiniteRowNamesFit() {
+        let many: InfiniteStats = InfiniteStats(completed: 888, currentStreak: 888, bestStreak: 888)
+        let figures: CGFloat = L10nFitTests.naturalSize(InfiniteFigures(stats: many, widest: many, large: false)).width
+        XCTAssertGreaterThan(figures, 0)
+        // 20 pt page margins; name, spacer, figures and trailing icon with three gaps.
+        let row: CGFloat = 390 - 2 * 20 - 2 * InfiniteRowContent.sidePadding(large: false)
+        let gaps: CGFloat = 3 * InfiniteRowContent.spacing(large: false) + InfiniteRowContent.nameGap
+        let room: CGFloat = row - gaps - figures - InfiniteRowContent.trailingWidth(large: false)
+        checkSlots("infinite row name") { () -> [Slot] in
+            let font: UIFont = UIFont.systemFont(ofSize: L10nFitTests.size(UIFont.TextStyle.title3),
+                                                 weight: UIFont.Weight.semibold)
+            let names: [String] = Preset.allCases.map { (preset: Preset) -> String in S.presetName(preset) } + [S.custom]
+            return names.map { (name: String) -> Slot in
+                Slot(name: name, text: name, natural: L10nFitTests.width(name, font), available: room, scale: 0.7)
+            }
+        }
+    }
+
+    /// The figures of all rows form columns: every row has the same three widths, whatever its own counts, on the
+    /// iPhone and on the iPad and at large text. The rows below fill one column at a time, so equal totals mean equal
+    /// columns.
+    @MainActor
+    func testInfiniteFiguresFormColumns() {
+        let rows: [InfiniteStats] = [
+            InfiniteStats(completed: 1234, currentStreak: 0, bestStreak: 0),
+            InfiniteStats(completed: 3, currentStreak: 56, bestStreak: 0),
+            InfiniteStats(completed: 0, currentStreak: 1, bestStreak: 789),
+            InfiniteStats(),
+        ]
+        let widest: InfiniteStats = InfiniteFigures.widest(rows)
+        XCTAssertEqual(widest, InfiniteStats(completed: 1234, currentStreak: 56, bestStreak: 789))
+        for large in [false, true] {
+            for text in [DynamicTypeSize.large, DynamicTypeSize.accessibility1] {
+                let widths: [CGFloat] = rows.map { (stats: InfiniteStats) -> CGFloat in
+                    let figures = InfiniteFigures(stats: stats, widest: widest, large: large)
+                    return L10nFitTests.naturalSize(figures, text: text).width
+                }
+                for width in widths {
+                    XCTAssertEqual(width, widths[0], accuracy: 0.01, "large \(large), \(text): \(widths)")
+                }
+            }
+        }
+    }
+
+    // MARK: - 自定义 sheet
+
+    /// Width of a row of the custom sheet on the 17e: the partial-height sheet floats 8 pt inside the screen.
+    @MainActor
+    private static var customRowWidth: CGFloat {
+        return 390 - 2 * 8 - 2 * CustomDifficultySheet.sidePadding
+    }
+
+    /// Size of `view` with nothing to fit into: its text unbroken (`ViewThatFits` then takes its first choice).
+    @MainActor
+    private static func naturalSize<Content: View>(_ view: Content,
+                                                   text: DynamicTypeSize = DynamicTypeSize.large) -> CGSize {
+        return fittedSize(view.fixedSize(), width: 10_000, text: text)
+    }
+
+    @MainActor
+    private static func fittedSize<Content: View>(_ view: Content, width: CGFloat,
+                                                  text: DynamicTypeSize = DynamicTypeSize.large) -> CGSize {
+        let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, text))
+        return host.sizeThatFits(in: CGSize(width: width, height: 10_000))
+    }
+
+    /// The technique rows of the custom sheet: (name, the value shown, the row).
+    @MainActor
+    private static func techniqueRows() -> [(name: String, value: String, row: CustomTechniqueRow)] {
+        var rows: [(name: String, value: String, row: CustomTechniqueRow)] = []
+        for level in ClassicCustom.techniqueRange {
+            rows.append((name: "classic \(level)", value: S.technique(level),
+                         row: CustomTechniqueRow(selection: Binding<Int>.constant(level),
+                                                 levels: ClassicCustom.techniqueRange, name: S.technique,
+                                                 identifier: "custom_technique")))
+        }
+        for level in MinefieldCustom.techniqueRange {
+            rows.append((name: "minefield \(level)", value: S.mineTechnique(level),
+                         row: CustomTechniqueRow(selection: Binding<Int>.constant(level),
+                                                 levels: MinefieldCustom.techniqueRange, name: S.mineTechnique,
+                                                 identifier: "custom_mine_technique")))
+        }
+        return rows
+    }
+
+    /// Polish P4 (A10): on the 17e 「最高技巧」 and its value stand unbroken on one line when both fit, else on two lines
+    /// with the value unbroken on its own. Chinese and English fit on one line for every technique.
+    @MainActor
+    func testCustomTechniqueRowFitsOrFallsToTwoLines() {
+        let width: CGFloat = L10nFitTests.customRowWidth
+        let body: UIFont = UIFont.systemFont(ofSize: L10nFitTests.size(UIFont.TextStyle.body))
+        for language in L10n.supported {
+            L10n.use(language: language)
+            let rows = L10nFitTests.techniqueRows()
+            XCTAssertEqual(rows.count, 12, language)
+            var twoLines: [String] = []
+            for item in rows {
+                let tag: String = language + " " + item.name + " '" + item.value + "'"
+                let line: CGSize = L10nFitTests.naturalSize(item.row)
+                let shown: CGSize = L10nFitTests.fittedSize(item.row, width: width)
+                if line.width <= width {
+                    XCTAssertEqual(shown.height, line.height, accuracy: 0.5, tag + ": broken with room to spare")
+                    continue
+                }
+                twoLines.append(item.value)
+                XCTAssertGreaterThan(shown.height, line.height + body.pointSize, tag + ": not on two lines")
+                // The row less the title, the spacer (4) and two gaps (8) is the value's own width.
+                let value: CGFloat = line.width - L10nFitTests.width(S.customTechnique, body) - 2 * 8 - 4
+                XCTAssertLessThanOrEqual(value, width + L10nFitTests.tolerance, tag + ": the value alone is too wide")
+            }
+            print("[l10n-fit] " + language + " custom technique row: \(rows.count) texts, \(twoLines.count) on two lines")
+            if L10n.isChinese || language == "en" {
+                XCTAssertEqual(twoLines, [], language)
+            }
+        }
+    }
+
+    /// The widest English value, 「Locked Candidates」 (it used to break beside free space): one unbroken line on the
+    /// 17e, name above value when the row is narrow or the text is large.
+    @MainActor
+    func testLockedCandidatesStaysOnOneLine() {
+        L10n.use(language: "en")
+        XCTAssertEqual(S.technique(3), "Locked Candidates")
+        let row = CustomTechniqueRow(selection: Binding<Int>.constant(3), levels: ClassicCustom.techniqueRange,
+                                     name: S.technique, identifier: "custom_technique")
+        let width: CGFloat = L10nFitTests.customRowWidth
+        let line: CGSize = L10nFitTests.naturalSize(row)
+        XCTAssertLessThanOrEqual(line.width, width + L10nFitTests.tolerance)
+        XCTAssertEqual(L10nFitTests.fittedSize(row, width: width).height, line.height, accuracy: 0.5,
+                       "broken at \(width) pt with room for \(line.width) pt")
+
+        // One line of body text more, at least.
+        let extra: CGFloat = L10nFitTests.size(UIFont.TextStyle.body)
+        XCTAssertGreaterThan(L10nFitTests.fittedSize(row, width: line.width - 20).height, line.height + extra)
+
+        let text: DynamicTypeSize = DynamicTypeSize.accessibility3
+        let largeLine: CGSize = L10nFitTests.naturalSize(row, text: text)
+        XCTAssertGreaterThan(largeLine.width, width)
+        XCTAssertGreaterThan(L10nFitTests.fittedSize(row, width: width, text: text).height, largeLine.height + extra)
     }
 
     // MARK: - More

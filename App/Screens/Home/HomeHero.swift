@@ -6,6 +6,8 @@ import SudokuCore
 /// game it starts (`home_start`). `vertical` (iPad landscape) puts the board on top.
 /// B7 polish: in the tall variants the start card is shorter (`HomeMetrics.compactHero`), its titles are centred
 /// next to a smaller preview, and the preview shows a faint decorative digit pattern instead of an empty grid.
+/// Polish P4 (A7, KT's decision D2 = A): nothing covers the board any more, the play symbol stands beside the title;
+/// a killer save and the killer preview show their cages.
 struct HomeHero: View {
     /// The most recent save, or nil (start state).
     let summary: SaveSummary?
@@ -15,23 +17,25 @@ struct HomeHero: View {
     let boardSide: CGFloat
     let vertical: Bool
     let large: Bool
-    /// Without a save: the decorative preview is a minefield board (the selected mode is minefield, M6).
-    let minefield: Bool
+    /// Without a save: the mode whose decorative preview is shown (the selected mode).
+    let mode: GameMode
     let action: () -> Void
 
     init(summary: SaveSummary?, line: String, height: CGFloat, boardSide: CGFloat, vertical: Bool, large: Bool,
-         minefield: Bool = false, action: @escaping () -> Void) {
+         mode: GameMode, action: @escaping () -> Void) {
         self.summary = summary
         self.line = line
         self.height = height
         self.boardSide = boardSide
         self.vertical = vertical
         self.large = large
-        self.minefield = minefield
+        self.mode = mode
         self.action = action
     }
 
     private static let cornerRadius: CGFloat = 28
+    /// Smallest scale of 「继续」 / 「开始」.
+    static let titleScale: CGFloat = 0.6
 
     private var cardPadding: CGFloat {
         return large ? 24 : 16
@@ -115,30 +119,27 @@ struct HomeHero: View {
 
     // MARK: - Parts
 
-    private var badgeSide: CGFloat {
-        return min(max(boardSide * 0.24, 30), 64)
+    private var board: some View {
+        return miniBoard
+            .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
     }
 
-    private var board: some View {
-        var values: [UInt8] = summary?.values ?? HomeHero.decorativeValues
-        let givens: [Bool] = summary?.givens ?? []
-        var clues: [Int8] = summary?.clues ?? []
-        if summary == nil && minefield {
-            values = HomeHero.decorativeMineValues
-            clues = HomeHero.decorativeMineClues
+    /// The saved board, else the faint preview of the selected mode.
+    private var miniBoard: MiniBoardView {
+        if let save = summary {
+            return MiniBoardView(values: save.values, givens: save.givens, side: boardSide, clues: save.clues,
+                                 cages: save.cages)
         }
-        let badge: CGFloat = badgeSide
-        return MiniBoardView(values: values, givens: givens, side: boardSide, muted: summary == nil, clues: clues)
-            .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
-            .overlay(alignment: .bottomTrailing) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: badge * 0.4, weight: .bold))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: badge, height: badge)
-                    .glassClearBadge()
-                    .padding(max(4, boardSide * 0.04))
-                    .accessibilityHidden(true)
-            }
+        switch mode {
+        case .classic:
+            return MiniBoardView(values: HomeHero.decorativeValues, givens: [], side: boardSide, muted: true)
+        case .killer:
+            return MiniBoardView(values: HomeHero.decorativeKillerValues, givens: [], side: boardSide, muted: true,
+                                 cages: HomeHero.decorativeKillerCages)
+        case .minefield:
+            return MiniBoardView(values: HomeHero.decorativeMineValues, givens: [], side: boardSide, muted: true,
+                                 clues: HomeHero.decorativeMineClues)
+        }
     }
 
     /// Start-state preview: a sparse, symmetric subset of a valid grid (decoration only, not the game it starts).
@@ -153,6 +154,21 @@ struct HomeHero: View {
         0, 0, 0, 0, 0, 9, 0, 3, 0,
         3, 0, 0, 0, 8, 0, 0, 0, 9
     ]
+
+    /// Killer start-state preview (polish P4, A7): the cages of the UI-test fixture board, without sums, and nine of
+    /// its solution's digits in a symmetric pattern (decoration only, not the game it starts).
+    static let decorativeKillerCages: [[Int]] = SamplePuzzles.killerFixture.cages.map { (cage: Cage) -> [Int] in
+        return cage.cells
+    }
+
+    static let decorativeKillerValues: [UInt8] = {
+        let solution: [UInt8] = SamplePuzzles.grid(SamplePuzzles.killerSolution)
+        var values: [UInt8] = Array(repeating: 0, count: 81)
+        for i in [4, 19, 25, 38, 40, 42, 55, 61, 76] {
+            values[i] = solution[i]
+        }
+        return values
+    }()
 
     /// Minefield start-state preview (M6): the clues of the UI-test fixture board with a few beads and rings
     /// (decoration only, not the game it starts).
@@ -172,11 +188,26 @@ struct HomeHero: View {
         return values
     }
 
+    private var titleFont: Font {
+        return large ? Font.largeTitle.weight(.bold) : Font.title2.weight(.bold)
+    }
+
+    /// The action with the play symbol beside it, and the game line. The symbol stops growing at `.xxxLarge` and the
+    /// title may shrink a little further than the line, so the symbol never costs the title a letter.
     private var titles: some View {
         VStack(alignment: .leading, spacing: large ? 6 : 2) {
-            Text(actionTitle)
-                .font(large ? Font.largeTitle.weight(.bold) : Font.title2.weight(.bold))
-                .foregroundStyle(Color.primary)
+            HStack(alignment: .firstTextBaseline, spacing: large ? 10 : 6) {
+                Text(actionTitle)
+                    .font(titleFont)
+                    .foregroundStyle(Color.primary)
+                    .minimumScaleFactor(HomeHero.titleScale)
+                Image(systemName: "play.fill")
+                    .font(titleFont)
+                    .imageScale(.small)
+                    .foregroundStyle(Color.accentColor)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+            }
             Text(verbatim: line)
                 .font(large ? Font.title3 : Font.subheadline)
                 .foregroundStyle(Color.secondary)

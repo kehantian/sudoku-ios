@@ -49,22 +49,39 @@ struct InfiniteView: View {
                               killer: app.settings.killerCustom,
                               minefield: app.settings.minefieldCustom)
             .environment(app)
-            .presentationDetents([.medium, .large])
+    }
+
+    /// All custom parameter sets of the mode share one stats bucket.
+    private var customDifficulty: Difficulty {
+        return AppModel.customDifficulty(mode: mode, classic: app.settings.classicCustom,
+                                         killer: app.settings.killerCustom, minefield: app.settings.minefieldCustom)
+    }
+
+    /// The largest count of each column over the five rows.
+    private var widest: InfiniteStats {
+        var difficulties: [Difficulty] = Preset.allCases.map { (preset: Preset) -> Difficulty in
+            return Difficulty.preset(preset)
+        }
+        difficulties.append(customDifficulty)
+        return InfiniteFigures.widest(difficulties.map { (difficulty: Difficulty) -> InfiniteStats in
+            return app.infinite.stats(mode: mode, difficulty: difficulty)
+        })
     }
 
     private func rows(rowHeight: CGFloat, large: Bool) -> some View {
-        GlassGroup(spacing: InfiniteView.rowSpacing) {
+        let widest: InfiniteStats = self.widest
+        return GlassGroup(spacing: InfiniteView.rowSpacing) {
             VStack(spacing: InfiniteView.rowSpacing) {
-                presetRow(Preset.easy, height: rowHeight, large: large)
-                presetRow(Preset.medium, height: rowHeight, large: large)
-                presetRow(Preset.hard, height: rowHeight, large: large)
-                presetRow(Preset.expert, height: rowHeight, large: large)
-                customRow(height: rowHeight, large: large)
+                presetRow(Preset.easy, widest: widest, height: rowHeight, large: large)
+                presetRow(Preset.medium, widest: widest, height: rowHeight, large: large)
+                presetRow(Preset.hard, widest: widest, height: rowHeight, large: large)
+                presetRow(Preset.expert, widest: widest, height: rowHeight, large: large)
+                customRow(widest: widest, height: rowHeight, large: large)
             }
         }
     }
 
-    private func presetRow(_ preset: Preset, height: CGFloat, large: Bool) -> some View {
+    private func presetRow(_ preset: Preset, widest: InfiniteStats, height: CGFloat, large: Bool) -> some View {
         let difficulty = Difficulty.preset(preset)
         let stats: InfiniteStats = app.infinite.stats(mode: mode, difficulty: difficulty)
         let inProgress: Bool = app.hasSave(mode: mode, difficulty: difficulty)
@@ -73,8 +90,8 @@ struct InfiniteView: View {
         return Button {
             app.startInfinite(mode: mode, difficulty: difficulty)
         } label: {
-            InfiniteRowContent(name: S.presetName(preset), stats: stats, trailing: trailing, height: height,
-                               large: large)
+            InfiniteRowContent(name: S.presetName(preset), stats: stats, widest: widest, trailing: trailing,
+                               height: height, large: large)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(S.infiniteRowLabel(S.presetName(preset), completed: stats.completed,
@@ -83,17 +100,13 @@ struct InfiniteView: View {
         .accessibilityIdentifier("infinite_" + preset.rawValue)
     }
 
-    /// All custom parameter sets of the mode share one stats bucket.
-    private func customRow(height: CGFloat, large: Bool) -> some View {
-        let difficulty: Difficulty = AppModel.customDifficulty(mode: mode, classic: app.settings.classicCustom,
-                                                               killer: app.settings.killerCustom,
-                                                               minefield: app.settings.minefieldCustom)
-        let stats: InfiniteStats = app.infinite.stats(mode: mode, difficulty: difficulty)
+    private func customRow(widest: InfiniteStats, height: CGFloat, large: Bool) -> some View {
+        let stats: InfiniteStats = app.infinite.stats(mode: mode, difficulty: customDifficulty)
         return Button {
             showsCustom = true
         } label: {
-            InfiniteRowContent(name: S.custom, stats: stats, trailing: InfiniteRowContent.Trailing.custom,
-                               height: height, large: large)
+            InfiniteRowContent(name: S.custom, stats: stats, widest: widest,
+                               trailing: InfiniteRowContent.Trailing.custom, height: height, large: large)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(S.infiniteRowLabel(S.custom, completed: stats.completed, streak: stats.currentStreak,
@@ -103,7 +116,7 @@ struct InfiniteView: View {
 }
 
 /// One picker row: name, ✓ completed, flame current streak (orange), trophy best streak (gold), trailing icon; a streak
-/// or best of 0 is grey (`Theme`, polish P3).
+/// or best of 0 is grey (`Theme`, polish P3). The figures form columns over the rows (`InfiniteFigures`, polish P4).
 struct InfiniteRowContent: View {
     enum Trailing {
         case play
@@ -113,56 +126,59 @@ struct InfiniteRowContent: View {
 
     let name: String
     let stats: InfiniteStats
+    /// The largest count of each column over all rows of the screen.
+    let widest: InfiniteStats
     let trailing: Trailing
     let height: CGFloat
     let large: Bool
 
-    init(name: String, stats: InfiniteStats, trailing: Trailing, height: CGFloat, large: Bool) {
+    init(name: String, stats: InfiniteStats, widest: InfiniteStats, trailing: Trailing, height: CGFloat,
+         large: Bool) {
         self.name = name
         self.stats = stats
+        self.widest = widest
         self.trailing = trailing
         self.height = height
         self.large = large
     }
 
     private static let cornerRadius: CGFloat = 24
-    @Environment(\.colorScheme) private var colorScheme
+
+    // Sizes shared with `L10nFitTests`.
+    static func spacing(large: Bool) -> CGFloat {
+        return large ? 20 : 12
+    }
+
+    static func sidePadding(large: Bool) -> CGFloat {
+        return large ? 24 : 18
+    }
+
+    static func trailingWidth(large: Bool) -> CGFloat {
+        return large ? 36 : 28
+    }
+
+    static let nameGap: CGFloat = 8
 
     var body: some View {
-        let dark: Bool = colorScheme == ColorScheme.dark
         let shape = RoundedRectangle(cornerRadius: InfiniteRowContent.cornerRadius, style: .continuous)
-        HStack(spacing: large ? 20 : 12) {
+        HStack(spacing: InfiniteRowContent.spacing(large: large)) {
             Text(name)
                 .font(large ? Font.title2.weight(.semibold) : Font.title3.weight(.semibold))
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Spacer(minLength: 8)
-            figure(icon: "checkmark", value: stats.completed, tint: Color.secondary)
-            figure(icon: "flame", value: stats.currentStreak,
-                   tint: Theme.streakTint(stats.currentStreak, dark: dark))
-            figure(icon: "trophy", value: stats.bestStreak, tint: Theme.awardTint(stats.bestStreak, dark: dark))
+            Spacer(minLength: InfiniteRowContent.nameGap)
+            // The figures take their width before the name does, so a long name cannot push one row's columns aside.
+            InfiniteFigures(stats: stats, widest: widest, large: large)
+                .layoutPriority(1)
             trailingIcon
-                .frame(width: large ? 36 : 28)
+                .frame(width: InfiniteRowContent.trailingWidth(large: large))
         }
-        .padding(.horizontal, large ? 24 : 18)
+        .padding(.horizontal, InfiniteRowContent.sidePadding(large: large))
         .frame(maxWidth: .infinity)
         .frame(height: height)
         .contentShape(shape)
         .glassCard(cornerRadius: InfiniteRowContent.cornerRadius, interactive: true)
-    }
-
-    private func figure(icon: String, value: Int, tint: Color) -> some View {
-        return HStack(spacing: 3) {
-            Image(systemName: icon)
-                .foregroundStyle(tint)
-            Text(verbatim: String(value))
-                .monospacedDigit()
-                .foregroundStyle(Color.primary)
-        }
-        .font(large ? Font.title3 : Font.subheadline)
-        .lineLimit(1)
-        .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -180,6 +196,63 @@ struct InfiniteRowContent: View {
             Image(systemName: "slider.horizontal.3")
                 .font(large ? Font.title3 : Font.body)
                 .foregroundStyle(Color.secondary)
+        }
+    }
+}
+
+/// The three counts of a picker row as columns (polish P4, A9). Every row is a card of its own, so there is no shared
+/// grid: each count reserves the width of the largest count of its column (digits are monospaced), which gives all
+/// rows the same three widths, and the icons and the first digits line up at any text size.
+struct InfiniteFigures: View {
+    let stats: InfiniteStats
+    /// The largest count of each column (`widest(_:)`).
+    let widest: InfiniteStats
+    let large: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    init(stats: InfiniteStats, widest: InfiniteStats, large: Bool) {
+        self.stats = stats
+        self.widest = widest
+        self.large = large
+    }
+
+    /// The largest completed count, current streak and best streak of `rows`.
+    static func widest(_ rows: [InfiniteStats]) -> InfiniteStats {
+        var result = InfiniteStats()
+        for row in rows {
+            result.completed = max(result.completed, row.completed)
+            result.currentStreak = max(result.currentStreak, row.currentStreak)
+            result.bestStreak = max(result.bestStreak, row.bestStreak)
+        }
+        return result
+    }
+
+    var body: some View {
+        let dark: Bool = colorScheme == ColorScheme.dark
+        HStack(spacing: InfiniteRowContent.spacing(large: large)) {
+            figure(icon: "checkmark", value: stats.completed, widest: widest.completed, tint: Color.secondary)
+            figure(icon: "flame", value: stats.currentStreak, widest: widest.currentStreak,
+                   tint: Theme.streakTint(stats.currentStreak, dark: dark))
+            figure(icon: "trophy", value: stats.bestStreak, widest: widest.bestStreak,
+                   tint: Theme.awardTint(stats.bestStreak, dark: dark))
+        }
+        .font(large ? Font.title3 : Font.subheadline)
+        .lineLimit(1)
+        .accessibilityHidden(true)
+    }
+
+    private func figure(icon: String, value: Int, widest: Int, tint: Color) -> some View {
+        return HStack(spacing: 3) {
+            Image(systemName: icon)
+                .foregroundStyle(tint)
+            ZStack(alignment: .leading) {
+                Text(verbatim: String(max(value, widest)))
+                    .hidden()
+                Text(verbatim: String(value))
+                    .foregroundStyle(Color.primary)
+            }
+            .monospacedDigit()
         }
     }
 }

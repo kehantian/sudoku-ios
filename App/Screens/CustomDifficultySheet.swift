@@ -4,6 +4,7 @@ import SudokuCore
 /// Custom difficulty: classic (clues, highest technique), killer (max cage size, given digits) or minefield (mines per
 /// unit, clues, highest technique; K-M12, M6).
 /// Layout matches the settings sheet (B7): title2 bold header, 24-pt side margins, 52-pt rows with hairlines.
+/// The sheet is as tall as this content (polish P4, A10); text too large for that scrolls, or opens to full height.
 struct CustomDifficultySheet: View {
     let mode: GameMode
 
@@ -17,6 +18,11 @@ struct CustomDifficultySheet: View {
     @State private var mines: Int
     @State private var mineClues: Int
     @State private var mineTechnique: Int
+    /// Height of the whole content, margins included. Starts at the height it has at the default text size, so the
+    /// sheet does not resize as it opens.
+    @State private var contentHeight: CGFloat
+
+    static let sidePadding: CGFloat = 24
 
     init(mode: GameMode, classic: ClassicCustom, killer: KillerCustom,
          minefield: MinefieldCustom = MinefieldCustom()) {
@@ -31,6 +37,7 @@ struct CustomDifficultySheet: View {
         _mines = State(initialValue: m.mines)
         _mineClues = State(initialValue: m.clues)
         _mineTechnique = State(initialValue: m.maxTechnique)
+        _contentHeight = State(initialValue: mode == GameMode.minefield ? 325 : 274)
     }
 
     var body: some View {
@@ -42,11 +49,17 @@ struct CustomDifficultySheet: View {
                 startButton
                     .padding(.top, 20)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, CustomDifficultySheet.sidePadding)
             .padding(.top, 28)
             .padding(.bottom, 20)
+            .onGeometryChange(for: CGFloat.self, of: { (proxy: GeometryProxy) -> CGFloat in
+                return proxy.size.height.rounded(.up)
+            }, action: { (height: CGFloat) in
+                contentHeight = height
+            })
         }
         .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(contentHeight), .large])
     }
 
     private var header: some View {
@@ -96,19 +109,9 @@ struct CustomDifficultySheet: View {
             }
             .padding(.vertical, 10)
             Divider()
-            HStack(spacing: 8) {
-                Text(S.customTechnique)
-                Spacer(minLength: 4)
-                Picker(S.customTechnique, selection: $technique) {
-                    ForEach(Array(ClassicCustom.techniqueRange), id: \.self) { level in
-                        Text(S.technique(level)).tag(level)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .accessibilityIdentifier("custom_technique")
-            }
-            .frame(minHeight: 52)
+            CustomTechniqueRow(selection: $technique, levels: ClassicCustom.techniqueRange, name: S.technique,
+                               identifier: "custom_technique")
+                .frame(minHeight: 52)
         }
     }
 
@@ -188,28 +191,16 @@ struct CustomDifficultySheet: View {
             }
             .padding(.vertical, 10)
             Divider()
-            HStack(spacing: 8) {
-                Text(S.customTechnique)
-                Spacer(minLength: 4)
-                Picker(S.customTechnique, selection: $mineTechnique) {
-                    ForEach(Array(MinefieldCustom.techniqueRange), id: \.self) { level in
-                        Text(S.mineTechnique(level)).tag(level)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .accessibilityIdentifier("custom_mine_technique")
-            }
-            .frame(minHeight: 52)
+            CustomTechniqueRow(selection: $mineTechnique, levels: MinefieldCustom.techniqueRange,
+                               name: S.mineTechnique, identifier: "custom_mine_technique")
+                .frame(minHeight: 52)
         }
     }
 
     // MARK: - Shared
 
     private func valueRow(_ title: String, value: Int) -> some View {
-        HStack(spacing: 8) {
-            Text(title)
-            Spacer(minLength: 4)
+        CustomSheetRow(title: title) {
             Text(verbatim: String(value))
                 .font(.body.monospacedDigit().weight(.semibold))
                 .foregroundStyle(Color.accentColor)
@@ -253,5 +244,57 @@ struct CustomDifficultySheet: View {
         let minefield: MinefieldCustom = currentMinefield
         dismiss()
         app.startCustomInfinite(mode: mode, classic: classic, killer: killer, minefield: minefield)
+    }
+}
+
+/// 「最高技巧」 with the menu of its technique names (classic and minefield).
+struct CustomTechniqueRow: View {
+    @Binding var selection: Int
+    let levels: ClosedRange<Int>
+    let name: (Int) -> String
+    let identifier: String
+
+    var body: some View {
+        CustomSheetRow(title: S.customTechnique) {
+            Picker(S.customTechnique, selection: $selection) {
+                ForEach(Array(levels), id: \.self) { level in
+                    Text(name(level)).tag(level)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+/// Name and value of one parameter of the custom sheet: on one line when both fit unbroken, else the name above and
+/// the value below it, still at the trailing edge (polish P4, A10). A plain `HStack` would break the value (「Locked
+/// Candidates」) with room to spare.
+struct CustomSheetRow<Value: View>: View {
+    private let title: String
+    private let value: Value
+
+    init(title: String, @ViewBuilder value: () -> Value) {
+        self.title = title
+        self.value = value()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Text(title)
+                    .fixedSize()
+                Spacer(minLength: 4)
+                value
+                    .fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                value
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.vertical, 8)
+        }
     }
 }

@@ -46,7 +46,7 @@ enum HomeTileStyle {
     }
 }
 
-/// Preset tile: name, `done/300`, progress ring with `done` in the middle. Opens the level list.
+/// Preset tile: name, `done/300` and a bare progress ring (polish P4, A7: the count shows once). Opens the level list.
 struct PresetTile: View {
     let preset: Preset
     let done: Int
@@ -100,17 +100,8 @@ struct PresetTile: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             Spacer(minLength: 4)
-            ZStack {
-                ProgressRing(fraction: fraction, lineWidth: max(3, ring * 0.1))
-                Text(verbatim: String(done))
-                    .font(.system(size: max(10, ring * 0.3), weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .contentTransition(.numericText())
-                    .padding(.horizontal, ring * 0.16)
-            }
-            .frame(width: ring, height: ring)
+            ProgressRing(fraction: fraction, lineWidth: max(3, ring * 0.1))
+                .frame(width: ring, height: ring)
         }
         .padding(.horizontal, HomeTileStyle.horizontalPadding(large: large))
         .frame(maxWidth: .infinity)

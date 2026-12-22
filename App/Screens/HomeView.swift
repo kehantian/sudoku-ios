@@ -340,7 +340,6 @@ struct HomeView: View {
                               killer: app.settings.killerCustom,
                               minefield: app.settings.minefieldCustom)
             .environment(app)
-            .presentationDetents([.medium, .large])
     }
 
     // MARK: - Hero
@@ -355,8 +354,7 @@ struct HomeView: View {
         }
         let line: String = S.heroLine(request)
         return HomeHero(summary: summary, line: line, height: m.heroHeight, boardSide: m.miniBoardSide,
-                        vertical: m.wide, large: m.regular, minefield: app.selectedMode == GameMode.minefield,
-                        action: { app.startHero() })
+                        vertical: m.wide, large: m.regular, mode: app.selectedMode, action: { app.startHero() })
     }
 
     // MARK: - Mode switch

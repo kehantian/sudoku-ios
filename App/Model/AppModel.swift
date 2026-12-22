@@ -17,6 +17,9 @@ struct SaveSummary: Equatable {
     /// Minefield (M6): the 81 clues of the puzzle (0...8 on open cells, -1 elsewhere), so the home mini board draws
     /// numbers, beads and rings; [] in the sudoku modes.
     let clues: [Int8]
+    /// Killer: the cells of every cage, so the home mini board shows a new killer save as killer (polish P4, A7); []
+    /// in the other modes, whose puzzles have no cages.
+    let cages: [[Int]]
     /// The hero's fill ring: filled cells / 81; minefield: mine marks / 9N (at most 1).
     let progress: Double
 
@@ -40,6 +43,7 @@ struct SaveSummary: Equatable {
         self.values = values
         self.givens = givens
         self.filled = filled
+        self.cages = save.state.puzzle.cages.map { (cage: Cage) -> [Int] in cage.cells }
         if save.request.mode == GameMode.minefield, let board = MinefieldBoard(puzzle: save.state.puzzle) {
             self.clues = board.clues
             var marked: Int = 0
@@ -159,6 +163,8 @@ final class AppModel {
 
         if config.seedProgress {
             progress.seedForUITests()
+        } else if config.seedFarProgress {
+            progress.seedFarForUITests()
         }
         if config.errorsOff {
             settings.setErrorsForUITests(false)

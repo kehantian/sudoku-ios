@@ -7,6 +7,9 @@ enum UITestSupport {
     static let defaultTimeout: TimeInterval = 15
     /// Pre-seeded progress (classic/easy 1-7 completed, killer/easy 1-2).
     static let progressArguments: [String] = ["-uitest-progress", "1"]
+    /// Polish P4 (A8): classic/easy 1-140 completed, so the next level is `farLevel`, far down a phone's list.
+    static let farProgressArguments: [String] = ["-uitest-progress", "far"]
+    static let farLevel: Int = 141
 
     /// Seeded infinite stats/cursors plus an in-progress classic 中等 slot (PLAN-v2 §9.2).
     static let infiniteArguments: [String] = ["-uitest-infinite", "1"]

@@ -358,6 +358,19 @@ final class ProgressStore {
         save()
     }
 
+    /// `-uitest-progress far` (polish P4, A8): classic/easy 1-140 completed, so the next level, 141, lies far down the
+    /// list.
+    func seedFarForUITests() {
+        var seeded: [String: LevelRecord] = [:]
+        for level in 1...140 {
+            let seconds: Int = 185 + (level * 37) % 300
+            seeded[ProgressStore.key(mode: .classic, preset: .easy, level: level)] =
+                LevelRecord(completed: true, bestSeconds: seconds, hints: 0)
+        }
+        progress = LevelProgress(records: seeded)
+        save()
+    }
+
     private func save() {
         guard let data = progress.encoded() else {
             lastWriteSucceeded = false
