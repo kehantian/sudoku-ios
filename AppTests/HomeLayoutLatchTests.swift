@@ -2,12 +2,13 @@ import XCTest
 import CoreGraphics
 @testable import Sudoku
 
-/// The home's latched bar-visible frame (APP-21 F2a, `HomeLatchState`) and the `HomeMetrics` retune for the system
-/// large title (APP-21 F1a). Pure value logic: no view is built. The frames are iPhone 17 class numbers from the nav
-/// probe records (712 pt with the bottom tab bar, 763 pt without, CI 47116911620); the iPad top bar height is an
-/// assumed 50 pt. The title-bar allowances (106 compact, measured in CI by `test24_HomeLayoutProbe`; 96 regular, KT
-/// design choice in Y3d reproducing the pre-Y3c iPad portrait hero) are checked here against `HomeMetrics`, while the
-/// `HomeMetrics` tests below prove the mechanism and the fit for a range of allowances.
+/// The home's latched bar-visible frame (APP-21 F2a, `HomeLatchState`), and the `HomeMetrics` below the system large
+/// title (APP-21 F1a) with their vertical balance. Pure value logic: no view is built.
+///
+/// The latch rules do not depend on the numbers: their frames are iPhone 17 class samples from early nav probe records
+/// (712 pt with the bottom tab bar, 763 pt without, CI 47116911620) and an assumed 50 pt iPad top bar.
+/// `testThePhonesTopEdgeNeverMovesThroughAPushAndPop` uses today's frame. The `HomeMetrics` tests use the viewports of
+/// the CI devices (`Screen`).
 final class HomeLayoutLatchTests: XCTestCase {
     private let atRest = HomeFrame(width: 402, height: 712, minY: 160)
     private let phonePushed = HomeFrame(width: 402, height: 763, minY: 160)
@@ -76,6 +77,23 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertEqual(mixed.top, 0, accuracy: 0.001, "a one-pass-old top edge puts the slack at the bottom")
         XCTAssertEqual(mixed.bottom, 50, accuracy: 0.001)
         XCTAssertNotEqual(coherent, mixed)
+    }
+
+    /// The iPhone 17 with the title in the bar row, the row the pushed screens use too: the top edge stays at y = 116
+    /// from the push to the end, so the page keeps its place and only the 49 pt of the tab bar come and go below it.
+    func testThePhonesTopEdgeNeverMovesThroughAPushAndPop() {
+        let rest = HomeFrame(width: 402, height: 675, minY: 116)
+        let pushed = HomeFrame(width: 402, height: 724, minY: 116)
+        let held = HomeViewport(size: rest.size, top: 0, bottom: 49)
+        var state = pushedState(rest: rest, pushed: pushed)
+        XCTAssertEqual(state.viewport(live: pushed, pathIsEmpty: false), held)
+        state.navigate(pathIsEmpty: true)
+        XCTAssertEqual(state.viewport(live: pushed, pathIsEmpty: true), held)
+        state.record(rest, pathIsEmpty: true)
+        XCTAssertEqual(state.viewport(live: rest, pathIsEmpty: true), HomeViewport(size: rest.size, top: 0, bottom: 0))
+        state.settle(revision: state.revision, pathIsEmpty: true)
+        XCTAssertFalse(state.holding)
+        XCTAssertEqual(state.latched, rest)
     }
 
     func testWidthChangeFallsBackToTheLiveFrame() {
@@ -832,13 +850,22 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertNotEqual(unlatched.heroHeight, rest.heroHeight, "the bar-less frame alone would resize the hero")
     }
 
-    // MARK: - HomeMetrics after the large title (F1a; 106 compact measured in Y3c, 96 regular KT choice in Y3d)
+    // MARK: - Title row and allowance (F1a; 54 compact, 106 compact large text, 96 regular KT choice in Y3d)
+
+    /// The title stands in the bar row only where that row would be empty: not on iPad, where the tab bar is in it, and
+    /// not at accessibility type sizes, where the title needs a row that grows.
+    func testTheTitleStandsInTheBarRowOnlyWhereThatRowIsEmpty() {
+        XCTAssertTrue(HomeMetrics.titleInBarRow(regularWidth: false, accessibilitySize: false))
+        XCTAssertFalse(HomeMetrics.titleInBarRow(regularWidth: false, accessibilitySize: true))
+        XCTAssertFalse(HomeMetrics.titleInBarRow(regularWidth: true, accessibilitySize: false))
+        XCTAssertFalse(HomeMetrics.titleInBarRow(regularWidth: true, accessibilitySize: true))
+    }
 
     /// The freezing mechanism: for ANY allowance `a`, the viewport `712 - a` yields the hero of the 712 pt reference
     /// viewport (0.235 × 712), because the factors apply to `h + a`. It says nothing about the value of the allowance
     /// (substituted on both sides); the real compact allowance is verified in CI by `test24_HomeLayoutProbe`.
     func testAllowanceIsAReferenceFactor() {
-        for allowance: CGFloat in [38, 80, 96, 106, 120] {
+        for allowance: CGFloat in [38, 54, 80, 96, 106, 120] {
             let m = HomeMetrics(size: CGSize(width: 402, height: 712 - allowance), accessibilitySize: false,
                                 compactHero: false, titleBarAllowance: allowance)
             XCTAssertEqual(m.heroHeight, 712 * 0.235, accuracy: 0.01, "allowance " + String(describing: allowance))
@@ -856,20 +883,23 @@ final class HomeLayoutLatchTests: XCTestCase {
         XCTAssertNotEqual(a106.heroHeight, a80.heroHeight)
     }
 
-    /// The configured constants (106 compact measured; 96 regular KT design choice in Y3d), and the default without an
-    /// explicit allowance: the width class of the size (`W >= 700` regular). `HomeView` passes the one of its
-    /// horizontal size class.
+    /// The configured constants (54 compact: the bar row; 106 compact at accessibility type sizes: the bar row and the
+    /// title's own, measured in Y3c; 96 regular: KT design choice in Y3d), and the default without an explicit
+    /// allowance: the width class of the size (`W >= 700` regular). `HomeView` passes the one of its horizontal size
+    /// class.
     func testDefaultAllowanceFollowsTheWidthClass() {
-        XCTAssertEqual(HomeMetrics.compactTitleBarAllowance, 106)
-        XCTAssertEqual(HomeMetrics.regularTitleBarAllowance, 96)
-        XCTAssertEqual(HomeMetrics.titleBarAllowance(regularWidth: false), 106)
-        XCTAssertEqual(HomeMetrics.titleBarAllowance(regularWidth: true), 96)
-        let phone = CGSize(width: 402, height: 609)
-        let phoneDefault = HomeMetrics(size: phone, accessibilitySize: false, compactHero: false)
-        let phoneExplicit = HomeMetrics(size: phone, accessibilitySize: false, compactHero: false,
-                                        titleBarAllowance: 106)
-        XCTAssertEqual(phoneDefault.heroHeight, phoneExplicit.heroHeight)
-        XCTAssertEqual(phoneDefault.tileHeight, phoneExplicit.tileHeight)
+        XCTAssertEqual(HomeMetrics.titleBarAllowance(regularWidth: false, accessibilitySize: false), 54)
+        XCTAssertEqual(HomeMetrics.titleBarAllowance(regularWidth: false, accessibilitySize: true), 106)
+        XCTAssertEqual(HomeMetrics.titleBarAllowance(regularWidth: true, accessibilitySize: false), 96)
+        XCTAssertEqual(HomeMetrics.titleBarAllowance(regularWidth: true, accessibilitySize: true), 96)
+        let phone = CGSize(width: 402, height: 675)
+        for largeText in [false, true] {
+            let phoneDefault = HomeMetrics(size: phone, accessibilitySize: largeText, compactHero: false)
+            let phoneExplicit = HomeMetrics(size: phone, accessibilitySize: largeText, compactHero: false,
+                                            titleBarAllowance: largeText ? 106 : 54)
+            XCTAssertEqual(phoneDefault.heroHeight, phoneExplicit.heroHeight)
+            XCTAssertEqual(phoneDefault.tileHeight, phoneExplicit.tileHeight)
+        }
         let pad = CGSize(width: 1032, height: 1218)
         let padDefault = HomeMetrics(size: pad, accessibilitySize: false, compactHero: false)
         let padExplicit = HomeMetrics(size: pad, accessibilitySize: false, compactHero: false, titleBarAllowance: 96)
@@ -878,13 +908,15 @@ final class HomeLayoutLatchTests: XCTestCase {
     }
 
     /// The tall layout (gaps, insets) comes from the real viewport and fits it for any allowance in a plausible range,
-    /// including the CI-measured viewports (iPhone 17e 390 × 609, iPad Pro 13 portrait 1032 × 1218 / 1219).
+    /// including the viewports of the CI devices (iPhone 17e 390 × 660, iPhone 17 402 × 675, iPhone 17 Pro Max
+    /// 440 × 757, iPad Pro 13 portrait 1032 × 1218 / 1219).
     func testTallPageFitsTheViewportForPlausibleAllowances() {
         let sizes: [CGSize] = [CGSize(width: 402, height: 616), CGSize(width: 390, height: 618),
                                CGSize(width: 440, height: 715), CGSize(width: 834, height: 1004),
-                               CGSize(width: 1032, height: 1184), CGSize(width: 390, height: 609),
+                               CGSize(width: 1032, height: 1184), CGSize(width: 390, height: 660),
+                               CGSize(width: 402, height: 675), CGSize(width: 440, height: 757),
                                CGSize(width: 1032, height: 1218), CGSize(width: 1032, height: 1219)]
-        for allowance: CGFloat in [30, 38, 80, 96, 106, 120] {
+        for allowance: CGFloat in [30, 38, 54, 80, 96, 106, 120] {
             for size in sizes {
                 for compact in [false, true] {
                     let m = HomeMetrics(size: size, accessibilitySize: false, compactHero: compact,
@@ -901,7 +933,7 @@ final class HomeLayoutLatchTests: XCTestCase {
         }
     }
 
-    /// The CI viewports keep their variant with the configured allowances (106 compact, 96 regular): iPad Pro 13
+    /// The CI viewports keep their variant with the configured allowances (54 compact, 96 regular): iPad Pro 13
     /// landscape (1376 × 874 / 878) stays two panes, iPad portrait (1032 × 1218 / 1219) and the iPhones stay one column.
     func testCIViewportsKeepTheirVariant() {
         for size in [CGSize(width: 1376, height: 878), CGSize(width: 1376, height: 874)] {
@@ -909,7 +941,8 @@ final class HomeLayoutLatchTests: XCTestCase {
             XCTAssertTrue(wide.wide, String(describing: size))
         }
         for size in [CGSize(width: 1032, height: 1218), CGSize(width: 1032, height: 1219),
-                     CGSize(width: 402, height: 609), CGSize(width: 390, height: 609)] {
+                     CGSize(width: 402, height: 675), CGSize(width: 390, height: 660),
+                     CGSize(width: 440, height: 757)] {
             let m = HomeMetrics(size: size, accessibilitySize: false, compactHero: false)
             XCTAssertFalse(m.wide, String(describing: size))
         }
@@ -965,5 +998,154 @@ final class HomeLayoutLatchTests: XCTestCase {
     func testWideDecisionUsesTheReferenceViewportConsistently() {
         let m = HomeMetrics(size: CGSize(width: 950, height: 850), accessibilitySize: false, compactHero: false)
         XCTAssertFalse(m.wide)
+    }
+
+    // MARK: - Vertical balance (KT: 「首页界面格局…现在有点偏下」)
+
+    /// The window of a CI device and the edges of the home's viewport in it: `top` is the bottom edge of the title bar,
+    /// `bottom` the top edge of the tab bar (iPhone) or of the home indicator's inset (iPad). iPhone: status bar 47 or
+    /// 62 + bar row 54, tab bar 83. iPad: the `HOME-PROBE` records of `test24` (1218@138 and 874@138).
+    private struct Screen {
+        let name: String
+        let size: CGSize
+        let top: CGFloat
+        let bottom: CGFloat
+
+        var viewport: CGSize {
+            return CGSize(width: size.width, height: bottom - top)
+        }
+
+        /// How far the middle of the cards lies below the middle of the screen (negative: above it).
+        func offset(_ m: HomeMetrics) -> CGFloat {
+            return (top + m.topInset + bottom - m.bottomInset) / 2 - size.height / 2
+        }
+    }
+
+    private let phone17e = Screen(name: "17e", size: CGSize(width: 390, height: 844), top: 101, bottom: 761)
+    private let phone17 = Screen(name: "17", size: CGSize(width: 402, height: 874), top: 116, bottom: 791)
+    private let phoneMax = Screen(name: "Pro Max", size: CGSize(width: 440, height: 956), top: 116, bottom: 873)
+    private let padTall = Screen(name: "iPad tall", size: CGSize(width: 1032, height: 1376), top: 138, bottom: 1356)
+    private let padWide = Screen(name: "iPad wide", size: CGSize(width: 1376, height: 1032), top: 138, bottom: 1012)
+
+    /// The metrics of a screen, for the start card (`start`) or the continue card.
+    private func metrics(_ screen: Screen, start: Bool) -> HomeMetrics {
+        return HomeMetrics(size: screen.viewport, accessibilitySize: false, compactHero: start)
+    }
+
+    /// The cards rest around the middle of an iPhone's screen (at most 5 pt below it; on the tall Pro Max above it).
+    /// They used to lie 35 pt (17e), 42.5 pt (17) and 11 to 17 pt (Pro Max) below it, and 59 pt on an iPad.
+    func testTheCardsNoLongerSitLow() {
+        for screen in [phone17e, phone17, phoneMax] {
+            for start in [true, false] {
+                let offset: CGFloat = screen.offset(metrics(screen, start: start))
+                XCTAssertLessThanOrEqual(offset, 5, screen.name)
+                XCTAssertGreaterThanOrEqual(offset, -20, screen.name)
+            }
+        }
+        for start in [true, false] {
+            XCTAssertLessThanOrEqual(padTall.offset(metrics(padTall, start: start)), 25)
+            XCTAssertLessThanOrEqual(padWide.offset(metrics(padWide, start: start)), 48.001)
+        }
+    }
+
+    /// The page as laid out on the CI devices: space above the hero, section gap, space below the grid.
+    func testTheSpacingOnTheCIDevices() {
+        let expected: [(screen: Screen, start: Bool, top: CGFloat, gap: CGFloat, bottom: CGFloat)] = [
+            (screen: phone17e, start: true, top: 14.0, gap: 30.0, bottom: 39.8),
+            (screen: phone17e, start: false, top: 13.4, gap: 29.4, bottom: 36.1),
+            (screen: phone17, start: true, top: 15.4, gap: 31.4, bottom: 48.2),
+            (screen: phone17, start: false, top: 14.6, gap: 30.6, bottom: 43.8),
+            (screen: phoneMax, start: true, top: 23.0, gap: 39.0, bottom: 94.2),
+            (screen: phoneMax, start: false, top: 21.6, gap: 37.6, bottom: 85.6),
+            (screen: padTall, start: true, top: 97.8, gap: 28.0, bottom: 183.7),
+            (screen: padTall, start: false, top: 80.7, gap: 28.0, bottom: 149.3),
+            (screen: padWide, start: true, top: 46.0, gap: 24.0, bottom: 68.0),
+            (screen: padWide, start: false, top: 46.0, gap: 24.0, bottom: 68.0),
+        ]
+        for row in expected {
+            let m = metrics(row.screen, start: row.start)
+            let what: String = row.screen.name + (row.start ? " start" : " continue")
+            XCTAssertEqual(m.topInset, row.top, accuracy: 0.06, what)
+            XCTAssertEqual(m.sectionGap, row.gap, accuracy: 0.06, what)
+            XCTAssertEqual(m.bottomInset, row.bottom, accuracy: 0.06, what)
+        }
+    }
+
+    /// Moving the title resized no hero: the reference viewport is the one it was with the title in a row of its own
+    /// (608 + 106 = 660 + 54 on the 17e). The tiles reach their full height on every iPhone of the matrix.
+    func testTheCardsKeepTheirSizes() {
+        let heroes: [(screen: Screen, start: CGFloat, resume: CGFloat)] = [
+            (screen: phone17e, start: 114.2, resume: 167.8),
+            (screen: phone17, start: 116.6, resume: 171.3),
+            (screen: phoneMax, start: 129.8, resume: 190.6),
+        ]
+        for row in heroes {
+            let start = metrics(row.screen, start: true)
+            let resume = metrics(row.screen, start: false)
+            XCTAssertEqual(start.heroHeight, row.start, accuracy: 0.06, row.screen.name)
+            XCTAssertEqual(resume.heroHeight, row.resume, accuracy: 0.06, row.screen.name)
+            XCTAssertEqual(start.tileHeight, 120, accuracy: 0.001, row.screen.name)
+            XCTAssertEqual(resume.tileHeight, 104, accuracy: 0.001, row.screen.name)
+        }
+        let padStart = metrics(padTall, start: true)
+        XCTAssertEqual(padStart.heroHeight, 236.5, accuracy: 0.06)
+        XCTAssertEqual(padStart.tileHeight, 184, accuracy: 0.001)
+        let padResume = metrics(padTall, start: false)
+        XCTAssertEqual(padResume.heroHeight, 360, accuracy: 0.001)
+        XCTAssertEqual(padResume.tileHeight, 160, accuracy: 0.001)
+    }
+
+    /// The floating tab bar gets at least a section gap, so it does not read as one more row of tiles (12 pt apart).
+    /// The gap comes before the tiles grow, so it is there on every iPhone height from the SE to the Pro Max.
+    func testTheTabBarStandsClearOfTheTiles() {
+        for height in stride(from: CGFloat(510), through: 760, by: 5) {
+            for start in [true, false] {
+                let size = CGSize(width: 390, height: height)
+                let m = HomeMetrics(size: size, accessibilitySize: false, compactHero: start)
+                let what: String = String(describing: height) + (start ? " start" : " continue")
+                XCTAssertGreaterThanOrEqual(m.bottomInset, m.sectionGap - 0.001, what)
+                XCTAssertGreaterThanOrEqual(m.bottomInset, 2 * m.rowGap, what)
+                XCTAssertGreaterThanOrEqual(m.topInset, 12, what)
+            }
+        }
+    }
+
+    /// Of the height left once the tiles are full, a third goes above the grid and two thirds below it. iPhone: the
+    /// third is shared by the three gaps above the grid. iPad: it lifts the page or the two panes.
+    func testAThirdOfTheSpareHeightGoesAboveTheGrid() {
+        for start in [true, false] {
+            for screen in [phone17e, phone17, phoneMax] {
+                let m = metrics(screen, start: start)
+                let above: CGFloat = m.topInset - 12 + 2 * (m.sectionGap - 28)
+                XCTAssertGreaterThan(above, 0, screen.name)
+                XCTAssertEqual(m.topInset - 12, m.sectionGap - 28, accuracy: 0.001, screen.name)
+                XCTAssertEqual(m.bottomInset - 28, 2 * above, accuracy: 0.001, screen.name)
+            }
+            let pad = metrics(padTall, start: start)
+            XCTAssertGreaterThan(pad.topInset, 12)
+            XCTAssertEqual(pad.bottomInset - 12, 2 * (pad.topInset - 12), accuracy: 0.001)
+            let panes = metrics(padWide, start: start)
+            XCTAssertGreaterThan(panes.topInset, 24)
+            XCTAssertEqual(panes.bottomInset - 24, 2 * (panes.topInset - 24), accuracy: 0.001)
+        }
+        // A short landscape window has no height to spare: 24 pt above and below the panes.
+        let short = HomeMetrics(size: CGSize(width: 1133, height: 590), accessibilitySize: false, compactHero: false)
+        XCTAssertEqual(short.topInset, 24, accuracy: 0.001)
+        XCTAssertEqual(short.bottomInset, 24, accuracy: 0.001)
+    }
+
+    /// Accessibility type sizes on the iPhone 17 (title in its own row: 623 pt): one tile per row, the smallest gaps,
+    /// and a page taller than the screen that scrolls from right below the title.
+    func testAccessibilitySizesScrollFromTheTop() {
+        for start in [true, false] {
+            let m = HomeMetrics(size: CGSize(width: 402, height: 623), accessibilitySize: true, compactHero: start)
+            XCTAssertTrue(m.singleColumn)
+            XCTAssertEqual(m.heroHeight, 729 * (start ? 0.16 : 0.235), accuracy: 0.001)
+            let blocks: CGFloat = m.heroHeight + m.switchHeight + 6 * m.tileHeight + 5 * m.rowGap + 2 * m.sectionGap
+            XCTAssertGreaterThan(m.topInset + blocks + m.bottomInset, 623)
+            XCTAssertEqual(m.topInset, 12, accuracy: 0.001)
+            XCTAssertEqual(m.sectionGap, 12, accuracy: 0.001)
+            XCTAssertEqual(m.bottomInset, 12, accuracy: 0.001)
+        }
     }
 }

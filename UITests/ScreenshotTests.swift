@@ -9,6 +9,8 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Batch 6: home, level grid, custom sheet
 
+    /// Home without a saved game (the start card), classic and killer. Light also checks where the cards stand on the
+    /// screen, in all three modes (`checkHomeBalance`).
     @MainActor
     func test01_Home() throws {
         for appearance in UITestSupport.appearances {
@@ -22,7 +24,62 @@ final class ScreenshotTests: XCTestCase {
             tap(app, "mode_killer")
             waitFor(app, "difficulty_expert")
             snap("02-home-killer", appearance: appearance)
+            if appearance == "light" {
+                checkHomeBalance(app, hero: "home_start")
+            }
             app.terminate()
+        }
+    }
+
+    /// The home's cards in portrait are balanced on the screen (KT: 「现在有点偏下」) and stay put when the mode changes.
+    /// Read in each mode from the frames of the hero (`home_start` / `home_resume`), the mode switch and the last tile;
+    /// the numbers go to the log (`HOME-BALANCE …`).
+    /// - The hero starts below the title bar, and the clear height above it is at most `homeMaxSpaceAbove` of the clear
+    ///   height below the tiles.
+    /// - iPhone: the middle of the cards is about the middle of the screen, and the tab bar is at least as far from the
+    ///   tiles as the switch is from the hero.
+    @MainActor
+    private func checkHomeBalance(_ app: XCUIApplication, hero: String) {
+        func points(_ value: CGFloat) -> String {
+            return String(format: "%.1f", Double(value))
+        }
+        var before: [CGRect] = []
+        for mode in ["mode_classic", "mode_killer", "mode_minefield"] {
+            // Every frame is read after the tap, which waits for the app to be idle (iPad: rotated back to portrait).
+            tap(app, mode)
+            waitForSelected(app, mode, true)
+            let titleBar: CGRect = waitForHomeTitle(app).frame
+            let card: CGRect = waitFor(app, hero).frame
+            let segment: CGRect = waitFor(app, "mode_classic").frame
+            let tile: CGRect = waitFor(app, "difficulty_custom").frame
+            let pageEnd: CGFloat = isPad ? app.frame.maxY : tabBarTop(app)
+
+            let above: CGFloat = card.minY - titleBar.maxY
+            // A segment lies 4 pt inside the switch.
+            let gap: CGFloat = segment.minY - 4 - card.maxY
+            let below: CGFloat = pageEnd - tile.maxY
+            // How far the middle of the cards lies below the middle of the screen.
+            let offset: CGFloat = (card.minY + tile.maxY) / 2 - app.frame.midY
+            var line: String = UITestSupport.deviceSlug + " " + hero + " " + mode
+            line += " cards=" + points(card.minY) + "-" + points(tile.maxY) + " above=" + points(above)
+            line += " gap=" + points(gap) + " below=" + points(below) + " offset=" + points(offset)
+            print("HOME-BALANCE " + line)
+
+            XCTAssertGreaterThanOrEqual(above, 0, "the hero starts under the title bar: " + line)
+            XCTAssertLessThanOrEqual(above, UITestSupport.homeMaxSpaceAbove * below, "the cards sit too low: " + line)
+            if !isPad {
+                XCTAssertLessThanOrEqual(offset, UITestSupport.homeMaxBelowMiddle, "the cards sit too low: " + line)
+                XCTAssertGreaterThanOrEqual(offset, -UITestSupport.homeMaxAboveMiddle,
+                                            "the cards sit too high: " + line)
+                XCTAssertGreaterThanOrEqual(below, gap - 1, "the tab bar crowds the tiles: " + line)
+            }
+
+            let now: [CGRect] = [card, segment, tile]
+            for (frame, old) in zip(now, before) {
+                XCTAssertEqual(frame.minY, old.minY, accuracy: 0.5, "the mode switch moved a card: " + line)
+                XCTAssertEqual(frame.maxY, old.maxY, accuracy: 0.5, "the mode switch resized a card: " + line)
+            }
+            before = now
         }
     }
 
@@ -236,8 +293,8 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - v0.2 B6: home continue card, settings, infinite picker
 
-    /// Home with a level save, seeded progress and infinite stats: continue card with the mini board, 无限 tile,
-    /// stats strip.
+    /// Home with a level save, seeded progress and infinite stats: continue card with the mini board, 无限 tile. Light
+    /// also checks where the cards stand on the screen, in all three modes (`checkHomeBalance`).
     @MainActor
     func test10_HomeContinue() throws {
         for appearance in UITestSupport.appearances {
@@ -251,6 +308,9 @@ final class ScreenshotTests: XCTestCase {
             snap("12-home-continue", appearance: appearance)
             if isPad {
                 snapLandscape(app, "12-home-continue-landscape", appearance: appearance, waitIdentifier: "home_resume")
+            }
+            if appearance == "light" {
+                checkHomeBalance(app, hero: "home_resume")
             }
             app.terminate()
         }
@@ -1359,8 +1419,9 @@ final class ScreenshotTests: XCTestCase {
     /// (`-uitest-home-probe on`).
     /// 1. The title-bar allowance: a launch with the system large title (`shown`) and one without the navigation bar
     ///    (`-uitest-home-title hidden`, the pre-F1a chrome). Same width, the hidden one starts higher; compact width
-    ///    (iPhone) checks `hidden.h − shown.h` against `shown.ta` (106 ± 8 pt); regular width (iPad, portrait and
-    ///    landscape) checks `shown.ta == 96` (the KT design choice), `hidden.h − shown.h` against the physically
+    ///    (iPhone) checks `shown.ta == 54` and `hidden.h − shown.h` against it (± 8 pt): the title stands in the bar
+    ///    row, not in a second row below it (106); regular width (iPad, portrait and landscape) checks
+    ///    `shown.ta == 96` (the KT design choice), `hidden.h − shown.h` against the physically
     ///    measured iPad delta (`UITestSupport.measuredRegularTitleBarDelta`, 42 ± 8 pt), and on tall launches that
     ///    `shown.hero` matches `clamp((shown.h + 96) * 0.18, 180, 240)`. iPad: also in landscape (both launches), where
     ///    the home is two panes (`wide=1`).
@@ -1442,8 +1503,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Checks the title-bar allowance and measured delta between the bar-shown and bar-hidden launches:
-    /// - Compact width (iPhone): `hidden.h − shown.h` matches `shown.ta` (106) within
-    ///   `UITestSupport.homeAllowanceTolerance` (8 pt).
+    /// - Compact width (iPhone): `shown.ta` is `UITestSupport.compactTitleBarAllowance` (54, the bar row with the large
+    ///   title in it) and `hidden.h − shown.h` matches it within `UITestSupport.homeAllowanceTolerance` (8 pt).
     /// - Regular width (iPad, portrait and landscape): `shown.ta` is `UITestSupport.regularTitleBarAllowance` (96, KT
     ///   design choice), `hidden.h − shown.h` matches `UITestSupport.measuredRegularTitleBarDelta` (42 ± 8 pt), and on
     ///   tall launches (`!shown.wide`, no save so `compactHero == true`) `shown.hero` matches the regular tall start
@@ -1469,8 +1530,10 @@ final class ScreenshotTests: XCTestCase {
                                "regular tall start hero does not match 96 allowance: " + line)
             }
         } else {
+            XCTAssertEqual(shown.allowance, UITestSupport.compactTitleBarAllowance,
+                           "compact title-bar allowance is not 54: " + line)
             XCTAssertLessThanOrEqual(abs(measured - shown.allowance), UITestSupport.homeAllowanceTolerance,
-                                     "title-bar allowance off: " + line)
+                                     "title-bar allowance off (is the title in the bar row?): " + line)
         }
     }
 

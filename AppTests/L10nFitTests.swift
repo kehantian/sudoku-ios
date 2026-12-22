@@ -25,8 +25,9 @@ final class L10nFitTests: XCTestCase {
 
     /// The game screen under the navigation bar (as in `MineLayoutMetricsTests`, `IdleHintTests`).
     private static let gameSize: CGSize = CGSize(width: 390, height: 709)
-    /// The home page between the title bar and the tab bar (as in `HomeLayoutLatchTests`).
-    private static let homeSize: CGSize = CGSize(width: 390, height: 609)
+    /// The home page between the title bar and the tab bar (as in `HomeLayoutLatchTests`): 844 less the status bar
+    /// (47), the bar row with the title in it (54) and the tab bar (83).
+    private static let homeSize: CGSize = CGSize(width: 390, height: 660)
     /// A row of an inset-grouped list or form: 390 pt less a 16 pt margin and a 16 pt inset on each side (as in the 17e
     /// screenshots 13 and 24).
     private static let listRowWidth: CGFloat = 326
@@ -301,6 +302,22 @@ final class L10nFitTests: XCTestCase {
 
     private static func homeMetrics() -> HomeMetrics {
         return HomeMetrics(size: homeSize, accessibilitySize: false, compactHero: true)
+    }
+
+    /// The large title in the bar row (`HomeView.titleMode`): one line, which iOS 26 cuts off with 「…」 instead of
+    /// shrinking it. The home has no toolbar item, so it has the whole row less the 16 pt margins, also at the largest
+    /// text size that keeps it in that row (`.xxxLarge`).
+    @MainActor
+    func testHomeTitleFitsTheBarRow() {
+        XCTAssertTrue(HomeMetrics.titleInBarRow(regularWidth: false, accessibilitySize: false))
+        let largest: UITraitCollection = UITraitCollection(
+            preferredContentSizeCategory: UIContentSizeCategory.extraExtraExtraLarge)
+        let style: UIFont = UIFont.preferredFont(forTextStyle: UIFont.TextStyle.largeTitle, compatibleWith: largest)
+        checkSlots("home title") { () -> [Slot] in
+            let font: UIFont = UIFont.systemFont(ofSize: style.pointSize, weight: UIFont.Weight.bold)
+            return [Slot(name: "title", text: S.appTitle, natural: L10nFitTests.width(S.appTitle, font),
+                         available: L10nFitTests.homeSize.width - 2 * 16, scale: 1)]
+        }
     }
 
     /// Mode names in a third of the home switch (`GlassModeSwitch`: headline, down to 0.7; 4 pt padding).

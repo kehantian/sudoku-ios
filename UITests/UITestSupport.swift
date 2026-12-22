@@ -375,9 +375,12 @@ enum UITestSupport {
     /// `-uitest-home-title hidden` (Y3c): the home without its navigation bar (pre-F1a chrome), so the title-bar
     /// allowance is measured directly. The home then has no title to wait on: wait for `difficulty_easy`.
     static let homeTitleHiddenArguments: [String] = ["-uitest-home-title", "hidden"]
-    /// How far a measured title-bar delta (`hidden.h − shown.h`) may be from the expected value (`shown.ta` = 106 on
+    /// How far a measured title-bar delta (`hidden.h − shown.h`) may be from the expected value (`shown.ta` = 54 on
     /// compact width; `measuredRegularTitleBarDelta` = 42 on regular width), in points.
     static let homeAllowanceTolerance: Double = 8
+    /// Compact-width allowance in use (`HomeMetrics.compactTitleBarAllowance`): the bar row, with the large title in
+    /// it. A title in a row of its own (106) would push the whole home down by 52 pt again.
+    static let compactTitleBarAllowance: Double = 54
     /// Regular-width allowance in use (`HomeMetrics.regularTitleBarAllowance`): KT design choice (Dec 9 15:46, Y3d)
     /// that restores the pre-Y3c iPad portrait hero, not the measured bar delta.
     static let regularTitleBarAllowance: Double = 96
@@ -389,6 +392,14 @@ enum UITestSupport {
     static let homeSettleBudgetMs: Int = 1500
     /// Slack (points) when comparing home probe heights and edges (printed with one decimal).
     static let homeLayoutSlack: Double = 0.5
+    /// Vertical balance of the home in portrait (`checkHomeBalance`): the clear height between the title bar and the
+    /// cards is at most this share of the clear height between the cards and the tab bar (iPad: the screen's edge).
+    /// The layout gives 0.24 to 0.48 on the CI devices; it gave 1 on the iPhone 17 and 17e and 0.87 on iPad.
+    static let homeMaxSpaceAbove: CGFloat = 0.6
+    /// iPhone: how far the middle of the cards may lie below and above the middle of the screen, in points. The layout
+    /// gives 2 pt below (iPhone 17) to 19 pt above (Pro Max); it gave up to 43 pt below.
+    static let homeMaxBelowMiddle: CGFloat = 8
+    static let homeMaxAboveMiddle: CGFloat = 24
 
     /// A short device name for log lines ("iPhone-17e"): the simulator's name without spaces.
     @MainActor
