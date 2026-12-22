@@ -275,6 +275,19 @@ enum UITestSupport {
     static let victoryProbeSettledMarker: String = ",15 skip="
     /// The board must not move when the victory overlay appears (APP-8 review fixes): frame tolerance in points.
     static let victoryBoardSlack: Double = 0.5
+    /// Share page seam check (`checkShareSeam`): limits on colour differences, the largest difference of one sRGB
+    /// channel (0...1). They are estimated from the nine mesh colours of each mode, not measured: they may need tuning
+    /// after the first macOS run. A failure prints the measured value next to its limit.
+    /// Across a corner of the preview (1.5 pt inside, 2 pt outside): at most this, or the card's own frame shows.
+    static let shareCornerMaxStep: Double = 0.03
+    /// Largest minus smallest channel of the page beside the panel: at least this, or the page has no mode tint.
+    static let sharePageMinTint: Double = 0.06
+    /// Between 2 pt and 20 pt left of the panel: at most this, or the panel casts a shadow. Only the light page can
+    /// tell: on the dark mesh a black shadow stays below the limit.
+    static let shareShadowMaxStep: Double = 0.04
+    /// Between 3 pt inside and 3 pt outside the panel's left edge: at least this, or the `share_card` frame is not the
+    /// panel's (and the other checks looked at the wrong points).
+    static let sharePanelMinStep: Double = 0.03
     /// Final key frame of the 数独是什么 card 1 figure (two stages: givens → solved), `S.lessonFigureStage`.
     static let rulesFigureFinal: String = "2/2"
     /// With `-uitest-motion 1` the figure's value also counts the plays that ran to the end (`FigurePlayer` probe,
@@ -957,18 +970,72 @@ extension XCTestCase {
     }
 
     /// The share page (improvement plan C, slice S2), from a settled victory screen: 「分享」 (`completion_share`) opens
-    /// the sheet with the rendered card (`share_card`) and its two buttons; snap; ✕ (`share_close`) → the victory
-    /// screen again. The two buttons are only checked to exist: the system share sheet and Photos are never opened.
+    /// the sheet with the rendered card's panel (`share_card`) and its two buttons; snap; no seam around the panel
+    /// (`checkShareSeam`); with `landscapeName` (iPad only) also a landscape snap of the open sheet; ✕ (`share_close`)
+    /// → the victory screen again. The two buttons are only checked to exist: the system share sheet and Photos are
+    /// never opened.
     @MainActor
-    func snapShareCard(_ app: XCUIApplication, _ name: String, appearance: String) {
+    func snapShareCard(_ app: XCUIApplication, _ name: String, appearance: String, landscapeName: String? = nil) {
         tap(app, "completion_share")
         waitFor(app, "share_card")
         waitFor(app, "share_send")
         waitFor(app, "share_save")
         snap(name, appearance: appearance)
+        checkShareSeam(app, appearance + "-" + name)
+        if let landscape = landscapeName {
+            snapLandscape(app, landscape, appearance: appearance, waitIdentifier: "share_card")
+        }
         tap(app, "share_close")
         waitForDisappearance(app, "share_card")
         waitFor(app, "completion_back")
+    }
+
+    /// The open share page (portrait) shows the card's panel directly on the page's own mesh. Read from a screenshot
+    /// around the frame of `share_card`; the limits are `UITestSupport.shareCornerMaxStep` and the three after it.
+    /// 1. No rectangular frame: at each corner, just inside the frame (outside the panel's rounded corner) and just
+    ///    outside it are the same background.
+    /// 2. The page is tinted: 12 pt left of the panel, a quarter of its height down, is not a grey.
+    /// 3. No shadow: 2 pt and 20 pt left of the panel, at half its height, look alike.
+    /// 4. The frame is the panel's: there is an edge between 3 pt inside and 3 pt outside its left side.
+    @MainActor
+    func checkShareSeam(_ app: XCUIApplication, _ what: String) {
+        let card: CGRect = waitFor(app, "share_card").frame
+        let png: Data = XCUIScreen.main.screenshot().pngRepresentation
+        guard let pixels = ScreenPixels(png: png, screen: app.frame) else {
+            XCTFail(what + ": the screenshot has no pixels")
+            return
+        }
+
+        let corners: [(name: String, x: CGFloat, y: CGFloat, outX: CGFloat, outY: CGFloat)] = [
+            (name: "top-left", x: card.minX, y: card.minY, outX: -1, outY: -1),
+            (name: "top-right", x: card.maxX, y: card.minY, outX: 1, outY: -1),
+            (name: "bottom-left", x: card.minX, y: card.maxY, outX: -1, outY: 1),
+            (name: "bottom-right", x: card.maxX, y: card.maxY, outX: 1, outY: 1),
+        ]
+        for corner in corners {
+            guard let inside = pixels.color(x: corner.x - 1.5 * corner.outX, y: corner.y - 1.5 * corner.outY),
+                  let outside = pixels.color(x: corner.x + 2 * corner.outX, y: corner.y + 2 * corner.outY) else {
+                XCTFail(what + ": the " + corner.name + " corner of share_card \(card) is not on the screen")
+                return
+            }
+            XCTAssertLessThanOrEqual(inside.step(to: outside), UITestSupport.shareCornerMaxStep,
+                                     what + ": a frame at the " + corner.name + " corner: \(inside) | \(outside)")
+        }
+
+        guard let page = pixels.color(x: card.minX - 12, y: card.minY + card.height / 4),
+              let near = pixels.color(x: card.minX - 2, y: card.midY),
+              let far = pixels.color(x: card.minX - 20, y: card.midY),
+              let panel = pixels.color(x: card.minX + 3, y: card.midY),
+              let beside = pixels.color(x: card.minX - 3, y: card.midY) else {
+            XCTFail(what + ": the left side of share_card \(card) is not on the screen")
+            return
+        }
+        XCTAssertGreaterThanOrEqual(page.tint, UITestSupport.sharePageMinTint,
+                                    what + ": the page has no mode tint: \(page)")
+        XCTAssertLessThanOrEqual(near.step(to: far), UITestSupport.shareShadowMaxStep,
+                                 what + ": a shadow beside the panel: \(near) | \(far)")
+        XCTAssertGreaterThanOrEqual(panel.step(to: beside), UITestSupport.sharePanelMinStep,
+                                    what + ": the share_card frame \(card) is not the panel's: \(panel) | \(beside)")
     }
 
     /// True when the tests run on an iPad simulator.
@@ -998,6 +1065,72 @@ extension XCTestCase {
         snap(name, appearance: appearance, landscape: .landscapeLeft)
         XCUIDevice.shared.orientation = .portrait
         _ = waitForHomeTitle(app).frame
+    }
+}
+
+/// One sRGB colour of a screenshot, channels 0...1 (`ScreenPixels`).
+struct ScreenColor: CustomStringConvertible {
+    let red: Double
+    let green: Double
+    let blue: Double
+
+    /// The largest difference of one channel.
+    func step(to other: ScreenColor) -> Double {
+        return max(abs(red - other.red), max(abs(green - other.green), abs(blue - other.blue)))
+    }
+
+    /// Largest minus smallest channel: 0 for a grey.
+    var tint: Double {
+        return max(red, max(green, blue)) - min(red, min(green, blue))
+    }
+
+    var description: String {
+        return String(format: "(%.3f, %.3f, %.3f)", red, green, blue)
+    }
+}
+
+/// A portrait screenshot redrawn as sRGB RGBA8 (row 0 = top), read at screen points (the coordinates of element
+/// frames).
+struct ScreenPixels {
+    private let width: Int
+    private let height: Int
+    private let bytes: [UInt8]
+    private let origin: CGPoint
+    /// Pixels per point.
+    private let scale: CGFloat
+
+    /// `screen`: the frame, in points, that the screenshot covers. nil if the PNG cannot be decoded or drawn.
+    init?(png: Data, screen: CGRect) {
+        guard screen.width > 0, let image = UIImage(data: png)?.cgImage,
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let columns: Int = image.width
+        let rows: Int = image.height
+        var buffer: [UInt8] = [UInt8](repeating: 0, count: columns * rows * 4)
+        let drawn: Bool = buffer.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let context = CGContext(data: raw.baseAddress, width: columns, height: rows, bitsPerComponent: 8,
+                                          bytesPerRow: columns * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                return false
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: columns, height: rows))
+            return true
+        }
+        if !drawn { return nil }
+        width = columns
+        height = rows
+        bytes = buffer
+        origin = screen.origin
+        scale = CGFloat(columns) / screen.width
+    }
+
+    /// The pixel at a screen point; nil outside the screenshot.
+    func color(x: CGFloat, y: CGFloat) -> ScreenColor? {
+        let column: Int = Int(((x - origin.x) * scale).rounded(.down))
+        let row: Int = Int(((y - origin.y) * scale).rounded(.down))
+        guard column >= 0, column < width, row >= 0, row < height else { return nil }
+        let o: Int = (row * width + column) * 4
+        return ScreenColor(red: Double(bytes[o]) / 255, green: Double(bytes[o + 1]) / 255,
+                           blue: Double(bytes[o + 2]) / 255)
     }
 }
 

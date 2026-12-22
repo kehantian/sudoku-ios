@@ -24,7 +24,9 @@
 # iPhone 17e 92, Pro Max 82, iPad 95. Minefield M8a adds light- and dark-53-share-card-mine
 # (test27_MinefieldHintVictory) on every device: iPhone 17 87, iPhone 17e 94, Pro Max 84, iPad 97. Minefield M8e adds
 # light-50-generated-mine-expert (test28_MinefieldGeneratedExpert) and light-54-home-continue-mine (test26_MinefieldBoard)
-# on every device: iPhone 17 89, iPhone 17e 96, Pro Max 86, iPad 99. A new snap() in
+# on every device: iPhone 17 89, iPhone 17e 96, Pro Max 86, iPad 99. The share page background fix adds
+# dark-42-share-card-killer (test20_VictoryRecordAndMotion) on every device and light-41-share-card-landscape
+# (test07_Completion) on iPad: iPhone 17 90, iPhone 17e 97, Pro Max 87, iPad 101. A new snap() in
 # the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
@@ -109,6 +111,8 @@ light-36-explain-goal all
 light-40-restart-confirm all
 dark-41-share-card all
 light-41-share-card all
+light-41-share-card-landscape ipad
+dark-42-share-card-killer all
 light-42-share-card-killer all
 light-43-note-mode all
 dark-44-home-minefield all

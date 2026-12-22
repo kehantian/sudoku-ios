@@ -41,11 +41,17 @@ enum ShareFile {
     }
 }
 
-/// One rendered share card: the image shown in the sheet is the image that is shared and stored.
+/// One rendered share card: `image` / `png` is the full card, which is shared and stored; the sheet shows `preview`,
+/// the panel cut out of that same image.
 struct ShareCardItem: Identifiable {
     let id: UUID = UUID()
     let image: UIImage
     let png: Data
+    /// `ShareCardPreview.image` of `image` (the full image if it could not be cut).
+    let preview: UIImage
+    /// The game's mode and the appearance the card was rendered in: the share page's background follows both.
+    let mode: GameMode
+    let dark: Bool
     /// `ShareCardRenderer.spokenSummary`: the preview's accessibility label and the `SharePreview` title.
     let summary: String
     let fileName: String
@@ -56,7 +62,8 @@ struct ShareCardItem: Identifiable {
         guard let image = ShareCardRenderer.image(facts: facts, dark: dark), let png = image.pngData() else {
             return nil
         }
-        return ShareCardItem(image: image, png: png, summary: ShareCardRenderer.spokenSummary(facts),
+        return ShareCardItem(image: image, png: png, preview: ShareCardPreview.image(from: image) ?? image,
+                             mode: facts.mode, dark: dark, summary: ShareCardRenderer.spokenSummary(facts),
                              fileName: ShareFile.name(facts.request))
     }
 }
@@ -66,10 +73,13 @@ extension EnvironmentValues {
     @Entry var shareSheetDynamicTypeSize: DynamicTypeSize? = nil
 }
 
-/// The share page (improvement plan C, slice S2; KT's K8 decision): the rendered card, scaled to fit, and two
+/// The share page (improvement plan C, slice S2; KT's K8 decision): the rendered card's panel, scaled to fit, and two
 /// buttons: 「分享」 (the system share sheet, the PNG only) and 「存储图像」 (adds the PNG to Photos with
 /// add-only access). No caption, no options. The result of 「存储图像」 shows on that button for a moment
 /// (「已存储」 / 「无法存储图像」). A ✕ closes the sheet, as on the lesson sheet.
+///
+/// The mode's mesh fills the whole sheet and the panel lies directly on it, so there is no seam around the preview;
+/// the shared and stored image keeps its own mesh frame.
 struct ShareSheet: View {
     let item: ShareCardItem
     /// False in UI tests without `-uitest-motion 1` and with VoiceOver (the victory screen's switch); Reduce Motion
@@ -107,6 +117,18 @@ struct ShareSheet: View {
         .onChange(of: saving.state) { _, state in
             announce(state)
         }
+        .environment(\.colorScheme, scheme)
+        .presentationBackground {
+            PageBackground(mode: item.mode, style: BackgroundStyle.home)
+                .environment(\.colorScheme, scheme)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// The appearance the card was rendered in. The page keeps it even if the system switches while the sheet is
+    /// open: the image cannot change with it.
+    private var scheme: ColorScheme {
+        return item.dark ? ColorScheme.dark : ColorScheme.light
     }
 
     private var content: some View {
@@ -136,16 +158,17 @@ struct ShareSheet: View {
         .accessibilityIdentifier("share_close")
     }
 
-    /// The rendered image itself (not a live view): one element whose label reads the card.
+    /// The panel of the rendered image (not a live view): one element, as large as the panel, whose label reads the
+    /// card. No shadow and no border: either would draw a frame on the mesh.
     private var card: some View {
-        Image(uiImage: item.image)
+        Image(uiImage: item.preview)
             .resizable()
             .aspectRatio(contentMode: ContentMode.fit)
-            .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 4)
-            .frame(maxWidth: 420, maxHeight: .infinity)
+            .clipShape(ShareCardPanelShape())
             .accessibilityLabel(Text(verbatim: item.summary))
             .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier("share_card")
+            .frame(maxWidth: 420, maxHeight: .infinity)
     }
 
     private var buttons: some View {

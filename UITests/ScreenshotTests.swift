@@ -146,7 +146,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Level 3 with no seeded progress: its first clear is a time record (APP-8, KT Q3), so the victory screen shows
-    /// the trophy and the `completion_time` label says 「新纪录」. Then the share page of that game: `41-share-card`.
+    /// the trophy and the `completion_time` label says 「新纪录」. Then the share page of that game: `41-share-card`
+    /// (iPad, light: also `41-share-card-landscape`).
     @MainActor
     func test07_Completion() throws {
         for appearance in UITestSupport.appearances {
@@ -158,7 +159,8 @@ final class ScreenshotTests: XCTestCase {
             // The fixture really is a two-star finish (one hint): the snap shows ★★☆, earned first (Y3c).
             XCTAssertEqual(waitFor(app, "completion_stars").label, UITestSupport.twoStarsLabel)
             snap("09-completion", appearance: appearance)
-            snapShareCard(app, "41-share-card", appearance: appearance)
+            let landscape: String? = isPad && appearance == "light" ? "41-share-card-landscape" : nil
+            snapShareCard(app, "41-share-card", appearance: appearance, landscapeName: landscape)
             // Back to the root: home with the tab bar again.
             tap(app, "completion_back")
             waitForHomeTitle(app)
@@ -827,6 +829,7 @@ final class ScreenshotTests: XCTestCase {
     ///    `31-completion-killer-record` (the settled final frame: the confetti layer has ended by 3.3 s, the settled
     ///    beat is at 3.3 s), 返回 → home.
     /// 2. Dark, motion off (still final frame at once): the same labels, snap `31-completion-killer-record`.
+    /// Both launches then snap the share page of that game: `42-share-card-killer`.
     @MainActor
     func test20_VictoryRecordAndMotion() throws {
         var args: [String] = UITestSupport.fixtureArguments("killer-almost")
@@ -862,6 +865,7 @@ final class ScreenshotTests: XCTestCase {
         waitFor(dark, "completion_next")
         checkVictoryRecord(dark)
         snap("31-completion-killer-record", appearance: "dark")
+        snapShareCard(dark, "42-share-card-killer", appearance: "dark")
         dark.terminate()
     }
 
