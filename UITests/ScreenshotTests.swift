@@ -347,21 +347,6 @@ final class ScreenshotTests: XCTestCase {
         return nil
     }
 
-    /// Opens the in-game ⋯ menu and taps one of its items: by identifier (3 s), else the button with `label`.
-    @MainActor
-    private func openMenuItem(_ app: XCUIApplication, identifier: String, label: String) {
-        tap(app, "game_menu")
-        let item: XCUIElement = element(app, identifier)
-        if item.waitForExistence(timeout: 3) && item.isHittable {
-            item.tap()
-            return
-        }
-        let byLabel: XCUIElement = buttonLabelled(app, label)
-        let found: Bool = byLabel.waitForExistence(timeout: UITestSupport.defaultTimeout)
-        XCTAssertTrue(found, "Menu item '\(identifier)' / '\(label)' did not appear")
-        byLabel.tap()
-    }
-
     /// A hittable button of the presented confirmation dialog (call once its title is up): by identifier (5 s;
     /// SwiftUI may not hand it to the system sheet), else the button titled `label` inside an action sheet or a
     /// popover (3 s), else any hittable button with that title other than the ⋯ menu items (15 s; the closing menu
@@ -399,12 +384,6 @@ final class ScreenshotTests: XCTestCase {
         let predicate = NSPredicate(format: "hittable == true")
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
         return XCTWaiter().wait(for: [expectation], timeout: remaining) == XCTWaiter.Result.completed
-    }
-
-    /// The first button whose label is exactly `label` (no error if the closing menu still lists the same title).
-    @MainActor
-    private func buttonLabelled(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        return app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
     /// Waits (bounded, event-driven) until `el` no longer exists; fails the test otherwise.

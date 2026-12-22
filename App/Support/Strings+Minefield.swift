@@ -23,6 +23,8 @@ extension S {
     static var mineRestartConfirmMessage: String {
         return L10n.string("mine.restart.confirmMessage", "已做的标记和用时都会清空，无法撤销。")
     }
+    /// ⋯ menu (K-M5): marks safe every cell the marks already prove safe.
+    static var mineAutoSafe: String { L10n.string("mine.menu.autoSafe", "自动标安全") }
     /// The box count dial (tool pad) as one accessibility container.
     static var mineBoxCounter: String { L10n.string("mine.boxCounter", "宫计数") }
 

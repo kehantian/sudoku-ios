@@ -666,16 +666,7 @@ final class GameModel {
         current.noteApplied(changed)
         current.advanceAfterApply()
         afterMutation(previousMines: previousMines)
-        var units: [Int] = []
-        for i in changed {
-            for u in state.resolvedUnits(afterMarking: i) where !units.contains(u) {
-                units.append(u)
-            }
-        }
-        if !units.isEmpty {
-            unitSweepSerial &+= 1
-            unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units.sorted(), start: Date()))
-        }
+        startMineSweep(afterMarking: changed)
     }
 
     func toggleNotes() {
@@ -778,11 +769,27 @@ final class GameModel {
         guard state.setMark(mark, at: i, countMistake: true) else { return }
         inputTick &+= 1
         afterMutation(previousMines: previousMines)
-        let units: [Int] = state.resolvedUnits(afterMarking: i)
-        if !units.isEmpty {
-            unitSweepSerial &+= 1
-            unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units, start: Date()))
-        }
+        startMineSweep(afterMarking: [i])
+    }
+
+    /// 「自动标安全」 can do something now (M8b, K-M5): a minefield game that is not completed, not in explain mode (which
+    /// shows its own board), with at least one undecided cell the rule marks safe (`MineRules.autoSafeCells`). Reads
+    /// only the marks and the visible clues, never the answer, so the menu item gives nothing away.
+    var canAutoSafe: Bool {
+        guard !isCompleted, !explainOpen, let board = mineBoard, state.cells.count == 81 else { return false }
+        return !MineRules.autoSafeCells(state.mineMarks, spec: board.spec).isEmpty
+    }
+
+    /// ⋯ → 「自动标安全」 (M8b, K-M5): marks safe, once per tap, every undecided cell of the units whose mines are all
+    /// marked and around the clues whose mines are all marked, as one undo entry (the selected cell first if it is one
+    /// of them). It is not help: `assisted`, the hint count, the selection and the tool are untouched. A cell marked
+    /// safe on a mine (only after a wrong mine mark) counts as a mistake, as by hand (D8). One sweep for the batch.
+    func autoMarkSafe() {
+        noteActivity()
+        guard canAutoSafe, state.fillAutoSafe(primary: selected, countMistake: true) else { return }
+        let changes: [CellChange] = state.undoStack.last?.changes ?? []
+        afterMutation()
+        startMineSweep(afterMarking: changes.map { (change: CellChange) -> Int in change.index })
     }
 
     /// Mine marks on the board (hinted ones included).
@@ -933,6 +940,20 @@ final class GameModel {
         guard !units.isEmpty else { return }
         unitSweepSerial &+= 1
         unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units, start: Date()))
+    }
+
+    /// Minefield (D35): one sweep over every unit the marks just placed on `cells` resolved (a key, 「填入」 or
+    /// 「自动标安全」); none when they resolve nothing.
+    private func startMineSweep(afterMarking cells: [Int]) {
+        var units: [Int] = []
+        for i in cells {
+            for u in state.resolvedUnits(afterMarking: i) where !units.contains(u) {
+                units.append(u)
+            }
+        }
+        guard !units.isEmpty else { return }
+        unitSweepSerial &+= 1
+        unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units.sorted(), start: Date()))
     }
 
     /// Retire the sweep whose deadline elapsed. Restart may have cleared it while the task was suspended.

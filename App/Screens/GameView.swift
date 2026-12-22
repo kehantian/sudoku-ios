@@ -776,9 +776,17 @@ struct GameContent: View {
             Toggle(isOn: errorBinding) {
                 Label(S.errorHighlight, systemImage: "exclamationmark.triangle")
             }
-            // 自动笔记 (improvement plan A4-1): candidates of every empty cell, one undo entry; not help (K12).
-            // Minefield has no notes (its 「自动标安全」 is M8).
-            if !model.isMinefield {
+            if model.isMinefield {
+                // 自动标安全 (K-M5): the cells the marks already prove safe, once per tap, one undo entry; not help.
+                Button {
+                    model.autoMarkSafe()
+                } label: {
+                    Label(S.mineAutoSafe, systemImage: "circle")
+                }
+                .disabled(!model.canAutoSafe)
+                .accessibilityIdentifier("game_auto_safe")
+            } else {
+                // 自动笔记 (improvement plan A4-1): candidates of every empty cell, one undo entry; not help (K12).
                 Button {
                     model.autoNotes()
                 } label: {

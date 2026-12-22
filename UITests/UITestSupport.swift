@@ -869,6 +869,27 @@ extension XCTestCase {
         el.tap()
     }
 
+    /// Opens the in-game ⋯ menu and taps one of its items: by identifier (3 s), else the button with `label`.
+    @MainActor
+    func openMenuItem(_ app: XCUIApplication, identifier: String, label: String) {
+        tap(app, "game_menu")
+        let item: XCUIElement = element(app, identifier)
+        if item.waitForExistence(timeout: 3) && item.isHittable {
+            item.tap()
+            return
+        }
+        let byLabel: XCUIElement = buttonLabelled(app, label)
+        let found: Bool = byLabel.waitForExistence(timeout: UITestSupport.defaultTimeout)
+        XCTAssertTrue(found, "Menu item '\(identifier)' / '\(label)' did not appear")
+        byLabel.tap()
+    }
+
+    /// The first button whose label is exactly `label` (no error if the closing menu still lists the same title).
+    @MainActor
+    func buttonLabelled(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        return app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
     /// Taps a root tab (PLAN-tabbar §6.1): the tab's identifier first (3 s), then the tab bar button with the
     /// title, then any button with the title. Only for root screens (the in-game ⋯ menu is also labelled 「更多」).
     @MainActor

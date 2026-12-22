@@ -10697,6 +10697,30 @@
         }
       }
     },
+    "mine.menu.autoSafe" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineAutoSafe",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auto-Mark Safe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动标安全"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動標安全"
+          }
+        }
+      }
+    },
     "mine.restart.confirmMessage" : {
       "comment" : "App/Support/Strings+Minefield.swift · mineRestartConfirmMessage",
       "extractionState" : "manual",

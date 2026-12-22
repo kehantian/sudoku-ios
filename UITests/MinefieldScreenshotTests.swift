@@ -1,8 +1,8 @@
 import XCTest
 
-/// Minefield screenshots and checks (plan §7.4, slices M6, M7d and M8a). Not in shard 1's list of `run-ui-tests.sh`,
-/// so shard 2 runs them. Fixtures use the fixed board `MineSamplePuzzles.fixture` (N = 2), so the shots never depend
-/// on the generator.
+/// Minefield screenshots and checks (plan §7.4, slices M6, M7d, M8a and M8b). Not in shard 1's list of
+/// `run-ui-tests.sh`, so shard 2 runs them. Fixtures use the fixed board `MineSamplePuzzles.fixture` (N = 2), so the
+/// shots never depend on the generator.
 final class MinefieldScreenshotTests: XCTestCase {
 
     /// zh-Hans words of the minefield cell labels (`S.mineCellLabel`).
@@ -23,6 +23,8 @@ final class MinefieldScreenshotTests: XCTestCase {
     private static let explainFromStartCell: String = "第 1 行第 2 列"
     /// The idle hint's capsule on `mine-progress` (`S.idleHintTry(28)`): the first card's lowest conclusion cell.
     private static let idleHintText: String = "试试第 4 行第 2 列"
+    /// ⋯ → 「自动标安全」 (`S.mineAutoSafe`).
+    private static let autoSafeTitle: String = "自动标安全"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -73,9 +75,9 @@ final class MinefieldScreenshotTests: XCTestCase {
 
     /// `mine-progress`: the board with its rails, the action row and the tool pad (shot 46, light and dark; iPad also
     /// in landscape). Layout probe on every device (and in iPad landscape): the board, both rails, both tool keys and
-    /// the box dial have frames inside the window and do not overlap. Light only: marking input (mine, safe, undo,
-    /// 连点) through the cell labels; then `mine-errors` with 错误提示 on (the default): the wrong mark's label says
-    /// 错误 and row 3's rail is over (shot 47, light).
+    /// the box dial have frames inside the window and do not overlap. Light only: ⋯ → 「自动标安全」 and its single undo
+    /// (M8b); marking input (mine, safe, undo, 连点) through the cell labels; then `mine-errors` with 错误提示 on (the
+    /// default): the wrong mark's label says 错误 and row 3's rail is over (shot 47, light).
     @MainActor
     func test26_MinefieldBoard() throws {
         for appearance in UITestSupport.appearances {
@@ -98,6 +100,7 @@ final class MinefieldScreenshotTests: XCTestCase {
                 _ = waitFor(app, "cell_5_2").frame
             }
             if appearance == "light" {
+                checkAutoSafe(app)
                 checkInput(app)
             }
             app.terminate()
@@ -115,6 +118,17 @@ final class MinefieldScreenshotTests: XCTestCase {
                 errors.terminate()
             }
         }
+    }
+
+    /// ⋯ → 「自动标安全」 (M8b): row 3 holds its two mine marks, so r3c2 is marked safe; one undo takes the batch back.
+    @MainActor
+    private func checkAutoSafe(_ app: XCUIApplication) {
+        let target: XCUIElement = waitFor(app, "cell_3_2")
+        waitForLabel(target, contains: MinefieldScreenshotTests.unknownWord, "cell_3_2 at start")
+        openMenuItem(app, identifier: "game_auto_safe", label: MinefieldScreenshotTests.autoSafeTitle)
+        waitForLabel(target, contains: MinefieldScreenshotTests.safeWord, "cell_3_2 after 自动标安全")
+        tap(app, "action_undo")
+        waitForLabel(target, contains: MinefieldScreenshotTests.unknownWord, "cell_3_2 after one undo")
     }
 
     /// Mine, safe, undo (twice, back to undecided) on r5c3, then 连点 with the safe tool on r6c2.
