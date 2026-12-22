@@ -11933,6 +11933,30 @@
         }
       }
     },
+    "shortcut.minefield" : {
+      "comment" : "App/Support/Strings.swift · shortcutMinefield",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Minefield Sudoku"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷区数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷區數獨"
+          }
+        }
+      }
+    },
     "stat.bestStreak" : {
       "comment" : "App/Support/Strings.swift · bestStreak",
       "extractionState" : "manual",

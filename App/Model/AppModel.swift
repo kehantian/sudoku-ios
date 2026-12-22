@@ -285,6 +285,8 @@ final class AppModel {
             playMode(GameMode.classic)
         case .killer:
             playMode(GameMode.killer)
+        case .minefield:
+            playMode(GameMode.minefield)
         case .learn:
             selectedTab = AppTab.learn
             learnPath = []
@@ -306,12 +308,14 @@ final class AppModel {
         resumeRecent()
     }
 
-    /// 「经典数独」 / 「杀手数独」 (KT: resume that mode's unfinished game, else start a new one, no confirmation):
+    /// 「经典数独」 / 「杀手数独」 / 「雷区数独」 (KT: resume that mode's unfinished game, else start a new one, no
+    /// confirmation):
     /// 1. the open game is of `mode` and unfinished: it stays;
     /// 2. else the newest save of `mode` is resumed;
     /// 3. else the home hero's next game of `mode` (`heroStartRequest`). A level game whose slot (the shared main
     ///    slot) still holds an unfinished game of the other mode would replace that save silently, so the mode's level
     ///    grid opens instead (the player chooses there, as today); infinite starts resume their own slot anyway.
+    ///    Minefield levels have their own slot (`mine`), so they never meet a sudoku save.
     func playMode(_ mode: GameMode) {
         selectMode(mode)
         selectedTab = AppTab.play

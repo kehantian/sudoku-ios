@@ -89,6 +89,7 @@ enum S {
     static var shortcutContinue: String { L10n.string("shortcut.continue", "继续游戏") }
     static var shortcutClassic: String { L10n.string("shortcut.classic", "经典数独") }
     static var shortcutKiller: String { L10n.string("shortcut.killer", "杀手数独") }
+    static var shortcutMinefield: String { L10n.string("shortcut.minefield", "雷区数独") }
     /// Confirmation dialogs of the game menu (APP-14): 「重新开始」 and 「跳过」 ask first; the buttons reuse
     /// `restart` / `skip`.
     static var restartConfirmTitle: String { L10n.string("game.restart.confirmTitle", "重新开始这一局？") }

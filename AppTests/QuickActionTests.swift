@@ -21,9 +21,10 @@ final class QuickActionTests: XCTestCase {
         L10n.use(language: "zh-Hans")
         let items: [UIApplicationShortcutItem] = QuickActionCatalog.items(recent: nil)
         XCTAssertEqual(items.map { (item: UIApplicationShortcutItem) -> String in item.type },
-                       [QuickAction.classic.rawValue, QuickAction.killer.rawValue, QuickAction.learn.rawValue])
+                       [QuickAction.classic.rawValue, QuickAction.killer.rawValue, QuickAction.minefield.rawValue,
+                        QuickAction.learn.rawValue])
         XCTAssertEqual(items.map { (item: UIApplicationShortcutItem) -> String in item.localizedTitle },
-                       ["经典数独", "杀手数独", "教学"])
+                       ["经典数独", "杀手数独", "雷区数独", "教学"])
         for item in items {
             XCTAssertNil(item.localizedSubtitle, item.type)
             XCTAssertNotNil(item.icon, item.type)
@@ -42,20 +43,65 @@ final class QuickActionTests: XCTestCase {
         let items: [UIApplicationShortcutItem] = QuickActionCatalog.items(recent: recent)
         XCTAssertEqual(items.map { (item: UIApplicationShortcutItem) -> String in item.type },
                        [QuickAction.resume.rawValue, QuickAction.classic.rawValue, QuickAction.killer.rawValue,
-                        QuickAction.learn.rawValue])
-        XCTAssertEqual(items[0].localizedTitle, "继续游戏")
-        XCTAssertEqual(items[0].localizedSubtitle, S.heroLine(recent.request))
-        XCTAssertEqual(items[0].localizedSubtitle, "经典 · 简单 · 12")
-        XCTAssertNotNil(items[0].icon)
+                        QuickAction.minefield.rawValue])
+        XCTAssertEqual(items.first?.localizedTitle, "继续游戏")
+        XCTAssertEqual(items.first?.localizedSubtitle, S.heroLine(recent.request))
+        XCTAssertEqual(items.first?.localizedSubtitle, "经典 · 简单 · 12")
+        for item in items {
+            XCTAssertNotNil(item.icon, item.type)
+        }
+        for item in items.dropFirst() {
+            XCTAssertNil(item.localizedSubtitle, item.type)
+        }
+    }
+
+    /// A minefield save is listed like any other: 继续 names it, and the four items stay the same.
+    @MainActor
+    func testItemsWithMinefieldSave() {
+        L10n.use(language: "zh-Hans")
+        let app: AppModel = QuickActionTests.makeModel()
+        app.storeSave(QuickActionTests.mineSave(level: 1), refreshRecent: true)
+        let items: [UIApplicationShortcutItem] = QuickActionCatalog.items(recent: app.recent)
+        XCTAssertEqual(items.map { (item: UIApplicationShortcutItem) -> String in item.type },
+                       [QuickAction.resume.rawValue, QuickAction.classic.rawValue, QuickAction.killer.rawValue,
+                        QuickAction.minefield.rawValue])
+        XCTAssertEqual(items.first?.localizedSubtitle, "雷区数独 · 中等 · 1")
+    }
+
+    /// The home screen shows four items at most (K-M10), and every listed item has an existing SF Symbol: a missing
+    /// one would leave the item without an icon silently.
+    @MainActor
+    func testItemCountAndSymbols() {
+        let app: AppModel = QuickActionTests.makeModel()
+        app.storeSave(QuickActionTests.levelSave(mode: GameMode.classic, level: 12), refreshRecent: true)
+        XCTAssertNotNil(app.recent)
+        let recents: [SaveSummary?] = [nil, app.recent]
+        var listed: Set<QuickAction> = []
+        for recent in recents {
+            let items: [UIApplicationShortcutItem] = QuickActionCatalog.items(recent: recent)
+            XCTAssertLessThanOrEqual(items.count, 4)
+            for item in items {
+                guard let action = QuickActionCatalog.action(for: item) else {
+                    XCTFail("unknown type \(item.type)")
+                    continue
+                }
+                listed.insert(action)
+                let symbol: String = QuickActionCatalog.symbol(for: action)
+                XCTAssertNotNil(UIImage(systemName: symbol), symbol)
+            }
+        }
+        XCTAssertEqual(listed, Set(QuickAction.allCases))
+        XCTAssertEqual(QuickActionCatalog.symbol(for: QuickAction.minefield), "circle.grid.3x3.fill")
     }
 
     @MainActor
     func testItemTitlesInEveryLanguage() {
         let expected: [String: [String]] = [
-            "zh-Hans": ["继续游戏", "经典数独", "杀手数独", "教学"],
-            "zh-Hant": ["繼續遊戲", "經典數獨", "殺手數獨", "教學"],
-            "en": ["Continue Game", "Classic Sudoku", "Killer Sudoku", "Learn"],
+            "zh-Hans": ["继续游戏", "经典数独", "杀手数独", "雷区数独"],
+            "zh-Hant": ["繼續遊戲", "經典數獨", "殺手數獨", "雷區數獨"],
+            "en": ["Continue Game", "Classic Sudoku", "Killer Sudoku", "Minefield Sudoku"],
         ]
+        let learn: [String: String] = ["zh-Hans": "教学", "zh-Hant": "教學", "en": "Learn"]
         let app: AppModel = QuickActionTests.makeModel()
         app.storeSave(QuickActionTests.levelSave(mode: GameMode.killer, level: 3), refreshRecent: true)
         for (language, titles) in expected {
@@ -66,6 +112,10 @@ final class QuickActionTests: XCTestCase {
             XCTAssertEqual(items.first?.localizedSubtitle, S.heroLine(GenerationRequest(
                 mode: GameMode.killer, difficulty: Difficulty.preset(Preset.easy), source: SeedSource.level(3))),
                            language)
+            // Without a save: the same mode titles, then 教学.
+            let fresh: [UIApplicationShortcutItem] = QuickActionCatalog.items(recent: nil)
+            XCTAssertEqual(fresh.map { (item: UIApplicationShortcutItem) -> String in item.localizedTitle },
+                           Array(titles.dropFirst()) + [learn[language] ?? ""], language)
         }
     }
 
@@ -276,6 +326,84 @@ final class QuickActionTests: XCTestCase {
         XCTAssertEqual(app.quickActionToken, 2)
     }
 
+    /// 「雷区数独」 resumes the minefield level in its own slot, although a classic or killer level in the main slot is
+    /// the more recent save. That save stays as it is.
+    @MainActor
+    func testMinefieldResumesItsSave() {
+        for mode in [GameMode.classic, GameMode.killer] {
+            let store: FileStore = FileStore.temporary()
+            let app: AppModel = QuickActionTests.makeModel(files: store)
+            let mine: SaveGame = QuickActionTests.mineSave(level: 1)
+            let sudoku: SaveGame = QuickActionTests.levelSave(mode: mode, level: 3)
+            app.storeSave(mine, refreshRecent: true)
+            app.storeSave(sudoku, refreshRecent: true)
+            app.selectMode(mode)
+            app.selectedTab = AppTab.history
+            XCTAssertEqual(app.recent?.slot, SaveSlot.main, mode.rawValue)
+            let before: Data? = store.read(SaveSlot.mainFileName)
+            XCTAssertNotNil(before, mode.rawValue)
+
+            app.perform(QuickAction.minefield)
+            XCTAssertEqual(app.selectedMode, GameMode.minefield, mode.rawValue)
+            XCTAssertEqual(app.selectedTab, AppTab.play, mode.rawValue)
+            XCTAssertEqual(app.path, [Route.game(GameLaunch.resume(SaveSlot.mine))], mode.rawValue)
+            XCTAssertEqual(app.quickActionToken, 1, mode.rawValue)
+            XCTAssertEqual(app.loadSave(SaveSlot.mine)?.state, mine.state, mode.rawValue)
+            QuickActionTests.assertMainSave(sudoku, before: before, app: app, store: store)
+        }
+    }
+
+    /// Without a minefield save 「雷区数独」 starts the hero's minefield level at once. A classic or killer level in the
+    /// main slot does not send it to the level grid (compare `testClassicWithKillerLevelInMainOpensLevelGrid`): the new
+    /// game is saved in the `mine` slot, so that save is never replaced.
+    @MainActor
+    func testMinefieldWithoutItsSaveStartsANewGame() {
+        let first: GenerationRequest = GenerationRequest(mode: GameMode.minefield,
+                                                         difficulty: Difficulty.preset(Preset.easy),
+                                                         source: SeedSource.level(1))
+        XCTAssertEqual(SaveSlot.key(for: first), SaveSlot.mine)
+
+        let empty: AppModel = QuickActionTests.makeModel()
+        empty.selectedTab = AppTab.learn
+        empty.perform(QuickAction.minefield)
+        XCTAssertEqual(empty.selectedMode, GameMode.minefield)
+        XCTAssertEqual(empty.selectedTab, AppTab.play)
+        XCTAssertEqual(empty.heroStartRequest(), first)
+        XCTAssertEqual(empty.path, [Route.game(GameLaunch.generate(first))])
+
+        for mode in [GameMode.classic, GameMode.killer] {
+            let store: FileStore = FileStore.temporary()
+            let app: AppModel = QuickActionTests.makeModel(files: store)
+            let sudoku: SaveGame = QuickActionTests.levelSave(mode: mode, level: 3)
+            app.storeSave(sudoku, refreshRecent: true)
+            let before: Data? = store.read(SaveSlot.mainFileName)
+            XCTAssertNotNil(before, mode.rawValue)
+            // The sudoku game is open: the action leaves it.
+            app.path = [Route.game(GameLaunch.resume(SaveSlot.main))]
+
+            app.perform(QuickAction.minefield)
+            XCTAssertEqual(app.path, [Route.game(GameLaunch.generate(first))], mode.rawValue)
+            QuickActionTests.assertMainSave(sudoku, before: before, app: app, store: store)
+
+            // The new game's first save goes to its own slot and leaves the main slot alone as well.
+            app.storeSave(QuickActionTests.mineSave(level: 1), refreshRecent: true)
+            XCTAssertEqual(app.recent?.slot, SaveSlot.mine, mode.rawValue)
+            QuickActionTests.assertMainSave(sudoku, before: before, app: app, store: store)
+        }
+    }
+
+    @MainActor
+    func testOpenMinefieldGameIsKept() {
+        let app: AppModel = QuickActionTests.makeModel()
+        app.storeSave(QuickActionTests.mineSave(level: 1), refreshRecent: true)
+        let open: [Route] = [Route.levels(GameMode.minefield, Preset.medium),
+                             Route.game(GameLaunch.resume(SaveSlot.mine))]
+        app.path = open
+        app.perform(QuickAction.minefield)
+        XCTAssertEqual(app.path, open)
+        XCTAssertEqual(app.quickActionToken, 1)
+    }
+
     @MainActor
     func testLearnKeepsTheGameStack() {
         let app: AppModel = QuickActionTests.makeModel()
@@ -318,6 +446,29 @@ final class QuickActionTests: XCTestCase {
                                                        : UITestFixtures.classicProgressState()
         return SaveGame(request: request, baseSeed: 0, state: state,
                         elapsedSeconds: 312, noteMode: false, selectedCell: nil, assisted: false)
+    }
+
+    /// A minefield 中等 level save (the N = 2 preset, as the UI-test fixtures) with some marks.
+    @MainActor
+    private static func mineSave(level: Int) -> SaveGame {
+        let request: GenerationRequest = GenerationRequest(mode: GameMode.minefield,
+                                                           difficulty: Difficulty.preset(Preset.medium),
+                                                           source: SeedSource.level(level))
+        return SaveGame(request: request, baseSeed: 0, state: UITestFixtures.mineProgressState(),
+                        elapsedSeconds: 186, noteMode: false, selectedCell: nil, assisted: false)
+    }
+
+    /// The main slot still holds `save`: in `app`, byte for byte on disk (`before`), and after a relaunch.
+    @MainActor
+    private static func assertMainSave(_ save: SaveGame, before: Data?, app: AppModel, store: FileStore,
+                                       file: StaticString = #filePath, line: UInt = #line) {
+        let mode: String = save.request.mode.rawValue
+        XCTAssertEqual(app.mainRequest, save.request, mode, file: file, line: line)
+        XCTAssertEqual(app.loadSave(SaveSlot.main)?.state, save.state, mode, file: file, line: line)
+        XCTAssertEqual(store.read(SaveSlot.mainFileName), before, mode, file: file, line: line)
+        let reopened: AppModel = QuickActionTests.makeModel(files: FileStore(directory: store.directory))
+        XCTAssertEqual(reopened.mainRequest, save.request, mode, file: file, line: line)
+        XCTAssertEqual(reopened.loadSave(SaveSlot.main)?.state.puzzle, save.state.puzzle, mode, file: file, line: line)
     }
 
     /// An in-progress puzzle at the stream's cursor (never stale).
