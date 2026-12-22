@@ -2,15 +2,15 @@ import SwiftUI
 
 /// UI-test-only language probe (APP-7 review fixes): an invisible 1-pt text (`NavProbeLabel`, the nav probe's element)
 /// with identifier `uitest_lang_probe` whose accessibility label is `"received=<id> shown=<lang>"`: the first
-/// preferred-language identifier `L10n` received (`L10n.receivedLanguage`, e.g. `fr-FR` under `-AppleLanguages
-/// (fr-FR)`) and the language it shows (`L10n.language`). `test30_LanguageEnglish` reads it in its fr-FR launch, so
-/// the KT Q5 English fallback is only accepted when the French preference really reached the app (an English CI
+/// preferred-language identifier `L10n` received (`L10n.receivedLanguage`, e.g. `nl-NL` under `-AppleLanguages
+/// (nl-NL)`) and the language it shows (`L10n.language`). `test30_LanguageEnglish` reads it in its nl-NL launch, so
+/// the KT Q5 English fallback is only accepted when the Dutch preference really reached the app (an English CI
 /// simulator would otherwise show English anyway). Built only with `-uitest-lang-probe on`
 /// (`UITestConfig.languageProbe`), never in normal use.
 enum UITestLanguageProbe {
     static let identifier: String = "uitest_lang_probe"
 
-    /// `"received=fr-FR shown=en"`.
+    /// `"received=nl-NL shown=en"`.
     static func label() -> String {
         return "received=" + L10n.receivedLanguage + " shown=" + L10n.language
     }

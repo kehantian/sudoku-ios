@@ -3,7 +3,7 @@ options:
   bundleIdPrefix: com.kehantian
   deploymentTarget:
     iOS: "26.0"
-  # APP-7 (KT Q5): the bundle's development region is English, so a language the app does not ship (fr, ja, de, ...)
+  # APP-7 (KT Q5): the bundle's development region is English, so a language the app does not ship (e.g. nl)
   # falls back to English for system text and the home-screen name. The String Catalogs keep zh-Hans as their
   # source language (App/Localization/*.xcstrings "sourceLanguage"); zh-Hans users match zh-Hans.lproj directly.
   # App text follows L10n's own resolution (App/Support/L10n.swift), which makes the same choice.

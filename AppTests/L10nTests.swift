@@ -26,17 +26,17 @@ final class L10nTests: XCTestCase {
             (["zh-SG"], "zh-Hans"), (["zh-CN"], "zh-Hans"), (["zh-Hans-CN"], "zh-Hans"), (["zh"], "zh-Hans"),
             (["zh-Hans"], "zh-Hans"),
             (["en-GB"], "en"), (["en-US"], "en"), (["en"], "en"),
-            (["fr-FR"], "en"), (["ja-JP"], "en"), (["de-DE"], "en"), (["ja-JP", "en-US"], "en"),
-            (["fr-FR", "zh-Hant-TW"], "zh-Hant"), (["de-DE", "zh-Hans"], "zh-Hans"), ([], "en"),
+            (["nl-NL"], "en"), (["ja-JP"], "en"), (["de-DE"], "en"), (["ja-JP", "en-US"], "en"),
+            (["nl-NL", "zh-Hant-TW"], "zh-Hant"), (["de-DE", "zh-Hans"], "zh-Hans"), ([], "en"),
         ]
         for (preferred, expected) in cases {
             XCTAssertEqual(L10n.resolve(preferred: preferred, available: all), expected, "resolve \(preferred)")
         }
         // Without an English table (part-A state) an unsupported language stays on the zh-Hans source.
-        XCTAssertEqual(L10n.resolve(preferred: ["fr-FR"], available: ["zh-Hans"]), "zh-Hans")
+        XCTAssertEqual(L10n.resolve(preferred: ["nl-NL"], available: ["zh-Hans"]), "zh-Hans")
         XCTAssertEqual(L10n.resolve(preferred: ["zh-Hant-TW"], available: ["zh-Hans"]), "zh-Hans")
-        XCTAssertNil(L10n.supportedLanguage(for: "fr-FR"))
-        XCTAssertNil(L10n.supportedLanguage(for: "ja-JP"))
+        XCTAssertNil(L10n.supportedLanguage(for: "nl-NL"))
+        XCTAssertNil(L10n.supportedLanguage(for: "sv-SE"))
         XCTAssertEqual(L10n.supportedLanguage(for: "zh-Hant-HK"), "zh-Hant")
         XCTAssertEqual(L10n.supportedLanguage(for: "en-GB"), "en")
         XCTAssertEqual(L10n.supportedLanguage(for: "zh-SG"), "zh-Hans")
@@ -49,7 +49,7 @@ final class L10nTests: XCTestCase {
         let withJapanese: [String] = ["zh-Hans", "zh-Hant", "en", "ja"]
         let cases: [([String], [String], String)] = [
             (["ja-JP"], withJapanese, "ja"), (["ja"], withJapanese, "ja"), (["ja-JP", "en-US"], withJapanese, "ja"),
-            (["fr-FR"], withJapanese, "en"), (["fr-CA"], ["zh-Hans", "en", "fr"], "fr"),
+            (["nl-NL"], withJapanese, "en"), (["fr-CA"], ["zh-Hans", "en", "fr"], "fr"),
             (["pt-BR"], ["zh-Hans", "en", "pt-BR", "pt-PT"], "pt-BR"), (["pt-PT"], ["zh-Hans", "en", "pt"], "pt"),
             (["zh-HK"], ["zh-Hans", "zh-Hant", "en", "zh-HK"], "zh-HK"), (["zh-HK"], ["zh-Hans", "en"], "en"),
             (["zh-TW"], withJapanese, "zh-Hant"), (["zh-SG"], withJapanese, "zh-Hans"),
@@ -124,7 +124,7 @@ final class L10nTests: XCTestCase {
         XCTAssertTrue(L10n.isCJK)
         XCTAssertEqual(S.tabPlay, "游戏")
         // An unsupported language goes to English (KT Q5).
-        L10n.use(language: "fr-FR")
+        L10n.use(language: "nl-NL")
         XCTAssertEqual(L10n.language, "en")
         XCTAssertEqual(S.tabPlay, "Play")
     }

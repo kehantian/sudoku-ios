@@ -34,13 +34,13 @@ enum UITestSupport {
     static let defaultLanguage: String = "zh-Hans"
     /// A language the app does not ship (KT Q5): the app must show English. `test30_LanguageEnglish` runs its second
     /// launch under it.
-    static let unsupportedLanguage: String = "fr-FR"
+    static let unsupportedLanguage: String = "nl-NL"
     /// `-uitest-lang-probe on` (APP-7 review fixes): the hidden language probe `uitest_lang_probe` on the 「游戏」 stack
     /// (`UITestLanguageProbe` in the app). Label: 「received=<first preferred language L10n got> shown=<language>」.
     static let languageProbeArguments: [String] = ["-uitest-lang-probe", "on"]
     static let languageProbeIdentifier: String = "uitest_lang_probe"
 
-    /// The two fields of a language probe label (`"received=fr-FR shown=en"`), or nil for any other shape.
+    /// The two fields of a language probe label (`"received=nl-NL shown=en"`), or nil for any other shape.
     static func languageProbeFields(_ label: String) -> (received: String, shown: String)? {
         let tokens: [String] = label.split(separator: " ").map { (token: Substring) -> String in String(token) }
         guard tokens.count == 2, tokens[0].hasPrefix("received="), tokens[1].hasPrefix("shown=") else {
@@ -51,12 +51,17 @@ enum UITestSupport {
         return (received: received, shown: shown)
     }
 
-    /// True when `identifier` is the French of `unsupportedLanguage` as the app reports it ("fr-FR", also "fr_FR" or
-    /// a bare "fr"): the language subtag must be `fr`. An English simulator that ignored the launch argument reports
+    /// True when `identifier` is the language of `unsupportedLanguage` as the app reports it ("nl-NL", also "nl_NL" or
+    /// a bare "nl"): the language subtags must be equal. An English simulator that ignored the launch argument reports
     /// "en-US" / "en" and fails.
     static func isUnsupportedLanguage(_ identifier: String) -> Bool {
+        return languageSubtag(identifier) == languageSubtag(unsupportedLanguage)
+    }
+
+    /// The lowercased language subtag of an identifier: "nl" for "nl-NL", "nl_NL" and "nl"; "" for "".
+    private static func languageSubtag(_ identifier: String) -> String {
         let normalized: String = identifier.replacingOccurrences(of: "_", with: "-").lowercased()
-        return normalized == "fr" || normalized.hasPrefix("fr-")
+        return String(normalized.prefix(while: { (character: Character) -> Bool in character != "-" }))
     }
 
     /// `-AppleLanguages (<language>) -AppleLocale <locale>` for one launch.

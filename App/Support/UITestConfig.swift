@@ -52,7 +52,7 @@ struct UITestConfig {
     /// (`BoardMotion.isOn`: digits land, fills glide, the pad's counts roll, a generated board fades in).
     var motion: Bool = false
     /// `-uitest-lang-probe on`: the 「游戏」 stack carries the hidden language probe `uitest_lang_probe`
-    /// (`UITestLanguageProbe`: the first preferred language `L10n` received and the language shown). Only the fr-FR
+    /// (`UITestLanguageProbe`: the first preferred language `L10n` received and the language shown). Only the nl-NL
     /// launch of `test30_LanguageEnglish` uses it (APP-7 review fixes). Never built otherwise.
     var languageProbe: Bool = false
     /// `-uitest-idle-hint <seconds>` (APP-18): the idle hint's delay in UI tests (they use 3). Without it the idle hint

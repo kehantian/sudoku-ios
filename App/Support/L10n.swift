@@ -54,8 +54,8 @@ enum L10n {
         return state.resolved().locale
     }
 
-    /// The first preferred-language identifier the resolution received (e.g. "fr-FR" under `-AppleLanguages
-    /// (fr-FR)`; the forced code under `use(language:)`; "" for an empty list). Read by the UI-test language probe
+    /// The first preferred-language identifier the resolution received (e.g. "nl-NL" under `-AppleLanguages
+    /// (nl-NL)`; the forced code under `use(language:)`; "" for an empty list). Read by the UI-test language probe
     /// (`UITestLanguageProbe`), so a UI test can prove the launch language reached the app.
     static var receivedLanguage: String {
         return state.resolved().received
