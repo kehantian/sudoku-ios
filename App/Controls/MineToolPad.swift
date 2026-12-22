@@ -3,7 +3,8 @@ import SudokuCore
 
 /// How the minefield tool pad is laid out in the frame of the number pad (plan §5.3).
 enum MineToolArrangement: Equatable {
-    /// iPhone (3×3 number-pad frame): the box dial (square) on the left, 「雷」 and 「安全」 as two tall keys on the right.
+    /// iPhone (3×3 number-pad frame): the box dial (pad-high glass, square grid) on the left, 「雷」 and 「安全」 as two
+    /// tall keys on the right.
     case grid
     /// Tall iPad (one number-pad row): dial, 「雷」, 「安全」 in one row, one key high.
     case row
@@ -61,8 +62,8 @@ struct MineToolPad: View {
             switch arrangement {
             case .grid:
                 HStack(spacing: spacing) {
-                    dialView(counts, side: dial)
-                        .frame(height: height, alignment: .center)
+                    // The glass is as high as the tall keys; the grid stays `dial` wide, centred (polish P2, A4).
+                    dialView(counts, side: dial, height: height)
                     GlassGroup(spacing: spacing) {
                         HStack(spacing: spacing) {
                             mineKey(vertical: true)
@@ -73,7 +74,7 @@ struct MineToolPad: View {
                 }
             case .row:
                 HStack(spacing: spacing) {
-                    dialView(counts, side: dial)
+                    dialView(counts, side: dial, height: height)
                     GlassGroup(spacing: spacing) {
                         HStack(spacing: spacing) {
                             mineKey(vertical: false)
@@ -100,8 +101,9 @@ struct MineToolPad: View {
         .frame(width: width, height: height)
     }
 
-    private func dialView(_ counts: [MineUnitCount], side: CGFloat) -> some View {
-        MineBoxCounter(counts: counts, side: side, cornerRadius: cornerRadius, highlightErrors: highlightErrors)
+    private func dialView(_ counts: [MineUnitCount], side: CGFloat, height: CGFloat? = nil) -> some View {
+        MineBoxCounter(counts: counts, side: side, height: height, cornerRadius: cornerRadius,
+                       highlightErrors: highlightErrors)
     }
 
     private func mineKey(vertical: Bool) -> some View {

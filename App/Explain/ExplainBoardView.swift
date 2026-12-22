@@ -120,58 +120,13 @@ struct ExplainBoardView: View {
         }
     }
 
-    /// Solid accent outline of one cage, on the dashed outline's inset (same segment rules as `drawCages`).
+    /// Solid accent outline of one cage, on the dashed outline's inset (same segment rules as `drawCages`;
+    /// the path is `CageOutline`, shared with the lesson figures).
     /// `dashed`: 笼间组合's other cage (FINAL §5.3), the same path in the accent colour dashed 4 / 3 (the lesson
     /// figures' cage dash). Also the region outline of the minefield explain board (`MineExplainBoardView`, M7d).
     nonisolated static func drawOutline(in context: inout GraphicsContext, cells: [Int], side: CGFloat,
                                         dashed: Bool = false) {
-        let members: Set<Int> = Set(cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 })
-        let e: CGFloat = CageLabelMetrics.dashInset(side)
-        var path = Path()
-        for i in members {
-            let r: Int = i / 9
-            let c: Int = i % 9
-            let up: Bool = r > 0 && members.contains(i - 9)
-            let down: Bool = r < 8 && members.contains(i + 9)
-            let left: Bool = c > 0 && members.contains(i - 1)
-            let right: Bool = c < 8 && members.contains(i + 1)
-            let x0: CGFloat = CGFloat(c) * side
-            let y0: CGFloat = CGFloat(r) * side
-            let x1: CGFloat = x0 + side
-            let y1: CGFloat = y0 + side
-            let topStart: CGFloat = left ? x0 : x0 + e
-            let topEnd: CGFloat = right ? x1 : x1 - e
-            let leftStart: CGFloat = up ? y0 : y0 + e
-            let leftEnd: CGFloat = down ? y1 : y1 - e
-            if !up {
-                line(&path, topStart, y0 + e, topEnd, y0 + e)
-            }
-            if !down {
-                line(&path, topStart, y1 - e, topEnd, y1 - e)
-            }
-            if !left {
-                line(&path, x0 + e, leftStart, x0 + e, leftEnd)
-            }
-            if !right {
-                line(&path, x1 - e, leftStart, x1 - e, leftEnd)
-            }
-            if up && left && !members.contains(i - 10) {
-                line(&path, x0, y0 + e, x0 + e, y0 + e)
-                line(&path, x0 + e, y0, x0 + e, y0 + e)
-            }
-            if up && right && !members.contains(i - 8) {
-                line(&path, x1 - e, y0 + e, x1, y0 + e)
-                line(&path, x1 - e, y0, x1 - e, y0 + e)
-            }
-            if down && left && !members.contains(i + 8) {
-                line(&path, x0, y1 - e, x0 + e, y1 - e)
-                line(&path, x0 + e, y1 - e, x0 + e, y1)
-            }
-            if down && right && !members.contains(i + 10) {
-                line(&path, x1 - e, y1 - e, x1, y1 - e)
-                line(&path, x1 - e, y1 - e, x1 - e, y1)
-            }
-        }
+        let path: Path = CageOutline.path(cells: cells, side: side, inset: CageLabelMetrics.dashInset(side))
         if dashed {
             context.stroke(path, with: GraphicsContext.Shading.color(Color.accentColor),
                            style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
@@ -210,13 +165,6 @@ struct ExplainBoardView: View {
             }
             context.draw(resolved, at: CGPoint(x: x, y: y), anchor: .topLeading)
         }
-    }
-
-    private nonisolated static func line(_ path: inout Path, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat,
-                                         _ y1: CGFloat) {
-        if abs(x1 - x0) < 0.5 && abs(y1 - y0) < 0.5 { return }
-        path.move(to: CGPoint(x: x0, y: y0))
-        path.addLine(to: CGPoint(x: x1, y: y1))
     }
 
     private nonisolated static func drawCell(in context: inout GraphicsContext, cell: ExplainCell, index: Int,

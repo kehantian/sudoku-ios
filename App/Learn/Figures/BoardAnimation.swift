@@ -45,6 +45,21 @@ struct FigureMarks: Equatable {
 
     static let none: FigureMarks = FigureMarks()
 
+    /// Inset of a figure's cage outline from the cell edges.
+    static let cageInset: CGFloat = 3
+
+    /// Only the cage outlines and sums of these marks, without the moving emphasis (sweeps, pulses, rays, links,
+    /// strikes, placed digits, dots, arcs, tags): what a hand-drawn card keeps in the lesson sheet opened from 讲解
+    /// (polish P2, A3). `.none` for a figure without cages.
+    var cagesOnly: FigureMarks {
+        var marks: FigureMarks = FigureMarks.none
+        marks.cageOutline = cageOutline
+        marks.cageSum = cageSum
+        marks.cages = cages
+        marks.firstCageSolid = firstCageSolid
+        return marks
+    }
+
     var isEmpty: Bool {
         return !hasOverlay && places.isEmpty
     }
@@ -376,22 +391,25 @@ struct FigureMarks: Equatable {
         context.stroke(path, with: GraphicsContext.Shading.color(color), lineWidth: 1.2)
     }
 
-    /// A dashed outline around `cells` (one row) with the sum in its top-left corner; `solid`: a 2-pt solid line
-    /// instead (两个笼子抢数's changed cage).
+    /// A dashed outline around `cells` with the sum in its top-left cell; `solid`: a 2-pt solid line instead
+    /// (两个笼子抢数's changed cage). The true outline of the cells (`CageOutline`, the path of the 讲解 board), 3 pt
+    /// inside the cell edges: an L-shaped cage is drawn as an L (polish P2, A3).
     private nonisolated static func drawCage(in context: inout GraphicsContext, cells: [Int], sum: Int, alpha: Double,
                                              side: CGFloat, solid: Bool = false) {
-        guard alpha > 0, let first = cells.min(), let last = cells.max() else { return }
-        let inset: CGFloat = 3
-        let rect = CGRect(x: CGFloat(first % 9) * side + inset, y: CGFloat(first / 9) * side + inset,
-                          width: CGFloat(last % 9 - first % 9 + 1) * side - 2 * inset,
-                          height: CGFloat(last / 9 - first / 9 + 1) * side - 2 * inset)
-        let dash: StrokeStyle = solid ? StrokeStyle(lineWidth: 2) : StrokeStyle(lineWidth: 1.5, dash: [4, 3])
-        context.stroke(Path(roundedRect: rect, cornerRadius: 4),
-                       with: GraphicsContext.Shading.color(Color.accentColor.opacity(alpha)), style: dash)
+        let valid: [Int] = cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }
+        guard alpha > 0, let first = valid.min() else { return }
+        let inset: CGFloat = FigureMarks.cageInset
+        let path: Path = CageOutline.path(cells: valid, side: side, inset: inset)
+        // Square caps close the corners of the solid line; the dashes keep butt caps (4 on, 3 off).
+        let style: StrokeStyle = solid ? StrokeStyle(lineWidth: 2, lineCap: CGLineCap.square)
+            : StrokeStyle(lineWidth: 1.5, dash: [4, 3])
+        context.stroke(path, with: GraphicsContext.Shading.color(Color.accentColor.opacity(alpha)), style: style)
         let label: Text = Text(verbatim: String(sum))
             .font(.system(size: max(1, side * 0.24), weight: .semibold, design: .rounded))
             .foregroundStyle(Color.accentColor.opacity(alpha))
-        context.draw(context.resolve(label), at: CGPoint(x: rect.minX + 2, y: rect.minY + 1),
+        // The lowest cell is the leftmost cell of the cage's top row.
+        let corner = CGPoint(x: CGFloat(first % 9) * side + inset, y: CGFloat(first / 9) * side + inset)
+        context.draw(context.resolve(label), at: CGPoint(x: corner.x + 2, y: corner.y + 1),
                      anchor: UnitPoint.topLeading)
     }
 

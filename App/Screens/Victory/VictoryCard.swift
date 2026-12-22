@@ -295,12 +295,17 @@ struct VictoryCard: View {
         }
     }
 
+    /// Height of the icon slot of a chip: the same for every symbol, so the three values share one baseline
+    /// (the flame, grid, lightbulb and xmark symbols differ in height; polish P2, A5).
+    static let chipIconSlot: CGFloat = 24
+
     /// Chip: icon over value on a tinted fill (not glass: no glass on the card's glass), one accessibility element.
     private func chip(icon: String, tint: Color, text: String, accessibility: String, rim: Bool) -> some View {
         VStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.title3)
                 .foregroundStyle(tint)
+                .frame(height: VictoryCard.chipIconSlot)
             Text(verbatim: text)
                 .font(.headline.monospacedDigit())
                 .foregroundStyle(Color.primary)

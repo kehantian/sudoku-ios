@@ -969,7 +969,8 @@ final class ScreenshotTests: XCTestCase {
     /// 总和 − is disabled; ▶ ×2 → card 3, the preset 2 cells / 10: the 4 chips 19, 28, 37, 46 and 「4 组」 (FINAL card 3),
     /// snap `33-lesson-cages`. Same launch: Back, open 为什么总是 45, ▶ ×4 → card 5, the practice board on the killer
     /// fixture's first innie (step 31): start text → r2c5 → 「不是这一格。」 → r2c6 → 「找到了。」 → 「重来」 → start text;
-    /// ▶ disabled. Teach E6, same launch: Back, open 两格的 45, ▶ ×4 → card 5, the practice on the first 45 法则（两格）
+    /// ▶ disabled. Teach E6, same launch: Back, open 两格的 45, ▶ ×2 → card 3 (polish P2: the L-shaped cage's true
+    /// outline), snap `56-lesson-cage-shape`; ▶ ×2 → card 5, the practice on the first 45 法则（两格）
     /// step of killer 专家 84 (step 32): r2c7 → 「不是这一格。」 → r2c8 → 「对了，还有 1 格。」 → r3c8 → 「找到了。」, snap
     /// `34-lesson-killer`.
     @MainActor
@@ -1036,7 +1037,14 @@ final class ScreenshotTests: XCTestCase {
         revealListRow(app, pair45Row)
         tap(app, pair45Row)
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
-        for _ in 0..<4 {
+        // Polish P2 (A3): card 3 (frozen, its final frame) draws the cage r5c6–r5c9 + r6c8 as its true outline, not
+        // as the rectangle r5c6–r6c8 → snap `56-lesson-cage-shape`.
+        tap(app, "lesson_next")
+        tap(app, "lesson_next")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonThirdCard)
+        waitFor(app, "lesson_figure")
+        snap("56-lesson-cage-shape", appearance: "dark")
+        for _ in 0..<2 {
             tap(app, "lesson_next")
         }
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFifthCard)

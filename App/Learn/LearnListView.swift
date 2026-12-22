@@ -12,12 +12,20 @@ struct LearnListView: View {
     @State private var width: CGFloat = 0
 
     var body: some View {
+        // iPad column (the width `RegularColumnMargins` starts at): the separators start at the title's leading
+        // edge, as in 「记录」 and 「更多」 (they started under the number, 4 or 9 pt in; polish P2, A5). Narrower: the
+        // system's inset.
+        let regular: Bool = width >= 700
+        let titleLeading: CGFloat = LearnLessonRow.titleLeading
         List {
             ForEach(LearnListView.sections()) { (section: LearnListSection) in
                 Section {
                     ForEach(section.rows) { (row: LearnListRow) in
                         LearnLessonRow(row: row) {
                             open(row.lesson)
+                        }
+                        .alignmentGuide(HorizontalAlignment.listRowSeparatorLeading) { (d: ViewDimensions) in
+                            return regular ? titleLeading : d[HorizontalAlignment.listRowSeparatorLeading]
                         }
                         .listRowBackground(rowFill)
                     }
@@ -96,13 +104,18 @@ struct LearnLessonRow: View {
     let row: LearnListRow
     let action: () -> Void
 
+    static let badgeSide: CGFloat = 28
+    static let spacing: CGFloat = 12
+    /// Leading edge of the title inside the row.
+    static let titleLeading: CGFloat = badgeSide + spacing
+
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: LearnLessonRow.spacing) {
                 Text(verbatim: String(row.number))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Color.white)
-                    .frame(width: 28, height: 28)
+                    .frame(width: LearnLessonRow.badgeSide, height: LearnLessonRow.badgeSide)
                     .background {
                         Circle().fill(Theme.prominentTint)
                     }

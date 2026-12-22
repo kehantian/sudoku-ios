@@ -119,14 +119,32 @@ struct MineBoxCounter: View {
     /// Nine counts in box order.
     let counts: [MineUnitCount]
     let side: CGFloat
+    /// Height of the glass when it is taller than the grid (the iPhone pad: as high as the tall tool keys); the 3×3
+    /// grid stays `side` wide and sits in the centre. nil = a square.
+    var height: CGFloat? = nil
     let cornerRadius: CGFloat
     let highlightErrors: Bool
 
     @Environment(\.colorScheme) private var colorScheme
 
+    /// Width of the grid's outer line.
+    nonisolated static var frameLineWidth: CGFloat {
+        return 1
+    }
+
+    /// Padding between the glass edge and the 3×3 grid of a dial `side` wide.
+    nonisolated static func gridInset(_ side: CGFloat) -> CGFloat {
+        return max(6, side * 0.07)
+    }
+
+    /// Side of the 3×3 grid (the canvas `drawAll` draws into) of a dial `side` wide.
+    nonisolated static func gridSide(_ side: CGFloat) -> CGFloat {
+        return max(1, side - 2 * gridInset(side))
+    }
+
     var body: some View {
-        let inset: CGFloat = max(6, side * 0.07)
-        let inner: CGFloat = max(1, side - 2 * inset)
+        let inset: CGFloat = MineBoxCounter.gridInset(side)
+        let inner: CGFloat = MineBoxCounter.gridSide(side)
         let box: CGFloat = inner / 3
         let list: [MineUnitCount] = counts
         let errors: Bool = highlightErrors
@@ -153,7 +171,7 @@ struct MineBoxCounter: View {
         }
         .frame(width: inner, height: inner)
         .padding(inset)
-        .frame(width: side, height: side)
+        .frame(width: side, height: max(side, height ?? side))
         .glassSurface(cornerRadius: cornerRadius)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(S.mineBoxCounter)
@@ -171,8 +189,13 @@ struct MineBoxCounter: View {
             grid.addLine(to: CGPoint(x: box * 3, y: p))
         }
         context.stroke(grid, with: GraphicsContext.Shading.color(lines), lineWidth: 1)
-        let outline = Path(roundedRect: CGRect(x: 0, y: 0, width: box * 3, height: box * 3), cornerRadius: 4)
-        context.stroke(outline, with: GraphicsContext.Shading.color(frame), lineWidth: 1)
+        // Half the line width inside the canvas, so the whole 1-pt line is drawn on all four sides (on the canvas
+        // edge its outer half was clipped, and the right and bottom sides could vanish; polish P2, A4).
+        let frameWidth: CGFloat = MineBoxCounter.frameLineWidth
+        let frameRect: CGRect = CGRect(x: 0, y: 0, width: box * 3, height: box * 3)
+            .insetBy(dx: frameWidth / 2, dy: frameWidth / 2)
+        let outline = Path(roundedRect: frameRect, cornerRadius: 4)
+        context.stroke(outline, with: GraphicsContext.Shading.color(frame), lineWidth: frameWidth)
         for b in 0..<min(9, list.count) {
             let count: MineUnitCount = list[b]
             let bead: CGFloat = max(3, min(box * 0.2, box * 0.8 / (CGFloat(max(1, count.n)) * 4 / 3 + 1.6)))
