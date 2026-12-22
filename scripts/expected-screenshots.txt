@@ -91,6 +91,8 @@ dark-23-explain-killer all
 light-23-explain-killer all
 dark-24-learn all
 light-24-learn all
+dark-24-learn-scrolled iphone
+light-24-learn-scrolled iphone
 dark-25-lesson all
 light-25-lesson all
 light-25-lesson-landscape ipad

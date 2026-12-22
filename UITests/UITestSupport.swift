@@ -141,7 +141,7 @@ enum UITestSupport {
     /// `S.appTitle` (zh-Hans): the home's title. It names the home's navigation bar, which the tests wait on (APP-21
     /// F1a), and the back button of a screen pushed from the home.
     static let homeTitle: String = "数独"
-    /// The title itself on iPhone (`HomeTitle` in the app); on iPad the system draws it, without an identifier.
+    /// The title itself on iPhone (`RootTabTitleLabel` in the app); on iPad the system draws it, without an identifier.
     static let homeTitleIdentifier: String = "home_title"
 
     /// Tab titles, equal to `S.tabPlay`, `S.tabHistory`, `S.more` in the app (UI tests cannot import `S`).
@@ -402,13 +402,16 @@ enum UITestSupport {
     /// gives 2 pt below (iPhone 17) to 19 pt above (Pro Max); it gave up to 43 pt below.
     static let homeMaxBelowMiddle: CGFloat = 8
     static let homeMaxAboveMiddle: CGFloat = 24
-    /// iPhone: how far the middle of the glyphs of 「数独」 lies below the status bar (`checkHomeTitle`), in points. The
-    /// system puts a title in the bar row at 22.7; KT wanted it "a little lower" (「"数独"需要在略微往下一点」), taken as 10
-    /// to 18 pt. `HomeMetrics.titleDrop` (12) gives 34.7.
-    static let homeTitleMiddle: ClosedRange<CGFloat> = 32.7...40.7
-    /// The glyphs of 「数独」 are 30 pt high at the default text size; less means that they are cut off.
-    static let homeTitleMinHeight: CGFloat = 28
-    /// The least clear height between those glyphs and the hero. The layout gives 17.7 pt (17e) to 27.3 pt (Pro Max).
+    /// iPhone: how far the middle of the glyphs of a root tab's title lies below the status bar (`readRootTitle`), in
+    /// points. The system puts a title in the bar row at 22.7; KT wanted it "a little lower" (「"数独"需要在略微往下一点」),
+    /// taken as 10 to 18 pt. `RootTabTitle.drop` (12) gives 34.7.
+    static let rootTitleMiddle: ClosedRange<CGFloat> = 32.7...40.7
+    /// The glyphs of those titles are 30 pt high at the default text size; less means that they are cut off.
+    static let rootTitleMinHeight: CGFloat = 28
+    /// The largest change of the bar row between a list at its top and the scrolled list (`ScreenPixels.change`). With
+    /// only the system's edge effect it was 0.18 in 「记录」 on the iPhone 17.
+    static let rootTitleMaxChange: Double = 0.05
+    /// The least clear height between the glyphs of 「数独」 and the hero. The layout gives 17.7 pt (17e) to 27.3 pt (Pro Max).
     static let homeTitleMinGap: CGFloat = 16
 
     /// A short device name for log lines ("iPhone-17e"): the simulator's name without spaces.
@@ -1345,9 +1348,27 @@ struct ScreenPixels {
                                                  blue: Double(sample.b) / 255)
             steps.append(surface.step(to: color))
         }
-        steps.sort()
-        let index: Int = min(steps.count - 1, Int((Double(steps.count) * 0.995).rounded(.down)))
-        return steps[index]
+        return ScreenPixels.strongest(steps)
+    }
+
+    /// The 99.5th percentile of the steps of a rectangle's pixels.
+    private static func strongest(_ steps: [Double]) -> Double {
+        let sorted: [Double] = steps.sorted()
+        return sorted[min(sorted.count - 1, Int((Double(sorted.count) * 0.995).rounded(.down)))]
+    }
+
+    /// How much a rectangle has changed since an `earlier` screenshot of the same screen: the step (as in `ink`) from
+    /// each pixel to the same pixel there, at the 99.5th percentile. nil if the rectangle is not in both.
+    func change(from earlier: ScreenPixels, in rect: CGRect) -> Double? {
+        guard let now = samples(in: rect), let before = earlier.samples(in: rect), !now.isEmpty,
+              now.count == before.count else { return nil }
+        var steps: [Double] = []
+        steps.reserveCapacity(now.count)
+        for (a, b) in zip(now, before) {
+            let step: Int = max(abs(Int(a.r) - Int(b.r)), max(abs(Int(a.g) - Int(b.g)), abs(Int(a.b) - Int(b.b))))
+            steps.append(Double(step) / 255)
+        }
+        return ScreenPixels.strongest(steps)
     }
 
     /// The upper and the lower edge, in screen points, of what is drawn on the surface of a rectangle: its first and

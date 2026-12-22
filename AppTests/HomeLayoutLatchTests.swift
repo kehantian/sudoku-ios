@@ -852,15 +852,6 @@ final class HomeLayoutLatchTests: XCTestCase {
 
     // MARK: - Title row and allowance (F1a; 54 compact, 106 compact large text, 96 regular KT choice in Y3d)
 
-    /// The title stands in the bar row only where that row would be empty: not on iPad, where the tab bar is in it, and
-    /// not at accessibility type sizes, where the title needs a row that grows.
-    func testTheTitleStandsInTheBarRowOnlyWhereThatRowIsEmpty() {
-        XCTAssertTrue(HomeMetrics.titleInBarRow(regularWidth: false, accessibilitySize: false))
-        XCTAssertFalse(HomeMetrics.titleInBarRow(regularWidth: false, accessibilitySize: true))
-        XCTAssertFalse(HomeMetrics.titleInBarRow(regularWidth: true, accessibilitySize: false))
-        XCTAssertFalse(HomeMetrics.titleInBarRow(regularWidth: true, accessibilitySize: true))
-    }
-
     /// The freezing mechanism: for ANY allowance `a`, the viewport `712 - a` yields the hero of the 712 pt reference
     /// viewport (0.235 × 712), because the factors apply to `h + a`. It says nothing about the value of the allowance
     /// (substituted on both sides); the real compact allowance is verified in CI by `test24_HomeLayoutProbe`.
@@ -1021,9 +1012,9 @@ final class HomeLayoutLatchTests: XCTestCase {
         }
 
         /// iPhone: the middle of 「数独」. The system centres a title on the upper 44 pt of the bar row, the height of its
-        /// buttons; `HomeTitle` stands `titleDrop` lower.
+        /// buttons; `RootTabTitleLabel` stands `RootTabTitle.drop` lower.
         var titleMiddle: CGFloat {
-            return top - HomeMetrics.compactTitleBarAllowance + 44 / 2 + HomeMetrics.titleDrop
+            return top - HomeMetrics.compactTitleBarAllowance + 44 / 2 + RootTabTitle.drop
         }
     }
 
@@ -1160,8 +1151,8 @@ final class HomeLayoutLatchTests: XCTestCase {
     /// "A little lower": 10 to 18 pt. The title's middle is 34 pt under the status bar (22 where the system puts it),
     /// as in the layout KT had approved in tab T5. `checkHomeTitle` in the UI tests reads it from the pixels.
     func testTheTitleStandsALittleLower() {
-        XCTAssertGreaterThanOrEqual(HomeMetrics.titleDrop, 10)
-        XCTAssertLessThanOrEqual(HomeMetrics.titleDrop, 18)
+        XCTAssertGreaterThanOrEqual(RootTabTitle.drop, 10)
+        XCTAssertLessThanOrEqual(RootTabTitle.drop, 18)
         XCTAssertEqual(phone17e.titleMiddle, 81, accuracy: 0.001)
         XCTAssertEqual(phone17.titleMiddle, 96, accuracy: 0.001)
         XCTAssertEqual(phoneMax.titleMiddle, 96, accuracy: 0.001)
@@ -1177,7 +1168,7 @@ final class HomeLayoutLatchTests: XCTestCase {
         for title in titles {
             let what: String = String(describing: title.points) + " pt title"
             // The lower edge of its glyphs, measured from the page's top edge (negative: inside the bar row).
-            let middle: CGFloat = 44 / 2 + HomeMetrics.titleDrop
+            let middle: CGFloat = 44 / 2 + RootTabTitle.drop
             let edge: CGFloat = middle + reach * title.points - HomeMetrics.compactTitleBarAllowance
             XCTAssertLessThanOrEqual(edge, 0, what + " leaves the bar row")
             for height in stride(from: CGFloat(510), through: 760, by: 5) {

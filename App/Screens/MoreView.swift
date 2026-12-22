@@ -24,7 +24,7 @@ struct MoreView: View {
         form
             .modifier(RegularColumnMargins(width: width))
             .scrollContentBackground(.hidden)
-            .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.list) }
+            .rootTabListPage(mode: app.selectedMode)
             .onGeometryChange(for: CGFloat.self, of: { (proxy: GeometryProxy) -> CGFloat in
                 return proxy.size.width
             }, action: { (newValue: CGFloat) in
@@ -36,8 +36,7 @@ struct MoreView: View {
                         .transition(eggTransition)
                 }
             }
-            .navigationTitle(S.more)
-            .navigationBarTitleDisplayMode(.large)
+            .rootTabTitle(AppTab.more)
     }
 
     private var form: some View {

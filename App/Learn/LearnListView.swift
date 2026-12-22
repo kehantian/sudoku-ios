@@ -25,14 +25,13 @@ struct LearnListView: View {
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("learn_list")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.list) }
+        .rootTabListPage(mode: app.selectedMode)
         .onGeometryChange(for: CGFloat.self, of: { (proxy: GeometryProxy) -> CGFloat in
             return proxy.size.width
         }, action: { (newValue: CGFloat) in
             width = newValue
         })
-        .navigationTitle(S.tabLearn)
-        .navigationBarTitleDisplayMode(.large)
+        .rootTabTitle(AppTab.learn)
     }
 
     /// The rows of one group on one glass section. The separators start at the title, as in 「记录」 and 「更多」

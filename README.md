@@ -164,6 +164,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `22-explain` | Explain mode (提示): light = the first digit of the `classic-progress` fixture after its mistake card (r2c2 = 7, one card, no counter), dark = a hidden single from the givens; iPad also `22-explain-landscape` (light only) |
 | `23-explain-killer` | Explain mode on the `killer-progress` fixture (a real 提示 tap, APP-19): step 1 of 2 for r4c7, the 24-cage with one cell left (「24 − 19 = 5」), counter 「1/2」 |
 | `24-learn` | 「教学」 tab: the lesson list |
+| `24-learn-scrolled` | iPhone only: the lesson list scrolled up; its rows fade out below the title |
 | `25-lesson` | A lesson card (最后一个数, card 1: the figure, the explain sentence, the card text; light and dark); iPad also `25-lesson-landscape` (light only) |
 | `26-lesson-demo` | The demo card of 最后一个数: a real puzzle stepped with ‹ › (light and dark) |
 | `27-lesson-sheet` | Explain mode → 「教学 ›」: the lesson as a sheet over the game, clock paused (light and dark) |

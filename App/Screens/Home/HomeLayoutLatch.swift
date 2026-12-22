@@ -97,7 +97,7 @@ enum HomeLayoutLatch {
 ///   first frame 1050 @ 150 after 1010 @ 190) ever grows it back. There is no recovery to an earlier frame. A sub-rest
 ///   transient (1010 @ 190 in 1050 → 1010 → 1050) is held until the cap, which then adopts the last frame: at most one
 ///   relayout, and only if such a frame exists (CI checks that none does, `test24_HomeLayoutProbe`, invariant A3).
-///   On iPhone the title stands in the bar row (`HomeMetrics.titleInBarRow`), as high as the bar of a pushed screen, so
+///   On iPhone the title stands in the bar row (`RootTabTitle.inBarRow`), as high as the bar of a pushed screen, so
 ///   there only the tab bar changes the frame.
 /// - `holding`: armed **by navigation** (`navigate(pathIsEmpty: false)`, N1), not only by a geometry callback: a push
 ///   with no changed frame while pushed, or a first bar-less frame after the path emptied, no longer skips the hold.

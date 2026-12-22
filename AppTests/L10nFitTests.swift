@@ -304,23 +304,28 @@ final class L10nFitTests: XCTestCase {
         return HomeMetrics(size: homeSize, accessibilitySize: false, compactHero: true)
     }
 
-    /// The title in the bar row (`HomeTitle`), at the default text size and at the largest one that keeps it in that
-    /// row (`.xxxLarge`): one line that is never shortened, so it has to fit the row less the 16 pt margins (the home
-    /// has no other item there). It fills that width, so the text starts at the leading margin, and it is as high as
-    /// the plain text: `HomeMetrics.titleDrop` lowers the glyphs without making the item, and so the bar, any taller.
+    /// The titles of the four root tabs in the bar row (`RootTabTitleLabel`), at the default text size and at the
+    /// largest one that keeps them in that row (`.xxxLarge`): one line that is never shortened, so it has to fit the row
+    /// less the 16 pt margins (no root tab has another item there). It fills that width, so the text starts at the
+    /// leading margin, and it is as high as the plain text: `RootTabTitle.drop` lowers the glyphs without making the
+    /// item, and so the bar, any taller.
     @MainActor
-    func testHomeTitleFitsTheBarRow() {
-        XCTAssertTrue(HomeMetrics.titleInBarRow(regularWidth: false, accessibilitySize: false))
+    func testRootTabTitlesFitTheBarRow() {
+        XCTAssertTrue(RootTabTitle.inBarRow(regularWidth: false, accessibilitySize: false))
         let row: CGFloat = L10nFitTests.homeSize.width - 2 * 16
         for text in [DynamicTypeSize.large, DynamicTypeSize.xxxLarge] {
-            checkSlots("home title at \(text)") { () -> [Slot] in
-                let plain = Text(S.appTitle).font(Font.largeTitle.weight(.bold))
-                let line: CGFloat = L10nFitTests.naturalSize(plain, text: text).height
-                let natural: CGFloat = L10nFitTests.naturalSize(HomeTitle(), text: text).width
-                let shown: CGSize = L10nFitTests.fittedSize(HomeTitle(), width: row, text: text)
-                XCTAssertEqual(shown.width, row, accuracy: 0.5, "the title does not fill the row in " + L10n.language)
-                XCTAssertEqual(shown.height, line, accuracy: 0.5, "the drop makes the title taller in " + L10n.language)
-                return [Slot(name: "title", text: S.appTitle, natural: natural, available: row, scale: 1)]
+            checkSlots("root tab titles at \(text)") { () -> [Slot] in
+                return AppTab.allCases.map { (tab: AppTab) -> Slot in
+                    let title: String = RootTabTitle.text(tab)
+                    let what: String = title + " in " + L10n.language
+                    let plain = Text(title).font(Font.largeTitle.weight(.bold))
+                    let line: CGFloat = L10nFitTests.naturalSize(plain, text: text).height
+                    let natural: CGFloat = L10nFitTests.naturalSize(RootTabTitleLabel(tab: tab), text: text).width
+                    let shown: CGSize = L10nFitTests.fittedSize(RootTabTitleLabel(tab: tab), width: row, text: text)
+                    XCTAssertEqual(shown.width, row, accuracy: 0.5, "the title does not fill the row: " + what)
+                    XCTAssertEqual(shown.height, line, accuracy: 0.5, "the drop makes the title taller: " + what)
+                    return Slot(name: tab.rawValue, text: title, natural: natural, available: row, scale: 1)
+                }
             }
         }
     }

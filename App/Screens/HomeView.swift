@@ -12,8 +12,8 @@ import SudokuCore
 ///
 /// **Vertical balance** (KT: 「现在有点偏下」; the cards lay 11 to 43 pt below the middle of an iPhone's screen, 59 pt
 /// below that of an iPad):
-/// - iPhone: the title stands in the bar row (`titleInBarRow`), a little below the middle of it (`titleDrop`). In a row
-///   of its own it left the bar row empty above it, and the page began 52 pt lower.
+/// - iPhone: the title stands in the bar row, a little below the middle of it (`RootTabTitle`, the same on all root
+///   tabs). In a row of its own it left the bar row empty above it, and the page began 52 pt lower.
 /// - iPhone: the tab bar floats right below the page, so it gets a section gap like every block, before the tiles
 ///   grow. With 12 pt, the gap between two rows of tiles, it read as a fourth row.
 /// - Everywhere: the leftover height goes to the tiles first (up to their clamp); a third of the rest goes above the
@@ -40,22 +40,9 @@ struct HomeMetrics {
     /// Share of the spare height that goes above the grid, so the cards rest a little higher than centred.
     static let upperShare: CGFloat = 1.0 / 3.0
 
-    /// How far 「数独」 stands below the place the system gives a title in the bar row (`HomeTitle`). The system centres it
-    /// on the row's buttons, 22 pt under the status bar; the home has no buttons there, and the title crowded the clock
-    /// (KT: 「"数独"需要在略微往下一点」). 12 pt lower it stands where it did in the layout KT had approved (tab T5), and its
-    /// glyphs still lie inside the 54 pt row. It is no part of any layout: neither the bar nor the cards move with it.
-    static let titleDrop: CGFloat = 12
-
-    /// Where 「数独」 stands: in the bar row (true, `HomeTitle`) or in a row of its own below it (false, the system's large
-    /// title). On iPhone the home has nothing else for the bar row; on iPad the tab bar is in it. At accessibility type
-    /// sizes the title keeps its own row, which can grow with it (the page scrolls there anyway).
-    static func titleInBarRow(regularWidth: Bool, accessibilitySize: Bool) -> Bool {
-        return !regularWidth && !accessibilitySize
-    }
-
     /// The allowance for a width class (`HomeView` passes `horizontalSizeClass == .regular`) and type size.
     static func titleBarAllowance(regularWidth: Bool, accessibilitySize: Bool) -> CGFloat {
-        if HomeMetrics.titleInBarRow(regularWidth: regularWidth, accessibilitySize: accessibilitySize) {
+        if RootTabTitle.inBarRow(regularWidth: regularWidth, accessibilitySize: accessibilitySize) {
             return HomeMetrics.compactTitleBarAllowance
         }
         return regularWidth ? HomeMetrics.regularTitleBarAllowance : HomeMetrics.compactLargeTitleBarAllowance
@@ -203,7 +190,7 @@ struct HomeMetrics {
 }
 
 /// Home (PLAN-v2 §2), the root of the 「游戏」 tab: the title 「数独」 in the navigation bar (APP-21 F1a; the system's large
-/// title, on iPhone `HomeTitle` in the bar row), hero card, mode switch, 2×3 tiles.
+/// title, on iPhone `RootTabTitleLabel` in the bar row), hero card, mode switch, 2×3 tiles.
 /// Settings live in the 「更多」 tab (PLAN-tabbar §2.4); the stats strip in 「记录」 (§2.1, §2.3).
 /// Plain stacks inside one ScrollView (no lazy containers), so every identifier exists for UI tests.
 struct HomeView: View {
@@ -300,11 +287,7 @@ struct HomeView: View {
             noteHoldEnded(kind: "X", wasHolding: wasHolding)
         }
         .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.home) }
-        // Always set: it names the page for the back button and VoiceOver, whoever draws the title.
-        .navigationTitle(S.appTitle)
-        .toolbarTitleDisplayMode(titleInBarRow ? ToolbarTitleDisplayMode.inline : ToolbarTitleDisplayMode.large)
-        .toolbarRole(titleInBarRow ? ToolbarRole.editor : ToolbarRole.automatic)
-        .toolbar { titleItem }
+        .rootTabTitle(AppTab.play)
         // UI tests only (`-uitest-home-title hidden`): no navigation bar, the pre-F1a chrome, to measure the allowance.
         .homeTitleProbe(hidden: app.config.homeTitleHidden)
         .sheet(isPresented: $showsCustom) {
@@ -318,29 +301,6 @@ struct HomeView: View {
             // Polish P6 (B4): an interactive swipe-back brings the home on screen while the game is still there and
             // unpaused; the 「继续」 card shows its board from the start instead of changing once the game has gone.
             app.refreshRecentFromMemory()
-        }
-    }
-
-    // MARK: - Title
-
-    /// Whether 「数独」 stands in the bar row (`HomeMetrics.titleInBarRow`). The bar is visible either way. With the title
-    /// in the row it is as high, and in the same title mode, as on the pushed screens, so nothing flips during a swipe
-    /// back (APP-20).
-    private var titleInBarRow: Bool {
-        return HomeMetrics.titleInBarRow(regularWidth: sizeClass == .regular,
-                                         accessibilitySize: dynamicTypeSize.isAccessibilitySize)
-    }
-
-    /// The title in the bar row, Apple's way of putting a large title there (sample "Wishlist"): a `.title` item takes
-    /// the place of the text of `navigationTitle`, and the editor role puts it at the leading edge. Not `.inlineLarge`
-    /// with a `.largeTitle` item: UIKit's container for large titles clips (seen on iOS 27), which could cut off the
-    /// lowered glyphs; the one for `.title` does not.
-    @ToolbarContentBuilder
-    private var titleItem: some ToolbarContent {
-        if titleInBarRow {
-            ToolbarItem(placement: ToolbarItemPlacement.title) {
-                HomeTitle()
-            }
         }
     }
 
@@ -529,21 +489,5 @@ struct HomeView: View {
 
     private func customTile(_ m: HomeMetrics) -> some View {
         return CustomTile(height: m.tileHeight, large: m.regular, action: { showsCustom = true })
-    }
-}
-
-/// 「数独」 in the navigation bar's row (iPhone, `HomeMetrics.titleInBarRow`): in the size and weight of the system's
-/// large title, at the bar's leading margin, `HomeMetrics.titleDrop` lower than the system would put it. The drop is an
-/// offset: it moves the glyphs and the frame VoiceOver shows, not the item's layout, so the bar keeps its height.
-struct HomeTitle: View {
-    var body: some View {
-        Text(S.appTitle)
-            .font(Font.largeTitle.weight(.bold))
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("home_title")
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .offset(y: HomeMetrics.titleDrop)
     }
 }

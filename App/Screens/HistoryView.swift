@@ -15,14 +15,13 @@ struct HistoryView: View {
     var body: some View {
         historyList(sections)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.list) }
+            .rootTabListPage(mode: app.selectedMode)
             .onGeometryChange(for: CGFloat.self, of: { (proxy: GeometryProxy) -> CGFloat in
                 return proxy.size.width
             }, action: { (newValue: CGFloat) in
                 width = newValue
             })
-            .navigationTitle(S.tabHistory)
-            .navigationBarTitleDisplayMode(.large)
+            .rootTabTitle(AppTab.history)
     }
 
     private var sections: [HistoryListSection] {

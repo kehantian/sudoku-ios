@@ -70,7 +70,7 @@ final class ScreenshotTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(offset, -UITestSupport.homeMaxAboveMiddle,
                                             "the cards sit too high: " + line)
                 XCTAssertGreaterThanOrEqual(below, gap - 1, "the tab bar crowds the tiles: " + line)
-                checkHomeTitle(app, bar: titleBar, card: card, what)
+                checkHomeTitle(app, card: card, what)
             }
 
             let now: [CGRect] = [card, segment, tile]
@@ -87,52 +87,121 @@ final class ScreenshotTests: XCTestCase {
         return String(format: "%.1f", Double(value))
     }
 
-    /// iPhone: 「数独」 stands in the bar row, a little lower than the system would put it (KT: 「"数独"需要在略微往下一点」).
-    /// Its height is read from the pixels between the status bar and the hero, so glyphs that are cut off fail too; the
-    /// numbers go to the log (`HOME-TITLE …`).
-    /// - Lowering the title did not make the bar any higher than on the pushed screens.
-    /// - VoiceOver finds the title (`home_title`) as the name of the app, with its frame around the glyphs.
-    /// - The glyphs are whole, their middle is `homeTitleMiddle` below the status bar, and they end at least
-    ///   `homeTitleMinGap` above the hero.
+    /// iPhone: 「数独」 stands where a root tab's title should (`readRootTitle`), and its glyphs end at least
+    /// `homeTitleMinGap` above the hero. The numbers go to the log (`HOME-TITLE …`).
     @MainActor
-    private func checkHomeTitle(_ app: XCUIApplication, bar: CGRect, card: CGRect, _ what: String) {
-        let title: XCUIElement = waitFor(app, UITestSupport.homeTitleIdentifier)
+    private func checkHomeTitle(_ app: XCUIApplication, card: CGRect, _ what: String) {
+        guard let title = readRootTitle(app, UITestSupport.homeTitleIdentifier, name: UITestSupport.homeTitle,
+                                        above: card.minY, what) else { return }
+        let gap: CGFloat = card.minY - title.ink.bottom
+        let line: String = title.line + " gap=" + points(gap)
+        print("HOME-TITLE " + line)
+        XCTAssertGreaterThanOrEqual(gap, UITestSupport.homeTitleMinGap, "the title crowds the hero: " + line)
+    }
+
+    /// iPhone: the title of the root tab on the screen (`RootTabTitle` in the app) stands in the bar row, a little
+    /// lower than the system would put it (KT: 「"数独"需要在略微往下一点」). Its height is read from the pixels between the
+    /// status bar and `content` (the top edge of what stands below the title), so glyphs that are cut off fail too.
+    /// - Lowering the title did not make the bar any higher than on the pushed screens.
+    /// - VoiceOver finds the title (`identifier`) as `name`, with its frame around the glyphs.
+    /// - The glyphs are whole, and their middle is `rootTitleMiddle` below the status bar.
+    @MainActor
+    private func readRootTitle(_ app: XCUIApplication, _ identifier: String, name: String, above content: CGFloat,
+                               _ what: String) -> RootTitle? {
+        let bar: CGRect = waitForHomeTitle(app, title: name).frame
+        let title: XCUIElement = waitFor(app, identifier)
         let frame: CGRect = title.frame
-        let strip: CGRect = CGRect(x: frame.minX, y: bar.minY, width: frame.width, height: card.minY - 1 - bar.minY)
+        let strip: CGRect = CGRect(x: frame.minX, y: bar.minY, width: frame.width, height: content - 1 - bar.minY)
         guard let pixels = ScreenPixels(png: XCUIScreen.main.screenshot().pngRepresentation, screen: app.frame),
               let ink = pixels.inkEdges(in: strip, step: 0.35) else {
-            XCTFail("no title above the hero: " + what)
-            return
+            XCTFail("no title in the bar row: " + what)
+            return nil
         }
 
         let middle: CGFloat = (ink.top + ink.bottom) / 2 - bar.minY
-        let gap: CGFloat = card.minY - ink.bottom
         var line: String = what + " ink=" + points(ink.top) + "-" + points(ink.bottom) + " middle=" + points(middle)
-        line += " gap=" + points(gap) + " element=" + points(frame.minY) + "-" + points(frame.maxY)
+        line += " element=" + points(frame.minY) + "-" + points(frame.maxY)
         line += " bar=" + points(bar.minY) + "-" + points(bar.maxY)
-        print("HOME-TITLE " + line)
-
         XCTAssertEqual(Double(bar.height), UITestSupport.compactTitleBarAllowance, accuracy: 1,
                        "the bar is not as high as on the pushed screens: " + line)
-        XCTAssertEqual(title.label, UITestSupport.homeTitle, "the title for VoiceOver: " + line)
-        XCTAssertGreaterThanOrEqual(ink.bottom - ink.top, UITestSupport.homeTitleMinHeight,
+        XCTAssertEqual(title.label, name, "the title for VoiceOver: " + line)
+        XCTAssertGreaterThanOrEqual(ink.bottom - ink.top, UITestSupport.rootTitleMinHeight,
                                     "the title is cut off: " + line)
-        XCTAssertTrue(UITestSupport.homeTitleMiddle.contains(middle), "the title stands too high or too low: " + line)
-        XCTAssertGreaterThanOrEqual(gap, UITestSupport.homeTitleMinGap, "the title crowds the hero: " + line)
+        XCTAssertTrue(UITestSupport.rootTitleMiddle.contains(middle), "the title stands too high or too low: " + line)
         XCTAssertTrue(frame.minY <= ink.top && ink.bottom <= frame.maxY, "VoiceOver's frame is off the title: " + line)
+        return RootTitle(bar: bar, frame: frame, ink: ink, middle: middle, line: line, pixels: pixels)
+    }
+
+    /// The title of 记录, 教学 or 更多 with its list at the top (`readRootTitle`), and where the list starts: the top edge
+    /// of its first element `first` is `starts` below the bar. The numbers go to the log (`TAB-TITLE …`). iPad: the
+    /// title is the system's large one, without an identifier (nil).
+    @MainActor
+    private func readListTitle(_ app: XCUIApplication, _ identifier: String, name: String, first: String,
+                               starts: ClosedRange<CGFloat>, _ appearance: String) -> RootTitle? {
+        let top: XCUIElement = waitFor(app, first)
+        if isPad {
+            XCTAssertFalse(element(app, identifier).exists, identifier + " on iPad")
+            return nil
+        }
+        let bar: CGRect = waitForHomeTitle(app, title: name).frame
+        let what: String = UITestSupport.deviceSlug + " " + appearance + " " + identifier
+        // Nothing but the title is drawn above the list's top margin (`RootTabTitle.listTopMargin`, 16 pt).
+        guard let title = readRootTitle(app, identifier, name: name, above: bar.maxY + 14, what) else { return nil }
+        let start: CGFloat = top.frame.minY - bar.maxY
+        let line: String = title.line + " " + first + "=" + points(start)
+        print("TAB-TITLE " + line)
+        XCTAssertTrue(starts.contains(start), "the list starts too close to the title or too far from it: " + line)
+        return title
+    }
+
+    /// The titles of the root tabs, read in one launch, are level (KT: 「首页位置满意，顺手把记录、教学、更多三个 Tab 的标题高度
+    /// 也齐平一下」) and start at the same margin.
+    @MainActor
+    private func checkRootTitles(_ titles: [RootTitle], levelWith home: RootTitle) {
+        for title in titles {
+            let line: String = title.line + ", home: " + home.line
+            XCTAssertEqual(title.frame.minX, home.frame.minX, accuracy: 0.5, "another margin: " + line)
+            XCTAssertEqual(title.frame.minY, home.frame.minY, accuracy: 0.5, "not level: " + line)
+            XCTAssertEqual(title.frame.height, home.frame.height, accuracy: 0.5, "another size: " + line)
+            XCTAssertEqual(title.middle, home.middle, accuracy: 1, "the glyphs are not level: " + line)
+        }
+    }
+
+    /// The bar row of a scrolled list looks as it did at rest: the title has not moved, and nothing that scrolled up
+    /// shows through behind it (`RootTabTitleCover`).
+    @MainActor
+    private func checkNothingShowsBehindTheTitle(_ app: XCUIApplication, _ identifier: String, rest: RootTitle) {
+        XCTAssertEqual(element(app, identifier).frame.minY, rest.frame.minY, accuracy: 0.5, "it moved: " + rest.line)
+        // The scroll indicator is at the trailing edge.
+        let row: CGRect = CGRect(x: rest.bar.minX, y: rest.bar.minY, width: rest.bar.width - 16,
+                                 height: rest.bar.height)
+        guard let pixels = ScreenPixels(png: XCUIScreen.main.screenshot().pngRepresentation, screen: app.frame),
+              let change = pixels.change(from: rest.pixels, in: row) else {
+            XCTFail("no pixels of the bar row: " + rest.line)
+            return
+        }
+        print("TAB-TITLE " + rest.line + " scrolled-change=" + String(format: "%.3f", change))
+        XCTAssertLessThanOrEqual(change, UITestSupport.rootTitleMaxChange, "rows show behind the title: " + rest.line)
+    }
+
+    /// The back button of a pushed screen carries the name of the root tab (for VoiceOver; iOS 26 draws only the
+    /// chevron).
+    @MainActor
+    private func checkBackButton(_ app: XCUIApplication, named title: String) {
+        let back: XCUIElement = app.navigationBars.buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no back button named " + title)
     }
 
     /// The level list with the next level near the top (8: the list opens at level 1) and far down
-    /// (`checkFarLevels`). The back button carries the name of the home (for VoiceOver; iOS 26 draws only the chevron).
+    /// (`checkFarLevels`). The back button carries the name of the home (`checkBackButton`).
     @MainActor
     func test02_LevelGrid() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance, extraArguments: UITestSupport.progressArguments)
             tap(app, "difficulty_easy")
             waitFor(app, "levels_next")
-            let back: XCUIElement = app.navigationBars.buttons
-                .matching(NSPredicate(format: "label CONTAINS %@", UITestSupport.homeTitle)).firstMatch
-            XCTAssertTrue(back.waitForExistence(timeout: 5), "no back button named " + UITestSupport.homeTitle)
+            checkBackButton(app, named: UITestSupport.homeTitle)
             XCTAssertTrue(waitUntilHittable(element(app, "level_1"), timeout: UITestSupport.defaultTimeout),
                           "level_1 is not on the first screen (next level 8)")
             snap("03-levels", appearance: appearance)
@@ -359,27 +428,51 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// The tabs through real tab-bar taps: 「更多」 (settings rows, 自动提示 on by default since APP-18, version), 「记录」 (empty state), 「教学」
-    /// (the lesson list since teach E4b: first and last row), back to 「游戏」.
+    /// (the lesson list since teach E4b: first and last row), back to 「游戏」. iPhone: the titles of the four tabs are
+    /// level (`checkRootTitles`), each list starts a little below its title, and the lesson list scrolls under its title
+    /// without showing behind it (`24-learn-scrolled`).
     @MainActor
     func test11_Settings() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance)
+            var titles: [RootTitle] = []
             tapTab(app, identifier: "tab_more", title: UITestSupport.tabMoreTitle)
             waitFor(app, "settings_errors")
             waitForSwitchOn(app, "settings_idle_hint", timeout: 5)
             waitFor(app, "settings_timer")
+            // The row's frame starts at the card's top edge, or at its switch, 12 pt lower.
+            if let title = readListTitle(app, "more_title", name: UITestSupport.tabMoreTitle, first: "settings_errors",
+                                         starts: 15...30, appearance) {
+                titles.append(title)
+            }
             revealSettingsLinks(app)
             snap("13-more", appearance: appearance)
             tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
             waitFor(app, "history_empty")
-            waitFor(app, "stats_strip")
+            if let title = readListTitle(app, "history_title", name: UITestSupport.tabHistoryTitle, first: "stats_strip",
+                                         starts: 15...17, appearance) {
+                titles.append(title)
+            }
             snap("18-history-empty", appearance: appearance)
             tapTab(app, identifier: "tab_learn", title: UITestSupport.tabLearnTitle)
-            waitFor(app, "learn_lesson_rules")
             waitFor(app, "learn_lesson_xwing")
+            // The first row stands below its section header (40 pt).
+            let learn: RootTitle? = readListTitle(app, "learn_title", name: UITestSupport.tabLearnTitle,
+                                                  first: "learn_lesson_rules", starts: 48...64, appearance)
             snap("24-learn", appearance: appearance)
+            if let title = learn {
+                titles.append(title)
+                listDrag(app, from: 0.7, to: 0.4)
+                checkNothingShowsBehindTheTitle(app, "learn_title", rest: title)
+                snap("24-learn-scrolled", appearance: appearance)
+            }
             tapTab(app, identifier: "tab_play", title: UITestSupport.tabPlayTitle)
             waitForHomeTitle(app)
+            if !isPad, let home = readRootTitle(app, UITestSupport.homeTitleIdentifier, name: UITestSupport.homeTitle,
+                                                above: waitFor(app, "home_start").frame.minY,
+                                                UITestSupport.deviceSlug + " " + appearance + " home_title") {
+                checkRootTitles(titles, levelWith: home)
+            }
             app.terminate()
         }
     }
@@ -562,7 +655,8 @@ final class ScreenshotTests: XCTestCase {
 
     /// Light: finishing the `classic-almost` fixture with `-uitest-record` writes a real record (754 s = 12:34), which
     /// becomes `history_row_0` above the 8 seeded ones (rows 0...8), under the stats strip; `19-history` is taken
-    /// unscrolled (iPad also in landscape), then the list end is checked (`checkHistoryEnd`, iPhone `19-history-end`).
+    /// unscrolled (iPad also in landscape), then the list end is checked (`checkHistoryEnd`, iPhone `19-history-end`),
+    /// where rows and headers lie under the bar row but do not show behind the title.
     /// Dark: one short launch straight into the seeded list (no completion). One launch per appearance.
     @MainActor
     func test15_History() throws {
@@ -582,12 +676,16 @@ final class ScreenshotTests: XCTestCase {
             let shown: String = element(app, "history_row_0").label
             XCTFail("history_row_0 label lacks 12:34: '" + shown + "'")
         }
-        waitFor(app, "stats_strip")
+        let title: RootTitle? = readListTitle(app, "history_title", name: UITestSupport.tabHistoryTitle,
+                                              first: "stats_strip", starts: 15...17, "light")
         snap("19-history", appearance: "light")
         if isPad {
             snapLandscape(app, "19-history-landscape", appearance: "light", waitIdentifier: "history_row_0")
         }
         checkHistoryEnd(app)
+        if let rest = title {
+            checkNothingShowsBehindTheTitle(app, "history_title", rest: rest)
+        }
         app.terminate()
 
         var darkArgs: [String] = UITestSupport.historyArguments
@@ -1462,7 +1560,7 @@ final class ScreenshotTests: XCTestCase {
     /// 1. The title-bar allowance: a launch with the navigation bar and its title (`shown`) and one without the bar
     ///    (`-uitest-home-title hidden`, the pre-F1a chrome). Same width, the hidden one starts higher; compact width
     ///    (iPhone) checks `shown.ta == 54` and `hidden.h − shown.h` against it (± 8 pt): the title stands in the bar
-    ///    row, not in a second row below it (106), and lowering it in that row (`HomeMetrics.titleDrop`, 12 pt) did not
+    ///    row, not in a second row below it (106), and lowering it in that row (`RootTabTitle.drop`, 12 pt) did not
     ///    make the row higher (66); regular width (iPad, portrait and landscape) checks
     ///    `shown.ta == 96` (the KT design choice), `hidden.h − shown.h` against the physically
     ///    measured iPad delta (`UITestSupport.measuredRegularTitleBarDelta`, 42 ± 8 pt), and on tall launches that
@@ -1788,6 +1886,7 @@ final class ScreenshotTests: XCTestCase {
         let learnBar: String = navProbeHeight(app, UITestSupport.navProbeLearnIdentifier)
         tap(app, "learn_lesson_singles")
         waitFor(app, "lesson_card")
+        checkBackButton(app, named: UITestSupport.tabLearnTitle)
         XCTAssertFalse(tabBarShown(app), "tab bar shown on a lesson")
         let learnTap: Int = UITestSupport.nowMilliseconds()
         tapBack(app)
@@ -2193,4 +2292,18 @@ final class ScreenshotTests: XCTestCase {
         }
         return element(app, "tab_history").frame.minY
     }
+}
+
+/// The title of a root tab on iPhone as it was on the screen (`readRootTitle`).
+private struct RootTitle {
+    /// The navigation bar and VoiceOver's frame of the title.
+    let bar: CGRect
+    let frame: CGRect
+    /// The upper and the lower edge of the glyphs, and how far their middle lies below the status bar.
+    let ink: (top: CGFloat, bottom: CGFloat)
+    let middle: CGFloat
+    /// The numbers, for the log and the failure messages.
+    let line: String
+    /// The screen they were read from.
+    let pixels: ScreenPixels
 }
