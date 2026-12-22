@@ -4,6 +4,7 @@ import SudokuCore
 /// Small read-only board preview (home hero, PLAN-v2 §2.4): opaque background, grid lines and one digit per
 /// filled cell. No cages, notes, highlights or red. `values` / `givens` empty → just the grid.
 /// `muted`: every digit in a faint secondary colour (decorative preview of the home start card).
+/// Minefield (M6): with 81 `clues`, open cells show their clue, `values` 1 a bead and 2 a ring (plan §5.2).
 struct MiniBoardView: View {
     /// 81 values (0 = empty), or empty.
     let values: [UInt8]
@@ -12,12 +13,17 @@ struct MiniBoardView: View {
     /// Side of the whole board.
     let side: CGFloat
     let muted: Bool
+    /// Minefield: 81 clues (-1 on closed cells); [] = a sudoku board.
+    let clues: [Int8]
 
-    init(values: [UInt8], givens: [Bool], side: CGFloat, muted: Bool = false) {
+    @Environment(\.colorScheme) private var colorScheme
+
+    init(values: [UInt8], givens: [Bool], side: CGFloat, muted: Bool = false, clues: [Int8] = []) {
         self.values = values
         self.givens = givens
         self.side = side
         self.muted = muted
+        self.clues = clues
     }
 
     private var cornerRadius: CGFloat {
@@ -29,11 +35,18 @@ struct MiniBoardView: View {
         let digits: [UInt8] = values
         let flags: [Bool] = givens
         let isMuted: Bool = muted
+        let numbers: [Int8] = clues
+        let ink: Color = MineGlyph.ink(dark: colorScheme == ColorScheme.dark)
         ZStack {
             Theme.boardBackground
             Canvas { context, _ in
                 BoardOverlay.drawGrid(in: &context, side: cell)
-                MiniBoardView.drawDigits(in: &context, values: digits, givens: flags, cell: cell, muted: isMuted)
+                if numbers.count == 81 {
+                    MiniBoardView.drawMinefield(in: &context, values: digits, clues: numbers, cell: cell,
+                                                muted: isMuted, ink: ink)
+                } else {
+                    MiniBoardView.drawDigits(in: &context, values: digits, givens: flags, cell: cell, muted: isMuted)
+                }
             }
             .frame(width: cell * 9, height: cell * 9)
         }
@@ -44,6 +57,40 @@ struct MiniBoardView: View {
                 .strokeBorder(Theme.boxLine, lineWidth: 1.5)
         }
         .accessibilityHidden(true)
+    }
+
+    /// Minefield cells: the clue of each open cell (0 in the secondary colour), a bead on a mine mark, a ring on a
+    /// safe mark. `muted`: everything faint (the decorative preview). The defaults are this preview's look; the share
+    /// card (M8a) passes the game board's digit size, a bead highlight and its own explicit colours.
+    nonisolated static func drawMinefield(in context: inout GraphicsContext, values: [UInt8], clues: [Int8],
+                                          cell: CGFloat, muted: Bool, ink: Color, digitRatio: CGFloat = 0.56,
+                                          digit: Color = Color.primary, zero: Color = Color.secondary,
+                                          highlight: Color? = nil) {
+        if clues.count < 81 { return }
+        let fontSize: CGFloat = max(4, cell * digitRatio)
+        let faint: Double = muted ? 0.45 : 1.0
+        for i in 0..<81 {
+            let center = CGPoint(x: (CGFloat(i % 9) + 0.5) * cell, y: (CGFloat(i / 9) + 0.5) * cell)
+            let clue: Int8 = clues[i]
+            if clue >= 0 {
+                let color: Color = clue == 0 ? zero.opacity(faint) : digit.opacity(faint)
+                let label: Text = Text(verbatim: String(clue))
+                    .font(.system(size: fontSize, weight: .semibold, design: .rounded))
+                    .foregroundStyle(color)
+                let resolved: GraphicsContext.ResolvedText = context.resolve(label)
+                context.draw(resolved, at: center, anchor: UnitPoint.center)
+                continue
+            }
+            let value: UInt8 = i < values.count ? values[i] : 0
+            if value == MineRules.mineValue {
+                MineGlyph.drawBead(in: &context, center: center, diameter: cell * MineGlyph.beadRatio,
+                                   color: ink.opacity(faint), highlight: highlight?.opacity(faint))
+            } else if value == MineRules.safeValue {
+                MineGlyph.drawRing(in: &context, center: center, diameter: cell * MineGlyph.ringRatio,
+                                   lineWidth: max(0.75, cell * MineGlyph.ringLineRatio),
+                                   color: Color.secondary.opacity(faint))
+            }
+        }
     }
 
     nonisolated static func drawDigits(in context: inout GraphicsContext, values: [UInt8], givens: [Bool],

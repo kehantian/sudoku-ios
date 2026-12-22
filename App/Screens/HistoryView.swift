@@ -92,6 +92,7 @@ struct HistoryView: View {
                 items.append(HistoryListItem(index: index, record: record))
                 index += 1
             }
+            if items.isEmpty { continue }
             let title: String = S.historyDayTitle(day.dayStart, now: now, calendar: calendar)
             result.append(HistoryListSection(dayStart: day.dayStart, title: title, items: items))
         }

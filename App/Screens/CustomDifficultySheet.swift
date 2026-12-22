@@ -1,7 +1,8 @@
 import SwiftUI
 import SudokuCore
 
-/// Custom difficulty: classic (clues, highest technique) or killer (max cage size, given digits).
+/// Custom difficulty: classic (clues, highest technique), killer (max cage size, given digits) or minefield (mines per
+/// unit, clues, highest technique; K-M12, M6).
 /// Layout matches the settings sheet (B7): title2 bold header, 24-pt side margins, 52-pt rows with hairlines.
 struct CustomDifficultySheet: View {
     let mode: GameMode
@@ -13,15 +14,23 @@ struct CustomDifficultySheet: View {
     @State private var technique: Int
     @State private var maxCage: Int
     @State private var givens: Int
+    @State private var mines: Int
+    @State private var mineClues: Int
+    @State private var mineTechnique: Int
 
-    init(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) {
+    init(mode: GameMode, classic: ClassicCustom, killer: KillerCustom,
+         minefield: MinefieldCustom = MinefieldCustom()) {
         self.mode = mode
         let c = classic.clamped
         let k = killer.clamped
+        let m = minefield.clamped
         _clues = State(initialValue: c.clues)
         _technique = State(initialValue: c.maxTechnique)
         _maxCage = State(initialValue: k.maxCageSize)
         _givens = State(initialValue: k.givens)
+        _mines = State(initialValue: m.mines)
+        _mineClues = State(initialValue: m.clues)
+        _mineTechnique = State(initialValue: m.maxTechnique)
     }
 
     var body: some View {
@@ -58,6 +67,8 @@ struct CustomDifficultySheet: View {
             classicControls
         case .killer:
             killerControls
+        case .minefield:
+            minefieldControls
         }
     }
 
@@ -133,6 +144,66 @@ struct CustomDifficultySheet: View {
         }
     }
 
+    // MARK: - Minefield (K-M12: mines 1...3, clues in the range of the mine count, technique L1...L5)
+
+    /// Changing the mine count re-clamps the clues into its range (plan §4.3).
+    private var minesBinding: Binding<Int> {
+        return Binding<Int>(
+            get: { mines },
+            set: { (newValue: Int) in
+                let clamped: MinefieldCustom = MinefieldCustom(mines: newValue, clues: mineClues,
+                                                               maxTechnique: mineTechnique)
+                mines = clamped.mines
+                mineClues = clamped.clues
+            }
+        )
+    }
+
+    private var mineCluesBinding: Binding<Double> {
+        return Binding<Double>(
+            get: { Double(mineClues) },
+            set: { newValue in mineClues = Int(newValue.rounded()) }
+        )
+    }
+
+    private var mineCluesRange: ClosedRange<Double> {
+        let range: ClosedRange<Int> = MinefieldCustom.cluesRange(mines: mines)
+        return Double(range.lowerBound)...Double(range.upperBound)
+    }
+
+    private var minefieldControls: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Stepper(value: minesBinding, in: MinefieldCustom.minesRange) {
+                valueRow(S.customMines, value: mines)
+            }
+            .frame(minHeight: 52)
+            .accessibilityIdentifier("custom_mines")
+            Divider()
+            VStack(alignment: .leading, spacing: 6) {
+                valueRow(S.customMineClues, value: mineClues)
+                Slider(value: mineCluesBinding, in: mineCluesRange, step: 1)
+                    .accessibilityLabel(S.customMineClues)
+                    .accessibilityValue(String(mineClues))
+                    .accessibilityIdentifier("custom_mine_clues")
+            }
+            .padding(.vertical, 10)
+            Divider()
+            HStack(spacing: 8) {
+                Text(S.customTechnique)
+                Spacer(minLength: 4)
+                Picker(S.customTechnique, selection: $mineTechnique) {
+                    ForEach(Array(MinefieldCustom.techniqueRange), id: \.self) { level in
+                        Text(S.mineTechnique(level)).tag(level)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .accessibilityIdentifier("custom_mine_technique")
+            }
+            .frame(minHeight: 52)
+        }
+    }
+
     // MARK: - Shared
 
     private func valueRow(_ title: String, value: Int) -> some View {
@@ -160,7 +231,7 @@ struct CustomDifficultySheet: View {
     /// 继续 when the infinite stream of the selected values has an in-progress puzzle, else 开始.
     private var startTitle: String {
         let difficulty: Difficulty = AppModel.customDifficulty(mode: mode, classic: currentClassic,
-                                                               killer: currentKiller)
+                                                               killer: currentKiller, minefield: currentMinefield)
         return app.hasSave(mode: mode, difficulty: difficulty) ? S.resume : S.start
     }
 
@@ -172,10 +243,15 @@ struct CustomDifficultySheet: View {
         return KillerCustom(maxCageSize: maxCage, givens: givens)
     }
 
+    private var currentMinefield: MinefieldCustom {
+        return MinefieldCustom(mines: mines, clues: mineClues, maxTechnique: mineTechnique)
+    }
+
     private func start() {
         let classic: ClassicCustom = currentClassic
         let killer: KillerCustom = currentKiller
+        let minefield: MinefieldCustom = currentMinefield
         dismiss()
-        app.startCustomInfinite(mode: mode, classic: classic, killer: killer)
+        app.startCustomInfinite(mode: mode, classic: classic, killer: killer, minefield: minefield)
     }
 }

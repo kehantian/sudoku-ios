@@ -35,12 +35,34 @@ final class VictoryScriptTests: XCTestCase {
     }
 
     func testStarsMapping() {
+        // Drawn stars, earned first (KT Dec 9): one hint and no mistake is ★★☆, never ★☆★.
         XCTAssertEqual(facts(hints: 0, mistakes: 0).stars, [true, true, true])
-        XCTAssertEqual(facts(hints: 1, mistakes: 0).stars, [true, false, true])
+        XCTAssertEqual(facts(hints: 1, mistakes: 0).stars, [true, true, false])
         XCTAssertEqual(facts(hints: 0, mistakes: 2).stars, [true, true, false])
         XCTAssertEqual(facts(hints: 3, mistakes: 4).stars, [true, false, false])
         XCTAssertEqual(facts(hints: 3, mistakes: 4).earnedStars, 1)
         XCTAssertEqual(facts(hints: 0, mistakes: 0).earnedStars, 3)
+        // Which criterion was met stays available per criterion.
+        XCTAssertEqual(facts(hints: 0, mistakes: 0).starCriteria, [true, true, true])
+        XCTAssertEqual(facts(hints: 1, mistakes: 0).starCriteria, [true, false, true])
+        XCTAssertEqual(facts(hints: 0, mistakes: 2).starCriteria, [true, true, false])
+        XCTAssertEqual(facts(hints: 3, mistakes: 4).starCriteria, [true, false, false])
+    }
+
+    /// Every hint × mistake combination: the drawn stars are sorted (earned first) and as many as the criteria met.
+    func testStarsAreEarnedFirstForEveryCombination() {
+        for hints in 0...2 {
+            for mistakes in 0...2 {
+                let f: VictoryFacts = facts(hints: hints, mistakes: mistakes)
+                let drawn: [Bool] = f.stars
+                XCTAssertEqual(drawn.count, 3)
+                XCTAssertEqual(drawn, drawn.sorted { (a: Bool, b: Bool) -> Bool in a && !b },
+                               "hints \(hints) mistakes \(mistakes)")
+                XCTAssertEqual(drawn.filter { (lit: Bool) -> Bool in lit }.count, f.earnedStars)
+                XCTAssertEqual(f.starCriteria.filter { (met: Bool) -> Bool in met }.count, f.earnedStars)
+                XCTAssertTrue(drawn[0], "the completion star is always earned")
+            }
+        }
     }
 
     /// KT Q3: the first clear is a record; later only a beaten best; legacy random (never a new best time) never.
@@ -91,9 +113,9 @@ final class VictoryScriptTests: XCTestCase {
                         b.stage == VictoryStage.record
                     }
                     XCTAssertEqual(hasRecord, f.celebratesRecord)
-                    // Earned stars only have a haptic.
-                    XCTAssertEqual(script.haptic(at: VictoryStage.star2) != nil, f.hints == 0)
-                    XCTAssertEqual(script.haptic(at: VictoryStage.star3) != nil, f.mistakes == 0)
+                    // Earned stars only have a haptic; they are drawn (and pop) first.
+                    XCTAssertEqual(script.haptic(at: VictoryStage.star2) != nil, f.earnedStars >= 2)
+                    XCTAssertEqual(script.haptic(at: VictoryStage.star3) != nil, f.earnedStars == 3)
                 }
             }
         }

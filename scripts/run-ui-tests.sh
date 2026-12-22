@@ -32,6 +32,7 @@ EXTRA_OPTIONS=(-retry-tests-on-failure -test-iterations 2
   -test-timeouts-enabled YES -default-test-execution-time-allowance 360 -maximum-test-execution-time-allowance 360)
 
 # Shard 1: about half of the UI time on every device (CI run 47307200644: iPad ~17 of ~32 min); shard 2 is the rest.
+# test25_MinefieldHome is here to balance the shards (M8e); the other minefield tests run in shard 2.
 SHARD1=(SudokuUITests/HomeScreenIconTests
   SudokuUITests/ScreenshotTests/test01_Home SudokuUITests/ScreenshotTests/test02_LevelGrid
   SudokuUITests/ScreenshotTests/test03_CustomSheet SudokuUITests/ScreenshotTests/test04_ClassicBoard
@@ -40,7 +41,8 @@ SHARD1=(SudokuUITests/HomeScreenIconTests
   SudokuUITests/ScreenshotTests/test09_GenerateKiller SudokuUITests/ScreenshotTests/test10_HomeContinue
   SudokuUITests/ScreenshotTests/test11_Settings SudokuUITests/ScreenshotTests/test12_InfinitePicker
   SudokuUITests/ScreenshotTests/test13_ErrorsOff SudokuUITests/ScreenshotTests/test14_InfiniteCompletion
-  SudokuUITests/ScreenshotTests/test15_History)
+  SudokuUITests/ScreenshotTests/test15_History
+  SudokuUITests/MinefieldScreenshotTests/test25_MinefieldHome)
 case "$SHARD" in
   1)
     SELECTION=()

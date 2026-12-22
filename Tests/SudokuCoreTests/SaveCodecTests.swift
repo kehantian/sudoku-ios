@@ -344,6 +344,17 @@ final class SaveCodecTests: XCTestCase {
         XCTAssertEqual(again["schemaVersion"] as? Int, 2)
     }
 
+    func testSchema2LiteralWithoutUpdatedAtDecodes() throws {
+        let literal = SaveCodecTests.v2LiteralWithoutStartedAt
+            .replacingOccurrences(of: #""state":{"#, with: #""startedAt":1795880000,"state":{"#)
+        let data = Data(literal.utf8)
+        let decoded = try XCTUnwrap(SaveCodec.decode(data))
+        XCTAssertEqual(decoded.schemaVersion, 2)
+        XCTAssertEqual(decoded.startedAt, 1_795_880_000)
+        XCTAssertNil(decoded.updatedAt)
+        XCTAssertEqual(try SaveCodec.encode(decoded), data)
+    }
+
     func testStartedAtRoundTrip() throws {
         let base = classicMidGame()
         XCTAssertNil(base.startedAt)

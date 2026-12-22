@@ -8,12 +8,17 @@ enum BackgroundStyle {
     case game
 }
 
-/// Static, opaque, mode-tinted mesh gradient behind every page (no animation).
+/// Static, opaque, mode-tinted mesh gradient behind every page. It never moves on its own; only a change of `mode`
+/// (the home mode switch) cross-fades the nine colours from one static state to the other (`MeshMotion`,
+/// improvement plan A3-1; three modes by barycentric weights since minefield M6, `MeshWeights`).
 struct MeshBackground: View {
     let mode: GameMode
     let style: BackgroundStyle
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Optional on purpose: a host without the app model (a preview, an off-screen render) gets the cross-fade.
+    @Environment(AppModel.self) private var app: AppModel?
 
     init(mode: GameMode, style: BackgroundStyle) {
         self.mode = mode
@@ -32,11 +37,12 @@ struct MeshBackground: View {
     }
 
     var body: some View {
-        ZStack {
+        let fades: Bool = MeshMotion.isOn(reduceMotion: reduceMotion, config: app?.config ?? UITestConfig())
+        return ZStack {
             MeshPalette.color(MeshPalette.base(dark: isDark))
-            MeshGradient(width: 3, height: 3,
-                         points: MeshBackground.points,
-                         colors: MeshPalette.meshColors(mode: mode, style: style, dark: isDark))
+            // Only this layer animates, and only on `mode`: an appearance or style change still snaps.
+            MeshLayer(weights: MeshWeights(mode: mode), style: style, dark: isDark)
+                .animation(MeshMotion.animation(fades), value: mode)
         }
         .ignoresSafeArea()
     }
@@ -56,6 +62,96 @@ struct MeshBackground: View {
                            center: UnitPoint.bottomTrailing, startRadius: 0, endRadius: 520)
         }
         .ignoresSafeArea()
+    }
+}
+
+/// The mesh at a point between the three modes (improvement plan A3-1; minefield M6, plan D30). The animatable value
+/// is the barycentric weight pair (killer, minefield); classic is the rest. A switch between two modes moves only
+/// their two weights, so classic ↔ minefield never passes through the killer hues (the killer weight stays 0).
+/// SwiftUI redraws the gradient with the colours mixed here on every frame of the cross-fade; it does not rely on
+/// `MeshGradient` interpolating its own colour array.
+struct MeshLayer: View, Animatable {
+    var weights: MeshWeights
+    let style: BackgroundStyle
+    let dark: Bool
+
+    /// `Animatable`'s requirement is nonisolated while a `View` is main-actor isolated; this touches only the two
+    /// `Double`s it stores, so it is declared nonisolated (follow-up F1).
+    nonisolated var animatableData: AnimatablePair<Double, Double> {
+        get { return AnimatablePair<Double, Double>(weights.killer, weights.minefield) }
+        set { weights = MeshWeights(killer: newValue.first, minefield: newValue.second) }
+    }
+
+    var body: some View {
+        MeshGradient(width: 3, height: 3,
+                     points: MeshBackground.points,
+                     colors: MeshPalette.meshColors(weights: weights, style: style, dark: dark))
+    }
+}
+
+/// Barycentric weights of the three mode meshes (minefield M6, plan D30): `killer` and `minefield` are stored,
+/// `classic` is the rest. Values a spring overshoot pushes outside the triangle are clamped where they are used
+/// (`clamped`).
+struct MeshWeights: Equatable, Sendable {
+    let killer: Double
+    let minefield: Double
+
+    init(killer: Double, minefield: Double) {
+        self.killer = killer
+        self.minefield = minefield
+    }
+
+    /// The settled weights of `mode`: one of the triangle's corners.
+    init(mode: GameMode) {
+        switch mode {
+        case .classic:
+            self.init(killer: 0, minefield: 0)
+        case .killer:
+            self.init(killer: 1, minefield: 0)
+        case .minefield:
+            self.init(killer: 0, minefield: 1)
+        }
+    }
+
+    var classic: Double {
+        return 1.0 - killer - minefield
+    }
+
+    /// Each weight in 0...1 and the stored two summing to at most 1 (scaled down together when they exceed it).
+    var clamped: MeshWeights {
+        let k: Double = min(1.0, max(0.0, killer))
+        let m: Double = min(1.0, max(0.0, minefield))
+        let sum: Double = k + m
+        if sum > 1.0 {
+            return MeshWeights(killer: k / sum, minefield: m / sum)
+        }
+        return MeshWeights(killer: k, minefield: m)
+    }
+}
+
+/// Gate and timing of the mode cross-fade (the rule of `BoardMotion.isOn`): Reduce Motion, or UI tests without
+/// `-uitest-motion 1`, show the new mode's mesh at once.
+enum MeshMotion {
+    static let duration: Double = 0.35
+
+    static func isOn(reduceMotion: Bool, config: UITestConfig) -> Bool {
+        if reduceMotion {
+            return false
+        }
+        if config.isUITest && !config.motion {
+            return false
+        }
+        return true
+    }
+
+    static func animation(_ on: Bool) -> Animation? {
+        return on ? Animation.easeInOut(duration: duration) : nil
+    }
+
+    /// The settled classic ↔ killer blend of a mode: its killer weight (0 = classic, 1 = killer; minefield 0, its
+    /// own weight is `MeshWeights.minefield`). `MeshLayer` animates `MeshWeights(mode:)`.
+    static func blend(mode: GameMode) -> Double {
+        return MeshWeights(mode: mode).killer
     }
 }
 
@@ -88,6 +184,10 @@ enum MeshPalette {
     static let indigo: RGB = RGB(0.36, 0.34, 0.90)
     static let purple: RGB = RGB(0.62, 0.36, 0.92)
     static let pink: RGB = RGB(0.93, 0.36, 0.62)
+    /// Minefield anchors A cyan, B jade, C ink blue (plan §5.1, K-M7).
+    static let mineCyan: RGB = RGB(0.08, 0.56, 0.58)
+    static let mineJade: RGB = RGB(0.33, 0.73, 0.55)
+    static let mineInkBlue: RGB = RGB(0.27, 0.36, 0.60)
 
     /// Page base: light = systemGroupedBackground (#F2F2F7), dark = near-black blue.
     static func base(dark: Bool) -> RGB {
@@ -104,6 +204,9 @@ enum MeshPalette {
             return Anchors(a: blue, b: cyan, c: indigo)
         case .killer:
             return Anchors(a: indigo, b: purple, c: pink)
+        case .minefield:
+            // K-M7 (plan §5.1).
+            return Anchors(a: mineCyan, b: mineJade, c: mineInkBlue)
         }
     }
 
@@ -149,6 +252,60 @@ enum MeshPalette {
         return [a1, a2, b1,
                 a2, b3, c2,
                 ground, c1, c2]
+    }
+
+    /// The nine colours at `blend` between classic (0) and killer (1); exactly `meshRGB(mode:)` at either end.
+    static func meshRGB(blend: Double, style: BackgroundStyle, dark: Bool) -> [RGB] {
+        let classic: [RGB] = meshRGB(mode: GameMode.classic, style: style, dark: dark)
+        let killer: [RGB] = meshRGB(mode: GameMode.killer, style: style, dark: dark)
+        if blend <= 0.0 {
+            return classic
+        }
+        if blend >= 1.0 {
+            return killer
+        }
+        var out: [RGB] = []
+        for i in 0..<classic.count {
+            out.append(MeshPalette.mix(classic[i], killer[i], blend))
+        }
+        return out
+    }
+
+    /// The nine colours at the barycentric `weights` (minefield M6, plan D30): exactly `meshRGB(mode:)` at each
+    /// corner, `meshRGB(blend:)` on the classic ↔ killer edge, and on the classic ↔ minefield edge a mix in which the
+    /// killer mesh has no part. Weights are clamped first (`MeshWeights.clamped`).
+    static func meshRGB(weights: MeshWeights, style: BackgroundStyle, dark: Bool) -> [RGB] {
+        let w: MeshWeights = weights.clamped
+        if w.minefield <= 0.0 {
+            return meshRGB(blend: w.killer, style: style, dark: dark)
+        }
+        let mine: [RGB] = meshRGB(mode: GameMode.minefield, style: style, dark: dark)
+        if w.minefield >= 1.0 {
+            return mine
+        }
+        let classic: [RGB] = meshRGB(mode: GameMode.classic, style: style, dark: dark)
+        let killer: [RGB] = meshRGB(mode: GameMode.killer, style: style, dark: dark)
+        let wc: Double = max(0.0, w.classic)
+        let wk: Double = w.killer
+        let wm: Double = w.minefield
+        var out: [RGB] = []
+        for i in 0..<classic.count {
+            let r: Double = classic[i].r * wc + killer[i].r * wk + mine[i].r * wm
+            let g: Double = classic[i].g * wc + killer[i].g * wk + mine[i].g * wm
+            let b: Double = classic[i].b * wc + killer[i].b * wk + mine[i].b * wm
+            out.append(RGB(r, g, b))
+        }
+        return out
+    }
+
+    static func meshColors(weights: MeshWeights, style: BackgroundStyle, dark: Bool) -> [Color] {
+        let rgbs: [RGB] = meshRGB(weights: weights, style: style, dark: dark)
+        return rgbs.map { (rgb: RGB) -> Color in MeshPalette.color(rgb) }
+    }
+
+    static func meshColors(blend: Double, style: BackgroundStyle, dark: Bool) -> [Color] {
+        let rgbs: [RGB] = meshRGB(blend: blend, style: style, dark: dark)
+        return rgbs.map { (rgb: RGB) -> Color in MeshPalette.color(rgb) }
     }
 
     static func meshColors(mode: GameMode, style: BackgroundStyle, dark: Bool) -> [Color] {

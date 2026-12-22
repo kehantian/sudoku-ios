@@ -102,6 +102,34 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(SettingsData(idleHint: false).idleHint, false)
     }
 
+    /// Sync plan B2 / B5 (Y3b): 「iCloud 同步」 is additive. Files without the key (every file written before it) and
+    /// files with an unreadable value decode as on; off survives a round trip; the other fields are untouched and the
+    /// schema version stays 2.
+    func testSettingsICloudSyncDefaultAndRoundTrip() throws {
+        XCTAssertTrue(SettingsData.defaults.iCloudSync)
+        XCTAssertEqual(SettingsData.currentVersion, 2)
+        let before = #"{"appearance":"dark","classicCustom":{"clues":30},"haptics":false,"highlightErrors":true,"idleHint":false,"killerCustom":{"givens":4,"maxCageSize":3},"lastMode":"classic","schemaVersion":2,"showTimer":true}"#
+        let old = try XCTUnwrap(SettingsData.decode(Data(before.utf8)))
+        XCTAssertTrue(old.iCloudSync)
+        XCTAssertFalse(old.idleHint)
+        XCTAssertFalse(old.haptics)
+        XCTAssertTrue(try XCTUnwrap(SettingsData.decode(Data(PersistenceTests.v01Settings.utf8))).iCloudSync)
+        let bad = try XCTUnwrap(SettingsData.decode(Data(#"{"iCloudSync":"off","haptics":false}"#.utf8)))
+        XCTAssertTrue(bad.iCloudSync)
+        XCTAssertFalse(bad.haptics)
+
+        var off = SettingsData.defaults
+        off.iCloudSync = false
+        let data = try XCTUnwrap(off.encoded())
+        let decoded = try XCTUnwrap(SettingsData.decode(data))
+        XCTAssertFalse(decoded.iCloudSync)
+        XCTAssertEqual(decoded, off)
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(root["iCloudSync"] as? Bool, false)
+        XCTAssertEqual(root["schemaVersion"] as? Int, 2)
+        XCTAssertEqual(SettingsData(iCloudSync: false).iCloudSync, false)
+    }
+
     // MARK: - Level progress
 
     func testV01ProgressLiteralDecodes() throws {

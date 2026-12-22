@@ -8,6 +8,8 @@ enum S {
     static var appTitle: String { L10n.string("app.title", "数独") }
     static var modeClassic: String { L10n.string("mode.classic", "经典") }
     static var modeKiller: String { L10n.string("mode.killer", "杀手数独") }
+    /// Minefield mode name (K-M3); the third segment of the home mode switch (K-M18, M6).
+    static var modeMinefield: String { L10n.string("mode.minefield", "雷区数独") }
     static var easy: String { L10n.string("preset.easy", "简单") }
     static var medium: String { L10n.string("preset.medium", "中等") }
     static var hard: String { L10n.string("preset.hard", "困难") }
@@ -17,6 +19,14 @@ enum S {
     static var nextLevel: String { L10n.string("action.nextLevel", "下一关") }
     static var playAgain: String { L10n.string("action.playAgain", "再来一局") }
     static var back: String { L10n.string("action.back", "返回") }
+    /// The share entry on the victory screen and the share page's first button (improvement plan C, slice S2).
+    static var share: String { L10n.string("action.share", "分享") }
+    /// The share page's second button (KT's K8 decision): adds the card to Photos.
+    static var saveImage: String { L10n.string("action.saveImage", "存储图像") }
+    /// Shown on that button for a moment after the image was added.
+    static var imageSaved: String { L10n.string("share.saved", "已存储") }
+    /// Shown on that button for a moment when Photos access is denied or the save failed.
+    static var imageSaveFailed: String { L10n.string("share.saveFailed", "无法存储图像") }
     static var start: String { L10n.string("action.start", "开始") }
     static var notes: String { L10n.string("game.key.notes", "笔记") }
     static var undo: String { L10n.string("game.key.undo", "撤销") }
@@ -29,6 +39,8 @@ enum S {
     static var mistakes: String { L10n.string("stat.mistakes", "错误") }
     static var errorHighlight: String { L10n.string("settings.errorHighlight", "错误提示") }
     static var restart: String { L10n.string("game.restart", "重新开始") }
+    /// ⋯ menu of the game: fill the candidates of every empty cell (improvement plan A4-1).
+    static var autoNotes: String { L10n.string("game.autoNotes", "自动笔记") }
     static var random: String { L10n.string("difficulty.random", "随机") }
     static var customClues: String { L10n.string("custom.clues", "提示数") }
     static var customTechnique: String { L10n.string("custom.technique", "最高技巧") }
@@ -77,6 +89,7 @@ enum S {
     static var shortcutContinue: String { L10n.string("shortcut.continue", "继续游戏") }
     static var shortcutClassic: String { L10n.string("shortcut.classic", "经典数独") }
     static var shortcutKiller: String { L10n.string("shortcut.killer", "杀手数独") }
+    static var shortcutMinefield: String { L10n.string("shortcut.minefield", "雷区数独") }
     /// Confirmation dialogs of the game menu (APP-14): 「重新开始」 and 「跳过」 ask first; the buttons reuse
     /// `restart` / `skip`.
     static var restartConfirmTitle: String { L10n.string("game.restart.confirmTitle", "重新开始这一局？") }
@@ -129,6 +142,8 @@ enum S {
             return modeClassic
         case .killer:
             return modeKiller
+        case .minefield:
+            return modeMinefield
         }
     }
 
@@ -181,7 +196,7 @@ enum S {
             case .infinite:
                 return dot(presetName(preset), infinitySymbol)
             }
-        case .customClassic, .customKiller:
+        case .customClassic, .customKiller, .customMinefield:
             switch request.source {
             case .level, .random:
                 return custom
@@ -406,7 +421,7 @@ enum S {
         switch difficulty {
         case .preset(let preset):
             return presetName(preset)
-        case .customClassic, .customKiller:
+        case .customClassic, .customKiller, .customMinefield:
             return custom
         }
     }
@@ -568,11 +583,19 @@ extension S {
         return L10n.string("explain.mistake.many", "有 %lld 格填错了，讲解时当作空格。", .int(cells.count))
     }
 
-    /// Answer card (APP-19, PLAN-explain-flow-v2 §2.10): 「第 4 行第 7 列填 5。下面 2 步说明为什么。」. `steps` is the
-    /// chapter's step count (support steps + the placing step), always ≥ 2 on this card.
-    static func explainGoal(_ cell: Int, digit: Int, steps: Int, voice: ExplainVoice) -> String {
-        return L10n.string("explain.goal", "%1$@填 %2$lld。下面 %3$lld 步说明为什么。",
-                           .str(explainCellName(cell, voice: voice)), .int(digit), .int(steps))
+    /// Answer card (APP-19, PLAN-explain-flow-v2 §2.10; copy KT Dec 9, no step count): 「第 4 行第 7 列应填 5，来看为什么」.
+    /// English cell names start lowercase ("row 4, …"), so the sentence's first letter is upper-cased.
+    static func explainGoal(_ cell: Int, digit: Int, voice: ExplainVoice) -> String {
+        let text: String = L10n.string("explain.goal", "%1$@应填 %2$lld，来看为什么",
+                                       .str(explainCellName(cell, voice: voice)), .int(digit))
+        return S.sentenceStart(text)
+    }
+
+    /// Upper-cases a leading lowercase ASCII letter (an English sentence that starts with a cell name); CJK text and
+    /// anything else is returned unchanged.
+    static func sentenceStart(_ text: String) -> String {
+        guard let first = text.first, first.isASCII, first.isLowercase else { return text }
+        return first.uppercased() + String(text.dropFirst())
     }
 
     /// The idle-hint capsule (APP-18, PLAN-idle-hint §3.3): 「试试第 2 行第 2 列」. Names where to look, never the digit.
@@ -690,7 +713,7 @@ extension S {
     }
 
     /// "3、5、6" (numbers, not digits: cage sums, columns).
-    private static func explainNumberList(_ numbers: [Int]) -> String {
+    static func explainNumberList(_ numbers: [Int]) -> String {
         return L10n.list(numbers.map { (n: Int) -> String in String(n) }, .plain)
     }
 
@@ -759,7 +782,7 @@ extension S {
     /// Cells inside `unit` by their varying coordinate: row unit "第 3 列" / "第 3、5、6 列", column unit "第 2 行" /
     /// "第 2、4 行" (one key for one cell, one for a list, so a language can tell "column 3" from "columns 3 and 5");
     /// nil in a box.
-    private static func explainCellsInUnit(_ cells: [Int], unit: House) -> String? {
+    static func explainCellsInUnit(_ cells: [Int], unit: House) -> String? {
         let list: [Int] = cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }.sorted()
         if list.isEmpty { return nil }
         switch unit {

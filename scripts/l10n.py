@@ -5,21 +5,35 @@ The zh-Hans source text lives in Swift, at the call site: `L10n.string("key", "�
 The catalog App/Localization/Localizable.xcstrings is maintained by this script, not by Xcode.
 
 Commands
-  check [--release]             gate (CI Core job): catalog schema, every key in every language of
+  check [--release [--lang L,…]]
+                                gate (CI Core job): catalog schema, every key in every language of
                                 scripts/l10n-languages.txt, placeholders vs the Swift call, code <-> catalog sync,
-                                no stale keys, plural rules, CJK / Text("…") lints. --release also fails on
-                                needs_review.
+                                no stale keys, plural rules, text left over in another script, CJK / Text("…")
+                                lints. --release also fails on needs_review; with --lang only on that of the named
+                                languages (every other check still covers all languages).
   sync                          write the zh-Hans values from the Swift sources, add new keys, mark the other
                                 languages needs_review when a source changed, delete unused keys, normalise JSON.
-  table [--csv P] [--md P]      review table (key, zh-Hans, zh-Hant, en, note) generated from the catalog.
-  import FILE.csv [--state S]   set values from a table with a `key` column and language columns
-                                (default state needs_review).
+  table [--csv P] [--md P] [--lang L,…]
+                                review table generated from the catalog: key, zh-Hans, one column per language (default:
+                                all of l10n-languages.txt; any code is accepted, an unknown one gives an empty column
+                                to draft in), note.
+  import FILE.csv [--state S]   set values from a table with a `key` column and language columns (default state
+                                needs_review), plurals included, in the format `table` writes (below). A cell equal to
+                                the catalog is left alone, state included, unless --state is given. The zh-Hans and
+                                note columns are ignored; any other unknown column is an error. Nothing is written when
+                                there is an error.
+  approve --lang L,…            after KT's approval: needs_review -> translated for every text of these languages, in
+                                both catalogs.
   set KEY --lang L VALUE [--state S]
   add-language CODE             add CODE to l10n-languages.txt and an empty `new` entry to every key.
 
 Placeholders: only `%lld` (Swift Int, `.int`) and `%@` (Swift String, `.str`), positional (`%1$lld`) when a key
 has more than one argument; `%%` is a literal percent sign. Plurals: `variations.plural` (one argument) or
-`substitutions` (`%#@name@`, Xcode's format for several arguments).
+`substitutions` (`%#@name@`, Xcode's format for several arguments). The rules per language are in PLURAL_RULES.
+In a table cell a plural is one line per category: `[one] …` / `[other] …` for `variations`; for `substitutions` the
+text first, then `[name one] …` / `[name other] …`.
+
+Terms and grammar rules for translators: docs/l10n-glossary.md. Tests of this script: scripts/test_l10n.py.
 """
 import csv
 import json
@@ -36,11 +50,34 @@ CORE_DIR = os.path.join(ROOT, "Sources")
 SOURCE_LANG = "zh-Hans"
 STATES = ("new", "translated", "needs_review", "stale")
 PLURAL_CATEGORIES = ("zero", "one", "two", "few", "many", "other")
-INFOPLIST_KEYS = ("CFBundleDisplayName",)
+INFOPLIST_KEYS = ("CFBundleDisplayName", "NSPhotoLibraryAddUsageDescription")
 # String literals in App/ that may contain CJK although they are not catalog sources (PLAN-app7 §5.5).
 ALLOWED_CJK_LITERALS = {"\\u{2764}\\u{FE0F}兽王"}
 
 CJK_RE = re.compile("[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
+# Plural categories an entry with plurals must have, per language; () = the language has no plural forms, so entries
+# must be plain text. Every language of l10n-languages.txt needs a rule. (CLDR also has `many` for es and fr, for
+# millions; the app never shows such counts, and a missing category falls back to `other`.)
+PLURAL_RULES = {
+    "zh-Hans": ("other",),
+    "zh-Hant": ("other",),
+    "en": ("one", "other"),
+    "de": ("one", "other"),
+    "es": ("one", "other"),
+    "fr": ("one", "other"),
+    "ja": (),
+    "ko": (),
+}
+# Languages whose `one` also covers 0: that branch must show the number, never a fixed "1".
+ONE_COVERS_ZERO = ("fr",)
+HAN_RE = re.compile("[\u3005\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003ffff]")
+# Any Chinese, Japanese or Korean text: Han, kana, bopomofo, hangul, CJK punctuation, full-width forms.
+EAST_ASIAN_RE = re.compile("[\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff\ufe30-\ufe4f"
+                           "\uff00-\uffef\U00020000-\U0003ffff]")
+# Jōyō kanji that JIS X 0208 lacks.
+JOYO_BEYOND_JIS = "塡剝頰\U00020b9f"
+# One plural line of a table cell (see `display`): category, or substitution name and category.
+PLURAL_LINE_RE = re.compile(r"\[(?:([A-Za-z0-9_]+) )?(%s)\] (.*)" % "|".join(PLURAL_CATEGORIES))
 SPEC_RE = re.compile(r"%(?:(\d+)\$)?(#@[A-Za-z0-9_]+@|[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z|t|j)?[A-Za-z@%])")
 
 
@@ -48,12 +85,55 @@ class Problems:
     def __init__(self):
         self.errors = []
         self.warnings = []
+        self.warnings_by_lang = {}
 
     def error(self, msg):
         self.errors.append(msg)
 
-    def warn(self, msg):
+    def warn(self, msg, lang):
         self.warnings.append(msg)
+        self.warnings_by_lang[lang] = self.warnings_by_lang.get(lang, 0) + 1
+
+
+# ---------------------------------------------------------------------------------------------- command line
+
+def usage_error(msg):
+    print("l10n: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def take_option(argv, name):
+    """Removes `name VALUE` from argv and returns VALUE; None when the option is absent."""
+    if name not in argv:
+        return None
+    i = argv.index(name)
+    if i + 1 == len(argv) or argv[i + 1].startswith("--"):
+        usage_error("%s needs a value" % name)
+    value = argv[i + 1]
+    del argv[i:i + 2]
+    return value
+
+
+def take_langs(argv):
+    """Removes `--lang L,…` from argv and returns the codes; None when the option is absent."""
+    value = take_option(argv, "--lang")
+    if value is None:
+        return None
+    langs = [code for code in re.split(r"[,\s]+", value) if code]
+    if not langs:
+        usage_error("--lang needs at least one language")
+    return langs
+
+
+def require_listed(langs):
+    unknown = [code for code in langs if code not in read_languages()]
+    if unknown:
+        usage_error("not in scripts/l10n-languages.txt: %s" % " ".join(unknown))
+
+
+def no_more_arguments(argv):
+    if argv:
+        usage_error("unexpected arguments: %s" % " ".join(argv))
 
 
 # ---------------------------------------------------------------------------------------------- Swift scanning
@@ -388,8 +468,42 @@ def unit_values(loc):
     return out
 
 
+def wrong_script(lang, value):
+    """(what the language must not contain, the offending characters) for text left over from another language; None
+    when clean. The Chinese languages have no such check."""
+    if lang in ("en", "de", "es", "fr"):
+        what, found = "Chinese, Japanese or Korean characters", EAST_ASIAN_RE.findall(value)
+    elif lang == "ko":
+        what, found = "Han characters", HAN_RE.findall(value)
+    elif lang == "ja":
+        # Catches most, not all, leftover Chinese: many simplified forms (国, 会, 学) are Japanese characters too.
+        what = "Han characters outside the Japanese character set"
+        found = [ch for ch in HAN_RE.findall(value) if not is_japanese_kanji(ch)]
+    else:
+        return None
+    return (what, "".join(sorted(set(found)))) if found else None
+
+
+def is_japanese_kanji(ch):
+    if ch in JOYO_BEYOND_JIS:
+        return True
+    try:
+        ch.encode("shift_jis")  # Python's shift_jis is JIS X 0201 + JIS X 0208.
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def check_plural_categories(where, lang, categories, problems):
+    required = PLURAL_RULES.get(lang, ("other",))
+    if not required:
+        return  # Reported once per entry by check_localization.
+    if set(categories) - set(PLURAL_CATEGORIES) or set(required) - set(categories):
+        problems.error("%s: plural categories %s (need %s)" % (where, sorted(categories), " and ".join(required)))
+
+
 def check_localization(key, lang, loc, kinds, problems, release):
-    """Schema, states, placeholder agreement with the Swift argument kinds."""
+    """Schema, states, script, plural rules, placeholder agreement with the Swift argument kinds."""
     where = "%s [%s]" % (key, lang)
     expected = {i + 1: k for i, k in enumerate(kinds)}
     allowed_fields = {"stringUnit", "variations", "substitutions"}
@@ -408,30 +522,37 @@ def check_localization(key, lang, loc, kinds, problems, release):
             problems.error("%s: state %r" % (w, state))
         if not isinstance(value, str) or value == "":
             problems.error("%s: empty value" % w)
+        else:
+            wrong = wrong_script(lang, value)
+            if wrong:
+                problems.error("%s: must not contain %s: %s" % (w, wrong[0], wrong[1]))
         if state == "new":
             problems.error("%s: state new (not translated yet)" % w)
         elif state == "stale":
             problems.error("%s: state stale" % w)
         elif state == "needs_review":
-            (problems.error if release else problems.warn)("%s: needs_review" % w)
+            if release:
+                problems.error("%s: needs_review" % w)
+            else:
+                problems.warn("%s: needs_review" % w, lang)
     plural = loc.get("variations", {}).get("plural")
     subs = loc.get("substitutions", {})
     if "variations" in loc and set(loc["variations"]) != {"plural"}:
         problems.error("%s: only plural variations are supported" % where)
+    if PLURAL_RULES.get(lang) == () and ("variations" in loc or "substitutions" in loc):
+        problems.error("%s: this language has no plural forms, use plain text" % where)
     if plural is not None:
         if "stringUnit" in loc:
             problems.error("%s: both stringUnit and plural variations" % where)
-        if set(plural) - set(PLURAL_CATEGORIES) or "other" not in plural:
-            problems.error("%s: plural categories %s (need other)" % (where, sorted(plural)))
-        if lang == "en" and "one" not in plural:
-            problems.error("%s: English plural needs one and other" % where)
+        check_plural_categories(where, lang, plural, problems)
         ints = [p for p, k in expected.items() if k == "lld"]
         if len(expected) != 1 or len(ints) != 1:
             problems.error("%s: top-level plural only for a key with exactly one .int argument; use substitutions"
                            % where)
         for cat, v in plural.items():
+            shows_number = cat == "other" or (cat == "one" and lang in ONE_COVERS_ZERO)
             compare_specs(where + " plural." + cat, v.get("stringUnit", {}).get("value", ""), expected,
-                          problems, may_omit=(cat != "other"))
+                          problems, may_omit=not shows_number)
         return
     value = loc.get("stringUnit", {}).get("value", "")
     specs = parse_specs(value, where, problems)
@@ -451,8 +572,11 @@ def check_localization(key, lang, loc, kinds, problems, release):
         if not isinstance(argnum, int) or expected.get(argnum) != "lld" or fmt != "lld":
             problems.error("%s: argNum %r / formatSpecifier %r must name an .int argument" % (w, argnum, fmt))
         cats = sub.get("variations", {}).get("plural", {})
-        if "other" not in cats or (lang == "en" and "one" not in cats):
-            problems.error("%s: plural categories %s" % (w, sorted(cats)))
+        check_plural_categories(w, lang, cats, problems)
+        if lang in ONE_COVERS_ZERO and "one" in cats:
+            shown = {cat: re.search(r"%arg\b", cats[cat].get("stringUnit", {}).get("value", "")) for cat in cats}
+            if shown.get("other") and not shown["one"]:
+                problems.error("%s.one: must keep %%arg, this branch also covers 0" % w)
         for cat, v in cats.items():
             text = v.get("stringUnit", {}).get("value", "")
             sp = parse_specs(strip_arg(text), w + "." + cat, problems)
@@ -582,11 +706,28 @@ def comment_for(call):
 
 
 def cmd_check(argv):
+    argv = list(argv)
+    release_langs = take_langs(argv)
     release = "--release" in argv
+    if release:
+        argv.remove("--release")
+    no_more_arguments(argv)
+    if release_langs is not None:
+        if not release:
+            usage_error("check --lang needs --release")
+        require_listed(release_langs)
+
+    def must_be_reviewed(lang):
+        return release and (release_langs is None or lang in release_langs)
+
     problems = Problems()
     langs = read_languages()
     if SOURCE_LANG not in langs:
         problems.error("l10n-languages.txt must list %s" % SOURCE_LANG)
+    for lang in langs:
+        if lang not in PLURAL_RULES:
+            problems.error("%s: no plural rule; add it to PLURAL_RULES in scripts/l10n.py (and its script to "
+                           "wrong_script)" % lang)
     calls, spans = scan_swift(problems)
     catalog = load_catalog(CATALOG, problems)
     if catalog is None and not os.path.exists(CATALOG):
@@ -613,16 +754,21 @@ def cmd_check(argv):
                 if lang not in locs:
                     problems.error("%s [%s]: missing" % (key, lang))
             for lang, loc in sorted(locs.items()):
-                check_localization(key, lang, loc, call.kinds, problems, release)
+                check_localization(key, lang, loc, call.kinds, problems, must_be_reviewed(lang))
         for key in sorted(set(strings) - set(keys)):
             problems.error("catalog key %s is not used by any L10n.string call (run sync)" % key)
-    check_infoplist(langs, problems, release)
+    check_infoplist(langs, problems, must_be_reviewed)
     lint_literals(spans, problems)
     print("l10n: %d calls, %d keys, languages %s" % (len(calls), len(keys), " ".join(langs)))
+    if release:
+        print("l10n: release check of %s" % " ".join(release_langs or langs))
+    counted = langs + sorted(set(problems.warnings_by_lang) - set(langs))
+    print("l10n: warnings by language: "
+          + ", ".join("%s %d" % (lang, problems.warnings_by_lang.get(lang, 0)) for lang in counted))
     return report(problems)
 
 
-def check_infoplist(langs, problems, release):
+def check_infoplist(langs, problems, must_be_reviewed):
     data = load_catalog(INFOPLIST, problems)
     if data is None:
         if os.path.exists(CATALOG):
@@ -640,7 +786,7 @@ def check_infoplist(langs, problems, release):
             if lang not in locs:
                 problems.error("InfoPlist %s [%s]: missing" % (key, lang))
         for lang, loc in sorted(locs.items()):
-            check_localization("InfoPlist " + key, lang, loc, [], problems, release)
+            check_localization("InfoPlist " + key, lang, loc, [], problems, must_be_reviewed(lang))
 
 
 def report(problems):
@@ -703,6 +849,7 @@ def cmd_sync(argv):
 
 
 def display(loc):
+    """Text of a table cell; `parse_cell` reads it back."""
     if loc is None:
         return ""
     if "stringUnit" in loc and not loc.get("substitutions"):
@@ -723,7 +870,9 @@ def states(loc):
     return {u.get("state") for _, u in unit_values(loc)} if loc else set()
 
 
-def table_rows():
+def table_rows(langs):
+    """One row per key: key, one cell per language of `langs`, note."""
+    others = [lang for lang in langs if lang != SOURCE_LANG]
     problems = Problems()
     rows = []
     for path, prefix in ((INFOPLIST, "InfoPlist:"), (CATALOG, "")):
@@ -734,38 +883,42 @@ def table_rows():
             entry = data["strings"][key]
             locs = entry.get("localizations", {})
             note = []
-            pending = [l for l in ("zh-Hant", "en") if "needs_review" in states(locs.get(l))]
+            pending = [l for l in others if "needs_review" in states(locs.get(l))]
             if pending:
-                note.append("pending KT review")
-            missing = [l for l in ("zh-Hant", "en") if not display(locs.get(l))]
+                note.append("pending KT review " + "/".join(pending))
+            missing = [l for l in others if not display(locs.get(l))]
             if missing:
                 note.append("missing " + "/".join(missing))
             if entry.get("comment"):
                 note.append(entry["comment"])
-            rows.append([prefix + key, display(locs.get("zh-Hans")), display(locs.get("zh-Hant")),
-                         display(locs.get("en")), "; ".join(note)])
+            rows.append([prefix + key] + [display(locs.get(l)) for l in langs] + ["; ".join(note)])
     return rows
 
 
 def cmd_table(argv):
-    csv_path = argv[argv.index("--csv") + 1] if "--csv" in argv else None
-    md_path = argv[argv.index("--md") + 1] if "--md" in argv else None
-    rows = table_rows()
-    header = ["key", "zh-Hans", "zh-Hant", "en", "note"]
+    argv = list(argv)
+    csv_path = take_option(argv, "--csv")
+    md_path = take_option(argv, "--md")
+    chosen = take_langs(argv)
+    no_more_arguments(argv)
+    # The source column always comes first; dict.fromkeys drops repeats.
+    langs = list(dict.fromkeys([SOURCE_LANG] + (read_languages() if chosen is None else chosen)))
+    rows = table_rows(langs)
+    header = ["key"] + langs + ["note"]
     if csv_path:
         with open(csv_path, "w", encoding="utf-8", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(header)
             w.writerows(rows)
     md = ["# Translations (generated by scripts/l10n.py table — do not edit by hand)", "",
-          "%d keys. zh-Hans is the source; zh-Hant and en drafts are pending KT review until their state is "
+          "%d keys. zh-Hans is the source; a text in another language is pending KT review until its state is "
           "`translated`." % len(rows), ""]
     group = None
     for r in rows:
         g = r[0].split(".")[0]
         if g != group:
             group = g
-            md += ["", "## " + g, "", "| key | zh-Hans | zh-Hant | en | note |", "|---|---|---|---|---|"]
+            md += ["", "## " + g, "", "| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
         md.append("| " + " | ".join(c.replace("|", "\\|").replace("\n", "<br>") for c in r) + " |")
     if md_path:
         with open(md_path, "w", encoding="utf-8") as fh:
@@ -786,39 +939,185 @@ def set_value(data, key, lang, value, state):
     entry.setdefault("localizations", {})[lang] = {"stringUnit": {"state": state, "value": value}}
 
 
+def parse_cell(text):
+    """Reads a table cell (see `display`): (text before the plural lines or None, {name: {category: text}}), where the
+    name "" stands for `variations`. ValueError when the plural lines are malformed."""
+    base = None
+    plurals = {}
+    last = None
+    for line in text.split("\n"):
+        m = PLURAL_LINE_RE.fullmatch(line)
+        if m:
+            last = (m.group(1) or "", m.group(2))
+            if last[1] in plurals.setdefault(last[0], {}):
+                raise ValueError("two %s lines" % line[:line.index("]") + 1])
+            plurals[last[0]][last[1]] = m.group(3)
+        elif line.startswith("["):
+            raise ValueError("cannot read plural line %r (want `[one] …`, or `[name one] …` for a substitution)"
+                             % line)
+        elif last:
+            plurals[last[0]][last[1]] += "\n" + line
+        else:
+            base = line if base is None else base + "\n" + line
+    if any(value == "" for forms in plurals.values() for value in forms.values()):
+        raise ValueError("a plural line without text")
+    if "" in plurals and (base is not None or len(plurals) > 1):
+        raise ValueError("[one] / [other] lines stand alone; next to other text use a substitution, `%#@name@` with "
+                         "[name one] / [name other]")
+    if plurals and "" not in plurals and base is None:
+        raise ValueError("no text before the substitution lines")
+    return base, plurals
+
+
+def cell_localization(text, state, entry, lang):
+    """Catalog localization for a table cell. ValueError when it cannot be read."""
+    base, plurals = parse_cell(text)
+
+    def unit(value):
+        return {"stringUnit": {"state": state, "value": value}}
+
+    def variations(forms):
+        return {"plural": {cat: unit(value) for cat, value in forms.items()}}
+
+    if not plurals:
+        return unit(base)
+    if "" in plurals:
+        return {"variations": variations(plurals[""])}
+    loc = unit(base)
+    args = substitution_args(base, plurals, entry, lang)
+    loc["substitutions"] = {name: {"argNum": args[name], "formatSpecifier": "lld", "variations": variations(forms)}
+                            for name, forms in plurals.items()}
+    return loc
+
+
+def substitution_args(base, plurals, entry, lang):
+    """{substitution name: argNum}, which a table cell does not show. A name this language or another language of the
+    key already uses keeps its argument. One new name gets the only Int argument of the source text that is left."""
+    locs = entry.get("localizations", {})
+    args = {}
+    for name in plurals:
+        for code in [lang] + sorted(locs):
+            known = locs.get(code, {}).get("substitutions", {}).get(name, {}).get("argNum")
+            if known is not None:
+                args[name] = known
+                break
+    new = [name for name in plurals if name not in args]
+    if new:
+        def ints(value):
+            specs = parse_specs(strip_arg(value), "", Problems()) or {}
+            return {pos for pos, kind in specs.items() if kind == "lld"}
+
+        source = locs.get(SOURCE_LANG, {}).get("stringUnit", {}).get("value", "")
+        left = ints(source) - ints(base) - set(args.values())
+        for forms in plurals.values():
+            for value in forms.values():
+                left -= ints(value)
+        if len(new) > 1 or len(left) != 1:
+            raise ValueError("cannot tell which argument %s counts; use the substitution names of another language"
+                             % ", ".join(new))
+        args[new[0]] = left.pop()
+    return args
+
+
 def cmd_import(argv):
-    path = argv[0]
-    state = argv[argv.index("--state") + 1] if "--state" in argv else "needs_review"
+    argv = list(argv)
+    state = take_option(argv, "--state")
+    if state is not None and state not in STATES:
+        usage_error("--state must be one of %s" % ", ".join(STATES))
+    if not argv:
+        usage_error("import needs a file")
+    path = argv.pop(0)
+    no_more_arguments(argv)
     problems = Problems()
     data = load_catalog(CATALOG, problems)
     info = load_catalog(INFOPLIST, problems)
     if data is None or problems.errors:
         return report(problems)
-    count = 0
-    with open(path, encoding="utf-8", newline="") as fh:
-        for row in csv.DictReader(fh, delimiter="\t" if path.endswith(".tsv") else ","):
-            key = row["key"]
-            target = data
+    count = unchanged = 0
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh, delimiter="\t" if path.endswith(".tsv") else ",")
+        columns = reader.fieldnames or []
+        check_columns(columns, problems)
+        if problems.errors:
+            return report(problems)
+        for row in reader:
+            key = row["key"] or ""
+            if None in row:
+                problems.error("%s: more cells than columns" % key)
+                continue
+            target, name = data, key
             if key.startswith("InfoPlist:"):
-                key, target = key[len("InfoPlist:"):], info
-            for lang, value in row.items():
-                if lang in ("key", "note", SOURCE_LANG) or value is None or value == "":
+                target, name = info or empty_catalog(), key[len("InfoPlist:"):]
+            entry = target["strings"].get(name)
+            if entry is None:
+                problems.error("unknown key %s" % key)
+                continue
+            locs = entry.setdefault("localizations", {})
+            for lang in columns:
+                text = (row[lang] or "").replace("\r\n", "\n")
+                if lang in ("key", "note", SOURCE_LANG) or text == "":
                     continue
-                if "\n[" in value or value.startswith("["):
-                    problems.warn("%s [%s]: plural rows are edited in the catalog, skipped" % (key, lang))
+                old = locs.get(lang)
+                if state is None and text == display(old) and states(old) <= {"translated", "needs_review"}:
+                    unchanged += 1
                     continue
                 try:
-                    set_value(target, key, lang, value, state)
+                    locs[lang] = cell_localization(text, state or "needs_review", entry, lang)
                     count += 1
-                except KeyError:
-                    problems.error("unknown key %s" % key)
+                except ValueError as exc:
+                    problems.error("%s [%s]: %s" % (key, lang, exc))
     if problems.errors:
+        print("l10n import: nothing written")
         return report(problems)
     save_catalog(CATALOG, data)
     if info is not None:
         save_catalog(INFOPLIST, info)
-    print("l10n import: %d values set (state %s)" % (count, state))
+    print("l10n import: %d values set (state %s), %d unchanged" % (count, state or "needs_review", unchanged))
     return report(problems)
+
+
+def check_columns(columns, problems):
+    langs = read_languages()
+    if "key" not in columns:
+        problems.error("no `key` column")
+    for name in sorted({c for c in columns if columns.count(c) > 1}):
+        problems.error("column %r appears twice" % name)
+    for name in columns:
+        if name not in ["key", "note"] + langs:
+            problems.error("unknown column %r (known: key, note, %s; for a new language run add-language first)"
+                           % (name, ", ".join(langs)))
+
+
+def cmd_approve(argv):
+    argv = list(argv)
+    langs = take_langs(argv)
+    no_more_arguments(argv)
+    if langs is None:
+        usage_error("approve needs --lang (it never approves every language at once)")
+    require_listed(langs)
+    problems = Problems()
+    catalogs = [(path, load_catalog(path, problems)) for path in (CATALOG, INFOPLIST)]
+    for path, data in catalogs:
+        if data is None and not problems.errors:
+            problems.error("%s missing" % os.path.relpath(path, ROOT))
+    if problems.errors:
+        return report(problems)
+    approved = dict.fromkeys(langs, 0)
+    untranslated = dict.fromkeys(langs, 0)
+    for path, data in catalogs:
+        for entry in data["strings"].values():
+            for lang in approved:
+                for _, unit in unit_values(entry.get("localizations", {}).get(lang, {})):
+                    if unit.get("state") == "needs_review":
+                        unit["state"] = "translated"
+                        approved[lang] += 1
+                    elif unit.get("state") != "translated":
+                        untranslated[lang] += 1
+        save_catalog(path, data)
+    for lang in approved:
+        left = ", %d still untranslated (left as they are)" % untranslated[lang] if untranslated[lang] else ""
+        print("l10n approve: %s: %d texts approved%s" % (lang, approved[lang], left))
+    return 0
 
 
 def cmd_set(argv):
@@ -855,8 +1154,8 @@ def cmd_add_language(argv):
     return report(problems)
 
 
-COMMANDS = {"check": cmd_check, "sync": cmd_sync, "table": cmd_table, "import": cmd_import, "set": cmd_set,
-            "add-language": cmd_add_language}
+COMMANDS = {"check": cmd_check, "sync": cmd_sync, "table": cmd_table, "import": cmd_import,
+            "approve": cmd_approve, "set": cmd_set, "add-language": cmd_add_language}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:

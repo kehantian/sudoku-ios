@@ -30,17 +30,26 @@ public struct VictoryFacts: Hashable, Sendable {
         self.isNewBestStreak = isNewBestStreak
     }
 
-    /// Three stars (PLAN-app8 D3): ① completed (always lit) · ② no hint · ③ no mistake.
-    public var stars: [Bool] {
+    /// Per criterion (PLAN-app8 D3): ① completed (always) · ② no hint · ③ no mistake. For anything that needs to know
+    /// WHICH criterion was met (the drawn stars do not say it any more).
+    public var starCriteria: [Bool] {
         return [true, hints == 0, mistakes == 0]
     }
 
+    /// How many criteria were met (1...3).
     public var earnedStars: Int {
         var n: Int = 0
-        for lit in stars where lit {
+        for met in starCriteria where met {
             n += 1
         }
         return n
+    }
+
+    /// The three stars as drawn, earned first (KT Dec 9): two earned = [true, true, false] (★★☆), never ★☆★. The
+    /// staggered reveal (`VictoryScript.make`) therefore pops the earned stars first.
+    public var stars: [Bool] {
+        let earned: Int = earnedStars
+        return (0..<3).map { (k: Int) -> Bool in k < earned }
     }
 
     /// Which "new record" this completion is (KT Q3, 2026-12-03): the first clear of a level (or the first completion

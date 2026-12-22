@@ -1,9 +1,26 @@
 import SwiftUI
-import UIKit
 import SudokuCore
 
-/// Builds the victory screen with its motion switch (PLAN-app8 §5.2): the still final frame from the first frame with
-/// Reduce Motion, VoiceOver, or in UI tests unless `-uitest-motion 1` (the same switch as the lesson figures).
+enum VictoryPresentation: Equatable {
+    case waitingForSweep
+    case animated
+    case settled
+
+    /// `sweepSkipped`: the player tapped during the final sweep (follow-up F1). The victory screen is then the
+    /// settled one, and stays so after the sweep has gone (the choreography never starts late).
+    static func make(hasActiveSweep: Bool, sweepSkipped: Bool = false, reduceMotion: Bool, voiceOverEnabled: Bool,
+                     config: UITestConfig) -> VictoryPresentation {
+        if sweepSkipped || reduceMotion || voiceOverEnabled || (config.isUITest && !config.motion) {
+            return VictoryPresentation.settled
+        }
+        return hasActiveSweep ? VictoryPresentation.waitingForSweep : VictoryPresentation.animated
+    }
+}
+
+/// Animated victory waits for the final sweep. Reduce Motion, VoiceOver and UI tests without `-uitest-motion 1`
+/// get the settled screen immediately while the board manages its sweep independently. A tap during the wait
+/// (follow-up F1) ends the sweep and opens the settled screen with its one success haptic, as a tap during the
+/// choreography jumps to the final frame (`VictoryOverlay.skip`); the game layout takes no taps once completed.
 struct VictoryHost: View {
     let model: GameModel
     /// The board's global frame (`GameContent`, UI-test probe only; `.zero` otherwise).
@@ -11,21 +28,42 @@ struct VictoryHost: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    /// The final sweep was skipped by a tap. This host lives only while the victory screen shows, so 重新开始 or the
+    /// next game starts from false.
+    @State private var sweepSkipped: Bool = false
 
     var body: some View {
-        VictoryOverlay(model: model, motion: motion, probe: VictoryHost.probe(app.config), boardFrame: boardFrame)
+        let presentation: VictoryPresentation = VictoryPresentation.make(
+            hasActiveSweep: !model.unitSweeps.isEmpty, sweepSkipped: sweepSkipped, reduceMotion: reduceMotion,
+            voiceOverEnabled: voiceOverEnabled, config: app.config)
+        if presentation != VictoryPresentation.waitingForSweep {
+            VictoryOverlay(model: model, motion: presentation == VictoryPresentation.animated,
+                           probe: VictoryHost.probe(app.config), boardFrame: boardFrame)
+        } else {
+            sweepTapCatcher
+        }
+    }
+
+    /// Invisible, over the whole game content while the final sweep runs (never with VoiceOver: that presentation is
+    /// settled from the start).
+    private var sweepTapCatcher: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture {
+                skipSweep()
+            }
+            .accessibilityHidden(true)
+    }
+
+    private func skipSweep() {
+        sweepSkipped = true
+        model.skipUnitSweeps()
     }
 
     /// The UI-test victory probe (`uitest_victory_probe`): only in UI tests with `-uitest-motion 1`, never otherwise.
     static func probe(_ config: UITestConfig) -> Bool {
         return config.isUITest && config.motion
-    }
-
-    private var motion: Bool {
-        if reduceMotion || UIAccessibility.isVoiceOverRunning {
-            return false
-        }
-        return !(app.config.isUITest && !app.config.motion)
     }
 }
 
@@ -63,6 +101,8 @@ struct VictoryOverlay: View {
     @State private var hapticTick: Int = 0
     @State private var hapticKind: VictoryHaptic? = nil
     @State private var sealTrigger: Int = 0
+    /// The open share page (improvement plan C, slice S2): the card rendered when 「分享」 was tapped; nil = closed.
+    @State private var shareItem: ShareCardItem? = nil
 
     init(model: GameModel, motion: Bool, probe: Bool, boardFrame: CGRect) {
         self.model = model
@@ -104,6 +144,9 @@ struct VictoryOverlay: View {
         .overlay(alignment: Alignment.topLeading) {
             probeLabel
         }
+        .overlay(alignment: Alignment.topTrailing) {
+            shareButton
+        }
         .background {
             hapticsCarrier
         }
@@ -128,17 +171,27 @@ struct VictoryOverlay: View {
                 confettiOn = false
             }
         }
+        .sheet(item: $shareItem) { (item: ShareCardItem) in
+            ShareSheet(item: item, saver: PhotoSaver.make(isUITest: app.config.isUITest), motion: motion,
+                       close: { shareItem = nil })
+                .presentationDetents([.large])
+        }
+        .onChange(of: app.quickActionToken) { _, _ in
+            // A home-screen quick action closes this screen's presentations before it navigates (APP-14).
+            shareItem = nil
+        }
     }
 
     // MARK: - Layers
 
-    /// Black scrim (25 % light, 50 % dark) over an ultra-thin material, fading in with the cannons.
+    /// Scrim over an ultra-thin material, fading in with the cannons: black 50 % in dark, white 45 % in light
+    /// (`VictoryPalette.scrim`, improvement plan A3-2).
     private var backdrop: some View {
         let on: Bool = stage >= VictoryStage.cannons
         return ZStack {
             Rectangle()
                 .fill(.ultraThinMaterial)
-            Color.black.opacity(dark ? 0.5 : 0.25)
+            VictoryPalette.scrimColor(dark: dark)
         }
         .ignoresSafeArea()
         .opacity(on ? 1 : 0)
@@ -181,7 +234,8 @@ struct VictoryOverlay: View {
         if motion && confettiOn {
             let pieces: [ConfettiPiece] = confettiPieces
             if !pieces.isEmpty {
-                ConfettiLayer(pieces: pieces, colors: VictoryPalette.confetti(mode: model.request.mode), start: start)
+                ConfettiLayer(pieces: pieces, colors: VictoryPalette.confetti(mode: model.request.mode, dark: dark),
+                              start: start)
                     .ignoresSafeArea()
             }
         }
@@ -260,6 +314,35 @@ struct VictoryOverlay: View {
         .accessibilityHidden(stage < VictoryStage.settled)
     }
 
+    /// 「分享」 (improvement plan C, slice S2): one icon-only glass button in the top trailing corner, under the empty
+    /// navigation bar. It is part of this overlay, not a toolbar item (the plan's fallback): the overlay is modal
+    /// for accessibility, so a bar item would sit outside it, and nothing here can move the board that `test20`
+    /// probes. It fades in at the buttons beat and joins the accessibility tree when the screen has settled, like
+    /// `completion_next`. Never shown or opened automatically.
+    private var shareButton: some View {
+        let on: Bool = stage >= VictoryStage.buttons
+        return Button {
+            openShare()
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+        }
+        .glassCircleButton()
+        .accessibilityLabel(S.share)
+        .accessibilityIdentifier("completion_share")
+        .padding(.top, 8)
+        .padding(.trailing, 16)
+        .opacity(on ? 1 : 0)
+        .allowsHitTesting(on)
+        .accessibilityHidden(stage < VictoryStage.settled)
+    }
+
+    /// Renders the card once, in the appearance the app is showing, and opens the share page with that image.
+    private func openShare() {
+        guard shareItem == nil else { return }
+        let card: ShareCardFacts = ShareCardFacts(state: model.state, request: model.request, facts: facts)
+        shareItem = ShareCardItem.make(facts: card, dark: dark)
+    }
+
     private func goNext() {
         let request = model.request
         model.showsCompletion = false
@@ -280,6 +363,11 @@ struct VictoryOverlay: View {
     /// stage at `.settled`; later beats then play nothing. The confetti layer is removed on its own clock
     /// (`removeConfettiAtEnd`), not by the settled beat.
     private func run() async {
+        // The final board sweep may have ended after the scene became inactive.
+        guard scenePhase == ScenePhase.active else {
+            interrupt()
+            return
+        }
         let script: VictoryScript = VictoryScript.make(facts, motion: motion)
         if !script.motion {
             fire(VictoryHaptic.success, at: 0)

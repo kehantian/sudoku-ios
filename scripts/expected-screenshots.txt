@@ -13,7 +13,21 @@
 # (test13_ErrorsOff, the open restart dialog) on every device: iPhone 17 67, iPhone 17e 73, Pro Max 64, iPad 74. APP-19 adds light- and
 # dark-36-explain-goal (test16_Explain, the answer card of killer-progress) on every device: iPhone 17 69, iPhone 17e 75, Pro Max 66,
 # iPad 76. APP-18 adds light- and dark-35-idle-hint (test23_IdleHint, the idle hint on classic-idle) on every device and
-# light-35-idle-hint-landscape on iPad: iPhone 17 71, iPhone 17e 77, Pro Max 68, iPad 79. A new snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
+# light-35-idle-hint-landscape on iPad: iPhone 17 71, iPhone 17e 77, Pro Max 68, iPad 79. Improvement slice S2 adds light- and
+# dark-41-share-card (test07_Completion, the share page) and light-42-share-card-killer (test20_VictoryRecordAndMotion) on every
+# device and light-en-41-share-card (test30_LanguageEnglish) on iPhone-17e: iPhone 17 74, iPhone 17e 81, Pro Max 71, iPad 82. Improvement slice I3 adds
+# light-43-note-mode (test05_Notes, note mode on the number-pad keys) on every device: iPhone 17 75, iPhone 17e 82, Pro Max 72, iPad 83.
+# Minefield M6 adds light- and dark-44-home-minefield, light-45-levels-minefield and light-52-custom-minefield
+# (test25_MinefieldHome), light- and dark-46-mine-board and light-47-mine-errors (test26_MinefieldBoard) on every device,
+# and light- and dark-46-mine-board-landscape on iPad: iPhone 17 82, iPhone 17e 89, Pro Max 79, iPad 92. Minefield M7d adds light- and
+# dark-48-mine-explain and light-49-mine-completion (test27_MinefieldHintVictory) on every device: iPhone 17 85,
+# iPhone 17e 92, Pro Max 82, iPad 95. Minefield M8a adds light- and dark-53-share-card-mine
+# (test27_MinefieldHintVictory) on every device: iPhone 17 87, iPhone 17e 94, Pro Max 84, iPad 97. Minefield M8e adds
+# light-50-generated-mine-expert (test28_MinefieldGeneratedExpert) and light-54-home-continue-mine (test26_MinefieldBoard)
+# on every device: iPhone 17 89, iPhone 17e 96, Pro Max 86, iPad 99. The share page background fix adds
+# dark-42-share-card-killer (test20_VictoryRecordAndMotion) on every device and light-41-share-card-landscape
+# (test07_Completion) on iPad: iPhone 17 90, iPhone 17e 97, Pro Max 87, iPad 101. A new snap() in
+# the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
 light-01-home all
@@ -95,6 +109,28 @@ light-35-idle-hint-landscape ipad
 dark-36-explain-goal all
 light-36-explain-goal all
 light-40-restart-confirm all
+dark-41-share-card all
+light-41-share-card all
+light-41-share-card-landscape ipad
+dark-42-share-card-killer all
+light-42-share-card-killer all
+light-43-note-mode all
+dark-44-home-minefield all
+light-44-home-minefield all
+light-45-levels-minefield all
+dark-46-mine-board all
+light-46-mine-board all
+dark-46-mine-board-landscape ipad
+light-46-mine-board-landscape ipad
+light-47-mine-errors all
+dark-48-mine-explain all
+light-48-mine-explain all
+light-49-mine-completion all
+light-50-generated-mine-expert all
+light-52-custom-minefield all
+dark-53-share-card-mine all
+light-53-share-card-mine all
+light-54-home-continue-mine all
 light-en-01-home iPhone-17e
 light-en-04-custom-classic iPhone-17e
 light-en-08-killer-board iPhone-17e
@@ -104,6 +140,7 @@ light-en-19-history iPhone-17e
 light-en-23-explain-killer iPhone-17e
 light-en-24-learn iPhone-17e
 light-en-25-lesson iPhone-17e
+light-en-41-share-card iPhone-17e
 light-zh-Hant-01-home iPhone-17
 light-zh-Hant-22-explain iPhone-17
 light-zh-Hant-25-lesson iPhone-17

@@ -34,13 +34,13 @@ enum UITestSupport {
     static let defaultLanguage: String = "zh-Hans"
     /// A language the app does not ship (KT Q5): the app must show English. `test30_LanguageEnglish` runs its second
     /// launch under it.
-    static let unsupportedLanguage: String = "fr-FR"
+    static let unsupportedLanguage: String = "nl-NL"
     /// `-uitest-lang-probe on` (APP-7 review fixes): the hidden language probe `uitest_lang_probe` on the 「游戏」 stack
     /// (`UITestLanguageProbe` in the app). Label: 「received=<first preferred language L10n got> shown=<language>」.
     static let languageProbeArguments: [String] = ["-uitest-lang-probe", "on"]
     static let languageProbeIdentifier: String = "uitest_lang_probe"
 
-    /// The two fields of a language probe label (`"received=fr-FR shown=en"`), or nil for any other shape.
+    /// The two fields of a language probe label (`"received=nl-NL shown=en"`), or nil for any other shape.
     static func languageProbeFields(_ label: String) -> (received: String, shown: String)? {
         let tokens: [String] = label.split(separator: " ").map { (token: Substring) -> String in String(token) }
         guard tokens.count == 2, tokens[0].hasPrefix("received="), tokens[1].hasPrefix("shown=") else {
@@ -51,12 +51,17 @@ enum UITestSupport {
         return (received: received, shown: shown)
     }
 
-    /// True when `identifier` is the French of `unsupportedLanguage` as the app reports it ("fr-FR", also "fr_FR" or
-    /// a bare "fr"): the language subtag must be `fr`. An English simulator that ignored the launch argument reports
+    /// True when `identifier` is the language of `unsupportedLanguage` as the app reports it ("nl-NL", also "nl_NL" or
+    /// a bare "nl"): the language subtags must be equal. An English simulator that ignored the launch argument reports
     /// "en-US" / "en" and fails.
     static func isUnsupportedLanguage(_ identifier: String) -> Bool {
+        return languageSubtag(identifier) == languageSubtag(unsupportedLanguage)
+    }
+
+    /// The lowercased language subtag of an identifier: "nl" for "nl-NL", "nl_NL" and "nl"; "" for "".
+    private static func languageSubtag(_ identifier: String) -> String {
         let normalized: String = identifier.replacingOccurrences(of: "_", with: "-").lowercased()
-        return normalized == "fr" || normalized.hasPrefix("fr-")
+        return String(normalized.prefix(while: { (character: Character) -> Bool in character != "-" }))
     }
 
     /// `-AppleLanguages (<language>) -AppleLocale <locale>` for one launch.
@@ -90,13 +95,15 @@ enum UITestSupport {
 
     /// English counterparts of the zh-Hans texts below (`test30_LanguageEnglish`; catalog en values).
     enum English {
+        /// `S.appTitle` (`app.title`): the home's large title.
+        static let homeTitle: String = "Sudoku"
         static let tabPlayTitle: String = "Play"
         static let tabHistoryTitle: String = "History"
         static let tabLearnTitle: String = "Learn"
         static let tabMoreTitle: String = "More"
-        /// The answer card of `killer-progress` (APP-19, `explain.goal`): "Fill row 4, column 7 with 5. The next 2 steps
-        /// show why.".
-        static let explainKillerGoal: String = "Fill row 4, column 7 with 5"
+        /// The answer card of `killer-progress` (APP-19, `explain.goal`, copy KT Dec 9): "Row 4, column 7 should be 5.
+        /// Here's why.".
+        static let explainKillerGoal: String = "Row 4, column 7 should be 5"
         /// `explain.counter.spoken` "Step %1$lld of %2$lld" on its support card.
         static let explainKillerCounter: String = "Step 1 of 2"
         /// Its support card, the 24-cage with one cell left (`explain.cage.oneLeft`): "4-cell cage, sum 24, … placed: the
@@ -117,6 +124,8 @@ enum UITestSupport {
 
     /// Traditional Chinese (Taiwan, KT Q3: 列 = row, 行 = column) counterparts (`test31_LanguageTraditional`).
     enum Traditional {
+        /// `S.appTitle` (`app.title`): the home's large title.
+        static let homeTitle: String = "數獨"
         static let tabLearnTitle: String = "教學"
         /// The `classic-progress` mistake card names r5c2: 「第 5 列第 2 行填錯了，…」.
         static let explainMistakeCell: String = "第 5 列第 2 行"
@@ -125,6 +134,10 @@ enum UITestSupport {
         static let explainClassicCell: String = "第 2 列第 2 行"
         static let lessonFirstCard: String = "第 1 張，"
     }
+
+    /// `S.appTitle` (zh-Hans): the home's system large title (APP-21 F1a). It replaced the custom header whose
+    /// `home_title` identifier the tests waited on; the system title carries no identifier, only its text.
+    static let homeTitle: String = "数独"
 
     /// Tab titles, equal to `S.tabPlay`, `S.tabHistory`, `S.more` in the app (UI tests cannot import `S`).
     static let tabPlayTitle: String = "游戏"
@@ -168,11 +181,11 @@ enum UITestSupport {
     static let explainFirstStep: String = "第 1 步，"
     static let explainSecondStep: String = "第 2 步，"
     /// `killer-progress` (APP-19, PLAN-explain-flow-v2 §2.2, checked in the Python port and `ExplainChapterTests`): the
-    /// answer card 「第 4 行第 7 列填 5。下面 2 步说明为什么。」, two steps for that digit, the first being the 24-cage
+    /// answer card 「第 4 行第 7 列应填 5，来看为什么」 (copy KT Dec 9), two steps for that digit, the first being the 24-cage
     /// with one cell left 「这个笼子 4 格总和 24，已填 2、8、9，剩下 1 格就是 24 − 19 = 5。」.
-    static let explainKillerGoal: String = "第 4 行第 7 列填 5"
-    /// Chapter 2's answer card, where ⏭ goes from chapter 1: 「第 8 行第 4 列填 8。下面 2 步说明为什么。」 (APP-19 re-review R2).
-    static let explainKillerSecondGoal: String = "第 8 行第 4 列填 8"
+    static let explainKillerGoal: String = "第 4 行第 7 列应填 5"
+    /// Chapter 2's answer card, where ⏭ goes from chapter 1: 「第 8 行第 4 列应填 8，来看为什么」 (APP-19 re-review R2).
+    static let explainKillerSecondGoal: String = "第 8 行第 4 列应填 8"
     static let explainKillerTotal: String = "共 2 步"
     static let explainKillerSentence: String = "24 − 19 = 5"
     /// r4c7 after ✓ (`S.cellLabel`: 「第4行第7列，5」; before it the label reads 「第4行第7列，空，笔记 …」).
@@ -255,6 +268,8 @@ enum UITestSupport {
     /// beaten) contains 「新纪录」 (`S.newRecord`); `completion_stars` reads 「3 颗星中的 n 颗」 (`S.starsSpoken`).
     static let recordWord: String = "新纪录"
     static let threeStarsLabel: String = "3 颗星中的 3 颗"
+    /// `classic-almost` uses one hint: a two-star finish (drawn ★★☆ since Y3c, earned first).
+    static let twoStarsLabel: String = "3 颗星中的 2 颗"
     /// `killer-almost` (killer 简单 level 2, 402 s; seeded best 689 s with `-uitest-progress 1`): the one empty cell
     /// r9c9 and its solution digit (the last digit of `SamplePuzzles.killerSolution`).
     static let killerAlmostCell: String = "cell_9_9"
@@ -265,6 +280,19 @@ enum UITestSupport {
     static let victoryProbeSettledMarker: String = ",15 skip="
     /// The board must not move when the victory overlay appears (APP-8 review fixes): frame tolerance in points.
     static let victoryBoardSlack: Double = 0.5
+    /// Share page seam check (`checkShareSeam`): limits on colour differences, the largest difference of one sRGB
+    /// channel (0...1). They are estimated from the nine mesh colours of each mode, not measured: they may need tuning
+    /// after the first macOS run. A failure prints the measured value next to its limit.
+    /// Across a corner of the preview (1.5 pt inside, 2 pt outside): at most this, or the card's own frame shows.
+    static let shareCornerMaxStep: Double = 0.03
+    /// Largest minus smallest channel of the page beside the panel: at least this, or the page has no mode tint.
+    static let sharePageMinTint: Double = 0.06
+    /// Between 2 pt and 20 pt left of the panel: at most this, or the panel casts a shadow. Only the light page can
+    /// tell: on the dark mesh a black shadow stays below the limit.
+    static let shareShadowMaxStep: Double = 0.04
+    /// Between 3 pt inside and 3 pt outside the panel's left edge: at least this, or the `share_card` frame is not the
+    /// panel's (and the other checks looked at the wrong points).
+    static let sharePanelMinStep: Double = 0.03
     /// Final key frame of the 数独是什么 card 1 figure (two stages: givens → solved), `S.lessonFigureStage`.
     static let rulesFigureFinal: String = "2/2"
     /// With `-uitest-motion 1` the figure's value also counts the plays that ran to the end (`FigurePlayer` probe,
@@ -317,6 +345,34 @@ enum UITestSupport {
     static let popSettleBudgetMilliseconds: Int = 400
     /// Slack (points) when comparing probe heights (they are printed with one decimal).
     static let probeHeightSlack: Double = 0.5
+
+    /// `-uitest-home-probe on` (Y3c plan §1.4): the hidden home layout probe `uitest_home_probe` on `HomeView`
+    /// (`HomeProbeLabel` in the app; parsed by `HomeProbeRecord`).
+    static let homeProbeArguments: [String] = ["-uitest-home-probe", "on"]
+    static let homeProbeIdentifier: String = "uitest_home_probe"
+    /// `-uitest-home-title hidden` (Y3c): the home without its navigation bar (pre-F1a chrome), so the title-bar
+    /// allowance is measured directly. The home then has no title to wait on: wait for `difficulty_easy`.
+    static let homeTitleHiddenArguments: [String] = ["-uitest-home-title", "hidden"]
+    /// How far a measured title-bar delta (`hidden.h − shown.h`) may be from the expected value (`shown.ta` = 106 on
+    /// compact width; `measuredRegularTitleBarDelta` = 42 on regular width), in points.
+    static let homeAllowanceTolerance: Double = 8
+    /// Regular-width allowance in use (`HomeMetrics.regularTitleBarAllowance`): KT design choice (Dec 9 15:46, Y3d)
+    /// that restores the pre-Y3c iPad portrait hero, not the measured bar delta.
+    static let regularTitleBarAllowance: Double = 96
+    /// Physically measured iPad title-bar delta (`hidden.h − shown.h`), from CI run 48239935711 (portrait
+    /// 1260 − 1218 = 42, landscape 916 − 874 = 42).
+    static let measuredRegularTitleBarDelta: Double = 42
+    /// Every frame change after a commit must land within this budget (= `HomeLayoutLatch.maxHoldSeconds`, 1.5 s, in
+    /// ms): the cap can then never adopt a transient (invariant A2).
+    static let homeSettleBudgetMs: Int = 1500
+    /// Slack (points) when comparing home probe heights and edges (printed with one decimal).
+    static let homeLayoutSlack: Double = 0.5
+
+    /// A short device name for log lines ("iPhone-17e"): the simulator's name without spaces.
+    @MainActor
+    static var deviceSlug: String {
+        return UIDevice.current.name.replacingOccurrences(of: " ", with: "-")
+    }
 
     /// The text after `key=` in a probe label (`probeToken("n=1 h=712.0", "h")` = "712.0"); nil if missing.
     static func probeToken(_ label: String, _ key: String) -> String? {
@@ -532,6 +588,205 @@ struct NavProbeRecord: Equatable {
     }
 }
 
+/// One `<kind><empty>:<ms>:<h>@<y>><vh>` entry of a home probe's `ev=` list (`HomeProbeTrace` in the app): kind `F`
+/// (frame report), `N` (navigation), `S` (the quiet wait ended the hold) or `X` (the cap ended it); the path empty or
+/// not; the wall time in ms; the frame (`0.0@0.0` = none) and the viewport height the page was laid out in for it.
+struct HomeProbeEvent: Equatable {
+    let kind: Character
+    let empty: Bool
+    let time: Int
+    let height: Double
+    let minY: Double
+    let viewportHeight: Double
+
+    /// True for an event that carries a frame (the launch navigation has none).
+    var hasFrame: Bool {
+        return height > 0
+    }
+}
+
+/// A home probe label (`HomeProbe.label` in the app, Y3c plan §1.4), parsed strictly: the eleven fields
+/// `w h y ta wide hero tile mini hold lat ev`, in this order, numbers with one decimal (`y` and the event edges may be
+/// negative), flags `0` / `1`, `lat` = `<h>@<y>`, `ev` = comma-separated events in time order. Anything else is
+/// rejected, so a missing or garbled probe can never let a check pass. The checkers return nil when the record is fine
+/// and a description otherwise. UI tests cannot import app types: the constants live in `UITestSupport`.
+struct HomeProbeRecord: Equatable {
+    let width: Double
+    let height: Double
+    let minY: Double
+    let allowance: Double
+    let wide: Bool
+    let hero: Double
+    let tile: Double
+    let mini: Double
+    let holding: Bool
+    let latchedHeight: Double
+    let latchedMinY: Double
+    let events: [HomeProbeEvent]
+
+    static let keys: [String] = ["w", "h", "y", "ta", "wide", "hero", "tile", "mini", "hold", "lat", "ev"]
+    static let kinds: [Character] = ["F", "N", "S", "X"]
+
+    /// nil unless `label` has exactly the probe's shape.
+    static func parse(_ label: String) -> HomeProbeRecord? {
+        let words: [String] = label.components(separatedBy: " ")
+        guard words.count == keys.count else { return nil }
+        var values: [String] = []
+        for (index, word) in words.enumerated() {
+            let prefix: String = keys[index] + "="
+            guard word.hasPrefix(prefix) else { return nil }
+            values.append(String(word.dropFirst(prefix.count)))
+        }
+        guard let width = points(values[0]), let height = points(values[1]), let minY = signedPoints(values[2]),
+              let allowance = points(values[3]), let wide = flag(values[4]), let hero = points(values[5]),
+              let tile = points(values[6]), let mini = points(values[7]), let holding = flag(values[8]),
+              let latched = frame(values[9]) else {
+            return nil
+        }
+        var events: [HomeProbeEvent] = []
+        if !values[10].isEmpty {
+            for entry in values[10].components(separatedBy: ",") {
+                guard let parsed = HomeProbeRecord.event(entry) else { return nil }
+                if let previous = events.last, previous.time > parsed.time { return nil }
+                events.append(parsed)
+            }
+        }
+        return HomeProbeRecord(width: width, height: height, minY: minY, allowance: allowance, wide: wide, hero: hero,
+                               tile: tile, mini: mini, holding: holding, latchedHeight: latched.height,
+                               latchedMinY: latched.minY, events: events)
+    }
+
+    /// One `ev` entry, or nil.
+    static func event(_ text: String) -> HomeProbeEvent? {
+        let chars: [Character] = Array(text)
+        guard chars.count > 2, kinds.contains(chars[0]), chars[1] == "0" || chars[1] == "1" else { return nil }
+        let parts: [String] = String(chars.dropFirst(2)).components(separatedBy: ":")
+        guard parts.count == 3, parts[0].isEmpty, let time = wholeNumber(parts[1]) else { return nil }
+        let tail: [String] = parts[2].components(separatedBy: ">")
+        guard tail.count == 2, let shown = frame(tail[0]), let viewportHeight = points(tail[1]) else { return nil }
+        return HomeProbeEvent(kind: chars[0], empty: chars[1] == "1", time: time, height: shown.height,
+                              minY: shown.minY, viewportHeight: viewportHeight)
+    }
+
+    /// `<h>@<y>`.
+    private static func frame(_ text: String) -> (height: Double, minY: Double)? {
+        let halves: [String] = text.components(separatedBy: "@")
+        guard halves.count == 2, let height = points(halves[0]), let minY = signedPoints(halves[1]) else { return nil }
+        return (height: height, minY: minY)
+    }
+
+    /// `0` or `1`.
+    private static func flag(_ text: String) -> Bool? {
+        if text == "0" { return false }
+        if text == "1" { return true }
+        return nil
+    }
+
+    /// A non-negative decimal integer (digits only).
+    private static func wholeNumber(_ text: String) -> Int? {
+        guard !text.isEmpty, text.allSatisfy({ (c: Character) -> Bool in c.isASCII && c.isNumber }) else { return nil }
+        return Int(text)
+    }
+
+    /// A non-negative number with exactly one decimal (`%.1f`), e.g. "609.0".
+    private static func points(_ text: String) -> Double? {
+        let halves: [String] = text.components(separatedBy: ".")
+        guard halves.count == 2, wholeNumber(halves[0]) != nil, halves[1].count == 1, wholeNumber(halves[1]) != nil else {
+            return nil
+        }
+        return Double(text)
+    }
+
+    /// `points`, optionally with a leading minus (a top edge above the window's origin).
+    private static func signedPoints(_ text: String) -> Double? {
+        if text.hasPrefix("-") {
+            guard let value = points(String(text.dropFirst())) else { return nil }
+            return -value
+        }
+        return points(text)
+    }
+
+    /// Index of the last commit (`N` with an empty path), nil without one.
+    private var lastCommit: Int? {
+        return events.lastIndex { (e: HomeProbeEvent) -> Bool in e.kind == "N" && e.empty }
+    }
+
+    /// A1 (bug 2 on the real frame order): from the first push (`N0`) at or after `fromPush` (ms) to the end, every
+    /// event with a frame laid the page out at `restHeight` (± `slack`): Home never relaid out through the push, a
+    /// cancelled swipe, game → list or the pop. If the trace no longer reaches back to that push (only the newest events
+    /// are kept) but starts after it, every event is checked.
+    func layoutProblem(restHeight: Double, fromPush: Int, slack: Double) -> String? {
+        var start: Int? = events.firstIndex { (e: HomeProbeEvent) -> Bool in
+            e.kind == "N" && !e.empty && e.time >= fromPush
+        }
+        if start == nil, let first = events.first, first.time >= fromPush {
+            start = 0
+        }
+        guard let begin = start else { return "no push (N0) recorded at or after \(fromPush)" }
+        for e in events[begin...] where e.hasFrame && abs(e.viewportHeight - restHeight) > slack {
+            return "the page was laid out at \(e.viewportHeight), not the rest height \(restHeight), at \(e.time) "
+                + "(\(e.kind), frame \(e.height)@\(e.minY))"
+        }
+        return nil
+    }
+
+    /// The time (ms) from the last commit (`N1`) to the last frame report whose frame differs from the report before
+    /// it (0 or negative: nothing changed after the commit); nil without a commit.
+    var settleDelay: Int? {
+        guard let commit = lastCommit else { return nil }
+        var lastChange: Int? = nil
+        var previous: HomeProbeEvent? = nil
+        for e in events where e.kind == "F" {
+            if let p = previous, abs(p.height - e.height) > 0.05 || abs(p.minY - e.minY) > 0.05 {
+                lastChange = e.time
+            }
+            previous = e
+        }
+        guard let change = lastChange else { return 0 }
+        return change - events[commit].time
+    }
+
+    /// A2 (N2 / B4-1 timing): the last frame change comes less than `budgetMs` after the last commit, so the cap can
+    /// never adopt a transient.
+    func settleProblem(budgetMs: Int) -> String? {
+        guard let delay = settleDelay else { return "no commit (N1) recorded" }
+        if delay >= budgetMs {
+            return "the last frame change came \(delay) ms after the commit (budget \(budgetMs) ms)"
+        }
+        return nil
+    }
+
+    /// A3 (the max-chrome invariant behind R1 / B4-3): no frame report with an empty path at or after the last commit
+    /// lies strictly inside the rest frame with less height (that would be a frame with MORE chrome than rest).
+    func chromeProblem(restHeight: Double, restMinY: Double, slack: Double) -> String? {
+        guard let commit = lastCommit else { return "no commit (N1) recorded" }
+        let since: Int = events[commit].time
+        for e in events where e.kind == "F" && e.empty && e.time >= since {
+            if e.height < restHeight - slack && e.minY >= restMinY - slack
+                && e.minY + e.height <= restMinY + restHeight + slack {
+                return "a frame \(e.height)@\(e.minY) inside the rest frame \(restHeight)@\(restMinY) at \(e.time)"
+            }
+        }
+        return nil
+    }
+
+    /// B (B5-2, B3-2, B4-3 on a real provisional pop): from the first commit (`N1`), the laid-out viewport height never
+    /// increases (± `slack`): the page never grows back.
+    func monotoneProblem(slack: Double) -> String? {
+        guard let begin = events.firstIndex(where: { (e: HomeProbeEvent) -> Bool in e.kind == "N" && e.empty }) else {
+            return "no commit (N1) recorded"
+        }
+        var previous: Double? = nil
+        for e in events[begin...] where e.hasFrame {
+            if let p = previous, e.viewportHeight > p + slack {
+                return "the page grew from \(p) to \(e.viewportHeight) at \(e.time) (\(e.kind))"
+            }
+            previous = e.viewportHeight
+        }
+        return nil
+    }
+}
+
 extension XCTestCase {
     /// Launches a fresh app instance in hermetic UI-test mode with the given appearance, pinned to `language`
     /// (APP-7, PLAN-app7 D11: zh-Hans unless a test asks for another one, whatever the simulator's language).
@@ -565,6 +820,24 @@ extension XCTestCase {
         let found = el.waitForExistence(timeout: timeout)
         XCTAssertTrue(found, "Element '\(identifier)' did not appear within \(timeout) s")
         return el
+    }
+
+    /// The home screen is showing: waits for its system large title (APP-21 F1a), the navigation bar titled `title`
+    /// (the app title in the launch language; `UITestSupport.homeTitle` is the zh-Hans one) or, failing that, a static
+    /// text of that title inside a navigation bar. A pushed screen has a bar of its own title, so this is only found
+    /// on the home.
+    @MainActor
+    @discardableResult
+    func waitForHomeTitle(_ app: XCUIApplication, title: String = UITestSupport.homeTitle,
+                          timeout: TimeInterval = UITestSupport.defaultTimeout) -> XCUIElement {
+        let bar: XCUIElement = app.navigationBars[title].firstMatch
+        if bar.waitForExistence(timeout: timeout) {
+            return bar
+        }
+        let text: XCUIElement = app.navigationBars.staticTexts[title].firstMatch
+        let found: Bool = text.waitForExistence(timeout: 2)
+        XCTAssertTrue(found, "Home title '\(title)' (navigation bar) did not appear within \(timeout) s")
+        return text
     }
 
     /// Waits until no element with the identifier exists any more; fails the test otherwise.
@@ -612,6 +885,40 @@ extension XCTestCase {
              timeout: TimeInterval = UITestSupport.defaultTimeout) {
         let el = waitFor(app, identifier, timeout: timeout)
         el.tap()
+    }
+
+    /// Taps the system back button of the top navigation bar (identifier `BackButton`, else the bar's first button).
+    @MainActor
+    func tapBack(_ app: XCUIApplication) {
+        let first: XCUIElement = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: UITestSupport.defaultTimeout), "no navigation bar button")
+        let back: XCUIElement = app.navigationBars.buttons["BackButton"]
+        if back.exists && back.isHittable {
+            back.tap()
+        } else {
+            first.tap()
+        }
+    }
+
+    /// Opens the in-game ⋯ menu and taps one of its items: by identifier (3 s), else the button with `label`.
+    @MainActor
+    func openMenuItem(_ app: XCUIApplication, identifier: String, label: String) {
+        tap(app, "game_menu")
+        let item: XCUIElement = element(app, identifier)
+        if item.waitForExistence(timeout: 3) && item.isHittable {
+            item.tap()
+            return
+        }
+        let byLabel: XCUIElement = buttonLabelled(app, label)
+        let found: Bool = byLabel.waitForExistence(timeout: UITestSupport.defaultTimeout)
+        XCTAssertTrue(found, "Menu item '\(identifier)' / '\(label)' did not appear")
+        byLabel.tap()
+    }
+
+    /// The first button whose label is exactly `label` (no error if the closing menu still lists the same title).
+    @MainActor
+    func buttonLabelled(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        return app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
     /// Taps a root tab (PLAN-tabbar §6.1): the tab's identifier first (3 s), then the tab bar button with the
@@ -667,6 +974,75 @@ extension XCTestCase {
         }
     }
 
+    /// The share page (improvement plan C, slice S2), from a settled victory screen: 「分享」 (`completion_share`) opens
+    /// the sheet with the rendered card's panel (`share_card`) and its two buttons; snap; no seam around the panel
+    /// (`checkShareSeam`); with `landscapeName` (iPad only) also a landscape snap of the open sheet; ✕ (`share_close`)
+    /// → the victory screen again. The two buttons are only checked to exist: the system share sheet and Photos are
+    /// never opened.
+    @MainActor
+    func snapShareCard(_ app: XCUIApplication, _ name: String, appearance: String, landscapeName: String? = nil) {
+        tap(app, "completion_share")
+        waitFor(app, "share_card")
+        waitFor(app, "share_send")
+        waitFor(app, "share_save")
+        snap(name, appearance: appearance)
+        checkShareSeam(app, appearance + "-" + name)
+        if let landscape = landscapeName {
+            snapLandscape(app, landscape, appearance: appearance, waitIdentifier: "share_card")
+        }
+        tap(app, "share_close")
+        waitForDisappearance(app, "share_card")
+        waitFor(app, "completion_back")
+    }
+
+    /// The open share page (portrait) shows the card's panel directly on the page's own mesh. Read from a screenshot
+    /// around the frame of `share_card`; the limits are `UITestSupport.shareCornerMaxStep` and the three after it.
+    /// 1. No rectangular frame: at each corner, just inside the frame (outside the panel's rounded corner) and just
+    ///    outside it are the same background.
+    /// 2. The page is tinted: 12 pt left of the panel, a quarter of its height down, is not a grey.
+    /// 3. No shadow: 2 pt and 20 pt left of the panel, at half its height, look alike.
+    /// 4. The frame is the panel's: there is an edge between 3 pt inside and 3 pt outside its left side.
+    @MainActor
+    func checkShareSeam(_ app: XCUIApplication, _ what: String) {
+        let card: CGRect = waitFor(app, "share_card").frame
+        let png: Data = XCUIScreen.main.screenshot().pngRepresentation
+        guard let pixels = ScreenPixels(png: png, screen: app.frame) else {
+            XCTFail(what + ": the screenshot has no pixels")
+            return
+        }
+
+        let corners: [(name: String, x: CGFloat, y: CGFloat, outX: CGFloat, outY: CGFloat)] = [
+            (name: "top-left", x: card.minX, y: card.minY, outX: -1, outY: -1),
+            (name: "top-right", x: card.maxX, y: card.minY, outX: 1, outY: -1),
+            (name: "bottom-left", x: card.minX, y: card.maxY, outX: -1, outY: 1),
+            (name: "bottom-right", x: card.maxX, y: card.maxY, outX: 1, outY: 1),
+        ]
+        for corner in corners {
+            guard let inside = pixels.color(x: corner.x - 1.5 * corner.outX, y: corner.y - 1.5 * corner.outY),
+                  let outside = pixels.color(x: corner.x + 2 * corner.outX, y: corner.y + 2 * corner.outY) else {
+                XCTFail(what + ": the " + corner.name + " corner of share_card \(card) is not on the screen")
+                return
+            }
+            XCTAssertLessThanOrEqual(inside.step(to: outside), UITestSupport.shareCornerMaxStep,
+                                     what + ": a frame at the " + corner.name + " corner: \(inside) | \(outside)")
+        }
+
+        guard let page = pixels.color(x: card.minX - 12, y: card.minY + card.height / 4),
+              let near = pixels.color(x: card.minX - 2, y: card.midY),
+              let far = pixels.color(x: card.minX - 20, y: card.midY),
+              let panel = pixels.color(x: card.minX + 3, y: card.midY),
+              let beside = pixels.color(x: card.minX - 3, y: card.midY) else {
+            XCTFail(what + ": the left side of share_card \(card) is not on the screen")
+            return
+        }
+        XCTAssertGreaterThanOrEqual(page.tint, UITestSupport.sharePageMinTint,
+                                    what + ": the page has no mode tint: \(page)")
+        XCTAssertLessThanOrEqual(near.step(to: far), UITestSupport.shareShadowMaxStep,
+                                 what + ": a shadow beside the panel: \(near) | \(far)")
+        XCTAssertGreaterThanOrEqual(panel.step(to: beside), UITestSupport.sharePanelMinStep,
+                                    what + ": the share_card frame \(card) is not the panel's: \(panel) | \(beside)")
+    }
+
     /// True when the tests run on an iPad simulator.
     @MainActor
     var isPad: Bool {
@@ -683,6 +1059,83 @@ extension XCTestCase {
         snap(name, appearance: appearance, landscape: .landscapeLeft)
         XCUIDevice.shared.orientation = .portrait
         _ = waitFor(app, waitIdentifier).frame
+    }
+
+    /// `snapLandscape` for the home, whose title is the system navigation bar and has no identifier (APP-21 F1a).
+    @MainActor
+    func snapLandscapeHome(_ app: XCUIApplication, _ name: String, appearance: String) {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let title = waitForHomeTitle(app)
+        XCTAssertFalse(title.frame.isEmpty, "home title has no frame after rotation")
+        snap(name, appearance: appearance, landscape: .landscapeLeft)
+        XCUIDevice.shared.orientation = .portrait
+        _ = waitForHomeTitle(app).frame
+    }
+}
+
+/// One sRGB colour of a screenshot, channels 0...1 (`ScreenPixels`).
+struct ScreenColor: CustomStringConvertible {
+    let red: Double
+    let green: Double
+    let blue: Double
+
+    /// The largest difference of one channel.
+    func step(to other: ScreenColor) -> Double {
+        return max(abs(red - other.red), max(abs(green - other.green), abs(blue - other.blue)))
+    }
+
+    /// Largest minus smallest channel: 0 for a grey.
+    var tint: Double {
+        return max(red, max(green, blue)) - min(red, min(green, blue))
+    }
+
+    var description: String {
+        return String(format: "(%.3f, %.3f, %.3f)", red, green, blue)
+    }
+}
+
+/// A portrait screenshot redrawn as sRGB RGBA8 (row 0 = top), read at screen points (the coordinates of element
+/// frames).
+struct ScreenPixels {
+    private let width: Int
+    private let height: Int
+    private let bytes: [UInt8]
+    private let origin: CGPoint
+    /// Pixels per point.
+    private let scale: CGFloat
+
+    /// `screen`: the frame, in points, that the screenshot covers. nil if the PNG cannot be decoded or drawn.
+    init?(png: Data, screen: CGRect) {
+        guard screen.width > 0, let image = UIImage(data: png)?.cgImage,
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let columns: Int = image.width
+        let rows: Int = image.height
+        var buffer: [UInt8] = [UInt8](repeating: 0, count: columns * rows * 4)
+        let drawn: Bool = buffer.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let context = CGContext(data: raw.baseAddress, width: columns, height: rows, bitsPerComponent: 8,
+                                          bytesPerRow: columns * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                return false
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: columns, height: rows))
+            return true
+        }
+        if !drawn { return nil }
+        width = columns
+        height = rows
+        bytes = buffer
+        origin = screen.origin
+        scale = CGFloat(columns) / screen.width
+    }
+
+    /// The pixel at a screen point; nil outside the screenshot.
+    func color(x: CGFloat, y: CGFloat) -> ScreenColor? {
+        let column: Int = Int(((x - origin.x) * scale).rounded(.down))
+        let row: Int = Int(((y - origin.y) * scale).rounded(.down))
+        guard column >= 0, column < width, row >= 0, row < height else { return nil }
+        let o: Int = (row * width + column) * 4
+        return ScreenColor(red: Double(bytes[o]) / 255, green: Double(bytes[o + 1]) / 255,
+                           blue: Double(bytes[o + 2]) / 255)
     }
 }
 

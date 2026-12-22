@@ -253,27 +253,90 @@ final class ExplainChapterTests: XCTestCase {
             XCTAssertTrue(full[x].complete)
             if ch.complete {
                 XCTAssertEqual(ch, full[x])
-                XCTAssertLessThanOrEqual(ch.support.count, 5)
+                XCTAssertLessThanOrEqual(ch.support.count, ExplainChapter.classicMaxSupport)
                 continue
             }
             found += 1
-            XCTAssertGreaterThan(full[x].support.count, 5)
-            // Depth 1: the elimination steps that produced the target's own premises.
-            var direct: Set<Int> = []
-            let premises: [CellDigit] = SolveTrace.premises(of: t.steps[ch.target], before: boards[ch.target],
-                                                            cages: t.cages)
-            for f in premises {
-                let bit: UInt16 = UInt16(1) << UInt16(f.digit - 1)
-                for s in 0..<ch.target where boards[s].candidates[f.cell] & bit != 0
-                    && boards[s + 1].candidates[f.cell] & bit == 0 {
-                    if t.steps[s].placements.isEmpty { direct.insert(s) }
-                }
-            }
-            XCTAssertEqual(ch.support, direct.sorted(), "chapter \(ch.target)")
+            XCTAssertGreaterThan(full[x].support.count, ExplainChapter.classicMaxSupport)
+            XCTAssertEqual(ch.support, ExplainChapterTests.depthOne(t, boards: boards, target: ch.target),
+                           "chapter \(ch.target)")
             XCTAssertFalse(ch.support.isEmpty)
             XCTAssertTrue(Set(ch.support).isSubset(of: Set(full[x].support)))
         }
         XCTAssertGreaterThan(found, 0, "g6 has no capped chapter")
+    }
+
+    /// Depth 1: the elimination steps that produced the target's own premises (what a capped chapter shows).
+    private static func depthOne(_ t: SolveTrace, boards: [BoardSnapshot], target: Int) -> [Int] {
+        var direct: Set<Int> = []
+        let premises: [CellDigit] = SolveTrace.premises(of: t.steps[target], before: boards[target], cages: t.cages)
+        for f in premises {
+            let bit: UInt16 = UInt16(1) << UInt16(f.digit - 1)
+            for s in 0..<target where boards[s].candidates[f.cell] & bit != 0
+                && boards[s + 1].candidates[f.cell] & bit == 0 {
+                if t.steps[s].placements.isEmpty { direct.insert(s) }
+            }
+        }
+        return direct.sorted()
+    }
+
+    /// KT Dec 9: the default cap follows the puzzle kind (the trace's cages): classic 5, killer 8.
+    func testDefaultCapFollowsThePuzzleKind() {
+        XCTAssertEqual(ExplainChapter.classicMaxSupport, 5)
+        XCTAssertEqual(ExplainChapter.killerMaxSupport, 8)
+        guard let classic = ExplainChapterTests.trace(SamplePuzzles.classicFixture),
+              let killer = ExplainChapterTests.trace(SamplePuzzles.killerFixture) else {
+            XCTFail("fixture traces")
+            return
+        }
+        XCTAssertTrue(classic.cages.isEmpty)
+        XCTAssertFalse(killer.cages.isEmpty)
+        XCTAssertEqual(classic.defaultMaxSupport, ExplainChapter.classicMaxSupport)
+        XCTAssertEqual(killer.defaultMaxSupport, ExplainChapter.killerMaxSupport)
+        // An explicit cap still wins over the default.
+        let boards: [BoardSnapshot] = ExplainChapterTests.boards(killer)
+        XCTAssertEqual(killer.chapters(boards: boards, maxSupport: ExplainChapter.killerMaxSupport),
+                       killer.chapters(boards: boards))
+    }
+
+    /// KT Dec 9: killer explanations keep up to 8 support steps. For every killer fixture, a default chapter is
+    /// complete iff its full slice has at most 8 steps; complete ones equal the full slice, capped ones show depth 1.
+    func testKillerCapIsEight() {
+        let items: [(String, Puzzle, [UInt8]?)] = [
+            ("killer", SamplePuzzles.killerFixture, nil),
+            ("killer45", F.killer45, nil),
+            ("killerTrial", F.killerTrial, nil),
+            ("killerE6", SamplePuzzles.killerE6, nil),
+            ("killer-progress", SamplePuzzles.killerFixture, ExplainChapterTests.killerProgressValues()),
+        ]
+        var between: Int = 0
+        for (label, puzzle, values) in items {
+            guard let t = ExplainChapterTests.trace(puzzle, from: values) else {
+                XCTFail("\(label) trace")
+                continue
+            }
+            XCTAssertEqual(t.defaultMaxSupport, ExplainChapter.killerMaxSupport, label)
+            let boards: [BoardSnapshot] = ExplainChapterTests.boards(t)
+            let capped: [ExplainChapter] = t.chapters(boards: boards)
+            let full: [ExplainChapter] = t.chapters(boards: boards, maxSupport: Int.max)
+            XCTAssertEqual(capped.count, full.count, label)
+            for (x, ch) in capped.enumerated() where x < full.count {
+                let size: Int = full[x].support.count
+                XCTAssertEqual(ch.complete, size <= ExplainChapter.killerMaxSupport,
+                               "\(label) chapter \(ch.target): full slice \(size)")
+                if ch.complete {
+                    XCTAssertEqual(ch, full[x], "\(label) chapter \(ch.target)")
+                    if size > ExplainChapter.classicMaxSupport {
+                        between += 1
+                    }
+                } else {
+                    XCTAssertEqual(ch.support, ExplainChapterTests.depthOne(t, boards: boards, target: ch.target),
+                                   "\(label) chapter \(ch.target)")
+                }
+            }
+        }
+        print("[chapters] killer cap 8: \(between) chapters between 6 and 8")
+        fflush(stdout)
     }
 
     // MARK: - Census

@@ -2,7 +2,7 @@
   "sourceLanguage" : "zh-Hans",
   "strings" : {
     "a11y.cell" : {
-      "comment" : "App/Support/Strings.swift · cellLabel · args 1=Int, 2=Int",
+      "comment" : "App/Support/Strings+Minefield.swift · mineCellLabel · args 1=Int, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -237,6 +237,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "繼續"
+          }
+        }
+      }
+    },
+    "action.saveImage" : {
+      "comment" : "App/Support/Strings.swift · saveImage",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Save Image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储图像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "儲存影像"
+          }
+        }
+      }
+    },
+    "action.share" : {
+      "comment" : "App/Support/Strings.swift · share",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Share"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "分享"
           }
         }
       }
@@ -717,6 +765,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最大籠"
+          }
+        }
+      }
+    },
+    "custom.mineClues" : {
+      "comment" : "App/Support/Strings+Minefield.swift · customMineClues",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Clues"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线索数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "線索數"
+          }
+        }
+      }
+    },
+    "custom.mines" : {
+      "comment" : "App/Support/Strings+Minefield.swift · customMines",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mines"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷數"
           }
         }
       }
@@ -2074,25 +2170,25 @@
       }
     },
     "explain.goal" : {
-      "comment" : "App/Support/Strings.swift · explainGoal · args 1=String, 2=Int, 3=Int",
+      "comment" : "App/Support/Strings.swift · explainGoal · args 1=String, 2=Int",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Fill %1$@ with %2$lld. The next %3$lld steps show why."
+            "state" : "translated",
+            "value" : "%1$@ should be %2$lld. Here's why."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@填 %2$lld。下面 %3$lld 步说明为什么。"
+            "value" : "%1$@应填 %2$lld，来看为什么"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@填 %2$lld。下面 %3$lld 步說明原因。"
+            "state" : "translated",
+            "value" : "%1$@應填 %2$lld，來看為什麼"
           }
         }
       }
@@ -5367,6 +5463,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "game.autoNotes" : {
+      "comment" : "App/Support/Strings.swift · autoNotes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auto Notes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动笔记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動筆記"
           }
         }
       }
@@ -9293,6 +9413,1578 @@
         }
       }
     },
+    "mine.a11y.action.clear" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineActionClear",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Clear Mark"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除标记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "清除標記"
+          }
+        }
+      }
+    },
+    "mine.a11y.action.mine" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineActionMine",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mark as Mine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标为雷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "標為雷"
+          }
+        }
+      }
+    },
+    "mine.a11y.action.safe" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineActionSafe",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mark as Safe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标为安全"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "標為安全"
+          }
+        }
+      }
+    },
+    "mine.a11y.box" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineBoxLabel · args 1=Int, 2=Int, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Box %1$lld, mines marked: %2$lld of %3$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 宫，已标 %2$lld 颗雷，共 %3$lld 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 宮，已標 %2$lld 顆雷，共 %3$lld 顆"
+          }
+        }
+      }
+    },
+    "mine.a11y.clue" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineClue · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "number %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数字 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "數字 %lld"
+          }
+        }
+      }
+    },
+    "mine.a11y.column" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineColumnLabel · args 1=Int, 2=Int, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Column %1$lld, mines marked: %2$lld of %3$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 列，已标 %2$lld 颗雷，共 %3$lld 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 行，已標 %2$lld 顆雷，共 %3$lld 顆"
+          }
+        }
+      }
+    },
+    "mine.a11y.hinted" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineHinted",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "hint"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "提示"
+          }
+        }
+      }
+    },
+    "mine.a11y.mine" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineMarkMine",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "mine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷"
+          }
+        }
+      }
+    },
+    "mine.a11y.over" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineOver",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "over"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "超出"
+          }
+        }
+      }
+    },
+    "mine.a11y.row" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineRowLabel · args 1=Int, 2=Int, 3=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Row %1$lld, mines marked: %2$lld of %3$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 行，已标 %2$lld 颗雷，共 %3$lld 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %1$lld 列，已標 %2$lld 顆雷，共 %3$lld 顆"
+          }
+        }
+      }
+    },
+    "mine.a11y.safe" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineMarkSafe",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "safe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "安全"
+          }
+        }
+      }
+    },
+    "mine.a11y.unknown" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineUnknown",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "undecided"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "未定"
+          }
+        }
+      }
+    },
+    "mine.boxCounter" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineBoxCounter",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Box Counts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宫计数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "宮計數"
+          }
+        }
+      }
+    },
+    "mine.explain.cases.both" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainCases · args 1=String, 2=String, 3=Int, 4=String, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Looking only at %1$@, %#@ways@ to place mines in %2$@. Every one has a mine here: %4$@. None has a mine here: %5$@."
+          },
+          "substitutions" : {
+            "ways" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "there is only %arg way"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "there are only %arg ways"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只看%1$@，%2$@一共只有 %3$lld 种放法，每一种里%4$@都是雷、%5$@都是安全的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "只看%1$@，%2$@一共只有 %3$lld 種放法，每一種裡%4$@都是雷、%5$@都是安全的。"
+          }
+        }
+      }
+    },
+    "mine.explain.cases.mines" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainCases · args 1=String, 2=String, 3=Int, 4=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Looking only at %1$@, %#@ways@ to place mines in %2$@. Every one has a mine here: %4$@."
+          },
+          "substitutions" : {
+            "ways" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "there is only %arg way"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "there are only %arg ways"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只看%1$@，%2$@一共只有 %3$lld 种放法，每一种里%4$@都是雷。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "只看%1$@，%2$@一共只有 %3$lld 種放法，每一種裡%4$@都是雷。"
+          }
+        }
+      }
+    },
+    "mine.explain.cases.safe" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainCases · args 1=String, 2=String, 3=Int, 4=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Looking only at %1$@, %#@ways@ to place mines in %2$@. None has a mine here: %4$@."
+          },
+          "substitutions" : {
+            "ways" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "there is only %arg way"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "there are only %arg ways"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只看%1$@，%2$@一共只有 %3$lld 种放法，每一种里%4$@都是安全的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "只看%1$@，%2$@一共只有 %3$lld 種放法，每一種裡%4$@都是安全的。"
+          }
+        }
+      }
+    },
+    "mine.explain.clue" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineSubject · args 1=String, 2=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "the %2$lld in %1$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的数字 %2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@的數字 %2$lld"
+          }
+        }
+      }
+    },
+    "mine.explain.clue.around" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineArea · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "the cells around %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@周围"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@周圍"
+          }
+        }
+      }
+    },
+    "mine.explain.clue.mines" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainForm .clueSaturation · args 1=String, 2=Int, 3=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ needs %#@mines@ around it and has exactly that many undecided neighbors left (%3$@), so every one of them is a mine."
+          },
+          "substitutions" : {
+            "mines" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg more mine"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg more mines"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@周围还差 %2$lld 颗雷，正好只剩%3$@没定，所以是雷。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@周圍還差 %2$lld 顆雷，正好只剩%3$@沒定，所以是雷。"
+          }
+        }
+      }
+    },
+    "mine.explain.family.boxes" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineFamily · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "boxes %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %@ 宫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %@ 宮"
+          }
+        }
+      }
+    },
+    "mine.explain.family.columns" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineFamily · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "columns %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %@ 列"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %@ 行"
+          }
+        }
+      }
+    },
+    "mine.explain.family.rows" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineFamily · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "rows %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %@ 行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第 %@ 列"
+          }
+        }
+      }
+    },
+    "mine.explain.mistake.many" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainMistake · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld mark is wrong; the explanation treats it as undecided."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld marks are wrong; the explanation treats them as undecided."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 格标错了，讲解时当作未定。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "有 %lld 格標錯了，講解時當作未定。"
+          }
+        }
+      }
+    },
+    "mine.explain.mistake.one" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainMistake · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The mark in %@ is wrong; the explanation treats it as undecided."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@标错了，讲解时当作未定。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@標錯了，講解時當作未定。"
+          }
+        }
+      }
+    },
+    "mine.explain.mistake.title" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainMistakeTitle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wrong Marks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标错了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "標錯了"
+          }
+        }
+      }
+    },
+    "mine.explain.overlap.both" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainOverlap · args 1=String, 2=String, 3=String, 4=Int, 5=String, 6=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ and %2$@ share %3$@, which must hold exactly %#@mines@. So every other undecided cell of the first (%5$@) is safe, and every other undecided cell of the second (%6$@) is a mine."
+          },
+          "substitutions" : {
+            "mines" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mine"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mines"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@和%2$@共用%3$@，共用格里正好 %4$lld 颗雷：%1$@的另外%5$@是安全的，%2$@的另外%6$@是雷。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@和%2$@共用%3$@，共用格裡正好 %4$lld 顆雷：%1$@的另外%5$@是安全的，%2$@的另外%6$@是雷。"
+          }
+        }
+      }
+    },
+    "mine.explain.premises.many" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineConstraintList · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "the %lld highlighted constraints"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标出的这 %lld 处"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "標出的這 %lld 處"
+          }
+        }
+      }
+    },
+    "mine.explain.region.mines" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainRegion · args 1=String, 2=Int, 3=String, 4=Int, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ still need %#@mines@ in all, and exactly %4$lld of them can go in the undecided cells of %3$@, so every cell left over (%5$@) is a mine."
+          },
+          "substitutions" : {
+            "mines" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mine"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mines"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@一共还差 %2$lld 颗雷，其中落在%3$@没定的格子里的正好 %4$lld 颗，所以剩下的%5$@是雷。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@一共還差 %2$lld 顆雷，其中落在%3$@沒定的格子裡的正好 %4$lld 顆，所以剩下的%5$@是雷。"
+          }
+        }
+      }
+    },
+    "mine.explain.region.safe" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainRegion · args 1=String, 2=Int, 3=String, 4=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The %#@mines@ that %1$@ still need all lie in %3$@, and %3$@ have room for no more, so every other undecided cell there (%4$@) is safe."
+          },
+          "substitutions" : {
+            "mines" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mine"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mines"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@还差的 %2$lld 颗雷都在%3$@里，而%3$@一共也只差 %2$lld 颗，所以%3$@的其余%4$@是安全的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@還差的 %2$lld 顆雷都在%3$@裡，而%3$@一共也只差 %2$lld 顆，所以%3$@的其餘%4$@是安全的。"
+          }
+        }
+      }
+    },
+    "mine.explain.reveal.mine" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainReveal · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No technique explains this step, so here is the answer for %@: a mine."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一步没有现成的技巧可讲，直接给出答案：%@是雷。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一步沒有現成的技巧可講，直接給出答案：%@是雷。"
+          }
+        }
+      }
+    },
+    "mine.explain.reveal.safe" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainReveal · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No technique explains this step, so here is the answer for %@: safe."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一步没有现成的技巧可讲，直接给出答案：%@是安全的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這一步沒有現成的技巧可講，直接給出答案：%@是安全的。"
+          }
+        }
+      }
+    },
+    "mine.explain.subset.mines" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainSubset · args 1=String, 2=Int, 3=String, 4=Int, 5=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ still needs %#@mines@, and exactly %4$lld of them can go in the undecided cells of %3$@, so every cell left over (%5$@) is a mine."
+          },
+          "substitutions" : {
+            "mines" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mine"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mines"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@还差 %2$lld 颗雷，其中落在%3$@没定的格子里的正好 %4$lld 颗，所以剩下的%5$@是雷。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@還差 %2$lld 顆雷，其中落在%3$@沒定的格子裡的正好 %4$lld 顆，所以剩下的%5$@是雷。"
+          }
+        }
+      }
+    },
+    "mine.explain.subset.safe" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainSubset · args 1=String, 2=Int, 3=String, 4=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The %#@mines@ that %1$@ still needs must lie in %3$@, and %3$@ has room for no more, so every other undecided cell there (%4$@) is safe."
+          },
+          "substitutions" : {
+            "mines" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mine"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg mines"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@还差的 %2$lld 颗雷只能落在%3$@里，而%3$@一共也只差 %2$lld 颗，所以%3$@的其余%4$@是安全的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@還差的 %2$lld 顆雷只能落在%3$@裡，而%3$@一共也只差 %2$lld 顆，所以%3$@的其餘%4$@是安全的。"
+          }
+        }
+      }
+    },
+    "mine.explain.trial.asMine.chain" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainTrial · args 1=String, 2=Int, 3=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "If %1$@ were a mine, after %#@steps@, %3$@, so it is safe."
+          },
+          "substitutions" : {
+            "steps" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg step"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg steps"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "假设%1$@是雷，顺着推 %2$lld 步，%3$@，所以它是安全的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "假設%1$@是雷，順著推 %2$lld 步，%3$@，所以它是安全的。"
+          }
+        }
+      }
+    },
+    "mine.explain.trial.asMine.now" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainTrial · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "If %1$@ were a mine, %2$@, so it is safe."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "假设%1$@是雷，%2$@，所以它是安全的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "假設%1$@是雷，%2$@，所以它是安全的。"
+          }
+        }
+      }
+    },
+    "mine.explain.trial.asSafe.chain" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainTrial · args 1=String, 2=Int, 3=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "If %1$@ were safe, after %#@steps@, %3$@, so it is a mine."
+          },
+          "substitutions" : {
+            "steps" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg step"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg steps"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "假设%1$@是安全的，顺着推 %2$lld 步，%3$@，所以它是雷。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "假設%1$@是安全的，順著推 %2$lld 步，%3$@，所以它是雷。"
+          }
+        }
+      }
+    },
+    "mine.explain.trial.asSafe.now" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainTrial · args 1=String, 2=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "If %1$@ were safe, %2$@, so it is a mine."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "假设%1$@是安全的，%2$@，所以它是雷。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "假設%1$@是安全的，%2$@，所以它是雷。"
+          }
+        }
+      }
+    },
+    "mine.explain.trial.tooFew" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainTrial · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ could no longer get enough mines"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@的雷就放不够了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@的雷就放不夠了"
+          }
+        }
+      }
+    },
+    "mine.explain.trial.tooMany" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainTrial · args 1=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ would have too many mines"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@的雷就多了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@的雷就多了"
+          }
+        }
+      }
+    },
+    "mine.explain.unit.mines" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineExplainForm .unitSaturation · args 1=String, 2=Int, 3=String",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ needs %#@mines@ and has exactly that many undecided cells left (%3$@), so every one of them is a mine."
+          },
+          "substitutions" : {
+            "mines" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg more mine"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg more mines"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@还差 %2$lld 颗雷，正好只剩%3$@没定，所以是雷。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@還差 %2$lld 顆雷，正好只剩%3$@沒定，所以是雷。"
+          }
+        }
+      }
+    },
+    "mine.key.latch" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineKeyLatch",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Multi-Tap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "連點"
+          }
+        }
+      }
+    },
+    "mine.key.mine" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineKeyMine",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷"
+          }
+        }
+      }
+    },
+    "mine.key.remaining" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineRemaining · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还剩 %lld 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "還剩 %lld 顆"
+          }
+        }
+      }
+    },
+    "mine.key.remainingShort" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineRemainingShort · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "剩 %lld"
+          }
+        }
+      }
+    },
+    "mine.key.safe" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineKeySafe",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Safe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "安全"
+          }
+        }
+      }
+    },
+    "mine.menu.autoSafe" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineAutoSafe",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auto-Mark Safe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动标安全"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動標安全"
+          }
+        }
+      }
+    },
+    "mine.restart.confirmMessage" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineRestartConfirmMessage",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This will clear your marks and reset the timer. This can’t be undone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已做的标记和用时都会清空，无法撤销。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已做的標記和用時都會清除，無法復原。"
+          }
+        }
+      }
+    },
+    "mine.technique.cases" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Case Check"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排查"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "排查"
+          }
+        }
+      }
+    },
+    "mine.technique.overlap" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Overlap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交叠"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "交疊"
+          }
+        }
+      }
+    },
+    "mine.technique.region" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Region Count"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区域计数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "區域計數"
+          }
+        }
+      }
+    },
+    "mine.technique.reveal" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineTechniqueName .reveal",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Answer Shown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接给出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "直接給出"
+          }
+        }
+      }
+    },
+    "mine.technique.saturation" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Saturation"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "饱和"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "飽和"
+          }
+        }
+      }
+    },
+    "mine.technique.subset" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineTechnique",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Subset"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "包含"
+          }
+        }
+      }
+    },
+    "mine.technique.trial" : {
+      "comment" : "App/Support/Strings+MineExplain.swift · mineTechniqueName .trial",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trial and Error"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试探"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試探"
+          }
+        }
+      }
+    },
     "mini.cell" : {
       "comment" : "App/Support/Strings.swift · miniCellLabel · args 1=Int, 2=Int",
       "extractionState" : "manual",
@@ -9601,6 +11293,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "殺手數獨"
+          }
+        }
+      }
+    },
+    "mode.minefield" : {
+      "comment" : "App/Support/Strings.swift · modeMinefield",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Minefield"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷区数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷區數獨"
           }
         }
       }
@@ -10097,6 +11813,54 @@
         }
       }
     },
+    "share.saveFailed" : {
+      "comment" : "App/Support/Strings.swift · imageSaveFailed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Can't Save Image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法存储图像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "無法儲存影像"
+          }
+        }
+      }
+    },
+    "share.saved" : {
+      "comment" : "App/Support/Strings.swift · imageSaved",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Saved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存储"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已儲存"
+          }
+        }
+      }
+    },
     "shortcut.classic" : {
       "comment" : "App/Support/Strings.swift · shortcutClassic",
       "extractionState" : "manual",
@@ -10165,6 +11929,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "殺手數獨"
+          }
+        }
+      }
+    },
+    "shortcut.minefield" : {
+      "comment" : "App/Support/Strings.swift · shortcutMinefield",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Minefield Sudoku"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷区数独"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "雷區數獨"
           }
         }
       }

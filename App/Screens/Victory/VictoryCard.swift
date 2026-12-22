@@ -331,9 +331,12 @@ struct VictoryCard: View {
         let blooming: Bool = motion && stage == VictoryStage.card
         let color: Color = VictoryPalette.glow(dark: dark)
         let peak: Double = VictoryPalette.glowPeak(dark: dark)
+        // Light mode is wider (improvement plan A3-2); radius and outset move together so the edge is never cut.
+        let radius: CGFloat = metrics.width * CGFloat(VictoryPalette.glowRadius(dark: dark))
+        let outset: CGFloat = metrics.width * CGFloat(VictoryPalette.glowOutset(dark: dark))
         return RadialGradient(colors: [color.opacity(peak), color.opacity(0)], center: UnitPoint.center,
-                              startRadius: 0, endRadius: metrics.width * 0.8)
-            .padding(-metrics.width * 0.3)
+                              startRadius: 0, endRadius: radius)
+            .padding(-outset)
             .scaleEffect(blooming ? 1.05 : 1.0)
             .opacity(on ? 1 : 0)
             .blendMode(dark ? BlendMode.plusLighter : BlendMode.normal)

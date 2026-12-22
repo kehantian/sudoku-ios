@@ -83,7 +83,8 @@ enum Theme {
 }
 
 /// Colours of the victory screen (APP-8, PLAN-app8 §2.6): deep gold on light glass, bright gold in dark mode, a warm
-/// glow behind the card, and the confetti palette (3 golds, white, one hue of the mode's mesh, D6).
+/// glow behind the card, and the confetti palette (3 golds, white, one hue of the mode's mesh, D6). Improvement plan A3-2: the light backdrop is a
+/// white wash with a wider glow, and its confetti swaps white for a second mode hue.
 enum VictoryPalette {
     static let goldLight: Color = Color(red: 0xC9 / 255.0, green: 0x8A / 255.0, blue: 0x0E / 255.0)
     static let goldDark: Color = Color(red: 0xFF / 255.0, green: 0xD1 / 255.0, blue: 0x5C / 255.0)
@@ -112,10 +113,52 @@ enum VictoryPalette {
         return dark ? 0.45 : 0.35
     }
 
-    /// Confetti colour slots 0...4 (`ConfettiPiece.colorSlot`): three golds, white, the mode's centre mesh hue.
-    static func confetti(mode: GameMode) -> [Color] {
+    /// End radius of the glow's radial gradient, in card widths. Light is widened (improvement plan A3-2) so the
+    /// gold reaches past the card into the white wash; dark keeps 0.8.
+    static func glowRadius(dark: Bool) -> Double {
+        return dark ? 0.8 : 1.3
+    }
+
+    /// How far the glow's frame reaches past the card on every side, in card widths: `glowRadius - 0.5`, so the
+    /// gradient ends at the middle of the frame's edges and is never cut.
+    static func glowOutset(dark: Bool) -> Double {
+        return glowRadius(dark: dark) - 0.5
+    }
+
+    /// The wash over the ultra-thin material behind the victory card (A3-2): dark = black 50 % (unchanged);
+    /// light = white 45 %, which brightens the screen where the old black 25 % greyed it.
+    struct Scrim: Equatable, Sendable {
+        let white: Bool
+        let opacity: Double
+    }
+
+    static func scrim(dark: Bool) -> Scrim {
+        return dark ? Scrim(white: false, opacity: 0.5) : Scrim(white: true, opacity: 0.45)
+    }
+
+    static func scrimColor(dark: Bool) -> Color {
+        let s: Scrim = scrim(dark: dark)
+        return (s.white ? Color.white : Color.black).opacity(s.opacity)
+    }
+
+    /// Slot 3 of the confetti: nil = white (dark). On the light white wash white pieces would disappear, so light
+    /// uses the mode's first mesh hue (slot 4 already carries the centre hue).
+    static func confettiAccent(mode: GameMode, dark: Bool) -> MeshPalette.RGB? {
+        if dark {
+            return nil
+        }
+        return MeshPalette.anchors(mode: mode).a
+    }
+
+    /// Confetti colour slots 0...4 (`ConfettiPiece.colorSlot`): three golds, white (light: a mode hue,
+    /// `confettiAccent`), the mode's centre mesh hue.
+    static func confetti(mode: GameMode, dark: Bool) -> [Color] {
         let hue: Color = MeshPalette.color(MeshPalette.anchors(mode: mode).b)
-        return [goldDark, glowLight, goldMid, Color.white, hue]
+        var accent: Color = Color.white
+        if let rgb = confettiAccent(mode: mode, dark: dark) {
+            accent = MeshPalette.color(rgb)
+        }
+        return [goldDark, glowLight, goldMid, accent, hue]
     }
 }
 

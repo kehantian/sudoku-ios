@@ -54,9 +54,10 @@ struct DrawnFigureView: View {
     }
 }
 
-/// The drawings (nonisolated, like `ExplainBoardView`). Every number comes from `LessonMath` (Core); no words are
-/// drawn except the localised caption of the 4 x 4 boards (count.swap4, cover.matrix). The E5c drawings (正好一次,
-/// 开关和等式, 换个样子, 更大的数独) are in the extension at the end of this file.
+/// The drawings (nonisolated, like `ExplainBoardView`). Every number comes from `LessonMath` (Core) and is written with
+/// the separators of the shown language (`number`, `regrouped`, `scientific`); no words are drawn except the localised
+/// caption of the 4 x 4 boards (count.swap4, cover.matrix). The E5c drawings (正好一次, 开关和等式, 换个样子,
+/// 更大的数独) are in the extension at the end of this file.
 enum MathFigures {
 
     nonisolated static func draw(in context: inout GraphicsContext, name: String, occurrence: Int, progress: Double,
@@ -72,9 +73,9 @@ enum MathFigures {
         case "latin.pair3":
             pair3(in: &context, s: s, p: p)
         case "count.roll":
-            roll(in: &context, s: s, p: p, text: LessonMath.filledGridsText, people: false)
+            roll(in: &context, s: s, p: p, text: MathFigures.regrouped(LessonMath.filledGridsText), people: false)
         case "count.ess":
-            roll(in: &context, s: s, p: p, text: LessonMath.grouped(LessonMath.essentiallyDifferent), people: true)
+            roll(in: &context, s: s, p: p, text: MathFigures.number(LessonMath.essentiallyDifferent), people: true)
         case "count.scale":
             scale(in: &context, s: s, p: p)
         case "count.swap4":
@@ -114,6 +115,20 @@ enum MathFigures {
         default:
             break
         }
+    }
+
+    // MARK: - Numbers
+
+    /// A whole number the way `locale` groups it: "3,359,232" in Chinese and English (as `LessonMath.grouped`),
+    /// "3.359.232" in German. An English comma would read as a decimal comma in German, Spanish and French.
+    nonisolated static func number(_ value: Int, locale: Locale = L10n.locale) -> String {
+        return IntegerFormatStyle<Int>(locale: locale).format(value)
+    }
+
+    /// A Core text with ASCII comma groups, with the group separator of `locale` instead: for
+    /// `LessonMath.filledGridsText`, whose 22 digits do not fit an `Int`.
+    nonisolated static func regrouped(_ text: String, locale: Locale = L10n.locale) -> String {
+        return text.replacingOccurrences(of: ",", with: locale.groupingSeparator ?? ",")
     }
 
     // MARK: - Helpers
@@ -380,7 +395,7 @@ enum MathFigures {
         if first > 0 {
             person(in: &context, at: CGPoint(x: s * 0.16, y: s * 0.32), height: s * 0.14,
                    color: Color.accentColor.opacity(first))
-            text(in: &context, "≈ " + LessonMath.grouped(Int(perPerson)), at: CGPoint(x: s * 0.27, y: s * 0.32),
+            text(in: &context, "≈ " + MathFigures.number(Int(perPerson)), at: CGPoint(x: s * 0.27, y: s * 0.32),
                  size: size, weight: Font.Weight.semibold, color: Color.primary.opacity(first),
                  anchor: UnitPoint.leading)
         }
@@ -394,7 +409,7 @@ enum MathFigures {
             hands.addLine(to: center)
             hands.addLine(to: CGPoint(x: center.x + r * 0.5, y: center.y))
             stroke(in: &context, hands, Color.accentColor.opacity(second), width: 2.5)
-            text(in: &context, "≈ " + LessonMath.grouped(Int(ages)) + " ×", at: CGPoint(x: s * 0.27, y: s * 0.66),
+            text(in: &context, "≈ " + MathFigures.number(Int(ages)) + " ×", at: CGPoint(x: s * 0.27, y: s * 0.66),
                  size: size, weight: Font.Weight.semibold, color: Color.primary.opacity(second),
                  anchor: UnitPoint.leading)
             // The universe: a planet with a ring.
@@ -937,7 +952,7 @@ extension MathFigures {
     /// Three rows of 9 switches that turn on here and there, under the number 729.
     private nonisolated static func ipSwitches(in context: inout GraphicsContext, s: CGFloat, p: Double) {
         let total: Double = window(p, 0, 0.3)
-        text(in: &context, LessonMath.grouped(LessonMath.coverChoices(9)), at: CGPoint(x: s / 2, y: s * 0.18),
+        text(in: &context, MathFigures.number(LessonMath.coverChoices(9)), at: CGPoint(x: s / 2, y: s * 0.18),
              size: s * 0.1, weight: Font.Weight.semibold, color: Color.accentColor.opacity(max(total, 0.25)))
         let width: CGFloat = s * 0.08
         for row in 0..<3 {
@@ -1083,7 +1098,7 @@ extension MathFigures {
 
     /// 1,296 (rows) × 1,296 (columns) × 2 (mirror) = 3,359,232, line by line.
     private nonisolated static func symCount(in context: inout GraphicsContext, s: CGFloat, p: Double) {
-        let rows: String = LessonMath.grouped(LessonMath.rowOrders)
+        let rows: String = MathFigures.number(LessonMath.rowOrders)
         let lines: [(String, Int, Double, Double)] = [(rows, 0, 0, 0.25), ("× " + rows, 1, 0.25, 0.5),
                                                       ("× 2", 2, 0.5, 0.7)]
         let size: CGFloat = s * 0.085
@@ -1102,7 +1117,7 @@ extension MathFigures {
         rule.move(to: CGPoint(x: s * 0.3, y: s * 0.67))
         rule.addLine(to: CGPoint(x: s * 0.88, y: s * 0.67))
         stroke(in: &context, rule, Color.primary.opacity(total), width: 1.5)
-        text(in: &context, "= " + LessonMath.grouped(LessonMath.symmetries), at: CGPoint(x: s * 0.88, y: s * 0.78),
+        text(in: &context, "= " + MathFigures.number(LessonMath.symmetries), at: CGPoint(x: s * 0.88, y: s * 0.78),
              size: size, weight: Font.Weight.bold, color: Color.accentColor.opacity(total), anchor: UnitPoint.trailing)
     }
 
@@ -1174,7 +1189,7 @@ extension MathFigures {
                 log10(Double(LessonMath.growthChoices(b)))
             }
             let labels: [String] = LessonMath.growthBoxes.map { (b: Int) -> String in
-                LessonMath.grouped(LessonMath.growthChoices(b))
+                MathFigures.number(LessonMath.growthChoices(b))
             }
             logBars(in: &context, s: s, p: p, values: values, labels: labels, top: 5)
         case 2:
@@ -1183,7 +1198,7 @@ extension MathFigures {
             }
             let labels: [String] = LessonMath.growthBoxes.map { (b: Int) -> String in
                 if b == 2 {
-                    return LessonMath.grouped(LessonMath.filledGrids4)
+                    return MathFigures.number(LessonMath.filledGrids4)
                 }
                 if b == 3 {
                     return MathFigures.scientific(LessonMath.filledGrids)
@@ -1196,8 +1211,8 @@ extension MathFigures {
         }
     }
 
-    /// "≈ 6.7 × 10²¹" (two significant digits).
-    nonisolated static func scientific(_ value: Double) -> String {
+    /// "≈ 6.7 × 10²¹" (two significant digits), with the decimal separator of `locale`: "≈ 6,7 × 10²¹" in German.
+    nonisolated static func scientific(_ value: Double, locale: Locale = L10n.locale) -> String {
         guard value >= 10 else { return String(Int(value.rounded())) }
         var exponent: Int = Int(floor(log10(value)))
         var mantissa: Int = Int((value / pow(10, Double(exponent - 1))).rounded())
@@ -1212,7 +1227,8 @@ extension MathFigures {
                 power.append(superscripts[d])
             }
         }
-        return "≈ " + String(mantissa / 10) + "." + String(mantissa % 10) + " × 10" + power
+        let point: String = locale.decimalSeparator ?? "."
+        return "≈ " + String(mantissa / 10) + point + String(mantissa % 10) + " × 10" + power
     }
 
     /// Size names "4×4" … "25×25" under the four columns.
@@ -1257,7 +1273,7 @@ extension MathFigures {
         guard cellsAlpha > 0 else { return }
         for (k, box) in boxes.enumerated() where k < centers.count {
             let dim: Bool = highlightNine && box != 3
-            text(in: &context, LessonMath.grouped(LessonMath.growthCells(box)), at: CGPoint(x: centers[k], y: base + s * 0.14),
+            text(in: &context, MathFigures.number(LessonMath.growthCells(box)), at: CGPoint(x: centers[k], y: base + s * 0.14),
                  size: s * 0.055, weight: Font.Weight.bold,
                  color: Color.accentColor.opacity(cellsAlpha * (dim ? 0.35 : 1)))
         }
