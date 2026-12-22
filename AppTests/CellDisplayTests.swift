@@ -6,6 +6,7 @@ import SudokuCore
 /// a note. Every other cell keeps 0, so selecting another digit leaves its display equal and the cell is not redrawn.
 final class CellDisplayTests: XCTestCase {
 
+    @MainActor
     private static func makeApp() -> AppModel {
         var config = UITestConfig()
         config.isUITest = true
