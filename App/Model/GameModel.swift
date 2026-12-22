@@ -757,6 +757,19 @@ final class GameModel {
         applyMark(mark, at: i)
     }
 
+    /// Marks cell `i` directly, whatever 连点 is set to (M8c): the hardware keys M / S (on the selected cell) and the
+    /// VoiceOver actions of a cell (`MineCellAction`). Selects the cell, then marks it as the tool keys do: the mark
+    /// it already carries is cleared, `.unknown` clears any mark, the tool is remembered, a wrong mark counts a
+    /// mistake (D8). An open or hinted cell is only selected, and so is any cell once the game is completed.
+    func markCell(_ mark: MineMark, at i: Int) {
+        select(i)
+        guard isMinefield, !isCompleted, state.isEditable(i) else { return }
+        if mark != MineMark.unknown && mineTool != mark {
+            mineTool = mark
+        }
+        applyMark(mark, at: i)
+    }
+
     /// 「连点」 (K-M4): toggles the latch. Not saved.
     func toggleLatch() {
         noteActivity()

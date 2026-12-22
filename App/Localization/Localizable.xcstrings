@@ -9413,6 +9413,78 @@
         }
       }
     },
+    "mine.a11y.action.clear" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineActionClear",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Clear Mark"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除标记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "清除標記"
+          }
+        }
+      }
+    },
+    "mine.a11y.action.mine" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineActionMine",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mark as Mine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标为雷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "標為雷"
+          }
+        }
+      }
+    },
+    "mine.a11y.action.safe" : {
+      "comment" : "App/Support/Strings+Minefield.swift · mineActionSafe",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mark as Safe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标为安全"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "標為安全"
+          }
+        }
+      }
+    },
     "mine.a11y.box" : {
       "comment" : "App/Support/Strings+Minefield.swift · mineBoxLabel · args 1=Int, 2=Int, 3=Int",
       "extractionState" : "manual",

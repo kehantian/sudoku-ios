@@ -39,6 +39,11 @@ extension S {
     static var mineMarkSafe: String { L10n.string("mine.a11y.safe", "安全") }
     static var mineHinted: String { L10n.string("mine.a11y.hinted", "提示") }
 
+    /// VoiceOver custom actions of a cell (`MineCellAction`, M8c).
+    static var mineActionMine: String { L10n.string("mine.a11y.action.mine", "标为雷") }
+    static var mineActionSafe: String { L10n.string("mine.a11y.action.safe", "标为安全") }
+    static var mineActionClear: String { L10n.string("mine.a11y.action.clear", "清除标记") }
+
     /// 「第3行第5列，数字 2」, 「…，未定」, 「…，雷」, 「…，安全」, with 「，提示」 for a hint's mark and 「，错误」 for a
     /// wrong mark (only while 错误提示 is on). Row and column are 1-based.
     static func mineCellLabel(row: Int, col: Int, kind: MineCellKind, hinted: Bool, isError: Bool) -> String {

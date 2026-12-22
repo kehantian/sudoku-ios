@@ -853,6 +853,10 @@ enum GameKeyCommand: Equatable {
     case toggleNotes
     /// ⌘Z: 撤销.
     case undo
+    /// Minefield M / S (M8c): the selected cell is marked 雷 / 安全; the mark it already carries is cleared.
+    case mark(MineMark)
+    /// Minefield L (M8c): 连点.
+    case toggleLatch
 }
 
 /// Hardware-keyboard routing (improvement plan A2-2): which key means what, when keys are accepted, and the one place
@@ -873,14 +877,16 @@ enum GameKeys {
     ///   needs ⇧, e.g. AZERTY). Either may name the command; `key` is asked first.
     /// - A press with ⌘, ⌃ or ⌥ is never ours: ⌘Z is the keyboard shortcut of `GameKeyHost`'s 撤销 button,
     ///   and system shortcuts pass through.
-    /// - `repeating`: a held key repeats only for the arrows; a held digit would set and clear its cell in turn.
+    /// - `repeating`: a held key repeats only for the arrows; a held digit or mark would set and clear its cell
+    ///   in turn.
+    /// - `minefield` (M8c): the minefield's key table. M, S and L are ours there, 1-9 and N are not.
     static func command(key: Character, characters: String, modifiers: EventModifiers,
-                        repeating: Bool) -> GameKeyCommand? {
+                        repeating: Bool, minefield: Bool = false) -> GameKeyCommand? {
         let foreign: EventModifiers = [EventModifiers.command, EventModifiers.control, EventModifiers.option]
         if !modifiers.isDisjoint(with: foreign) { return nil }
-        var found: GameKeyCommand? = command(character: key)
+        var found: GameKeyCommand? = command(character: key, minefield: minefield)
         if found == nil && characters.count == 1, let typed = characters.first {
-            found = command(character: typed)
+            found = command(character: typed, minefield: minefield)
         }
         guard let result = found else { return nil }
         if repeating {
@@ -892,7 +898,7 @@ enum GameKeys {
         return result
     }
 
-    private static func command(character: Character) -> GameKeyCommand? {
+    private static func command(character: Character, minefield: Bool) -> GameKeyCommand? {
         if character == KeyEquivalent.upArrow.character { return GameKeyCommand.move(dx: 0, dy: -1) }
         if character == KeyEquivalent.downArrow.character { return GameKeyCommand.move(dx: 0, dy: 1) }
         if character == KeyEquivalent.leftArrow.character { return GameKeyCommand.move(dx: -1, dy: 0) }
@@ -900,6 +906,7 @@ enum GameKeys {
         if character == KeyEquivalent.delete.character || character == KeyEquivalent.deleteForward.character {
             return GameKeyCommand.erase
         }
+        if minefield { return minefieldCommand(character: character) }
         if character == "n" || character == "N" { return GameKeyCommand.toggleNotes }
         if character.isASCII, let digit = character.wholeNumberValue {
             return digit == 0 ? GameKeyCommand.erase : GameKeyCommand.digit(digit)
@@ -907,8 +914,27 @@ enum GameKeys {
         return nil
     }
 
+    /// The character keys of the minefield (M8c). There are no digits to enter and no notes, so 1-9 and N stay the
+    /// system's; 0 is 擦除 as in the other modes.
+    private static func minefieldCommand(character: Character) -> GameKeyCommand? {
+        switch character {
+        case "m", "M":
+            return GameKeyCommand.mark(MineMark.mine)
+        case "s", "S":
+            return GameKeyCommand.mark(MineMark.safe)
+        case "l", "L":
+            return GameKeyCommand.toggleLatch
+        case "0":
+            return GameKeyCommand.erase
+        default:
+            return nil
+        }
+    }
+
     /// Runs `command` as the matching tap does. False (and nothing happens, not even idle-hint activity) while the
     /// gate is closed or there is no command; true = the key was ours.
+    /// M / S differ from the 「雷」 / 「安全」 keys in one way: they mark the selected cell with 连点 on too
+    /// (`GameModel.markCell`), where the on-screen keys only choose the tool; else arrows + M could never mark.
     @MainActor
     static func apply(_ command: GameKeyCommand?, open: Bool, to model: GameModel) -> Bool {
         guard open, let command = command else { return false }
@@ -923,6 +949,14 @@ enum GameKeys {
             model.toggleNotes()
         case .undo:
             model.undo()
+        case .mark(let mark):
+            if let i = model.selected {
+                model.markCell(mark, at: i)
+            } else {
+                model.mark(mark)
+            }
+        case .toggleLatch:
+            model.toggleLatch()
         }
         return true
     }
@@ -989,7 +1023,7 @@ struct GameKeyHost: View {
     private func handle(_ press: KeyPress) -> KeyPress.Result {
         let command: GameKeyCommand? = GameKeys.command(
             key: press.key.character, characters: press.characters, modifiers: press.modifiers,
-            repeating: press.phase == KeyPress.Phases.repeat)
+            repeating: press.phase == KeyPress.Phases.repeat, minefield: model.isMinefield)
         return GameKeys.apply(command, open: open, to: model) ? KeyPress.Result.handled : KeyPress.Result.ignored
     }
 }

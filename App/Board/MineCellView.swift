@@ -30,6 +30,56 @@ struct MineCellDisplay: Equatable {
     var col: Int { return index % 9 + 1 }
 }
 
+/// A VoiceOver custom action of a minefield cell (M8c, M8 plan §2.4), so a cell can be marked without leaving the board
+/// for the tool keys. It runs `GameModel.markCell`, as the hardware keys M and S do.
+enum MineCellAction: Hashable {
+    /// 「标为雷」
+    case mine
+    /// 「标为安全」
+    case safe
+    /// 「清除标记」
+    case clear
+
+    /// What a cell offers: the marks it does not carry, and clearing the one it does. None for an open cell or a
+    /// hint's mark, which cannot change. A wrong mark offers the same as a right one, so the list reveals nothing.
+    static func available(for display: MineCellDisplay) -> [MineCellAction] {
+        if display.hinted { return [] }
+        switch display.kind {
+        case .clue:
+            return []
+        case .unknown:
+            return [MineCellAction.mine, MineCellAction.safe]
+        case .mine:
+            return [MineCellAction.safe, MineCellAction.clear]
+        case .safe:
+            return [MineCellAction.mine, MineCellAction.clear]
+        }
+    }
+
+    /// The mark `GameModel.markCell` gets (`.unknown` clears).
+    var mark: MineMark {
+        switch self {
+        case .mine:
+            return MineMark.mine
+        case .safe:
+            return MineMark.safe
+        case .clear:
+            return MineMark.unknown
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .mine:
+            return S.mineActionMine
+        case .safe:
+            return S.mineActionSafe
+        case .clear:
+            return S.mineActionClear
+        }
+    }
+}
+
 /// Colours and proportions of the minefield glyphs (plan §5.1, K-M7):
 /// ink beads, empty rings, one colour for every digit, 0 in the secondary colour; no Minesweeper imagery.
 enum MineGlyph {
@@ -121,7 +171,8 @@ struct MineRing: View {
 }
 
 /// One minefield cell: highlight fill plus the clue digit, the bead or the ring (plan §5.4). A tap goes through
-/// `GameModel.tapMineCell` (select; with 连点 on it also marks an unknown cell).
+/// `GameModel.tapMineCell` (select; with 连点 on it also marks an unknown cell). VoiceOver can also mark and clear it
+/// with the cell's actions (`MineCellAction`).
 struct MineCellView: View {
     let display: MineCellDisplay
     let side: CGFloat
@@ -141,6 +192,13 @@ struct MineCellView: View {
                                             hinted: display.hinted, isError: display.isError))
         .accessibilityIdentifier("cell_\(display.row)_\(display.col)")
         .accessibilityAddTraits(display.isSelected ? AccessibilityTraits.isSelected : AccessibilityTraits())
+        .accessibilityActions {
+            ForEach(MineCellAction.available(for: display), id: \.self) { (action: MineCellAction) in
+                Button(action.title) {
+                    model.markCell(action.mark, at: display.index)
+                }
+            }
+        }
     }
 
     private var content: some View {
