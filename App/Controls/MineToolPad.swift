@@ -148,8 +148,7 @@ struct MineToolKey: View {
             label
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .glassKey(selected: selected, cornerRadius: cornerRadius)
-                .opacity(isEnabled ? 1 : 0.4)
+                .glassKey(selected: selected, cornerRadius: cornerRadius, enabled: isEnabled)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)

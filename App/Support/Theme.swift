@@ -66,6 +66,14 @@ enum Theme {
     /// (#6EA0FF) is too light for white text.
     static let prominentTint: Color = Color(red: 0x2F / 255.0, green: 0x6F / 255.0, blue: 0xED / 255.0)
 
+    /// Opacity of the content (symbol, digit, label) of a disabled or used-up glass key; the glass keeps its own.
+    static let disabledKeyContentOpacity: Double = 0.35
+
+    /// Content opacity of a glass key (`glassKey(…dimmed:)`).
+    static func keyContentOpacity(dimmed: Bool) -> Double {
+        return dimmed ? disabledKeyContentOpacity : 1
+    }
+
     /// Widest single column on iPad-sized (regular) screens: home (tall variant) and the infinite picker share it,
     /// so cards are not stretched across a 13" iPad.
     static let regularColumnMaxWidth: CGFloat = 720

@@ -293,6 +293,25 @@ enum UITestSupport {
     /// Between 3 pt inside and 3 pt outside the panel's left edge: at least this, or the `share_card` frame is not the
     /// panel's (and the other checks looked at the wrong points).
     static let sharePanelMinStep: Double = 0.03
+
+    /// `checkDimmed` (polish P1, A1). A disabled key draws its content at 35 % (`Theme.disabledKeyContentOpacity`),
+    /// so its ink is about 0.35 of an enabled key's. At most this share of the enabled ink:
+    static let dimmedMaxInkRatio: Double = 0.6
+    /// The enabled key must show its content at least this strongly (otherwise the reading is not of a key).
+    static let enabledMinInk: Double = 0.25
+    /// The dimmed content is still there.
+    static let dimmedMinInk: Double = 0.04
+    /// Smallest contrast of white against the fill of a prominent button, measured on the screen (A2). The colour
+    /// itself is 4.55:1 (`ControlStyleTests`); the glass lightens it a little.
+    static let prominentFillMinContrast: Double = 4.0
+
+    /// The part of a key's frame that `checkDimmed` reads: inset by 18 % of the shorter side, clear of the glass rim
+    /// and the rounded corners.
+    static func keyInterior(_ frame: CGRect) -> CGRect {
+        let inset: CGFloat = min(frame.width, frame.height) * 0.18
+        return frame.insetBy(dx: inset, dy: inset)
+    }
+
     /// Final key frame of the 数独是什么 card 1 figure (two stages: givens → solved), `S.lessonFigureStage`.
     static let rulesFigureFinal: String = "2/2"
     /// With `-uitest-motion 1` the figure's value also counts the plays that ran to the end (`FigurePlayer` probe,
@@ -1043,6 +1062,107 @@ extension XCTestCase {
                                     what + ": the share_card frame \(card) is not the panel's: \(panel) | \(beside)")
     }
 
+    /// Polish P1 (A1): the content of the disabled (or used-up) key `dimmed` is clearly fainter than that of the
+    /// enabled key `peer` of the same row, and still visible. Both are read from one portrait screenshot
+    /// (`keyInk`); the limits are `UITestSupport.dimmedMaxInkRatio` and the two after it.
+    @MainActor
+    func checkDimmed(_ app: XCUIApplication, _ dimmed: String, against peer: String, _ what: String) {
+        var problem: String? = nil
+        // A key may still be fading when its trait has already changed: look again a few times before failing.
+        for attempt in 0..<4 {
+            if attempt > 0 { pause(0.4) }
+            guard let pixels = screenPixels(app) else {
+                problem = "the screenshot has no pixels"
+                continue
+            }
+            guard let reference = pixels.ink(in: UITestSupport.keyInterior(waitFor(app, peer).frame)) else {
+                problem = peer + " is not on the screen"
+                continue
+            }
+            problem = dimProblem(app, pixels, dimmed, enabledInk: reference, peer: peer)
+            if problem == nil { return }
+        }
+        XCTFail(what + ": " + (problem ?? "not dimmed"))
+    }
+
+    /// `checkDimmed` against the ink the same key had while it was enabled (`keyInk`), for a key with no enabled
+    /// peer on the screen (「雷」 and 「安全」 dim together).
+    @MainActor
+    func checkDimmed(_ app: XCUIApplication, _ dimmed: String, enabledInk: Double, _ what: String) {
+        var problem: String? = nil
+        for attempt in 0..<4 {
+            if attempt > 0 { pause(0.4) }
+            guard let pixels = screenPixels(app) else {
+                problem = "the screenshot has no pixels"
+                continue
+            }
+            problem = dimProblem(app, pixels, dimmed, enabledInk: enabledInk, peer: "itself when enabled")
+            if problem == nil { return }
+        }
+        XCTFail(what + ": " + (problem ?? "not dimmed"))
+    }
+
+    /// How strongly the content (symbol, digit, label) of the key `identifier` stands out from its own surface in a
+    /// fresh portrait screenshot: 0 = nothing drawn, about 1 = black on white (`ScreenPixels.ink`). Fails and returns
+    /// 0 when it cannot be read.
+    @MainActor
+    func keyInk(_ app: XCUIApplication, _ identifier: String) -> Double {
+        let frame: CGRect = waitFor(app, identifier).frame
+        guard let pixels = screenPixels(app), let ink = pixels.ink(in: UITestSupport.keyInterior(frame)) else {
+            XCTFail(identifier + " \(frame): no pixels to read")
+            return 0
+        }
+        return ink
+    }
+
+    /// Polish P1 (A2): the fill of the prominent button `identifier` (the median colour of its interior, so its
+    /// label does not count) has a WCAG contrast of at least `minimum` against white, the colour of its label.
+    @MainActor
+    func checkFillContrast(_ app: XCUIApplication, _ identifier: String, minimum: Double, _ what: String) {
+        let frame: CGRect = waitFor(app, identifier).frame
+        guard let pixels = screenPixels(app),
+              let fill = pixels.median(in: UITestSupport.keyInterior(frame)) else {
+            XCTFail(what + ": " + identifier + " \(frame): no pixels to read")
+            return
+        }
+        let ratio: Double = fill.contrastWithWhite
+        XCTAssertGreaterThanOrEqual(ratio, minimum, what + ": white on the fill \(fill) of " + identifier
+                                    + " is only " + String(format: "%.2f", ratio) + ":1")
+    }
+
+    /// A fresh screenshot of the app's window, read at screen points (portrait only).
+    @MainActor
+    private func screenPixels(_ app: XCUIApplication) -> ScreenPixels? {
+        return ScreenPixels(png: XCUIScreen.main.screenshot().pngRepresentation, screen: app.frame)
+    }
+
+    /// nil when `dimmed` is drawn fainter than `enabledInk` but still visible.
+    @MainActor
+    private func dimProblem(_ app: XCUIApplication, _ pixels: ScreenPixels, _ dimmed: String, enabledInk: Double,
+                            peer: String) -> String? {
+        let frame: CGRect = waitFor(app, dimmed).frame
+        guard let ink = pixels.ink(in: UITestSupport.keyInterior(frame)) else {
+            return dimmed + " \(frame) is not on the screen"
+        }
+        let numbers: String = String(format: "%.3f against %.3f", ink, enabledInk)
+        if enabledInk < UITestSupport.enabledMinInk {
+            return "the enabled key (" + peer + ") shows no content: " + numbers
+        }
+        if ink > enabledInk * UITestSupport.dimmedMaxInkRatio {
+            return dimmed + " is as strong as " + peer + ": " + numbers
+        }
+        if ink < UITestSupport.dimmedMinInk {
+            return dimmed + " shows no content at all: " + numbers
+        }
+        return nil
+    }
+
+    /// Lets the run loop turn for `seconds` (a fade that is still running).
+    @MainActor
+    private func pause(_ seconds: TimeInterval) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
+    }
+
     /// True when the tests run on an iPad simulator.
     @MainActor
     var isPad: Bool {
@@ -1087,6 +1207,21 @@ struct ScreenColor: CustomStringConvertible {
     /// Largest minus smallest channel: 0 for a grey.
     var tint: Double {
         return max(red, max(green, blue)) - min(red, min(green, blue))
+    }
+
+    /// WCAG 2.x relative luminance.
+    var luminance: Double {
+        return 0.2126 * ScreenColor.linear(red) + 0.7152 * ScreenColor.linear(green)
+            + 0.0722 * ScreenColor.linear(blue)
+    }
+
+    /// WCAG 2.x contrast ratio of white text on this colour (1...21).
+    var contrastWithWhite: Double {
+        return 1.05 / (luminance + 0.05)
+    }
+
+    private static func linear(_ channel: Double) -> Double {
+        return channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
     }
 
     var description: String {
@@ -1136,6 +1271,54 @@ struct ScreenPixels {
         let o: Int = (row * width + column) * 4
         return ScreenColor(red: Double(bytes[o]) / 255, green: Double(bytes[o + 1]) / 255,
                            blue: Double(bytes[o + 2]) / 255)
+    }
+
+    /// Every pixel of a rectangle given in screen points, as RGB bytes; nil if no pixel of it is in the screenshot.
+    private func samples(in rect: CGRect) -> [(r: UInt8, g: UInt8, b: UInt8)]? {
+        let left: Int = max(0, Int(((rect.minX - origin.x) * scale).rounded(.up)))
+        let right: Int = min(width, Int(((rect.maxX - origin.x) * scale).rounded(.down)))
+        let top: Int = max(0, Int(((rect.minY - origin.y) * scale).rounded(.up)))
+        let bottom: Int = min(height, Int(((rect.maxY - origin.y) * scale).rounded(.down)))
+        guard left < right, top < bottom else { return nil }
+        var list: [(r: UInt8, g: UInt8, b: UInt8)] = []
+        list.reserveCapacity((right - left) * (bottom - top))
+        for row in top..<bottom {
+            for column in left..<right {
+                let o: Int = (row * width + column) * 4
+                list.append((r: bytes[o], g: bytes[o + 1], b: bytes[o + 2]))
+            }
+        }
+        return list
+    }
+
+    private static func median(_ values: [UInt8]) -> Double {
+        let sorted: [UInt8] = values.sorted()
+        return Double(sorted[sorted.count / 2]) / 255
+    }
+
+    /// The median colour (channel by channel) of a rectangle: the surface of a control whose content covers less
+    /// than half of it.
+    func median(in rect: CGRect) -> ScreenColor? {
+        guard let list = samples(in: rect), !list.isEmpty else { return nil }
+        return ScreenColor(red: ScreenPixels.median(list.map { $0.r }), green: ScreenPixels.median(list.map { $0.g }),
+                           blue: ScreenPixels.median(list.map { $0.b }))
+    }
+
+    /// How strongly the content of a rectangle stands out from its surface: the step (largest channel difference,
+    /// 0...1, in display values, so it is proportional to the content's opacity) from the median colour to the
+    /// 99.5th-percentile pixel. The percentile ignores a few stray pixels (a glass highlight) but keeps a thin glyph.
+    func ink(in rect: CGRect) -> Double? {
+        guard let list = samples(in: rect), !list.isEmpty, let surface = median(in: rect) else { return nil }
+        var steps: [Double] = []
+        steps.reserveCapacity(list.count)
+        for sample in list {
+            let color: ScreenColor = ScreenColor(red: Double(sample.r) / 255, green: Double(sample.g) / 255,
+                                                 blue: Double(sample.b) / 255)
+            steps.append(surface.step(to: color))
+        }
+        steps.sort()
+        let index: Int = min(steps.count - 1, Int((Double(steps.count) * 0.995).rounded(.down)))
+        return steps[index]
     }
 }
 

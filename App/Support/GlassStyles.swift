@@ -15,11 +15,13 @@ extension View {
         }
     }
 
-    /// Tappable glass control; `selected` tints it with the accent colour.
-    func glassControl(selected: Bool = false, cornerRadius: CGFloat = 14) -> some View {
-        let glass: Glass = selected
-            ? Glass.regular.tint(Color.accentColor).interactive()
-            : Glass.regular.interactive()
+    /// Tappable glass control; `selected` tints it with `Theme.prominentTint` (white content keeps 4.5:1 on it in
+    /// both appearances). `interactive: false` (a disabled key) keeps the same surface but it no longer reacts to
+    /// touch.
+    func glassControl(selected: Bool = false, cornerRadius: CGFloat = 14, interactive: Bool = true) -> some View {
+        var glass: Glass = Glass.regular
+        if selected { glass = glass.tint(Theme.prominentTint) }
+        if interactive { glass = glass.interactive() }
         return self.glassEffect(glass, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 
@@ -28,9 +30,10 @@ extension View {
         return self.glassEffectID(id, in: namespace)
     }
 
-    /// Primary action: prominent glass button.
+    /// Primary action: prominent glass button, filled with `Theme.prominentTint` (its white label keeps 4.5:1 in
+    /// dark mode too; the light-appearance accent is the same colour).
     func primaryGlassButton() -> some View {
-        return self.buttonStyle(.glassProminent).controlSize(.large)
+        return self.buttonStyle(.glassProminent).tint(Theme.prominentTint).controlSize(.large)
     }
 
     /// Secondary action: regular glass button.
@@ -73,8 +76,21 @@ extension View {
     }
 
     /// Glass key of the action bar / number pad (replaces the fixed 14-pt radius where a size-driven one is wanted).
-    func glassKey(selected: Bool = false, cornerRadius: CGFloat) -> some View {
-        return self.glassControl(selected: selected, cornerRadius: cornerRadius)
+    /// `dimmed` draws the key's content (symbol, digit, label) at `Theme.keyContentOpacity`, inside the glass, so
+    /// the surface itself stays as it is (an opacity outside the glass does not show inside a `GlassGroup`).
+    /// `interactive: false` stops the glass reacting to touch. A disabled key passes `dimmed: true,
+    /// interactive: false`.
+    func glassKey(selected: Bool = false, cornerRadius: CGFloat, dimmed: Bool = false,
+                  interactive: Bool = true) -> some View {
+        return self
+            .opacity(Theme.keyContentOpacity(dimmed: dimmed))
+            .glassControl(selected: selected, cornerRadius: cornerRadius, interactive: interactive)
+    }
+
+    /// `glassKey` of a key that is enabled or not (`isEnabled` of its button): disabled = dimmed content, no touch
+    /// reaction.
+    func glassKey(selected: Bool = false, cornerRadius: CGFloat, enabled: Bool) -> some View {
+        return self.glassKey(selected: selected, cornerRadius: cornerRadius, dimmed: !enabled, interactive: enabled)
     }
 
     /// Circular glass icon button (home header).

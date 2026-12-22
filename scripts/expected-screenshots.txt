@@ -26,7 +26,9 @@
 # light-50-generated-mine-expert (test28_MinefieldGeneratedExpert) and light-54-home-continue-mine (test26_MinefieldBoard)
 # on every device: iPhone 17 89, iPhone 17e 96, Pro Max 86, iPad 99. The share page background fix adds
 # dark-42-share-card-killer (test20_VictoryRecordAndMotion) on every device and light-41-share-card-landscape
-# (test07_Completion) on iPad: iPhone 17 90, iPhone 17e 97, Pro Max 87, iPad 101. A new snap() in
+# (test07_Completion) on iPad: iPhone 17 90, iPhone 17e 97, Pro Max 87, iPad 101. Polish P1 adds light- and
+# dark-55-mine-clue-selected (test26_MinefieldBoard, a clue cell selected: 「雷」 and 「安全」 dimmed) on every device:
+# iPhone 17 92, iPhone 17e 99, Pro Max 89, iPad 103. A new snap() in
 # the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
@@ -131,6 +133,8 @@ light-52-custom-minefield all
 dark-53-share-card-mine all
 light-53-share-card-mine all
 light-54-home-continue-mine all
+dark-55-mine-clue-selected all
+light-55-mine-clue-selected all
 light-en-01-home iPhone-17e
 light-en-04-custom-classic iPhone-17e
 light-en-08-killer-board iPhone-17e

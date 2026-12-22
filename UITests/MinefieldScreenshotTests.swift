@@ -77,7 +77,8 @@ final class MinefieldScreenshotTests: XCTestCase {
 
     /// `mine-progress`: the board with its rails, the action row and the tool pad (shot 46, light and dark; iPad also
     /// in landscape). Layout probe on every device (and in iPad landscape): the board, both rails, both tool keys and
-    /// the box dial have frames inside the window and do not overlap. Light only: ⋯ → 「自动标安全」 and its single undo
+    /// the box dial have frames inside the window and do not overlap. A selected clue cell dims 「雷」 and 「安全」 (shot
+    /// 55, light and dark; polish P1). Light only: ⋯ → 「自动标安全」 and its single undo
     /// (M8b); marking input (mine, safe, undo, 连点) through the cell labels; then `mine-errors` with 错误提示 on (the
     /// default): the wrong mark's label says 错误 and row 3's rail is over (shot 47, light).
     /// The light `mine-progress` launch saves its game (`-uitest-record 1`), so its last step goes back to the home,
@@ -107,6 +108,7 @@ final class MinefieldScreenshotTests: XCTestCase {
                 XCUIDevice.shared.orientation = .portrait
                 _ = waitFor(app, "cell_5_2").frame
             }
+            checkClueSelected(app, appearance: appearance)
             if appearance == "light" {
                 checkAutoSafe(app)
                 checkInput(app)
@@ -126,6 +128,38 @@ final class MinefieldScreenshotTests: XCTestCase {
                 snap("47-mine-errors", appearance: appearance)
                 errors.terminate()
             }
+        }
+    }
+
+    /// Polish P1 (A1): with r5c2 (closed, undecided) selected 「雷」 and 「安全」 are enabled; selecting the clue cell
+    /// r5c6 disables both and dims their content (against the same key's ink a moment before). Shot
+    /// 55-mine-clue-selected. Then r5c2 is selected again and the keys are back.
+    @MainActor
+    private func checkClueSelected(_ app: XCUIApplication, appearance: String) {
+        XCTAssertTrue(waitFor(app, "tool_mine").isEnabled, "tool_mine is disabled on an undecided cell")
+        XCTAssertTrue(waitFor(app, "tool_safe").isEnabled, "tool_safe is disabled on an undecided cell")
+        let mineInk: Double = keyInk(app, "tool_mine")
+        let safeInk: Double = keyInk(app, "tool_safe")
+        tap(app, "cell_5_6")
+        waitForEnabled(app, "tool_mine", false)
+        waitForEnabled(app, "tool_safe", false)
+        snap("55-mine-clue-selected", appearance: appearance)
+        checkDimmed(app, "tool_mine", enabledInk: mineInk, appearance + " 「雷」 on a clue cell")
+        checkDimmed(app, "tool_safe", enabledInk: safeInk, appearance + " 「安全」 on a clue cell")
+        tap(app, "cell_5_2")
+        waitForEnabled(app, "tool_mine", true)
+        waitForEnabled(app, "tool_safe", true)
+    }
+
+    /// Waits until the element is enabled (or disabled); fails otherwise.
+    @MainActor
+    private func waitForEnabled(_ app: XCUIApplication, _ identifier: String, _ enabled: Bool) {
+        let el: XCUIElement = element(app, identifier)
+        let predicate = NSPredicate(format: enabled ? "enabled == true" : "enabled == false")
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: el)
+        let result = XCTWaiter().wait(for: [expectation], timeout: UITestSupport.defaultTimeout)
+        if result != XCTWaiter.Result.completed {
+            XCTFail(identifier + (enabled ? " is not enabled" : " is not disabled"))
         }
     }
 

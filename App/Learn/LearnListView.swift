@@ -104,7 +104,7 @@ struct LearnLessonRow: View {
                     .foregroundStyle(Color.white)
                     .frame(width: 28, height: 28)
                     .background {
-                        Circle().fill(Color.accentColor)
+                        Circle().fill(Theme.prominentTint)
                     }
                 Text(verbatim: row.title)
                     .font(.body)

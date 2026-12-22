@@ -34,6 +34,11 @@ final class ScreenshotTests: XCTestCase {
             waitFor(app, "level_1")
             waitFor(app, "levels_next")
             snap("03-levels", appearance: appearance)
+            if appearance == "dark" {
+                // Polish P1 (A2): the main button is the deep blue in dark too, so its white label stays readable.
+                checkFillContrast(app, "levels_next", minimum: UITestSupport.prominentFillMinContrast,
+                                  "dark levels_next")
+            }
             app.terminate()
         }
     }
@@ -153,6 +158,10 @@ final class ScreenshotTests: XCTestCase {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance,
                                 extraArguments: UITestSupport.fixtureArguments("classic-almost"))
+            // Polish P1 (A1): every digit but 9 is used up; a used-up key is dimmed and disabled.
+            XCTAssertTrue(waitFor(app, "pad_9").isEnabled, "pad_9 has one digit left")
+            XCTAssertFalse(waitFor(app, "pad_1").isEnabled, "pad_1 is used up")
+            checkDimmed(app, "pad_1", against: "pad_9", appearance + " used-up pad_1")
             completeFixture(app, cell: "cell_9_1", digit: "pad_9")
             waitFor(app, "completion_next")
             waitForLabel(app, "completion_time", containing: UITestSupport.recordWord)
@@ -179,6 +188,10 @@ final class ScreenshotTests: XCTestCase {
             tap(app, "cell_1_1")
             waitFor(app, "pad_1")
             snap("10-generated-classic-expert", appearance: appearance)
+            // Polish P1 (A1): nothing to undo on a new board, so 撤销 is dimmed beside 擦除.
+            XCTAssertFalse(waitFor(app, "action_undo").isEnabled, "action_undo is enabled on a new board")
+            XCTAssertTrue(waitFor(app, "action_erase").isEnabled, "action_erase is disabled")
+            checkDimmed(app, "action_undo", against: "action_erase", appearance + " 撤销 on a new board")
             app.terminate()
         }
     }
@@ -631,6 +644,9 @@ final class ScreenshotTests: XCTestCase {
         waitFor(app, "lesson_caption")
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
         snap("25-lesson", appearance: "light")
+        // Polish P1 (A1): on the first card ◀ is disabled and dimmed beside ▶.
+        XCTAssertFalse(waitFor(app, "lesson_prev").isEnabled, "lesson_prev is enabled on the first card")
+        checkDimmed(app, "lesson_prev", against: "lesson_next", "light lesson ◀ on the first card")
         if isPad {
             snapLandscape(app, "25-lesson-landscape", appearance: "light", waitIdentifier: "lesson_card")
         }
@@ -659,6 +675,8 @@ final class ScreenshotTests: XCTestCase {
         waitFor(darkLearn, "lesson_caption")
         waitForLabel(darkLearn, "lesson_counter", containing: UITestSupport.lessonFirstCard)
         snap("25-lesson", appearance: "dark")
+        XCTAssertFalse(waitFor(darkLearn, "lesson_prev").isEnabled, "lesson_prev is enabled on the first card")
+        checkDimmed(darkLearn, "lesson_prev", against: "lesson_next", "dark lesson ◀ on the first card")
         tap(darkLearn, "lesson_next")
         tap(darkLearn, "lesson_next")
         waitForLabel(darkLearn, "lesson_counter", containing: UITestSupport.lessonThirdCard)

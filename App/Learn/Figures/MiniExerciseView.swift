@@ -89,6 +89,8 @@ struct MiniKey: View {
     let accent: Bool
     let action: () -> Void
 
+    @Environment(\.isEnabled) private var isEnabled
+
     var body: some View {
         Button(action: action) {
             Text(verbatim: title)
@@ -99,7 +101,7 @@ struct MiniKey: View {
                 .minimumScaleFactor(0.7)
                 .frame(width: width, height: MiniExerciseView.keyHeight)
                 .contentShape(Rectangle())
-                .glassKey(cornerRadius: 14)
+                .glassKey(cornerRadius: 14, enabled: isEnabled)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
