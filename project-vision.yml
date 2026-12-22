@@ -52,7 +52,8 @@ targets:
       # of Vision/: everything in it ships in the app.
       - path: Vision
       # The 13 files of App/ shared unedited (PLAN-visionos §7.2): the type-reference closure of GameModel.swift
-      # plus GameLoader.swift. S3 adds the three Learn files below them (16 in all).
+      # plus GameLoader.swift. S3 adds the three Learn files below them (16 in all), and Vision V1 the seven files
+      # after those (23 in all).
       - path: App/Model/GameModel.swift
       - path: App/Model/AppModel.swift
       - path: App/Model/Stores.swift
@@ -75,6 +76,24 @@ targets:
       - path: App/Learn/LessonModel.swift
       - path: App/Learn/LessonCopy.swift
       - path: App/Learn/Figures/BoardFigures.swift
+      # Vision V1 (visionOS sync plan §2.4, §4; minefield merged at daf8647): the files the shared models above refer to
+      # since that merge, compiled unedited. They are here to compile only: visionOS shows no Minefield, sweep or
+      # sync yet.
+      #   MineGlyph        MineCellKind, MineCellDisplay       <- GameModel, MineExplainModel, Strings+Minefield
+      #   MineCounts       MineUnitCount                       <- GameModel
+      #   UnitSweep        UnitSweep                           <- GameModel
+      #   SyncCoordinator  SyncCoordinator, SyncStoreFactory   <- AppModel; SyncTrigger <- AppModel, GameModel (inert:
+      #                    productionStoreFactory returns nil)
+      #   MineExplainModel MineExplainModel                    <- GameModel
+      #   Strings+Minefield    S.mineAction*, S.mineTechnique  <- MineGlyph, Strings+MineExplain
+      #   Strings+MineExplain  S.mineExplain*, S.mineTechniqueName <- MineExplainModel
+      - path: App/Board/MineGlyph.swift
+      - path: App/Board/MineCounts.swift
+      - path: App/Board/UnitSweep.swift
+      - path: App/Sync/SyncCoordinator.swift
+      - path: App/Explain/MineExplainModel.swift
+      - path: App/Support/Strings+Minefield.swift
+      - path: App/Support/Strings+MineExplain.swift
       # Shared resources (§7.2): both String Catalogs, the privacy manifest, and the asset catalog, which holds only
       # the accent colour (the iOS icon is App/AppIcon.icon, which this target does not use).
       # The folder holds exactly the two catalogs (Localizable.xcstrings, InfoPlist.xcstrings); as a folder source

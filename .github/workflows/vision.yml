@@ -3,12 +3,15 @@ name: Vision
 # visionOS app (PLAN-visionos): the no-edit check and the lesson shim drift check, then build, unit tests and hub,
 # board and Learn screenshots on the visionOS simulator; alongside, a check and flat preview of the layered visionOS
 # app icon.
-# Runs on pushes to the `vision` branch only (ci.yml runs on `main` and pull requests, so the two never overlap).
+# Runs on pushes to the `vision` and `vision-sync` branches (ci.yml runs on pushes to `main` and by hand, so the two
+# never overlap). `vision-sync` is where minefield is merged for visionOS (Vision V1). GitHub offers
+# `workflow_dispatch` only for workflows on the default branch, and this file is not on `main`, so a push is what
+# starts a run.
 # Uses no secrets, signs nothing and uploads nothing but run artifacts.
 
 on:
   push:
-    branches: [vision]
+    branches: [vision, vision-sync]
   workflow_dispatch:
 
 permissions:
@@ -27,14 +30,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # PLAN-visionos §3.2, acceptance S2: every path that differs from main is an added file (status A), and none
+      # PLAN-visionos §3.2, acceptance S2: every path that differs from the base is an added file (status A), and none
       # of them is under App/, Sources/, Tests/, AppTests/, UITests/ or is project.yml, Package.swift or
       # .github/workflows/ci.yml.
-      - name: No-edit check (git diff origin/main...HEAD)
+      # Vision V1 (visionOS sync plan §2.3): the base is minefield, whose iOS work is merged here and is not on main
+      # yet (against main every iOS change of minefield would count as an edit). Back to origin/main once minefield has
+      # landed there.
+      - name: No-edit check (git diff origin/minefield...HEAD)
         run: |
-          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
-          echo "HEAD $(git rev-parse HEAD), origin/main $(git rev-parse origin/main)"
-          ./scripts/vision-no-edit-check.sh origin/main
+          git fetch --no-tags origin "+refs/heads/minefield:refs/remotes/origin/minefield"
+          echo "HEAD $(git rev-parse HEAD), origin/minefield $(git rev-parse origin/minefield)"
+          ./scripts/vision-no-edit-check.sh origin/minefield
       # Learn (learn-infinite plan v2 §3.2.2, §7.4, slice S3): the lesson shim's copies of iOS declarations match their
       # sources byte for byte, and the check itself catches every mutation of its self-test.
       - name: Lesson shim drift check
@@ -109,6 +115,7 @@ jobs:
           for R in Localizable.xcstrings InfoPlist.xcstrings PrivacyInfo.xcprivacy Assets.xcassets VisionIcon.xcassets; do
             grep -q "$R in Resources" "$P" || { echo "::error::$R is not in a Resources phase"; FAIL=1; }
           done
+          # Every shared App/ file of project-vision.yml and every Swift file of Vision/ and VisionTests/.
           for S in GameModel AppModel Stores Route GameLoader ExplainModel ExplainLoader Strings L10n TimeFormat \
                    UITestConfig UITestFixtures QuickActions SudokuVisionApp VisionProbeTests \
                    VisionMetrics VisionRingGeometry VisionRingRules VisionRingView VisionNavigation \
@@ -120,7 +127,9 @@ jobs:
                    VisionLearnListView VisionLessonView VisionFigureBoard VisionFigureFrame VisionLearnPalette \
                    VisionLearnTests VisionFigurePlayer VisionPracticeLayer VisionMiniExerciseView \
                    VisionMathFigures VisionSymmetryExerciseView VisionExplainPanel VisionExplainCells \
-                   VisionExplainTests; do
+                   VisionExplainTests \
+                   MineGlyph MineCounts UnitSweep SyncCoordinator MineExplainModel Strings+Minefield \
+                   Strings+MineExplain VisionMinefieldDataTests; do
             # Exact build-file comment, so that one name cannot pass as a substring of another.
             grep -qF "/* $S.swift in Sources */" "$P" || { echo "::error::$S.swift is not in a Sources phase"; FAIL=1; }
           done

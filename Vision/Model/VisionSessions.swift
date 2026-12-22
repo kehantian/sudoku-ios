@@ -100,6 +100,9 @@ final class VisionGameSession {
     /// S1b: a classic preset Infinite request (`VisionPlayPolicy.infinitePreset`) is generated or resumed through the
     /// same guard (`startInfinite`, `resumeInfinite`); killer, custom and random requests are still refused, and the
     /// `infinite-almost` fixture is shown as itself only in a UI-test launch.
+    ///
+    /// Vision V1: Minefield is not shown yet. Its requests and slots are refused like killer ones, and a `mine-*`
+    /// fixture, which this digit board would draw as digits 1 and 2, shows the classic fixture as a killer one does.
     func start(app: AppModel) {
         guard applyCount == 0, !isEnded else { return }
         applyCount = 1
@@ -143,7 +146,8 @@ final class VisionGameSession {
         case .fixture(let name):
             var loaded: GameModel = UITestFixtures.model(named: name, app: app)
                 ?? UITestFixtures.classicProgress(app: app)
-            if loaded.isKiller || (loaded.isInfinite && !VisionGameSession.showsInfiniteFixture(loaded, app: app)) {
+            if loaded.isKiller || loaded.isMinefield
+                || (loaded.isInfinite && !VisionGameSession.showsInfiniteFixture(loaded, app: app)) {
                 loaded = UITestFixtures.classicProgress(app: app)
             }
             if loaded.persists {
