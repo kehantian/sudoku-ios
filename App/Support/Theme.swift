@@ -51,12 +51,81 @@ enum Theme {
         }
     }
 
-    /// Level tile fill (PLAN-v2 §3.2): completed = accent 14 %; otherwise primary 6 % (light) / white 8 % (dark).
+    // MARK: Section and tile surfaces (polish P3, A6; KT's decision D1 = C)
+
+    /// What a grouped section sits on. Drawn by `glassSection` / `glassTray` (GlassStyles.swift).
+    enum SectionSurface: Equatable, Sendable {
+        /// One real Liquid Glass shape behind the whole section.
+        case glass
+        /// A plain white fill of this opacity.
+        case frost(Double)
+        /// Nothing.
+        case clear
+    }
+
+    /// Opacity of the white fill of rows and untouched level tiles in dark mode.
+    static let darkRowFrost: Double = 0.08
+
+    /// Sections of 记录, 教学 and 更多: glass in light; in dark the plain 8 % white the rows always had, which reads
+    /// more clearly there than dark glass.
+    static func sectionSurface(dark: Bool) -> SectionSurface {
+        return dark ? SectionSurface.frost(darkRowFrost) : SectionSurface.glass
+    }
+
+    /// The tray behind the level tiles: the same glass section in light; in dark the tiles sit on the page itself.
+    static func levelTraySurface(dark: Bool) -> SectionSurface {
+        return dark ? SectionSurface.clear : SectionSurface.glass
+    }
+
+    /// Corner radius of a grouped section: the one iOS 26 gives (and clips) an inset-grouped list section.
+    static let sectionCornerRadius: CGFloat = 26
+
+    /// Level tile fill (plain: the tiles sit on the glass tray, no glass on glass): completed = accent 14 %;
+    /// otherwise white, 55 % on the light tray and 8 % in dark.
     static func levelTileFill(completed: Bool, dark: Bool) -> Color {
         if completed {
             return Color.accentColor.opacity(0.14)
         }
-        return dark ? Color.white.opacity(0.08) : Color.primary.opacity(0.06)
+        return Color.white.opacity(dark ? darkRowFrost : 0.55)
+    }
+
+    /// Hairline that sets a white untouched tile off the near-white light tray; none on completed or dark tiles.
+    static func levelTileRim(completed: Bool, dark: Bool) -> Color {
+        return completed || dark ? Color.clear : Color.black.opacity(0.08)
+    }
+
+    // MARK: One colour per meaning (polish P3, A9)
+
+    // Counted figures of 记录, 无限 and the victory card: a streak is orange, an award (trophy, best, new record)
+    // gold, a count of zero grey. The light tones are deeper than the system orange and the victory gold, which stay
+    // under 3:1 on light glass. The share card keeps its own colours.
+
+    /// Streak (flame).
+    static func streakColor(dark: Bool) -> Color {
+        return dark ? Color.orange : Color(red: 0xD6 / 255.0, green: 0x5F / 255.0, blue: 0x00 / 255.0)
+    }
+
+    /// Award: trophy, best streak, new best.
+    static func awardColor(dark: Bool) -> Color {
+        return dark ? VictoryPalette.goldDark : Color(red: 0xB2 / 255.0, green: 0x78 / 255.0, blue: 0x00 / 255.0)
+    }
+
+    /// Zero or empty count.
+    static let zeroColor: Color = Color.secondary
+
+    /// Icon of a solved count.
+    static func solvedTint(_ count: Int) -> Color {
+        return count > 0 ? Color.accentColor : zeroColor
+    }
+
+    /// Icon of a streak count.
+    static func streakTint(_ count: Int, dark: Bool) -> Color {
+        return count > 0 ? streakColor(dark: dark) : zeroColor
+    }
+
+    /// Icon of a best-streak count.
+    static func awardTint(_ count: Int, dark: Bool) -> Color {
+        return count > 0 ? awardColor(dark: dark) : zeroColor
     }
 
     static let homeMaxWidth: CGFloat = 520

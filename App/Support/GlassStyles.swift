@@ -117,6 +117,58 @@ extension View {
     }
 }
 
+// MARK: - Glass sections (polish P3, A6; KT's decision D1 = C)
+
+extension View {
+    /// Surface of a whole grouped section (记录, 教学, 更多): in light one real Liquid Glass shape behind all its rows,
+    /// in dark the plain fill of `Theme.sectionSurface`. Rows inside carry no glass and no fill of their own (no glass
+    /// on glass, one glass shape per section however long it is).
+    func glassSection(cornerRadius: CGFloat = Theme.sectionCornerRadius) -> some View {
+        return self.modifier(GlassSectionBackground(cornerRadius: cornerRadius, outset: 0,
+                                                    surface: Theme.sectionSurface(dark:)))
+    }
+
+    /// The same glass section as a tray behind a grid of plain tiles (levels), `outset` points larger than the grid
+    /// on every side, so the tiles keep their frames. Light only (`Theme.levelTraySurface`).
+    func glassTray(cornerRadius: CGFloat, outset: CGFloat) -> some View {
+        return self.modifier(GlassSectionBackground(cornerRadius: cornerRadius, outset: outset,
+                                                    surface: Theme.levelTraySurface(dark:)))
+    }
+}
+
+/// Draws a `Theme.SectionSurface` behind its content. The surface is a background, so a change of appearance (the
+/// picker in 更多 sits on such a section) swaps only the surface and the content keeps its identity.
+struct GlassSectionBackground: ViewModifier {
+    let cornerRadius: CGFloat
+    let outset: CGFloat
+    let surface: (_ dark: Bool) -> Theme.SectionSurface
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content.background {
+            shape(surface(colorScheme == ColorScheme.dark))
+                .padding(-outset)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private func shape(_ surface: Theme.SectionSurface) -> some View {
+        switch surface {
+        case .glass:
+            Color.clear
+                .glassEffect(Glass.regular, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        case .frost(let opacity):
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(Color.white.opacity(opacity))
+        case .clear:
+            Color.clear
+        }
+    }
+}
+
 // MARK: - APP-11: Liquid Glass segmented switch (home classic / killer, PLAN-app11 §3.3 option B)
 
 /// One segment of `GlassModeSwitch`: the value it selects, its title and the accessibility identifier of its button.

@@ -2,13 +2,13 @@ import SwiftUI
 import SudokuCore
 
 /// 「记录」 tab (PLAN-tabbar §2.3): the ended games grouped by local day, newest first, with the headers 「今天」,
-/// 「昨天」, then "11月28日" (with the year when it differs). Rows are view-only (`HistoryRow`), on a plain tinted
-/// fill (no glass). The first row is the stats strip (`HomeStats`, `stats_strip`; its own section without a header,
-/// not a history row, so `history_row_<n>` is unchanged). No history yet: the strip plus the empty state
-/// `history_empty` as an overlay of the list.
+/// 「昨天」, then "11月28日" (with the year when it differs). Rows are view-only (`HistoryRow`). Each day is one
+/// glass section (`glassSectionListRow`: one list row that holds the day's rows on one surface). The first row is the
+/// stats strip (`HomeStats`, `stats_strip`; its own section without a header, not a history row, so
+/// `history_row_<n>` is unchanged). No history yet: the strip plus the empty state `history_empty` as an overlay of
+/// the list.
 struct HistoryView: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.colorScheme) private var colorScheme
     /// Width of the screen, for the iPad column (`RegularColumnMargins`).
     @State private var width: CGFloat = 0
 
@@ -46,10 +46,7 @@ struct HistoryView: View {
             statsSection
             ForEach(all) { (section: HistoryListSection) in
                 Section {
-                    ForEach(section.items) { (item: HistoryListItem) in
-                        HistoryRow(record: item.record, index: item.index)
-                            .listRowBackground(rowFill)
-                    }
+                    dayRows(section)
                 } header: {
                     Text(verbatim: section.title)
                 }
@@ -76,9 +73,16 @@ struct HistoryView: View {
         }
     }
 
-    /// Plain tinted fill of every row (the level tiles' "not completed" fill).
-    private var rowFill: Color {
-        return Theme.levelTileFill(completed: false, dark: colorScheme == ColorScheme.dark)
+    /// The rows of one day on one glass section, separated from the title on.
+    private func dayRows(_ section: HistoryListSection) -> some View {
+        let last: Int? = section.items.last?.id
+        return VStack(spacing: 0) {
+            ForEach(section.items) { (item: HistoryListItem) in
+                HistoryRow(record: item.record, index: item.index)
+                    .sectionRowSeparator(leading: HistoryRow.titleLeading, last: item.id == last)
+            }
+        }
+        .glassSectionListRow(width: width)
     }
 
     /// Display model: one section per day (newest first) with the running row index across the whole list

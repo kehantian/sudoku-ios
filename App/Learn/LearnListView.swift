@@ -2,33 +2,19 @@ import SwiftUI
 import SudokuCore
 
 /// 「教学」 tab (PLAN-e4 §7.6, teach E4b): one inset-grouped section per non-empty group (基础, 技巧; 杀手数独 and 数学
-/// are not drawn while empty). Each row is a plain button with a running number, the title, the card count and a
-/// chevron; it pushes the lesson on `app.learnPath` (`learn_lesson_<id>`, label 「区块，3 张卡片」). The list is
-/// `learn_list`.
+/// are not drawn while empty), each on one glass surface (`glassSectionListRow`, polish P3). Each row is a plain
+/// button with a running number, the title, the card count and a chevron; it pushes the lesson on `app.learnPath`
+/// (`learn_lesson_<id>`, label 「区块，3 张卡片」). The list is `learn_list`.
 struct LearnListView: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.colorScheme) private var colorScheme
     /// Width of the screen, for the iPad column (`RegularColumnMargins`).
     @State private var width: CGFloat = 0
 
     var body: some View {
-        // iPad column (the width `RegularColumnMargins` starts at): the separators start at the title's leading
-        // edge, as in 「记录」 and 「更多」 (they started under the number, 4 or 9 pt in; polish P2, A5). Narrower: the
-        // system's inset.
-        let regular: Bool = width >= 700
-        let titleLeading: CGFloat = LearnLessonRow.titleLeading
         List {
             ForEach(LearnListView.sections()) { (section: LearnListSection) in
                 Section {
-                    ForEach(section.rows) { (row: LearnListRow) in
-                        LearnLessonRow(row: row) {
-                            open(row.lesson)
-                        }
-                        .alignmentGuide(HorizontalAlignment.listRowSeparatorLeading) { (d: ViewDimensions) in
-                            return regular ? titleLeading : d[HorizontalAlignment.listRowSeparatorLeading]
-                        }
-                        .listRowBackground(rowFill)
-                    }
+                    lessonRows(section)
                 } header: {
                     Text(verbatim: LessonCopy.groupTitle(section.group))
                 }
@@ -49,9 +35,19 @@ struct LearnListView: View {
         .navigationBarTitleDisplayMode(.large)
     }
 
-    /// Plain tinted fill of every row (as the 「记录」 rows).
-    private var rowFill: Color {
-        return Theme.levelTileFill(completed: false, dark: colorScheme == ColorScheme.dark)
+    /// The rows of one group on one glass section. The separators start at the title, as in 「记录」 and 「更多」
+    /// (polish P2, A5).
+    private func lessonRows(_ section: LearnListSection) -> some View {
+        let last: LessonID? = section.rows.last?.id
+        return VStack(spacing: 0) {
+            ForEach(section.rows) { (row: LearnListRow) in
+                LearnLessonRow(row: row) {
+                    open(row.lesson)
+                }
+                .sectionRowSeparator(leading: LearnLessonRow.titleLeading, last: row.id == last)
+            }
+        }
+        .glassSectionListRow(width: width)
     }
 
     private func open(_ lesson: LessonID) {
@@ -133,6 +129,7 @@ struct LearnLessonRow: View {
                     .foregroundStyle(Color.secondary.opacity(0.6))
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: Alignment.leading)
+            .padding(.vertical, SectionRowMetrics.controlInset)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

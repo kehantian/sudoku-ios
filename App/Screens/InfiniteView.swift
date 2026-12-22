@@ -102,7 +102,8 @@ struct InfiniteView: View {
     }
 }
 
-/// One picker row: name, ✓ completed, flame current streak (accent when > 0), trophy best streak, trailing icon.
+/// One picker row: name, ✓ completed, flame current streak (orange), trophy best streak (gold), trailing icon; a streak
+/// or best of 0 is grey (`Theme`, polish P3).
 struct InfiniteRowContent: View {
     enum Trailing {
         case play
@@ -125,8 +126,10 @@ struct InfiniteRowContent: View {
     }
 
     private static let cornerRadius: CGFloat = 24
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let dark: Bool = colorScheme == ColorScheme.dark
         let shape = RoundedRectangle(cornerRadius: InfiniteRowContent.cornerRadius, style: .continuous)
         HStack(spacing: large ? 20 : 12) {
             Text(name)
@@ -137,8 +140,8 @@ struct InfiniteRowContent: View {
             Spacer(minLength: 8)
             figure(icon: "checkmark", value: stats.completed, tint: Color.secondary)
             figure(icon: "flame", value: stats.currentStreak,
-                   tint: stats.currentStreak > 0 ? Color.accentColor : Color.secondary)
-            figure(icon: "trophy", value: stats.bestStreak, tint: Color.secondary)
+                   tint: Theme.streakTint(stats.currentStreak, dark: dark))
+            figure(icon: "trophy", value: stats.bestStreak, tint: Theme.awardTint(stats.bestStreak, dark: dark))
             trailingIcon
                 .frame(width: large ? 36 : 28)
         }

@@ -2,8 +2,8 @@ import SwiftUI
 import SudokuCore
 
 /// Numbered level list of one (mode, preset), PLAN-v2 §3.2: glass summary header (`levels_header`), 300 plain
-/// tinted tiles (no glass: far too many), 下一关 in a bottom band below the list and the ∞ toolbar button
-/// (`levels_random`).
+/// tiles (no glass of their own: far too many) that lie on one glass tray in light (polish P3), 下一关 in a bottom
+/// band below the list and the ∞ toolbar button (`levels_random`).
 struct LevelGridView: View {
     let mode: GameMode
     let preset: Preset
@@ -11,6 +11,10 @@ struct LevelGridView: View {
     @Environment(AppModel.self) private var app
 
     private let columns: [GridItem] = [GridItem(.adaptive(minimum: 64), spacing: 10)]
+
+    /// The tray reaches this far past the tiles on every side (half the 16 pt page margin and header gap), so the
+    /// tiles keep their frames; its corners are concentric with theirs.
+    private static let trayOutset: CGFloat = 8
 
     /// Gap between 下一关 and the bottom edge of the screen, equal to its side margin. The docked band ignores the
     /// bottom safe area (34 pt on an iPhone, 20 pt on an iPad); the home indicator ends about 13 pt above the edge.
@@ -31,6 +35,8 @@ struct LevelGridView: View {
                             levelButton(level)
                         }
                     }
+                    .glassTray(cornerRadius: LevelCell.cornerRadius + LevelGridView.trayOutset,
+                               outset: LevelGridView.trayOutset)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -162,7 +168,7 @@ struct LevelsHeader: View {
 }
 
 /// One tile of the level grid: number; completed → checkmark + best time; played → dot; current save → ring.
-/// Fills (PLAN-v2 §3.2, `Theme.levelTileFill`): completed accent 14 %, otherwise primary 6 % / white 8 % (dark).
+/// Fills (`Theme.levelTileFill`): completed accent 14 %, otherwise white 55 % with a hairline (light) / 8 % (dark).
 struct LevelCell: View {
     let level: Int
     let record: LevelRecord?
@@ -170,7 +176,16 @@ struct LevelCell: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private static let cornerRadius: CGFloat = 16
+    static let cornerRadius: CGFloat = 16
+
+    private var dark: Bool {
+        return colorScheme == ColorScheme.dark
+    }
+
+    /// Ring of the current save, else the hairline of an untouched tile.
+    private var rim: Color {
+        return isCurrent ? Color.accentColor : Theme.levelTileRim(completed: isCompleted, dark: dark)
+    }
 
     private var isCompleted: Bool {
         return record?.completed ?? false
@@ -192,11 +207,11 @@ struct LevelCell: View {
         .frame(maxWidth: .infinity, minHeight: 64)
         .background {
             RoundedRectangle(cornerRadius: LevelCell.cornerRadius, style: .continuous)
-                .fill(Theme.levelTileFill(completed: isCompleted, dark: colorScheme == .dark))
+                .fill(Theme.levelTileFill(completed: isCompleted, dark: dark))
         }
         .overlay {
             RoundedRectangle(cornerRadius: LevelCell.cornerRadius, style: .continuous)
-                .strokeBorder(Color.accentColor, lineWidth: isCurrent ? 2 : 0)
+                .strokeBorder(rim, lineWidth: isCurrent ? 2 : 1)
         }
         .contentShape(RoundedRectangle(cornerRadius: LevelCell.cornerRadius, style: .continuous))
         .accessibilityElement(children: .ignore)

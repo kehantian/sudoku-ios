@@ -5,17 +5,23 @@ import SudokuCore
 /// lightbulb n / xmark n (only when > 0; a bare lightbulb for an assisted game without filled hints) · play time ·
 /// star when it was a new best. Completed rows are normal; skipped and abandoned rows are dimmed (secondary). One
 /// accessibility element `history_row_<index>` whose Chinese label includes the clock text. No tap action and no
-/// chevron. The plain tinted fill is the list row background set by `HistoryView` (no glass).
+/// chevron. The surface is the day's glass section in `HistoryView`; the row has no fill or glass of its own.
 struct HistoryRow: View {
     let record: HistoryRecord
     /// Position in the whole list, 0 = newest (display order).
     let index: Int
+
+    @Environment(\.colorScheme) private var colorScheme
 
     init(record: HistoryRecord, index: Int) {
         self.record = record
         self.index = index
     }
 
+    private static let iconWidth: CGFloat = 24
+    private static let spacing: CGFloat = 10
+    /// Leading edge of the title inside the row (where the row separators start).
+    static let titleLeading: CGFloat = iconWidth + spacing
     /// Width of the trailing star slot (kept when there is no star, so the times line up).
     private static let starWidth: CGFloat = 16
 
@@ -58,16 +64,17 @@ struct HistoryRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: HistoryRow.spacing) {
             Image(systemName: outcomeIcon)
                 .font(Font.body)
                 .foregroundStyle(iconTint)
-                .frame(width: 24)
+                .frame(width: HistoryRow.iconWidth)
             Text(verbatim: S.historyTitle(record.request))
                 .font(Font.body)
                 .foregroundStyle(textTint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .padding(.vertical, SectionRowMetrics.textInset)
             Spacer(minLength: 8)
             if hasCounters {
                 counters
@@ -79,7 +86,7 @@ struct HistoryRow: View {
                 .fixedSize()
             Image(systemName: "star.fill")
                 .font(Font.footnote)
-                .foregroundStyle(Color.orange)
+                .foregroundStyle(Theme.awardColor(dark: colorScheme == ColorScheme.dark))
                 .opacity(record.newBest ? 1 : 0)
                 .frame(width: HistoryRow.starWidth)
         }
