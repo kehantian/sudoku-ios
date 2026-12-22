@@ -869,6 +869,19 @@ extension XCTestCase {
         el.tap()
     }
 
+    /// Taps the system back button of the top navigation bar (identifier `BackButton`, else the bar's first button).
+    @MainActor
+    func tapBack(_ app: XCUIApplication) {
+        let first: XCUIElement = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: UITestSupport.defaultTimeout), "no navigation bar button")
+        let back: XCUIElement = app.navigationBars.buttons["BackButton"]
+        if back.exists && back.isHittable {
+            back.tap()
+        } else {
+            first.tap()
+        }
+    }
+
     /// Opens the in-game ⋯ menu and taps one of its items: by identifier (3 s), else the button with `label`.
     @MainActor
     func openMenuItem(_ app: XCUIApplication, identifier: String, label: String) {

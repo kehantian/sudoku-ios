@@ -70,8 +70,9 @@ jobs:
       fail-fast: false
       matrix:
         # Every device runs its UI tests in two shards (CI fixes, `scripts/run-ui-tests.sh` 5th argument): shard 1 =
-        # HomeScreenIconTests + test01-test15, shard 2 = every other UI test. Each cell builds on its own, so one
-        # failing or flaky shard never stops another (fail-fast off). The collect job merges both shards of a device.
+        # HomeScreenIconTests + test01-test15 + test25_MinefieldHome, shard 2 = every other UI test. Each cell builds
+        # on its own, so one failing or flaky shard never stops another (fail-fast off). The collect job merges both
+        # shards of a device.
         # langs (APP-7, PLAN-app7 §8.3): the extra language launches of this device (test30_LanguageEnglish: en,
         # test31_LanguageTraditional: zh-Hant, both in shard 2); every other UI test pins zh-Hans in launchApp.
         # primary: the one cell with the icon checks, the localization check and the unit tests.

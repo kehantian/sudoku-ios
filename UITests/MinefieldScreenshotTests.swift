@@ -1,8 +1,8 @@
 import XCTest
 
-/// Minefield screenshots and checks (plan §7.4, slices M6, M7d, M8a and M8b). Not in shard 1's list of
-/// `run-ui-tests.sh`, so shard 2 runs them. Fixtures use the fixed board `MineSamplePuzzles.fixture` (N = 2), so the
-/// shots never depend on the generator.
+/// Minefield screenshots and checks (plan §7.4, slices M6, M7d, M8a, M8b and M8e). test25 is in shard 1's list of
+/// `run-ui-tests.sh` (M8e, to balance the shards); shard 2 runs the others. Fixtures use the fixed board
+/// `MineSamplePuzzles.fixture` (N = 2), so their shots never depend on the generator; only test28 generates its board.
 final class MinefieldScreenshotTests: XCTestCase {
 
     /// zh-Hans words of the minefield cell labels (`S.mineCellLabel`).
@@ -25,6 +25,8 @@ final class MinefieldScreenshotTests: XCTestCase {
     private static let idleHintText: String = "试试第 4 行第 2 列"
     /// ⋯ → 「自动标安全」 (`S.mineAutoSafe`).
     private static let autoSafeTitle: String = "自动标安全"
+    /// The hero line of the `mine-*` fixtures' save (`S.heroLine`: mode · difficulty · level).
+    private static let resumeLine: String = "雷区数独 · 中等 · 1"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -78,10 +80,16 @@ final class MinefieldScreenshotTests: XCTestCase {
     /// the box dial have frames inside the window and do not overlap. Light only: ⋯ → 「自动标安全」 and its single undo
     /// (M8b); marking input (mine, safe, undo, 连点) through the cell labels; then `mine-errors` with 错误提示 on (the
     /// default): the wrong mark's label says 错误 and row 3's rail is over (shot 47, light).
+    /// The light `mine-progress` launch saves its game (`-uitest-record 1`), so its last step goes back to the home,
+    /// where the resume card shows that game (`checkHomeContinue`, shot 54, M8e).
     @MainActor
     func test26_MinefieldBoard() throws {
         for appearance in UITestSupport.appearances {
-            let app = launchApp(appearance: appearance, extraArguments: UITestSupport.fixtureArguments("mine-progress"))
+            var arguments: [String] = UITestSupport.fixtureArguments("mine-progress")
+            if appearance == "light" {
+                arguments.append(contentsOf: UITestSupport.recordArguments)
+            }
+            let app = launchApp(appearance: appearance, extraArguments: arguments)
             waitFor(app, "cell_5_2")
             waitFor(app, "tool_mine")
             waitFor(app, "tool_safe")
@@ -102,6 +110,7 @@ final class MinefieldScreenshotTests: XCTestCase {
             if appearance == "light" {
                 checkAutoSafe(app)
                 checkInput(app)
+                checkHomeContinue(app, appearance: appearance)
             }
             app.terminate()
 
@@ -166,6 +175,19 @@ final class MinefieldScreenshotTests: XCTestCase {
         next.tap()
         waitForLabel(next, contains: MinefieldScreenshotTests.safeWord, "cell_6_2 after the latched tap")
         tap(app, "action_latch")
+    }
+
+    /// Leaves the saved game for the home and selects minefield: the resume card names the game. Shot
+    /// 54-home-continue-mine.
+    @MainActor
+    private func checkHomeContinue(_ app: XCUIApplication, appearance: String) {
+        tapBack(app)
+        waitForHomeTitle(app)
+        tap(app, "mode_minefield")
+        waitForSelected(app, "mode_minefield")
+        waitFor(app, "difficulty_expert")
+        waitForLabel(waitFor(app, "home_resume"), contains: MinefieldScreenshotTests.resumeLine, "home_resume")
+        snap("54-home-continue-mine", appearance: appearance)
     }
 
     // MARK: - test27: hint, explanation, victory
@@ -259,6 +281,23 @@ final class MinefieldScreenshotTests: XCTestCase {
             snapShareCard(almost, "53-share-card-mine", appearance: appearance)
             almost.terminate()
         }
+    }
+
+    // MARK: - test28: generated board
+
+    /// 专家 level 1 from the level list, as test08 and test09 do for the sudoku modes: the generated board appears
+    /// within 60 s with its rails and tools laid out. Shot 50-generated-mine-expert (light only).
+    @MainActor
+    func test28_MinefieldGeneratedExpert() throws {
+        let app = launchApp(appearance: "light")
+        tap(app, "mode_minefield")
+        waitForSelected(app, "mode_minefield")
+        tap(app, "difficulty_expert")
+        tap(app, "level_1")
+        waitFor(app, "cell_1_1", timeout: 60)
+        checkLayout(app, moment: "portrait")
+        snap("50-generated-mine-expert", appearance: "light")
+        app.terminate()
     }
 
     // MARK: - Helpers

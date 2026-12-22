@@ -110,9 +110,9 @@ or `gh workflow run ci.yml --ref <branch>`). GitHub Actions runs these jobs:
 2. **App**, eight jobs in parallel (`macos-26`): two shards for each simulator (iPhone 17, iPhone 17e, iPhone 17
    Pro Max and iPad Pro 13-inch (M5)). Each one generates the project, builds for testing, and runs its shard of the
    UI screenshot tests on its device in light and dark mode (`scripts/run-ui-tests.sh`, 5th argument; step limit
-   30 min, deadline 27 min). Shard 1 is `HomeScreenIconTests` and `test01`–`test15`; shard 2 is every other UI test
-   (the whole `SudokuUITests` target minus shard 1, so a new test always runs). One shard took at most about 19 min
-   (iPad) in the estimate from CI run 47307200644, against about 34 min for a whole device. Only the
+   30 min, deadline 27 min). Shard 1 is `HomeScreenIconTests`, `test01`–`test15` and `test25_MinefieldHome`; shard 2
+   is every other UI test (the whole `SudokuUITests` target minus shard 1, so a new test always runs). One shard took
+   at most about 19 min (iPad) in the estimate from CI run 47307200644, against about 34 min for a whole device. Only the
    iPhone 17 shard 1 job also checks that the layered app icon is in the built app (`scripts/verify-icon.sh`), renders it
    with Apple's `ictool` (artifact `icon-renders`), checks the localizations (`scripts/verify-localizations.sh`), and
    runs the unit tests (`SudokuCoreTests` and the hosted `SudokuAppTests`). Every UI launch pins the app's language

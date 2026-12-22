@@ -33,7 +33,7 @@ public struct SettingsData: Codable, Hashable, Sendable {
     public var iCloudSync: Bool
     /// The last custom minefield difficulty of the custom panel (as `classicCustom` / `killerCustom`).
     public var minefieldCustom: MinefieldCustom
-    /// The one-time minefield introduction has been shown (plan §5, M8).
+    /// The one-time minefield introduction has been shown (plan §5, M9).
     public var minefieldIntroSeen: Bool
 
     private enum CodingKeys: String, CodingKey {

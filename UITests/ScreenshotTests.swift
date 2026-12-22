@@ -1784,19 +1784,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(last.pushAt, before.pushAt, identifier + ": the path changed during the swipe")
     }
 
-    /// Taps the system back button of the top navigation bar (identifier `BackButton`, else the bar's first button).
-    @MainActor
-    private func tapBack(_ app: XCUIApplication) {
-        let first: XCUIElement = app.navigationBars.buttons.firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: UITestSupport.defaultTimeout), "no navigation bar button")
-        let back: XCUIElement = app.navigationBars.buttons["BackButton"]
-        if back.exists && back.isHittable {
-            back.tap()
-        } else {
-            first.tap()
-        }
-    }
-
     /// A short, slow drag from the left edge, held still before release: the interactive swipe-back starts and is
     /// cancelled, so nothing is popped. The drag starts 2 pt in and ends at 15 % of the width, at most 66 pt from the
     /// edge (15 % of the widest iPhone, 440 pt), at the slow velocity (250 pt/s); then the finger holds 1 s and lifts.
