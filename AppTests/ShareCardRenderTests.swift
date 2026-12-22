@@ -7,8 +7,9 @@ import SudokuCore
 /// The share card's image and its spoken sentence (improvement plan C, slice S1). The image checks are what CI can
 /// say about `ImageRenderer` without a screenshot: a PNG of 1080 × 1350 px, not blank, light and dark different and
 /// the right way round, the mode's mesh colours in the corners (so a `MeshGradient` that failed to draw, or drew a
-/// placeholder, is caught), the opaque panel, and the player's accent digits on the board. The sentences are the
-/// catalog values of the existing `S` keys in the three languages (read from `Localizable.xcstrings`).
+/// placeholder, is caught), the opaque panel, the player's accent digits on the board, and the minefield's beads,
+/// clues and blank safe cells (M8a). The sentences are the catalog values of the existing `S` keys in the three
+/// languages (read from `Localizable.xcstrings`).
 final class ShareCardRenderTests: XCTestCase {
 
     override func tearDown() {
@@ -45,6 +46,17 @@ final class ShareCardRenderTests: XCTestCase {
                                                            source: SeedSource.infinite(12))
         return ShareCardFacts(state: solved(SamplePuzzles.killerFixture), request: request,
                               facts: victory(newBest: true, streak: 4, newBestStreak: true))
+    }
+
+    /// 雷区数独 · 中等 · 1 (`MineSamplePuzzles.fixture`, as the UI-test fixtures label it), 12:34, three stars.
+    private static func mineFacts() -> ShareCardFacts {
+        return mineFacts(MineSamplePuzzles.fixturePuzzle)
+    }
+
+    private static func mineFacts(_ puzzle: Puzzle) -> ShareCardFacts {
+        let request: GenerationRequest = GenerationRequest(mode: .minefield, difficulty: Difficulty.preset(.medium),
+                                                           source: SeedSource.level(1))
+        return ShareCardFacts(state: solved(puzzle), request: request, facts: victory())
     }
 
     // MARK: - Pixels
@@ -123,12 +135,14 @@ final class ShareCardRenderTests: XCTestCase {
 
     // MARK: - Image
 
-    /// PNG signature, an IHDR of 1080 × 1350, and the same size once decoded: for light / dark × classic / killer.
+    /// PNG signature, an IHDR of 1080 × 1350, and the same size once decoded: for light / dark × classic / killer /
+    /// minefield.
     @MainActor
     func testPNGSignatureAndSize() {
         L10n.use(language: "zh-Hans")
         let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
-        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts()] {
+        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts(),
+                      ShareCardRenderTests.mineFacts()] {
             for dark in [false, true] {
                 let what: String = "\(facts.mode.rawValue) dark=\(dark)"
                 let data: Data = ShareCardRenderTests.render(facts, dark: dark)
@@ -154,7 +168,8 @@ final class ShareCardRenderTests: XCTestCase {
     @MainActor
     func testNotBlankAndAppearance() {
         L10n.use(language: "zh-Hans")
-        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts()] {
+        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts(),
+                      ShareCardRenderTests.mineFacts()] {
             let what: String = facts.mode.rawValue
             let lightData: Data = ShareCardRenderTests.render(facts, dark: false)
             let darkData: Data = ShareCardRenderTests.render(facts, dark: true)
@@ -181,7 +196,8 @@ final class ShareCardRenderTests: XCTestCase {
     @MainActor
     func testBackgroundCorners() {
         L10n.use(language: "zh-Hans")
-        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts()] {
+        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts(),
+                      ShareCardRenderTests.mineFacts()] {
             for dark in [false, true] {
                 let want: [MeshPalette.RGB] = MeshPalette.meshRGB(mode: facts.mode, style: BackgroundStyle.home,
                                                                   dark: dark)
@@ -338,11 +354,153 @@ final class ShareCardRenderTests: XCTestCase {
         XCTAssertGreaterThan(ink, 500, "the givens and the box lines")
     }
 
+    // MARK: - Minefield board (M8a)
+
+    /// Centre of board cell `i` in image pixels, from the card's own measures: the rows are centred in the card, the
+    /// board starts at (40.5, 50.5) pt = (121.5, 151.5) px, a cell is 93 px, so r1c1 is centred at (168, 198).
+    private static func cellCenter(_ i: Int) -> (x: Int, y: Int) {
+        typealias M = ShareCardMetrics
+        let rows: CGFloat = M.titleHeight + M.titleGap + M.board + M.boardGap + M.timeHeight + M.timeGap
+            + M.statsHeight + M.footerGap + M.footerHeight
+        let left: CGFloat = (M.size.width - M.board) / 2
+        let top: CGFloat = (M.size.height - rows) / 2 + M.titleHeight + M.titleGap
+        let x: CGFloat = (left + (CGFloat(i % 9) + 0.5) * M.cell) * ShareCardRenderer.scale
+        let y: CGFloat = (top + (CGFloat(i / 9) + 0.5) * M.cell) * ShareCardRenderer.scale
+        return (Int(x.rounded()), Int(y.rounded()))
+    }
+
+    /// The window of a cell that holds everything the card may draw in it: 28 px to each side of the centre. A bead
+    /// reaches 24 px and a ring would reach 14 px; the grid lines and the board's rounded corners stay outside.
+    private static let cellReach: Int = 28
+
+    /// Pixels of that window that are not the light board's white.
+    private static func markedPixels(_ image: Pixels, cell: Int) -> Int {
+        let c = cellCenter(cell)
+        var count: Int = 0
+        for y in (c.y - cellReach)...(c.y + cellReach) {
+            for x in (c.x - cellReach)...(c.x + cellReach) {
+                let p = image.rgb(x, y)
+                if min(p.r, min(p.g, p.b)) < 0.97 {
+                    count += 1
+                }
+            }
+        }
+        return count
+    }
+
+    /// Luminance of the darkest pixel of that window (the solid core of a digit's strokes).
+    private static func darkestLuminance(_ image: Pixels, cell: Int) -> Double {
+        let c = cellCenter(cell)
+        var darkest: Double = 1
+        for y in (c.y - cellReach)...(c.y + cellReach) {
+            for x in (c.x - cellReach)...(c.x + cellReach) {
+                darkest = min(darkest, image.luminance(x, y))
+            }
+        }
+        return darkest
+    }
+
+    /// The light minefield card (row 1 of the fixture: `1 * . . . 1 1 . *`):
+    /// - every mine is a bead in ink #1F2430, not in the text colour. Sampled 10 px right of and below the cell's
+    ///   centre (r1c2: (271, 208)), inside the bead (radius 0.26 × 93 = 24 px) and clear of the highlight dot (radius
+    ///   7 px, centred 7 px left of and above the centre: (254, 191)), which is lighter;
+    /// - every closed safe cell is white all over (r1c3 is centred at (354, 198)): no ring, no answer code;
+    /// - open cells carry their clue: near-black, 0 in the secondary grey (r6c1);
+    /// - no accent blue anywhere on the board.
+    @MainActor
+    func testMinefieldCardShowsBeadsCluesAndBlankSafeCells() {
+        L10n.use(language: "zh-Hans")
+        let facts: ShareCardFacts = ShareCardRenderTests.mineFacts()
+        // The cells above, from the fixture itself.
+        XCTAssertEqual(facts.mineLayout.count, 81)
+        XCTAssertEqual(facts.clueNumbers.count, 81)
+        if facts.mineLayout.count != 81 || facts.clueNumbers.count != 81 { return }
+        XCTAssertTrue(facts.mineLayout[1], "r1c2 is a mine")
+        XCTAssertFalse(facts.mineLayout[2], "r1c3 is safe")
+        XCTAssertEqual(facts.clueNumbers[2], -1, "r1c3 is closed")
+        XCTAssertEqual(facts.clueNumbers[45], 0, "r6c1 is an open 0")
+        // The pixels above, from the card's measures.
+        let mine = ShareCardRenderTests.cellCenter(1)
+        XCTAssertEqual(mine.x, 261)
+        XCTAssertEqual(mine.y, 198)
+        let safe = ShareCardRenderTests.cellCenter(2)
+        XCTAssertEqual(safe.x, 354)
+        XCTAssertEqual(safe.y, 198)
+
+        guard let image = ShareCardRenderTests.pixels(ShareCardRenderTests.render(facts, dark: false)) else {
+            XCTFail("no pixels")
+            return
+        }
+        XCTAssertEqual(image.width, 1080)
+        XCTAssertEqual(image.height, 1350)
+        if image.width != 1080 || image.height != 1350 { return }
+
+        for i in 0..<81 {
+            let what: String = "r\(i / 9 + 1)c\(i % 9 + 1)"
+            let c = ShareCardRenderTests.cellCenter(i)
+            if facts.mineLayout[i] {
+                let ink = image.rgb(c.x + 10, c.y + 10)
+                XCTAssertEqual(ink.r, 0x1F / 255.0, accuracy: 0.03, what + " bead red")
+                XCTAssertEqual(ink.g, 0x24 / 255.0, accuracy: 0.03, what + " bead green")
+                XCTAssertEqual(ink.b, 0x30 / 255.0, accuracy: 0.03, what + " bead blue")
+                XCTAssertGreaterThan(image.luminance(c.x - 7, c.y - 7), 0.5, what + " bead highlight")
+            } else if facts.clueNumbers[i] < 0 {
+                XCTAssertEqual(ShareCardRenderTests.markedPixels(image, cell: i), 0, what + " must be blank")
+            } else if facts.clueNumbers[i] == 0 {
+                XCTAssertEqual(ShareCardRenderTests.darkestLuminance(image, cell: i), 0.49, accuracy: 0.07,
+                               what + " is a secondary 0")
+            } else {
+                XCTAssertLessThan(ShareCardRenderTests.darkestLuminance(image, cell: i), 0.15, what + " shows its clue")
+            }
+        }
+
+        var accent: Int = 0
+        for y in stride(from: 157, to: 983, by: 2) {
+            for x in stride(from: 127, to: 953, by: 2) {
+                let p = image.rgb(x, y)
+                if p.b - p.r > 0.2 {
+                    accent += 1
+                }
+            }
+        }
+        XCTAssertEqual(accent, 0, "no accent blue on the minefield board")
+    }
+
+    /// Malformed minefield data (the fixture with one mine missing): the card draws the grid only, never the answer
+    /// codes 1 and 2 as digits.
+    @MainActor
+    func testMalformedMinefieldCardShowsTheGridOnly() {
+        L10n.use(language: "zh-Hans")
+        let good: Puzzle = MineSamplePuzzles.fixturePuzzle
+        var solution: [UInt8] = good.solution
+        solution[1] = MineRules.safeValue
+        let facts: ShareCardFacts = ShareCardRenderTests.mineFacts(
+            Puzzle(mode: .minefield, givens: good.givens, solution: solution))
+        XCTAssertEqual(facts.mineLayout, [])
+        XCTAssertEqual(facts.clueNumbers, [])
+        XCTAssertEqual(facts.digits.count, 81, "there are codes that could be drawn by mistake")
+
+        guard let image = ShareCardRenderTests.pixels(ShareCardRenderTests.render(facts, dark: false)) else {
+            XCTFail("no pixels")
+            return
+        }
+        XCTAssertEqual(image.width, 1080)
+        XCTAssertEqual(image.height, 1350)
+        if image.width != 1080 || image.height != 1350 { return }
+        for i in 0..<81 {
+            XCTAssertEqual(ShareCardRenderTests.markedPixels(image, cell: i), 0,
+                           "r\(i / 9 + 1)c\(i % 9 + 1) must be blank")
+        }
+        // The box line right of column 3: 4.5 px wide, centred at x = 121.5 + 279 = 400.5.
+        XCTAssertLessThan(image.luminance(400, 198), 0.35, "the grid is still drawn")
+    }
+
     // MARK: - Spoken sentence
 
-    private func sentences() -> (classic: String, killer: String) {
+    private func sentences() -> (classic: String, killer: String, mine: String) {
         return (ShareCardRenderer.spokenSummary(ShareCardRenderTests.classicFacts()),
-                ShareCardRenderer.spokenSummary(ShareCardRenderTests.killerFacts()))
+                ShareCardRenderer.spokenSummary(ShareCardRenderTests.killerFacts()),
+                ShareCardRenderer.spokenSummary(ShareCardRenderTests.mineFacts()))
     }
 
     func testSpokenSummaryZhHans() {
@@ -350,6 +508,7 @@ final class ShareCardRenderTests: XCTestCase {
         let got = sentences()
         XCTAssertEqual(got.classic, "经典 · 简单 · 3，用时 12:34，3 颗星中的 2 颗，提示 1，错误 0")
         XCTAssertEqual(got.killer, "杀手数独 · 专家 · ∞，用时 12:34，新纪录，3 颗星中的 3 颗，提示 0，错误 0，连胜 4，最佳连胜")
+        XCTAssertEqual(got.mine, "雷区数独 · 中等 · 1，用时 12:34，3 颗星中的 3 颗，提示 0，错误 0")
     }
 
     func testSpokenSummaryZhHant() {
@@ -357,6 +516,7 @@ final class ShareCardRenderTests: XCTestCase {
         let got = sentences()
         XCTAssertEqual(got.classic, "經典 · 簡單 · 3，用時 12:34，3 顆星中的 2 顆，提示 1，錯誤 0")
         XCTAssertEqual(got.killer, "殺手數獨 · 專家 · ∞，用時 12:34，新紀錄，3 顆星中的 3 顆，提示 0，錯誤 0，連勝 4，最佳連勝")
+        XCTAssertEqual(got.mine, "雷區數獨 · 中等 · 1，用時 12:34，3 顆星中的 3 顆，提示 0，錯誤 0")
     }
 
     func testSpokenSummaryEnglish() {
@@ -365,6 +525,7 @@ final class ShareCardRenderTests: XCTestCase {
         XCTAssertEqual(got.classic, "Classic · Easy · 3, Time 12:34, 2 of 3 stars, Hints 1, Mistakes 0")
         XCTAssertEqual(got.killer,
                        "Killer · Expert · ∞, Time 12:34, New Record, 3 of 3 stars, Hints 0, Mistakes 0, Streak 4, Best Streak")
+        XCTAssertEqual(got.mine, "Minefield · Medium · 1, Time 12:34, 3 of 3 stars, Hints 0, Mistakes 0")
     }
 
     /// A streak that is not a new best has no 「最佳连胜」; a level game has no streak part at all.

@@ -1,7 +1,8 @@
 import XCTest
 
-/// Minefield screenshots and checks (plan §7.4, slices M6 and M7d). Not in shard 1's list of `run-ui-tests.sh`, so shard 2 runs
-/// them. Fixtures use the fixed board `MineSamplePuzzles.fixture` (N = 2), so the shots never depend on the generator.
+/// Minefield screenshots and checks (plan §7.4, slices M6, M7d and M8a). Not in shard 1's list of `run-ui-tests.sh`,
+/// so shard 2 runs them. Fixtures use the fixed board `MineSamplePuzzles.fixture` (N = 2), so the shots never depend
+/// on the generator.
 final class MinefieldScreenshotTests: XCTestCase {
 
     /// zh-Hans words of the minefield cell labels (`S.mineCellLabel`).
@@ -162,8 +163,8 @@ final class MinefieldScreenshotTests: XCTestCase {
     /// 48-mine-explain. Light only: 「从头讲」 hides ✓ and explains from the open cells, 「从当前讲」 brings both back;
     /// ✓ moves to the next card; after ✕ r4c2 is a hinted mine; 提示 opens again. Then `mine-progress` with
     /// `-uitest-idle-hint 3` (light): the capsule 「试试第 4 行第 2 列」 appears and a tap on it opens the same first
-    /// card. Then `mine-almost` (light): marking r9c7 completes the game, shot 49-mine-completion. The share page is
-    /// not opened (M8).
+    /// card. Then `mine-almost` (light and dark): marking r9c7 completes the game, shot 49-mine-completion (light
+    /// only), then the share page of that game, shot 53-share-card-mine (M8a).
     @MainActor
     func test27_MinefieldHintVictory() throws {
         for appearance in UITestSupport.appearances {
@@ -234,14 +235,15 @@ final class MinefieldScreenshotTests: XCTestCase {
                 idle.terminate()
             }
 
+            let almost = launchApp(appearance: appearance,
+                                   extraArguments: UITestSupport.fixtureArguments("mine-almost"))
+            completeFixture(almost, cell: "cell_9_7", digit: "tool_mine")
+            waitFor(almost, "completion_next")
             if appearance == "light" {
-                let almost = launchApp(appearance: appearance,
-                                       extraArguments: UITestSupport.fixtureArguments("mine-almost"))
-                completeFixture(almost, cell: "cell_9_7", digit: "tool_mine")
-                waitFor(almost, "completion_next")
                 snap("49-mine-completion", appearance: appearance)
-                almost.terminate()
             }
+            snapShareCard(almost, "53-share-card-mine", appearance: appearance)
+            almost.terminate()
         }
     }
 

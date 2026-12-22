@@ -21,7 +21,8 @@
 # (test25_MinefieldHome), light- and dark-46-mine-board and light-47-mine-errors (test26_MinefieldBoard) on every device,
 # and light- and dark-46-mine-board-landscape on iPad: iPhone 17 82, iPhone 17e 89, Pro Max 79, iPad 92. Minefield M7d adds light- and
 # dark-48-mine-explain and light-49-mine-completion (test27_MinefieldHintVictory) on every device: iPhone 17 85,
-# iPhone 17e 92, Pro Max 82, iPad 95. A new snap() in
+# iPhone 17e 92, Pro Max 82, iPad 95. Minefield M8a adds light- and dark-53-share-card-mine
+# (test27_MinefieldHintVictory) on every device: iPhone 17 87, iPhone 17e 94, Pro Max 84, iPad 97. A new snap() in
 # the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
@@ -120,6 +121,8 @@ dark-48-mine-explain all
 light-48-mine-explain all
 light-49-mine-completion all
 light-52-custom-minefield all
+dark-53-share-card-mine all
+light-53-share-card-mine all
 light-en-01-home iPhone-17e
 light-en-04-custom-classic iPhone-17e
 light-en-08-killer-board iPhone-17e

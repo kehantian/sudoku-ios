@@ -166,21 +166,6 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The share page (improvement plan C, slice S2), from a settled victory screen: 「分享」 (`completion_share`) opens
-    /// the sheet with the rendered card (`share_card`) and its two buttons; snap; ✕ (`share_close`) → the victory
-    /// screen again. The two buttons are only checked to exist: the system share sheet and Photos are never opened.
-    @MainActor
-    private func snapShareCard(_ app: XCUIApplication, _ name: String, appearance: String) {
-        tap(app, "completion_share")
-        waitFor(app, "share_card")
-        waitFor(app, "share_send")
-        waitFor(app, "share_save")
-        snap(name, appearance: appearance)
-        tap(app, "share_close")
-        waitForDisappearance(app, "share_card")
-        waitFor(app, "completion_back")
-    }
-
     @MainActor
     func test08_GenerateClassic() throws {
         for appearance in UITestSupport.appearances {
