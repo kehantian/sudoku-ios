@@ -1,4 +1,5 @@
 import SwiftUI
+import SudokuCore
 
 /// The titles of the four root tabs (数独, 记录, 教学, 更多): the one place that says where they stand and how they look,
 /// so that they are level on every tab (KT: 「首页位置满意，顺手把记录、教学、更多三个 Tab 的标题高度也齐平一下」).
