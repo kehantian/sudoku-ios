@@ -101,8 +101,8 @@ final class AppModel {
 
     /// Keys of the slot files on disk ("main", "inf-<mode>-<difficulty>"). Observable.
     private(set) var slotKeys: Set<String> = []
-    /// The most recently written slot (home's continue button). Refreshed when the slot or request changes and on
-    /// pause/leave, not after every move.
+    /// The most recently written slot (home's continue button). Refreshed when the slot or request changes, on
+    /// pause/leave and when the home comes on screen (`refreshRecentFromMemory`), not after every move.
     private(set) var recent: SaveSummary? = nil
     /// Request of the game in the main slot (level grid ring). Observable.
     private(set) var mainRequest: GenerationRequest? = nil
@@ -783,6 +783,19 @@ final class AppModel {
             }
         }
         return nil
+    }
+
+    /// The home comes on screen (polish P6, B4): its 「继续」 card catches up with the save in memory, so an interactive
+    /// swipe-back shows the board as it is now while the game is still on screen, before its pause saves it. `storeSave`
+    /// caches every move, so nothing is read, written or retired here. The save is that of the game being left (still
+    /// on top of the stack during a swipe), else the card's own. Without a card nothing happens: a card never appears
+    /// here, so the page keeps its size. A cancelled swipe leaves a card that is only newer. The clock is that of the
+    /// last move; the pause may still add the seconds since.
+    func refreshRecentFromMemory() {
+        guard let shown = recent else { return }
+        let slot: String = openGameSlot() ?? shown.slot
+        guard let save = slotCache[slot], !infinite.isStale(save.request) else { return }
+        setRecent(SaveSummary(slot: slot, save: save))
     }
 
     private func setRecent(_ summary: SaveSummary?) {

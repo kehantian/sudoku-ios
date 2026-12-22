@@ -170,6 +170,7 @@ struct HomeMetrics {
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Decides where the tab bar is (bottom: compact, in the bar row: regular), so which title-bar allowance applies.
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showsCustom: Bool = false
@@ -268,6 +269,11 @@ struct HomeView: View {
             // A home-screen quick action (APP-14) closes the 自定义 sheet before it navigates.
             showsCustom = false
         }
+        .onAppear {
+            // Polish P6 (B4): an interactive swipe-back brings the home on screen while the game is still there and
+            // unpaused; the 「继续」 card shows its board from the start instead of changing once the game has gone.
+            app.refreshRecentFromMemory()
+        }
     }
 
     // MARK: - UI-test probe
@@ -354,10 +360,24 @@ struct HomeView: View {
         }
         let line: String = S.heroLine(request)
         return HomeHero(summary: summary, line: line, height: m.heroHeight, boardSide: m.miniBoardSide,
-                        vertical: m.wide, large: m.regular, mode: app.selectedMode, action: { app.startHero() })
+                        vertical: m.wide, large: m.regular, mode: app.selectedMode, motion: modeMotion,
+                        action: { app.startHero() })
     }
 
     // MARK: - Mode switch
+
+    /// The mode switch animates (polish P6, B3); off (Reduce Motion, still UI tests) the new mode is there at once.
+    private var modeMotion: Bool {
+        return BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config)
+    }
+
+    /// One transaction moves the thumb, the counts, their rings and the start card in the time of the mesh cross-fade
+    /// (`MeshMotion`, 0.35 s), which `MeshBackground` runs itself.
+    private func switchMode(to mode: GameMode) {
+        withAnimation(MeshMotion.animation(modeMotion)) {
+            app.selectMode(mode)
+        }
+    }
 
     /// Classic / killer / minefield (K-M18, minefield M6): the Liquid Glass switch `GlassModeSwitch` (APP-11, all glass
     /// calls in `GlassStyles.swift`): a glass capsule track and a tinted interactive glass thumb that morphs between
@@ -380,9 +400,7 @@ struct HomeView: View {
                                          font: m.regular ? Font.title3.weight(.semibold) : Font.headline,
                                          tint: Theme.prominentTint,
                                          select: { (mode: GameMode) in
-                                             withAnimation {
-                                                 app.selectMode(mode)
-                                             }
+                                             switchMode(to: mode)
                                          })
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
@@ -430,6 +448,8 @@ struct HomeView: View {
         let done: Int = app.progress.completedCount(mode: app.selectedMode, preset: preset)
         return PresetTile(preset: preset, done: done, total: LevelCatalog.levelCount, height: m.tileHeight,
                           large: m.regular, action: { app.openLevels(preset) })
+            // The count rolls with the switch, as the 无限 tile's figures do.
+            .contentTransition(BoardMotion.countTransition(modeMotion, remaining: done))
     }
 
     private func infiniteTile(_ m: HomeMetrics) -> some View {

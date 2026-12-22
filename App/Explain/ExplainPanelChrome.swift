@@ -26,7 +26,8 @@ struct ExplainPanelSource {
 
 /// Shared layout of the explain panel (minefield M7b; PLAN-teach §3.7, D11), moved unchanged out of `ExplainPanel`:
 /// it takes the frame of the action bar + number pad. Title row (technique name, the 「教学 ›」 chip since teach E4b,
-/// 「从头讲」, counter), one sentence (spinner while the trace is computed), a chip row, then the keys. Only the
+/// 「从头讲」, counter), one sentence (a spinner once the trace takes longer than 0.3 s; until then nothing new shows and
+/// the title does not flip, polish P6, B1), a chip row, then the keys. Only the
 /// existing `glassCard` / `glassKey` wrappers. Since teach E4a the compact arrangement has a fixed height of its own
 /// (`compactHeight`, at most the slot): 3 sentence lines at scale ≥ 0.85 (4 outside Chinese, APP-7) and a chip row.
 ///
@@ -86,6 +87,10 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The trace has taken longer than `QuietProgress.delay`: the spinner and 「讲解」 as the title show.
+    @State private var showsProgress: Bool = false
+    /// The title of the last card shown, kept while the next trace loads quietly; nil = none yet (just opened).
+    @State private var heldTitle: String? = nil
 
     private let inset: CGFloat = 14
     private let keySpacing: CGFloat = 8
@@ -140,6 +145,12 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
             .glassCard(cornerRadius: 24)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("explain_panel")
+            .quietProgress(active: isLoading, visible: $showsProgress)
+            .onChange(of: loadedTitle, initial: true) { _, loaded in
+                if let text = loaded {
+                    heldTitle = text
+                }
+            }
             .onAppear {
                 // APP-18 review N1: the idle hint's tap mounts the panel already loaded at card 0, so neither change
                 // below fires; announce that opening card here.
@@ -187,14 +198,29 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
         }
     }
 
+    // MARK: - Quiet progress (polish P6, B1)
+
+    /// The title of a loaded card; nil while a trace loads.
+    private var loadedTitle: String? {
+        return isLoading ? nil : title
+    }
+
+    private var progressAnimation: Animation? {
+        return ChromeMotion.animation(BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config))
+    }
+
     // MARK: - Title row
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 8) {
-            Text(verbatim: title)
+        let shown: QuietTitle = QuietProgress.title(title, held: heldTitle, loading: isLoading, visible: showsProgress)
+        return HStack(alignment: .center, spacing: 8) {
+            Text(verbatim: shown.text)
                 .font(.headline)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .opacity(shown.isShown ? 1 : 0)
+                .animation(progressAnimation, value: showsProgress)
+                .accessibilityHidden(!shown.isShown)
                 .accessibilityIdentifier("explain_title")
             lessonChip
             Spacer(minLength: 4)
@@ -246,7 +272,8 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
             }
             .buttonStyle(.plain)
             .disabled(isLoading)
-            .opacity(isLoading ? 0.4 : 1)
+            .opacity(isLoading && showsProgress ? 0.4 : 1)
+            .animation(progressAnimation, value: showsProgress)
             .accessibilityLabel(source.toCurrent ? S.explainFromCurrent : S.explainFromStart)
             .accessibilityIdentifier("explain_restart")
         }
@@ -270,13 +297,17 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
     @ViewBuilder
     private func sentenceView(lines: Int) -> some View {
         if isLoading {
+            // In its place from the start, unseen for the quiet time, so nothing moves when it fades in.
             HStack(spacing: 8) {
                 ProgressView()
                 Text(verbatim: S.explainLoading)
                     .font(.body)
                     .foregroundStyle(Color.secondary)
             }
+            .opacity(showsProgress ? 1 : 0)
+            .animation(progressAnimation, value: showsProgress)
             .accessibilityElement(children: .combine)
+            .accessibilityHidden(!showsProgress)
             .accessibilityIdentifier("explain_loading")
         } else {
             Text(verbatim: sentence)

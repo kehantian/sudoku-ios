@@ -62,6 +62,16 @@ enum IdleHintPlacement: Equatable {
         return inside(boardSide: metrics.boardSide, height: height, flashed: flashed)
     }
 
+    /// The placements `choose` can return for this layout, whatever flashes: where `GameContent` keeps a slot for the
+    /// capsule to come and go in (polish P6, B2). In the board the edge depends on the flashed cells, so both count.
+    static func possible(metrics: GameMetrics, height: CGFloat) -> [IdleHintPlacement] {
+        let usual: IdleHintPlacement = choose(metrics: metrics, height: height, flashed: [])
+        if case .insideBoard = usual {
+            return [IdleHintPlacement.insideBoard(top: false), IdleHintPlacement.insideBoard(top: true)]
+        }
+        return [usual]
+    }
+
     /// Capsule height: the scaled 32 pt (`base`), at most 4 pt less than the iPhone gap (at least 20); elsewhere at
     /// most 44 pt (PLAN-idle-hint §4.2). `GameContent` passes its `@ScaledMetric`.
     static func bannerHeight(metrics: GameMetrics, base: CGFloat) -> CGFloat {
@@ -157,7 +167,8 @@ enum IdleHintCopy {
 }
 
 /// The glass capsule (PLAN-idle-hint §4.2, §4.6): the `lightbulb` of the 提示 key and one line. A tap opens 讲解 (as
-/// 提示); VoiceOver escape dismisses it. `slot` ≥ `height` is the tappable height (the whole iPhone gap).
+/// 提示); VoiceOver escape dismisses it. `slot` ≥ `height` is the tappable height (the whole iPhone gap). Its glass
+/// materialises when it comes and goes in a `GlassCapsuleSlot` (polish P6, B2).
 struct IdleHintBanner: View {
     let text: String
     let spoken: String
@@ -202,6 +213,7 @@ struct IdleHintBanner: View {
         .padding(.horizontal, 14)
         .frame(height: height)
         .glassCard(cornerRadius: height / 2, interactive: true)
+        .glassMaterialize()
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }

@@ -19,10 +19,12 @@ struct HomeHero: View {
     let large: Bool
     /// Without a save: the mode whose decorative preview is shown (the selected mode).
     let mode: GameMode
+    /// `BoardMotion.isOn`: a mode switch cross-fades the start card's preview and line (polish P6, B3).
+    let motion: Bool
     let action: () -> Void
 
     init(summary: SaveSummary?, line: String, height: CGFloat, boardSide: CGFloat, vertical: Bool, large: Bool,
-         mode: GameMode, action: @escaping () -> Void) {
+         mode: GameMode, motion: Bool, action: @escaping () -> Void) {
         self.summary = summary
         self.line = line
         self.height = height
@@ -30,6 +32,7 @@ struct HomeHero: View {
         self.vertical = vertical
         self.large = large
         self.mode = mode
+        self.motion = motion
         self.action = action
     }
 
@@ -125,11 +128,32 @@ struct HomeHero: View {
     }
 
     /// The saved board, else the faint preview of the selected mode.
-    private var miniBoard: MiniBoardView {
+    @ViewBuilder
+    private var miniBoard: some View {
         if let save = summary {
-            return MiniBoardView(values: save.values, givens: save.givens, side: boardSide, clues: save.clues,
-                                 cages: save.cages)
+            MiniBoardView(values: save.values, givens: save.givens, side: boardSide, clues: save.clues,
+                          cages: save.cages)
+        } else {
+            fadingPreview
         }
+    }
+
+    /// The preview; a mode switch cross-fades the old one with the new one, in the switch's transaction. The empty grid
+    /// behind them keeps the board opaque meanwhile, so only digits, cages and beads change. It ends 2 pt inside the
+    /// preview's edge (whose corner radius is `MiniBoardView`'s), so at rest nothing of it shows.
+    private var fadingPreview: some View {
+        let edge = RoundedRectangle(cornerRadius: max(6, boardSide * 0.06), style: .continuous)
+        return ZStack {
+            MiniBoardView(values: [], givens: [], side: boardSide)
+                .clipShape(edge.inset(by: 2))
+            preview
+                .id(mode)
+                .transition(BoardMotion.arriveTransition(motion))
+        }
+        .frame(width: boardSide, height: boardSide)
+    }
+
+    private var preview: MiniBoardView {
         switch mode {
         case .classic:
             return MiniBoardView(values: HomeHero.decorativeValues, givens: [], side: boardSide, muted: true)
@@ -211,6 +235,7 @@ struct HomeHero: View {
             Text(verbatim: line)
                 .font(large ? Font.title3 : Font.subheadline)
                 .foregroundStyle(Color.secondary)
+                .contentTransition(motion ? ContentTransition.opacity : ContentTransition.identity)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)

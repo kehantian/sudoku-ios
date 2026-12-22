@@ -9,6 +9,7 @@ import SudokuCore
 /// (`glassSectionListRow`, polish P3).
 struct MoreView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Width of the screen, for the iPad column (`RegularColumnMargins`).
     @State private var width: CGFloat = 0
     @State private var versionTaps: Int = 0
@@ -32,7 +33,7 @@ struct MoreView: View {
             .overlay {
                 if showsEgg {
                     eggCard
-                        .transition(AnyTransition.scale(scale: 0.8).combined(with: AnyTransition.opacity))
+                        .transition(eggTransition)
                 }
             }
             .navigationTitle(S.more)
@@ -182,18 +183,32 @@ struct MoreView: View {
         if versionTaps >= MoreView.eggTapCount {
             versionTaps = 0
             lastVersionTap = nil
-            withAnimation {
-                showsEgg = true
-            }
+            setEgg(shown: true)
         }
+    }
+
+    /// Shows or hides the card; at once with Reduce Motion (polish P6, B3; the rule of `BoardMotion.isOn`).
+    private func setEgg(shown: Bool) {
+        withAnimation(eggMotion ? Animation.default : nil) {
+            showsEgg = shown
+        }
+    }
+
+    private var eggMotion: Bool {
+        return BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config)
+    }
+
+    private var eggTransition: AnyTransition {
+        if !eggMotion {
+            return AnyTransition.identity
+        }
+        return AnyTransition.scale(scale: 0.8).combined(with: AnyTransition.opacity)
     }
 
     /// Small glass card in the middle of the screen; a tap hides it again.
     private var eggCard: some View {
         Button {
-            withAnimation {
-                showsEgg = false
-            }
+            setEgg(shown: false)
         } label: {
             Text(S.moreEgg)
                 .font(.title2.weight(.semibold))

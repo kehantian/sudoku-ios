@@ -1,0 +1,192 @@
+import XCTest
+
+/// Scripted taps for the motion review clips of polish P6 (plan §4.3): one test per clip, each in light and dark. They
+/// take no screenshots and check only that the script reached its screens; a person looks at the recordings.
+///
+/// Skipped unless the runner's environment has `UITEST_MOTION_REVIEW=1`, so no normal run (or CI shard) launches them.
+/// xcodebuild strips the `TEST_RUNNER_` prefix on the way to the runner. While `xcrun simctl io <udid> recordVideo
+/// shots/motion/<name>.mp4` records in another shell:
+///
+///     TEST_RUNNER_UITEST_MOTION_REVIEW=1 xcodebuild test-without-building … \
+///       -only-testing:SudokuUITests/MotionReviewTests/testClip1_LevelStart
+///
+/// The launches turn the app's motion on (`-uitest-motion 1`, `-uitest-animations on`). For the Reduce Motion pass turn
+/// Reduce Motion on in the simulator first: it wins over those arguments (`BoardMotion.isOn`).
+final class MotionReviewTests: XCTestCase {
+
+    /// `UITEST_MOTION_REVIEW`, or the unstripped name should a runner pass it through as it is.
+    private static var isRequested: Bool {
+        let environment: [String: String] = ProcessInfo.processInfo.environment
+        return environment["UITEST_MOTION_REVIEW"] == "1" || environment["TEST_RUNNER_UITEST_MOTION_REVIEW"] == "1"
+    }
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipUnless(MotionReviewTests.isRequested, "motion review: set TEST_RUNNER_UITEST_MOTION_REVIEW=1")
+    }
+
+    // MARK: - Clips
+
+    /// 1. Level start in each mode, on 专家, the slowest to generate: 「生成中」 only if it takes more than 0.3 s.
+    @MainActor
+    func testClip1_LevelStart() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchReview(appearance)
+            for mode in ["mode_classic", "mode_killer", "mode_minefield"] {
+                waitForHomeTitle(app)
+                tap(app, mode)
+                linger(0.6)
+                tap(app, "difficulty_expert")
+                tap(app, "level_1")
+                waitFor(app, "cell_1_1", timeout: 60)
+                linger(1.2)
+                tapBack(app)
+                waitFor(app, "level_1")
+                tapBack(app)
+            }
+            waitForHomeTitle(app)
+            app.terminate()
+        }
+    }
+
+    /// 2. 提示 in each mode, then 「从头讲」 and back: no spinner and no 「讲解」 title unless a trace takes more than 0.3 s.
+    @MainActor
+    func testClip2_Hint() throws {
+        for appearance in UITestSupport.appearances {
+            for fixture in ["classic-idle", "killer-progress", "mine-progress"] {
+                let app = launchReview(appearance, UITestSupport.fixtureArguments(fixture))
+                waitFor(app, "action_hint")
+                linger(0.8)
+                tap(app, "action_hint")
+                waitFor(app, "explain_text", timeout: 30)
+                linger(1.2)
+                for _ in 0..<2 {
+                    tap(app, "explain_restart")
+                    linger(0.8)
+                    waitFor(app, "explain_text", timeout: 30)
+                    linger(0.8)
+                }
+                tap(app, "explain_close")
+                waitFor(app, "action_hint")
+                linger(0.6)
+                app.terminate()
+            }
+        }
+    }
+
+    /// 3. 「还有错误」 with 错误提示 off. In `classic-almost` only r9c1 is empty (its digit is 9): r9c4's 2 becomes the 9
+    /// and r9c1 the 2, so the board is full with two errors. The second warning is the 2 erased and entered again.
+    @MainActor
+    func testClip3_StillWrong() throws {
+        for appearance in UITestSupport.appearances {
+            var arguments: [String] = UITestSupport.fixtureArguments("classic-almost")
+            arguments.append(contentsOf: UITestSupport.errorsOffArguments)
+            let app = launchReview(appearance, arguments)
+            tap(app, "cell_9_4")
+            tap(app, "action_erase")
+            tap(app, "pad_9")
+            tap(app, "cell_9_1")
+            linger(0.8)
+            for _ in 0..<2 {
+                tap(app, "pad_2")
+                waitFor(app, "game_notice", timeout: 5)
+                waitForDisappearance(app, "game_notice")
+                linger(0.8)
+                tap(app, "action_erase")
+                linger(0.8)
+            }
+            app.terminate()
+        }
+    }
+
+    /// 4. The idle hint comes, goes with a tap on a cell, comes again, and a tap on it opens 讲解.
+    @MainActor
+    func testClip4_IdleHint() throws {
+        for appearance in UITestSupport.appearances {
+            var arguments: [String] = UITestSupport.fixtureArguments("classic-idle")
+            arguments.append(contentsOf: UITestSupport.idleHintArguments)
+            let app = launchReview(appearance, arguments)
+            waitFor(app, "idle_hint", timeout: UITestSupport.idleHintTimeout)
+            // The board's flash takes 2.7 s.
+            linger(3.2)
+            tap(app, "cell_1_1")
+            linger(1.5)
+            waitFor(app, "idle_hint", timeout: UITestSupport.idleHintTimeout)
+            linger(1)
+            tap(app, "idle_hint")
+            waitFor(app, "explain_panel")
+            linger(1)
+            tap(app, "explain_close")
+            linger(1)
+            app.terminate()
+        }
+    }
+
+    /// 5. Every switch between two modes, both ways, on the start card with some progress, so the thumb, the mesh, the
+    /// counts and the card's small board all change.
+    @MainActor
+    func testClip5_ModeSwitches() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchReview(appearance, UITestSupport.progressArguments)
+            waitForHomeTitle(app)
+            waitFor(app, "home_start")
+            tap(app, "mode_classic")
+            linger(0.8)
+            for mode in ["mode_killer", "mode_minefield", "mode_classic", "mode_minefield", "mode_killer",
+                         "mode_classic"] {
+                tap(app, mode)
+                linger(1)
+            }
+            app.terminate()
+        }
+    }
+
+    /// 6. A slow swipe back from a game with a new digit (r2c2 = 7), once cancelled and once completed: the 「继续」 card
+    /// under the finger already has the digit, and does not change when the game has gone.
+    @MainActor
+    func testClip6_SwipeBack() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchReview(appearance, UITestSupport.saveArguments)
+            tap(app, "home_resume")
+            tap(app, "cell_2_2")
+            tap(app, "pad_7")
+            linger(1)
+            edgeSwipe(app, to: 0.35, hold: 1.5)
+            linger(1)
+            XCTAssertTrue(waitFor(app, "cell_2_2").isHittable, "the short swipe left the game")
+            edgeSwipe(app, to: 0.85, hold: 0.8)
+            waitForHomeTitle(app)
+            waitFor(app, "home_resume")
+            linger(2)
+            app.terminate()
+        }
+    }
+
+    // MARK: - Helpers
+
+    @MainActor
+    private func launchReview(_ appearance: String, _ extra: [String] = []) -> XCUIApplication {
+        var arguments: [String] = UITestSupport.motionArguments
+        arguments.append(contentsOf: UITestSupport.animationsOnArguments)
+        arguments.append(contentsOf: extra)
+        return launchApp(appearance: appearance, extraArguments: arguments)
+    }
+
+    /// Leaves the screen as it is for `seconds`, for the recording.
+    @MainActor
+    private func linger(_ seconds: TimeInterval) {
+        let never = XCTestExpectation(description: "linger")
+        _ = XCTWaiter().wait(for: [never], timeout: seconds)
+    }
+
+    /// A slow drag from the left edge to `fraction` of the width that rests there for `hold` seconds before the finger
+    /// lifts. The system decides from the resting place: well before the middle it cancels, well past it it pops.
+    @MainActor
+    private func edgeSwipe(_ app: XCUIApplication, to fraction: CGFloat, hold: TimeInterval) {
+        let edge: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        let start: XCUICoordinate = edge.withOffset(CGVector(dx: 2, dy: 0))
+        let end: XCUICoordinate = edge.withOffset(CGVector(dx: app.frame.width * fraction, dy: 0))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity(rawValue: 150),
+                    thenHoldForDuration: hold)
+    }
+}

@@ -10,6 +10,9 @@ struct GameView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: GameModel? = nil
+    /// 「生成中」 may show: the load has taken longer than `QuietProgress.delay` (polish P6, B1). Timed here, above the
+    /// placeholder, which stays for its cross-fade after the board is there.
+    @State private var showsProgress: Bool = false
 
     var body: some View {
         content
@@ -22,6 +25,7 @@ struct GameView: View {
             .task {
                 await load()
             }
+            .quietProgress(active: model == nil, visible: $showsProgress)
             .onDisappear {
                 model?.pause()
             }
@@ -39,7 +43,8 @@ struct GameView: View {
                 GameContent(model: model, launch: launch)
                     .transition(BoardMotion.arriveTransition(fades))
             } else {
-                GeneratingPlaceholder(minefield: backgroundMode == GameMode.minefield)
+                GeneratingPlaceholder(minefield: backgroundMode == GameMode.minefield, showsProgress: showsProgress,
+                                      motion: BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config))
                     .transition(BoardMotion.arriveTransition(fades))
             }
         }
@@ -160,8 +165,8 @@ struct GameContent: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Regular width (iPad): the confirmation dialogs are popovers, see `dialogCancelButton`.
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// The "还有错误" notice is visible (driven by `model.noticeToken`).
-    @State private var showsNotice: Bool = false
+    /// The "还有错误" notice: whether it is visible, and which warning was shown last (driven by `model.noticeToken`).
+    @State private var notice: NoticeOnce = NoticeOnce()
     /// The board's global frame, measured only for the UI-test victory probe (`VictoryHost.probe`); `.zero` otherwise.
     @State private var boardFrame: CGRect = CGRect.zero
     /// The confirmation dialogs of the ⋯ menu (APP-14, KT): 「重新开始」 and 「跳过」 ask every time.
@@ -190,6 +195,7 @@ struct GameContent: View {
             hapticsProbe
             lessonSheetHost
             clockProbe
+            noticeHost
             idleHintHost
             gameModelProbe
             keyHost
@@ -206,9 +212,6 @@ struct GameContent: View {
         // The bar is empty during the victory overlay; keep it explicitly visible so its height (and with it
         // `GameMetrics` and the board's position) cannot change (APP-8 review fixes). Automatic otherwise, as before.
         .toolbarVisibility(model.showsCompletion ? Visibility.visible : Visibility.automatic, for: .navigationBar)
-        .task(id: model.noticeToken) {
-            await showNotice(token: model.noticeToken)
-        }
         .task(id: flashSerial) { [serial = self.flashSerial] in
             // The flash pulses of the shown capsule (APP-18 re-review 2 F1): keyed by its serial only, here and not
             // in the board, so a rotation (the board rebuilt in another layout branch) does not restart them. The
@@ -250,14 +253,33 @@ struct GameContent: View {
         model.closeLessonSheet(isActiveDestination: destination, sceneActive: scenePhase == ScenePhase.active)
     }
 
-    /// Shows the notice for 2.5 s per new token (token 0 = never). A newer token cancels this task; a cancelled
-    /// task leaves the flag to its successor.
+    /// Invisible host of the notice's work: its task per warning, and the two ways it ends early. 讲解 replaces the
+    /// board and its toast, and a screen that went away has none either; coming back must not show the rest of the 2.5 s.
+    private var noticeHost: some View {
+        Color.clear
+            .accessibilityHidden(true)
+            .task(id: model.noticeToken) { [token = self.model.noticeToken] in
+                await showNotice(token: token)
+            }
+            .onChange(of: model.explainOpen) { _, open in
+                if open {
+                    notice.hide()
+                }
+            }
+            .onDisappear {
+                notice.hide()
+            }
+    }
+
+    /// Shows the notice for 2.5 s per new token (token 0 = never), once: this task also runs when the screen comes back
+    /// with a token it has shown (polish P6, B2; `NoticeOnce`). A newer token cancels this task; a cancelled task leaves
+    /// the notice to its successor, or to `noticeHost`'s `onDisappear`.
     private func showNotice(token: Int) async {
-        guard token > 0 else { return }
-        showsNotice = true
-        try? await Task.sleep(for: .seconds(2.5))
         if Task.isCancelled { return }
-        showsNotice = false
+        guard notice.present(token) else { return }
+        try? await Task.sleep(for: .seconds(NoticeOnce.seconds))
+        if Task.isCancelled { return }
+        notice.hide()
     }
 
     /// Invisible host of the lesson sheet opened from explain mode (teach E4b, PLAN-e4 §8.1): a `.large` sheet on
@@ -350,7 +372,7 @@ struct GameContent: View {
     /// iPhone (top-aligned): centred in the board → action row gap. iPad layouts, whose controls sit close
     /// under (or beside) the board: inset inside the board's bottom edge. APP-18: the idle hint's flashing cells
     /// inside the board, and its capsule inside the board (`IdleHintPlacement.insideBoard`; the iPhone gap capsule is an
-    /// overlay of the action row, `idleGapOverlay`).
+    /// overlay of the action row, `layout`).
     private func board(_ metrics: GameMetrics, highlight: Bool) -> some View {
         let inside: Bool = !metrics.topAligned || metrics.isWide
         let gap: CGFloat = metrics.boardToActions
@@ -364,10 +386,10 @@ struct GameContent: View {
                 noticeOverlay(inside: inside, gap: gap)
             }
             .overlay(alignment: .bottom) {
-                idleBottomOverlay(metrics)
+                idleOverlay(metrics, at: IdleHintPlacement.insideBoard(top: false))
             }
             .overlay(alignment: .top) {
-                idleTopOverlay(metrics)
+                idleOverlay(metrics, at: IdleHintPlacement.insideBoard(top: true))
             }
             .zIndex(1)
     }
@@ -510,7 +532,7 @@ struct GameContent: View {
 
     /// Where the capsule goes now; nil = no capsule (none shown, or the 「还有错误」 toast wins, PLAN-idle-hint §4.4).
     private func idlePlacement(_ metrics: GameMetrics) -> IdleHintPlacement? {
-        guard let shown = model.idleHint, !showsNotice, !model.explainOpen else { return nil }
+        guard let shown = model.idleHint, !notice.isShown, !model.explainOpen else { return nil }
         return IdleHintPlacement.choose(metrics: metrics, height: idleBannerHeight(metrics), flashed: shown.flash)
     }
 
@@ -525,48 +547,31 @@ struct GameContent: View {
             .padding(.horizontal, 8)
     }
 
-    /// The capsule in `placement`'s slot (`IdleHintPlacement.slot`), placed only with edge padding inside an overlay
-    /// aligned to the same edge of its host, so the button stays within the host's layout bounds; no `.offset`
-    /// (APP-18 re-review 4 R5-1).
-    private func idleSlotBanner(_ shown: IdleHintState, placement: IdleHintPlacement,
-                                metrics: GameMetrics) -> some View {
+    /// The slot of `placement` (`IdleHintPlacement.slot`), in which the capsule comes and goes as glass (polish P6,
+    /// B2). It is placed only with edge padding inside an overlay aligned to the same edge of its host, so the button
+    /// stays within the host's layout bounds; no `.offset` (APP-18 re-review 4 R5-1). Hosts (`IdleHintPlacement.slot`):
+    /// - `.gap` (iPhone): the action row, whose top padding (`boardToActions`) is the board → action row gap; the slot
+    ///   fills it, flush with the host's top edge, the capsule centred in it.
+    /// - `.insideBoard`: the board, 16 pt above its bottom edge, or below its top edge when a flashed cell sits under
+    ///   the bottom spot.
+    /// - `.aboveControls` (wide): the board-high container of the controls column, its bottom `controlsGap` above the
+    ///   action keys.
+    /// The slot is there without a capsule too, but only where this layout can show one, no higher than the capsule's
+    /// tappable slot, and it then lets every touch through.
+    @ViewBuilder
+    private func idleOverlay(_ metrics: GameMetrics, at placement: IdleHintPlacement) -> some View {
         let height: CGFloat = idleBannerHeight(metrics)
-        let slot: IdleHintSlot = placement.slot(metrics: metrics, height: height)
-        return idleBanner(shown, height: height, slot: slot.height)
+        if IdleHintPlacement.possible(metrics: metrics, height: height).contains(placement) {
+            let slot: IdleHintSlot = placement.slot(metrics: metrics, height: height)
+            let shown: IdleHintState? = idlePlacement(metrics) == placement ? model.idleHint : nil
+            GlassCapsuleSlot(id: shown?.serial, motion: boardMotion) {
+                if let hint = shown {
+                    idleBanner(hint, height: height, slot: slot.height)
+                }
+            }
+            .frame(height: slot.height)
             .padding(slot.paddedEdge, slot.inset)
-    }
-
-    /// iPhone: the whole board → action row gap, the capsule centred in it. An overlay of the action row whose top
-    /// padding (`boardToActions`) is that gap: the slot fills the padding, flush with the host's top edge.
-    @ViewBuilder
-    private func idleGapOverlay(_ metrics: GameMetrics) -> some View {
-        if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.gap {
-            idleSlotBanner(shown, placement: IdleHintPlacement.gap, metrics: metrics)
-        }
-    }
-
-    /// Inside the board 16 pt above its bottom edge.
-    @ViewBuilder
-    private func idleBottomOverlay(_ metrics: GameMetrics) -> some View {
-        if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.insideBoard(top: false) {
-            idleSlotBanner(shown, placement: IdleHintPlacement.insideBoard(top: false), metrics: metrics)
-        }
-    }
-
-    /// Inside the board 16 pt below its top edge (a flashed cell sits under the bottom spot).
-    @ViewBuilder
-    private func idleTopOverlay(_ metrics: GameMetrics) -> some View {
-        if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.insideBoard(top: true) {
-            idleSlotBanner(shown, placement: IdleHintPlacement.insideBoard(top: true), metrics: metrics)
-        }
-    }
-
-    /// Wide layout: in the board-high container of the controls column, its bottom `controlsGap` above the action
-    /// keys (the container's clearance above the centred column).
-    @ViewBuilder
-    private func idleControlsOverlay(_ metrics: GameMetrics) -> some View {
-        if let shown = model.idleHint, idlePlacement(metrics) == IdleHintPlacement.aboveControls {
-            idleSlotBanner(shown, placement: IdleHintPlacement.aboveControls, metrics: metrics)
+            .allowsHitTesting(shown != nil)
         }
     }
 
@@ -616,19 +621,18 @@ struct GameContent: View {
                                 keyCornerRadius: metrics.actionCornerRadius)
     }
 
-    @ViewBuilder
+    /// The toast's slot, an overlay on the board's bottom edge in which the toast comes and goes as glass (polish P6,
+    /// B2). Below: the slot is the `gap` between board and action row, the toast centred in it. Inside: the toast's
+    /// bottom sits 16 pt above the board's bottom edge. It takes no touches, so the slot below the board may leave its
+    /// host's bounds (`.offset`).
     private func noticeOverlay(inside: Bool, gap: CGFloat) -> some View {
-        if showsNotice {
+        let edge: Alignment = inside ? Alignment.bottom : Alignment.center
+        return GlassCapsuleSlot(id: notice.isShown ? 1 : nil, motion: boardMotion, alignment: edge) {
             NoticeToast(text: S.stillWrong)
-                .alignmentGuide(VerticalAlignment.bottom) { (d: ViewDimensions) -> CGFloat in
-                    // Below: the toast is centred in the `gap` between board and action row. Inside: its bottom
-                    // sits 16 pt above the board's bottom edge.
-                    let below: CGFloat = (gap - d.height) / 2
-                    return inside ? d[VerticalAlignment.bottom] + 16 : d[VerticalAlignment.top] - below
-                }
-                .allowsHitTesting(false)
-                .transition(.opacity)
         }
+        .frame(height: inside ? NoticeToast.slotHeight : gap, alignment: edge)
+        .offset(y: inside ? -16 : gap)
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder
@@ -653,7 +657,7 @@ struct GameContent: View {
                     // (`controlsHostHeight`), so its bounds contain every key.
                     .frame(height: metrics.controlsHostHeight, alignment: .center)
                     .overlay(alignment: .top) {
-                        idleControlsOverlay(metrics)
+                        idleOverlay(metrics, at: IdleHintPlacement.aboveControls)
                     }
                 }
             }
@@ -674,7 +678,7 @@ struct GameContent: View {
                         .frame(width: metrics.controlsWidth)
                         .padding(.top, metrics.boardToActions)
                         .overlay(alignment: .top) {
-                            idleGapOverlay(metrics)
+                            idleOverlay(metrics, at: IdleHintPlacement.gap)
                         }
                         .zIndex(actionRowLayer(metrics))
                     keyPad(metrics)
@@ -905,8 +909,43 @@ struct GameKeyHost: View {
     }
 }
 
-/// Transient glass capsule below the board ("还有错误"); names no cell.
+/// The "还有错误" toast of one game screen (polish P6, B2): each warning (`GameModel.noticeToken`) shows once. The
+/// screen's task runs again whenever the screen comes back, with the token of a warning it has already shown.
+struct NoticeOnce: Equatable {
+    /// How long the toast stays.
+    static let seconds: Double = 2.5
+
+    /// The toast is on screen.
+    private(set) var isShown: Bool = false
+    /// The newest warning that was shown; 0 = none yet.
+    private(set) var lastToken: Int = 0
+
+    init() {}
+
+    /// The screen's task runs for `token`. True when it is a new warning: the toast shows now, and the caller hides it
+    /// after `seconds`. False when there is no warning (0) or it was shown before: no toast.
+    mutating func present(_ token: Int) -> Bool {
+        guard token > lastToken else {
+            isShown = false
+            return false
+        }
+        lastToken = token
+        isShown = true
+        return true
+    }
+
+    /// Its time is over, the screen went away, or 讲解 took the board's place.
+    mutating func hide() {
+        isShown = false
+    }
+}
+
+/// Transient glass capsule below the board ("还有错误"); names no cell. Its glass materialises when it comes and goes in
+/// a `GlassCapsuleSlot` (polish P6, B2).
 struct NoticeToast: View {
+    /// Height of its slot inside the board. A taller toast (large text) grows upwards from the slot's bottom edge.
+    static let slotHeight: CGFloat = 44
+
     let text: String
 
     var body: some View {
@@ -916,6 +955,7 @@ struct NoticeToast: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .glassSurface()
+            .glassMaterialize()
             .accessibilityIdentifier("game_notice")
     }
 }
@@ -1008,13 +1048,18 @@ struct TimerLabel: View {
     }
 }
 
-/// Empty board + glass "生成中" capsule while the puzzle is generated. The empty board stands where the game board
-/// will (follow-up F1): the three arrangements of `GameContent.layout`, with empty space of the controls' size
-/// beside (wide) or below (tall iPad) the board, so the two grids coincide during the A1-4 cross-fade.
+/// Empty board while the puzzle is generated, with the glass "生成中" capsule once that takes longer than 0.3 s
+/// (polish P6, B1). The empty board stands where the game board will (follow-up F1): the three arrangements of
+/// `GameContent.layout`, with empty space of the controls' size beside (wide) or below (tall iPad) the board, so the two
+/// grids coincide during the A1-4 cross-fade.
 struct GeneratingPlaceholder: View {
     /// Minefield (M6, plan §5.3): the rails' space is reserved too (`GameMetrics.rails`), so the empty board stands
     /// exactly where the minefield board will.
     var minefield: Bool = false
+    /// The capsule shows (`QuietProgress`, timed by `GameView`).
+    var showsProgress: Bool = false
+    /// `BoardMotion.isOn`: the capsule fades in.
+    var motion: Bool = false
 
     var body: some View {
         GeometryReader { geo in
@@ -1046,12 +1091,12 @@ struct GeneratingPlaceholder: View {
     }
 
     private func board(_ metrics: GameMetrics) -> some View {
-        ZStack {
-            BoardPlaceholder(boardSide: metrics.boardSide)
-            GeneratingOverlay()
-        }
-        .padding(.leading, metrics.rails)
-        .padding(.top, metrics.rails)
+        BoardPlaceholder(boardSide: metrics.boardSide)
+            .overlay {
+                GeneratingOverlay(visible: showsProgress, motion: motion)
+            }
+            .padding(.leading, metrics.rails)
+            .padding(.top, metrics.rails)
     }
 }
 
