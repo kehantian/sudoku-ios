@@ -93,9 +93,14 @@ extension View {
         return self.glassKey(selected: selected, cornerRadius: cornerRadius, dimmed: !enabled, interactive: enabled)
     }
 
-    /// Circular glass icon button (home header).
-    func glassCircleButton() -> some View {
-        return self.buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+    /// Circular glass icon button: 「分享」 on the victory screen, ✕ on the share page (`GlassCircleButtonStyle`).
+    /// The point that a tap by XCUITest or an assistive technology goes to is set here: left alone, the system derives
+    /// it from what is inside the button, here only a symbol.
+    @MainActor
+    func glassCircleButton(_ size: GlassCircleSize) -> some View {
+        return self
+            .buttonStyle(GlassCircleButtonStyle(size: size))
+            .accessibilityActivationPoint(UnitPoint.center)
     }
 
     /// Several glass shapes rendered as one (same id + namespace inside one GlassGroup).
@@ -114,6 +119,63 @@ extension View {
     /// Soft fade of scroll content under floating bars.
     func softScrollEdges(_ edges: Edge.Set) -> some View {
         return self.scrollEdgeEffectStyle(ScrollEdgeEffectStyle.soft, for: edges)
+    }
+}
+
+// MARK: - Circular icon buttons
+
+/// How large a circular glass icon button is: the text size of its symbol and a fixed margin of glass around it.
+enum GlassCircleSize: CaseIterable {
+    /// 「分享」 on the victory screen: 49 pt at the default text size.
+    case large
+    /// ✕ on the share page: 31 pt.
+    case small
+
+    /// The body text size at the default setting.
+    static let baseTextSize: CGFloat = 17
+
+    /// Side of the button's square, and so the diameter of its circle.
+    func side(textSize: CGFloat) -> CGFloat {
+        switch self {
+        case .large:
+            return (textSize + 32).rounded()
+        case .small:
+            return (textSize + 14).rounded()
+        }
+    }
+}
+
+/// A circle of interactive glass that takes a touch anywhere in its square, like the app's other keys (`ActionButton`).
+///
+/// Not `.buttonStyle(.glass)` with `.buttonBorderShape(.circle)`: that one takes touches in the circle only, while its
+/// accessibility element is the square. A touch in one of the four corners goes to whatever lies behind the button.
+/// XCUITest aims at the middle of an element, but it can also settle for another point of the frame. On 「分享」 that was
+/// a tenth of the way in from the top left corner: 0.57 of the side from the middle, outside the circle at any size. That
+/// is how `test20` lost its taps (iOS 27.2).
+struct GlassCircleButtonStyle: ButtonStyle {
+    let size: GlassCircleSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .modifier(GlassCircle(size: size))
+    }
+}
+
+/// Draws the circle of `GlassCircleButtonStyle` around a symbol.
+private struct GlassCircle: ViewModifier {
+    let size: GlassCircleSize
+
+    @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = GlassCircleSize.baseTextSize
+
+    func body(content: Content) -> some View {
+        let side: CGFloat = size.side(textSize: textSize)
+        content
+            .font(.body)
+            .foregroundStyle(Color.primary)
+            .frame(width: side, height: side)
+            .glassEffect(Glass.regular.interactive(), in: Circle())
+            // Outside the glass, so that nothing inside can make the area smaller again.
+            .contentShape(Rectangle())
     }
 }
 

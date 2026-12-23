@@ -1079,7 +1079,8 @@ final class ScreenshotTests: XCTestCase {
     ///    `31-completion-killer-record` (the settled final frame: the confetti layer has ended by 3.3 s, the settled
     ///    beat is at 3.3 s), 返回 → home.
     /// 2. Dark, motion off (still final frame at once): the same labels, snap `31-completion-killer-record`.
-    /// Both launches then snap the share page of that game: `42-share-card-killer`.
+    /// Both launches then snap the share page of that game: `42-share-card-killer`. The second one opens it once more by a
+    /// tap near a corner of 「分享」 (`checkShareCorner`).
     @MainActor
     func test20_VictoryRecordAndMotion() throws {
         var args: [String] = UITestSupport.fixtureArguments("killer-almost")
@@ -1116,6 +1117,7 @@ final class ScreenshotTests: XCTestCase {
         checkVictoryRecord(dark)
         snap("31-completion-killer-record", appearance: "dark")
         snapShareCard(dark, "42-share-card-killer", appearance: "dark")
+        checkShareCorner(dark)
         dark.terminate()
     }
 

@@ -100,8 +100,7 @@ struct ShareSheet: View {
             Image(systemName: "xmark")
                 .font(.body.weight(.semibold))
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .glassCircleButton(GlassCircleSize.small)
         .accessibilityLabel(S.explainClose)
         .accessibilityIdentifier("share_close")
     }

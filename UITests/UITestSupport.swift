@@ -286,6 +286,9 @@ enum UITestSupport {
     static let lessonFourthCard: String = "第 4 张，"
     static let lessonFifthCard: String = "第 5 张，"
 
+    /// Where in the frame of 「分享」 the lost taps of `test20` went: (342.0, 130.7) in (337.0, 125.8, 49, 49). Outside
+    /// the circle (`checkShareCorner`).
+    static let shareCorner: CGVector = CGVector(dx: 0.1, dy: 0.1)
     /// `-uitest-motion 1` (teach E4c): lesson figures animate (time path) in UI-test mode.
     static let motionArguments: [String] = ["-uitest-motion", "1"]
     /// Victory screen (APP-8): the `completion_time` label of a time record (first clear, or an earlier best
@@ -1065,6 +1068,17 @@ extension XCTestCase {
         tap(app, "share_close")
         waitForDisappearance(app, "share_card")
         waitFor(app, "completion_back")
+    }
+
+    /// 「分享」 is a circle, but its element is a square, and all of it must take a tap: near a corner, where XCUITest put
+    /// its own taps in the runs that `test20` lost (`UITestSupport.shareCorner`), the share page opens as well. Leaves
+    /// the victory screen as it was.
+    @MainActor
+    func checkShareCorner(_ app: XCUIApplication) {
+        waitFor(app, "completion_share").coordinate(withNormalizedOffset: UITestSupport.shareCorner).tap()
+        waitForSharePage(app)
+        tap(app, "share_close")
+        waitForDisappearance(app, "share_card")
     }
 
     /// `waitFor(app, "share_card")` after a tap on 「分享」. A failure also tells how far the tap got: with the probes

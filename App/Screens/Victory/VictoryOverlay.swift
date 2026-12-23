@@ -147,10 +147,9 @@ struct VictorySkipLayer: View {
 ///
 /// Until the `.buttons` beat every tap goes to the skip layer (`VictorySkipLayer`), and there are no buttons yet, only
 /// their space. From that beat on there are the buttons and nothing else that listens (`VictoryStage.tapSkips`). So a tap
-/// meets the same buttons after the celebration as on the still screen, which is settled from its first frame. That is on
-/// purpose: on iOS 27.2 the first tap after the celebration often got lost (`test20`), on the still screen never
-/// (`test07`). A SwiftUI tap gesture that comes and goes here, and buttons that wait unseen, were what set the two apart;
-/// neither should come back.
+/// meets the same buttons after the celebration as on the still screen, which is settled from its first frame. The taps
+/// that `test20` lost here on iOS 27.2 were not caught by anything: they went to a corner of 「分享」 where the button did
+/// not listen (`GlassCircleButtonStyle`).
 struct VictoryOverlay: View {
     let model: GameModel
     let motion: Bool
@@ -443,7 +442,7 @@ struct VictoryOverlay: View {
         } label: {
             Image(systemName: "square.and.arrow.up")
         }
-        .glassCircleButton()
+        .glassCircleButton(GlassCircleSize.large)
         .accessibilityLabel(S.share)
         .accessibilityIdentifier("completion_share")
         // On the button itself: outside the padding it would stretch the element over it, and VoiceOver and the UI

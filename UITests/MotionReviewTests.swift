@@ -377,7 +377,7 @@ final class MotionReviewTests: XCTestCase {
                 waitFor(app, "completion_next", timeout: 8)
                 linger(1)
                 tap(app, "completion_share")
-                waitFor(app, "share_card")
+                waitForSharePage(app)
                 linger(1)
                 checkShareSeam(app, appearance + " " + game.fixture + " zoomed share page")
                 tap(app, "share_close")
