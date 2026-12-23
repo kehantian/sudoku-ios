@@ -120,8 +120,11 @@ struct VictoryOverlay: View {
     @State private var sealTrigger: Int = 0
     /// The open share page (improvement plan C, slice S2) with its rendered card; nil = closed.
     @State private var shareItem: ShareCardItem? = nil
-    /// The card made ahead of the tap (polish P11, C4).
+    /// The card made ahead of the tap (polish P11, C4). Not observed: see `PreparedShareCard`.
     @State private var prepared: PreparedShareCard = PreparedShareCard()
+    /// UI-test probe: how often 「分享」 was tapped, and how often it then had a card to open.
+    @State private var probeShareTaps: Int = 0
+    @State private var probeSharePages: Int = 0
     /// 下一关 or 返回 was tapped: the screen fades out and takes no more taps.
     @State private var leaving: Bool = false
 
@@ -274,6 +277,8 @@ struct VictoryOverlay: View {
         if probe {
             VictoryProbeLabel(text: VictoryProbeLabel.text(stages: probeStages, skippedAtMs: skippedAtMs,
                                                            boardFrame: boardFrame))
+            VictoryProbeLabel(text: VictoryProbeLabel.shareText(taps: probeShareTaps, pages: probeSharePages),
+                              identifier: "uitest_share_probe")
         }
     }
 
@@ -356,13 +361,15 @@ struct VictoryOverlay: View {
         .glassCircleButton()
         .accessibilityLabel(S.share)
         .accessibilityIdentifier("completion_share")
+        // On the button itself: outside the padding it would stretch the element over it, and VoiceOver and the UI
+        // tests, which tap the middle of the element, would miss the middle of the circle.
+        .accessibilityHidden(stage < VictoryStage.settled)
         // The circle: the radius is larger than half the button at any text size.
         .zoomSource(ZoomSource.share, cornerRadius: 100)
         .padding(.top, 8)
         .padding(.trailing, 16)
         .opacity(on ? 1 : 0)
         .allowsHitTesting(on)
-        .accessibilityHidden(stage < VictoryStage.settled)
     }
 
     private var cardFacts: ShareCardFacts {
@@ -370,13 +377,21 @@ struct VictoryOverlay: View {
     }
 
     /// Opens the share page with the card in the appearance the app is showing: the prepared one, or, right after the
-    /// celebration, one rendered now.
+    /// celebration, one made now. The tap always wins over a preparation that is still running (`PreparedShareCard.take`).
     private func openShare() {
+        if probe {
+            probeShareTaps += 1
+        }
         guard shareItem == nil else { return }
-        shareItem = prepared.item(dark: dark) ?? ShareCardItem.make(facts: cardFacts, dark: dark)
+        let page: ShareCardItem? = prepared.take(facts: cardFacts, dark: dark)
+        if probe && page != nil {
+            probeSharePages += 1
+        }
+        shareItem = page
     }
 
-    /// When the card is made, and for which appearance; a change of either starts `prepareShare` again.
+    /// When the card is made, and for which appearance; a change of either starts `prepareShare` again. Never while the
+    /// share page is open or opening.
     private struct ShareKey: Equatable {
         let due: Bool
         let dark: Bool
@@ -384,18 +399,15 @@ struct VictoryOverlay: View {
 
     private var shareKey: ShareKey {
         let due: Bool = PreparedShareCard.isDue(settled: stage == VictoryStage.settled, confetti: confettiOn,
-                                                active: scenePhase == ScenePhase.active && !leaving)
+                                                active: scenePhase == ScenePhase.active && !leaving
+                                                    && shareItem == nil)
         return ShareKey(due: due, dark: dark)
     }
 
     private func prepareShare(_ key: ShareKey) async {
         prepared.appearance(dark: key.dark)
-        guard key.due, prepared.item(dark: key.dark) == nil else { return }
-        try? await Task.sleep(for: .seconds(PreparedShareCard.rest))
-        if Task.isCancelled { return }
-        let made: ShareCardItem? = await ShareCardItem.prepare(facts: cardFacts, dark: key.dark)
-        if Task.isCancelled { return }
-        prepared.keep(made)
+        guard key.due else { return }
+        await prepared.prepare(facts: cardFacts, dark: key.dark)
     }
 
     private func goNext() {
@@ -534,8 +546,11 @@ struct VictoryOverlay: View {
 /// modal overlay whose accessibility label is, e.g., `"stages=0,1,2,…,15 skip=-1 board=16.0,118.0,370.0,370.0"`:
 /// every stage the overlay showed (the initial one, then each change), the skip time in ms (-1 = none) and the board's
 /// global frame (x, y, width, height). Built only with `-uitest-motion 1` in UI tests (`VictoryHost.probe`).
+/// A second one, `uitest_share_probe`, reads `"taps=1 pages=1"`: the taps on 「分享」 that reached the screen, and those
+/// that had a card to open.
 struct VictoryProbeLabel: View {
     let text: String
+    var identifier: String = "uitest_victory_probe"
 
     var body: some View {
         Text(verbatim: text)
@@ -544,7 +559,11 @@ struct VictoryProbeLabel: View {
             .frame(width: 1, height: 1)
             .allowsHitTesting(false)
             .accessibilityLabel(Text(verbatim: text))
-            .accessibilityIdentifier("uitest_victory_probe")
+            .accessibilityIdentifier(identifier)
+    }
+
+    static func shareText(taps: Int, pages: Int) -> String {
+        return "taps=" + String(taps) + " pages=" + String(pages)
     }
 
     static func text(stages: [Int], skippedAtMs: Int?, boardFrame: CGRect) -> String {

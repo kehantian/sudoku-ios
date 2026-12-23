@@ -65,52 +65,122 @@ struct ShareCardItem: Identifiable {
         return ShareCardItem.item(image: image, png: png, facts: facts, dark: dark)
     }
 
-    /// `make` ahead of the tap (polish P11, C4): the same image and the same bytes, but the PNG, the slower half, is
-    /// encoded off the main thread. Only the rendering needs the main actor.
-    @MainActor
-    static func prepare(facts: ShareCardFacts, dark: Bool) async -> ShareCardItem? {
-        guard let image = ShareCardRenderer.image(facts: facts, dark: dark) else { return nil }
-        let encoded: Data? = await Task.detached(priority: TaskPriority.utility) { () -> Data? in
-            return image.pngData()
-        }.value
-        guard let png = encoded else { return nil }
-        return ShareCardItem.item(image: image, png: png, facts: facts, dark: dark)
-    }
-
-    private static func item(image: UIImage, png: Data, facts: ShareCardFacts, dark: Bool) -> ShareCardItem {
+    /// The item of a rendered card and its PNG.
+    static func item(image: UIImage, png: Data, facts: ShareCardFacts, dark: Bool) -> ShareCardItem {
         return ShareCardItem(image: image, png: png, preview: ShareCardPreview.image(from: image) ?? image,
                              mode: facts.mode, dark: dark, summary: ShareCardRenderer.spokenSummary(facts),
                              fileName: ShareFile.name(facts.request))
     }
 }
 
-/// The share card a victory screen holds ready for a tap on 「分享」 (polish P11, C4). A card belongs to one appearance;
-/// in the other one there is none until it has been made again.
-struct PreparedShareCard {
+/// The share card a victory screen holds ready for a tap on 「分享」 (polish P11, C4). It is made after the celebration:
+/// rendered, which only the main thread can do, then encoded off the main thread, the slower half. A card belongs to one
+/// appearance; in the other one there is none until it has been made again.
+///
+/// A tap does not wait for a preparation and does not run beside one. `take` answers at once and ends it, so while the
+/// share page opens nothing is rendered behind it. The victory screen keeps this object in its state but does not
+/// observe it: a preparation never makes that screen draw again, neither under a finger nor under the opening page.
+@MainActor
+final class PreparedShareCard {
     /// Pause between the end of the celebration and the rendering, so the two never share a frame.
     static let rest: Double = 0.3
 
+    /// Waits the given seconds (tests pass their own, as for the two below).
+    private let pause: @MainActor (Double) async -> Void
+    /// The card's picture in the light or the dark appearance.
+    private let render: @MainActor (ShareCardFacts, Bool) -> UIImage?
+    /// The PNG of a picture, made off the main thread.
+    private let encode: @MainActor (UIImage) async -> Data?
+
     private var card: ShareCardItem? = nil
+    /// The picture of a card whose PNG is not there yet.
+    private var picture: (image: UIImage, dark: Bool)? = nil
+    /// +1 per preparation and per tap. A preparation goes on only while the number is still its own.
+    private var serial: Int = 0
+
+    init(pause: @escaping @MainActor (Double) async -> Void = PreparedShareCard.sleep,
+         render: @escaping @MainActor (ShareCardFacts, Bool) -> UIImage? = PreparedShareCard.rendered,
+         encode: @escaping @MainActor (UIImage) async -> Data? = PreparedShareCard.encoded) {
+        self.pause = pause
+        self.render = render
+        self.encode = encode
+    }
+
+    static func sleep(_ seconds: Double) async {
+        try? await Task.sleep(for: .seconds(seconds))
+    }
+
+    static func rendered(_ facts: ShareCardFacts, dark: Bool) -> UIImage? {
+        return ShareCardRenderer.image(facts: facts, dark: dark)
+    }
+
+    static func encoded(_ image: UIImage) async -> Data? {
+        return await Task.detached(priority: TaskPriority.utility) { () -> Data? in
+            return image.pngData()
+        }.value
+    }
 
     /// Time to make the card: nothing moves on the victory screen any more, and the app is in front.
-    static func isDue(settled: Bool, confetti: Bool, active: Bool) -> Bool {
+    nonisolated static func isDue(settled: Bool, confetti: Bool, active: Bool) -> Bool {
         return settled && !confetti && active
     }
 
-    /// The card ready for a tap in this appearance; nil = make it at the tap.
+    /// The card that is ready in this appearance; nil = none yet.
     func item(dark: Bool) -> ShareCardItem? {
         guard let ready = card, ready.dark == dark else { return nil }
         return ready
     }
 
-    mutating func keep(_ item: ShareCardItem?) {
+    func keep(_ item: ShareCardItem?) {
         card = item
+        picture = nil
     }
 
     /// The app now shows this appearance: a card of the other one goes.
-    mutating func appearance(dark: Bool) {
+    func appearance(dark: Bool) {
         if item(dark: dark) == nil {
             card = nil
         }
+        if let started = picture, started.dark != dark {
+            picture = nil
+        }
+    }
+
+    /// Makes the card ahead of the tap. A tap (`take`), a newer preparation or a cancelled task ends it: what it has not
+    /// begun is left out, what comes back late is dropped.
+    func prepare(facts: ShareCardFacts, dark: Bool) async {
+        appearance(dark: dark)
+        guard card == nil else { return }
+        serial &+= 1
+        let own: Int = serial
+        await pause(PreparedShareCard.rest)
+        guard goesOn(own), let image = picture?.image ?? render(facts, dark) else { return }
+        picture = (image: image, dark: dark)
+        let png: Data? = await encode(image)
+        guard goesOn(own) else { return }
+        keep(png.map { (data: Data) -> ShareCardItem in
+            ShareCardItem.item(image: image, png: data, facts: facts, dark: dark)
+        })
+    }
+
+    private func goesOn(_ own: Int) -> Bool {
+        return own == serial && !Task.isCancelled
+    }
+
+    /// The card for a tap, at once: the one that is ready; else the picture of the preparation, encoded here; else one
+    /// made from the start. It stays ready for the next tap. nil only if the system can neither render nor encode it.
+    func take(facts: ShareCardFacts, dark: Bool) -> ShareCardItem? {
+        serial &+= 1
+        appearance(dark: dark)
+        if card == nil {
+            let started: ShareCardItem? = made(picture?.image, facts: facts, dark: dark)
+            keep(started ?? made(render(facts, dark), facts: facts, dark: dark))
+        }
+        return card
+    }
+
+    private func made(_ image: UIImage?, facts: ShareCardFacts, dark: Bool) -> ShareCardItem? {
+        guard let image = image, let png = image.pngData() else { return nil }
+        return ShareCardItem.item(image: image, png: png, facts: facts, dark: dark)
     }
 }

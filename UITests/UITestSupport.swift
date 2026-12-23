@@ -300,6 +300,8 @@ enum UITestSupport {
     static let killerAlmostDigit: String = "pad_9"
     /// The UI-test victory probe (`-uitest-motion 1` only, `VictoryProbeLabel` in the app; `VictoryProbeRecord`).
     static let victoryProbe: String = "uitest_victory_probe"
+    /// Beside it: how many taps on 「分享」 reached the victory screen and how many had a card (`waitForSharePage`).
+    static let shareProbe: String = "uitest_share_probe"
     /// Part of the probe label once the settled stage (15) follows an earlier one: `stages=…,15 skip=…`.
     static let victoryProbeSettledMarker: String = ",15 skip="
     /// The board must not move when the victory overlay appears (APP-8 review fixes): frame tolerance in points.
@@ -1048,7 +1050,7 @@ extension XCTestCase {
     @MainActor
     func snapShareCard(_ app: XCUIApplication, _ name: String, appearance: String, landscapeName: String? = nil) {
         tap(app, "completion_share")
-        waitFor(app, "share_card")
+        waitForSharePage(app)
         waitFor(app, "share_send")
         waitFor(app, "share_save")
         snap(name, appearance: appearance)
@@ -1059,6 +1061,20 @@ extension XCTestCase {
         tap(app, "share_close")
         waitForDisappearance(app, "share_card")
         waitFor(app, "completion_back")
+    }
+
+    /// `waitFor(app, "share_card")` after a tap on 「分享」. A failure also tells how far the tap got: with the probe
+    /// (`-uitest-motion 1`) `taps=0` = it never reached the button, `pages=0` = there was no card, `pages=1` = the system
+    /// did not show the sheet; `share_close` alone = the page is open without its card.
+    @MainActor
+    func waitForSharePage(_ app: XCUIApplication, timeout: TimeInterval = UITestSupport.defaultTimeout) {
+        if element(app, "share_card").waitForExistence(timeout: timeout) { return }
+        let probe: XCUIElement = element(app, UITestSupport.shareProbe)
+        let button: XCUIElement = element(app, "completion_share")
+        let seen: String = probe.exists ? probe.label : "no probe"
+        let place: String = button.exists ? "\(button.frame), hittable \(button.isHittable)" : "gone"
+        XCTFail("Element 'share_card' did not appear within \(timeout) s after the tap on 'completion_share': " + seen
+                + "; completion_share " + place + "; share_close exists: \(element(app, "share_close").exists)")
     }
 
     /// The open share page (portrait) shows the card's panel directly on the page's own mesh. Read from a screenshot

@@ -191,6 +191,32 @@ final class ShareCardRenderTests: XCTestCase {
         }
     }
 
+    /// The second way to the picture (`ShareCardRenderer.drawnImage`), for a system that hands out no image: as large,
+    /// upright, on the panel of its appearance, and not blank.
+    @MainActor
+    func testDrawnImageIsAFullCard() throws {
+        L10n.use(language: "zh-Hans")
+        for facts in [ShareCardRenderTests.classicFacts(), ShareCardRenderTests.killerFacts(),
+                      ShareCardRenderTests.mineFacts()] {
+            for dark in [false, true] {
+                let what: String = "\(facts.mode.rawValue) dark=\(dark)"
+                let drawn: UIImage = try XCTUnwrap(ShareCardRenderer.drawnImage(facts: facts, dark: dark), what)
+                XCTAssertEqual(drawn.scale, ShareCardRenderer.scale, what)
+                let data: Data = try XCTUnwrap(drawn.pngData(), what)
+                let image: Pixels = try XCTUnwrap(ShareCardRenderTests.pixels(data), what)
+                XCTAssertEqual(image.width, 1080, what)
+                XCTAssertEqual(image.height, 1350, what)
+                XCTAssertGreaterThan(image.luminanceStats(step: 9).deviation, 0.03, what + " is blank")
+                let top: Double = image.luminance(540, 45)
+                XCTAssertTrue(dark ? top < 0.25 : top > 0.9, what + " panel: \(top)")
+                // Upright: here runs the top outline of the board (pixel rows 152 to 155). As far from the bottom edge
+                // is a bare part of the row with hints and mistakes.
+                let edge: Double = image.luminance(540, 153)
+                XCTAssertTrue(dark ? edge > 0.4 : edge < 0.6, what + " board outline: \(edge)")
+            }
+        }
+    }
+
     /// The corners carry the mode's mesh colours (style `.home`): top-left = colour 0, bottom-right = colour 8,
     /// bottom-left = colour 6 (the base). Same corners for the linear fallback (bottom-left is a mix there).
     @MainActor

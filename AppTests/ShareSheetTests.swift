@@ -334,8 +334,10 @@ final class ShareSheetTests: XCTestCase {
             for dark in [false, true] {
                 let what: String = "\(facts.mode.rawValue) dark=\(dark)"
                 let made: ShareCardItem = try XCTUnwrap(ShareCardItem.make(facts: facts, dark: dark), what)
-                let ahead: ShareCardItem? = await ShareCardItem.prepare(facts: facts, dark: dark)
-                let prepared: ShareCardItem = try XCTUnwrap(ahead, what)
+                let card: PreparedShareCard = PreparedShareCard(pause: { (_: Double) in })
+                await card.prepare(facts: facts, dark: dark)
+                let prepared: ShareCardItem = try XCTUnwrap(card.item(dark: dark), what)
+                XCTAssertEqual(card.take(facts: facts, dark: dark)?.id, prepared.id, what + ": the tap opens it")
                 XCTAssertEqual(prepared.png, prepared.image.pngData(), what)
                 XCTAssertEqual(prepared.png, made.png, what)
                 XCTAssertEqual(prepared.preview.pngData(), made.preview.pngData(), what)
@@ -353,7 +355,7 @@ final class ShareSheetTests: XCTestCase {
         L10n.use(language: "zh-Hans")
         let facts: ShareCardFacts = try XCTUnwrap(ShareSheetTests.factsOfEachMode().first)
         let light: ShareCardItem = try XCTUnwrap(ShareCardItem.make(facts: facts, dark: false))
-        var prepared: PreparedShareCard = PreparedShareCard()
+        let prepared: PreparedShareCard = PreparedShareCard()
         XCTAssertNil(prepared.item(dark: false), "nothing yet: the tap makes it")
 
         prepared.keep(light)
@@ -375,6 +377,104 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertFalse(PreparedShareCard.isDue(settled: false, confetti: false, active: true))
         XCTAssertFalse(PreparedShareCard.isDue(settled: true, confetti: true, active: true))
         XCTAssertFalse(PreparedShareCard.isDue(settled: true, confetti: false, active: false))
+    }
+
+    /// What a preparation with a fake renderer and encoder did, and the card its tap got.
+    @MainActor
+    private final class Making {
+        var card: PreparedShareCard?
+        var renders: Int = 0
+        var encodings: Int = 0
+        var tapped: ShareCardItem?
+    }
+
+    @MainActor
+    private static func picture() -> UIImage {
+        return UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { (context: UIGraphicsImageRendererContext) in
+            UIColor.red.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }
+    }
+
+    /// A tap on 「分享」 while the card is still being made (`test20` tapped and no page came). The tap has its card at
+    /// once, and the preparation then neither renders nor replaces anything behind the opening page. So the card is
+    /// rendered once, whether the tap came in the pause or during the encoding.
+    @MainActor
+    func testTapDuringThePreparationGetsTheCardAndEndsIt() async throws {
+        L10n.use(language: "zh-Hans")
+        let facts: ShareCardFacts = try XCTUnwrap(ShareSheetTests.factsOfEachMode().first)
+        for encoding in [false, true] {
+            let what: String = encoding ? "tap while the PNG is encoded" : "tap in the pause"
+            let making: Making = Making()
+            let tap: @MainActor () -> Void = {
+                making.tapped = making.card?.take(facts: facts, dark: false)
+            }
+            let card: PreparedShareCard = PreparedShareCard(pause: { (_: Double) in
+                if !encoding { tap() }
+            }, render: { (_: ShareCardFacts, _: Bool) -> UIImage? in
+                making.renders += 1
+                return ShareSheetTests.picture()
+            }, encode: { (image: UIImage) -> Data? in
+                making.encodings += 1
+                if encoding { tap() }
+                return image.pngData()
+            })
+            making.card = card
+            await card.prepare(facts: facts, dark: false)
+
+            let tapped: ShareCardItem = try XCTUnwrap(making.tapped, what + ": the tap got no card")
+            XCTAssertEqual(tapped.png, tapped.image.pngData(), what)
+            XCTAssertEqual(making.renders, 1, what)
+            XCTAssertEqual(making.encodings, encoding ? 1 : 0, what)
+            XCTAssertEqual(card.item(dark: false)?.id, tapped.id, what + ": the late card replaced the open one")
+            XCTAssertEqual(card.take(facts: facts, dark: false)?.id, tapped.id, what + ": the next tap opens it again")
+            await card.prepare(facts: facts, dark: false)
+            XCTAssertEqual(making.renders, 1, what + ": nothing is left to prepare")
+        }
+    }
+
+    /// A preparation that could not render leaves the tap to try again, and a tap that got nothing does not block the
+    /// next one.
+    @MainActor
+    func testTapTriesAgainAfterAFailedRendering() async throws {
+        L10n.use(language: "zh-Hans")
+        let facts: ShareCardFacts = try XCTUnwrap(ShareSheetTests.factsOfEachMode().first)
+        let making: Making = Making()
+        let card: PreparedShareCard = PreparedShareCard(pause: { (_: Double) in }, render: {
+            (_: ShareCardFacts, _: Bool) -> UIImage? in
+            making.renders += 1
+            return making.renders < 3 ? nil : ShareSheetTests.picture()
+        })
+        await card.prepare(facts: facts, dark: false)
+        XCTAssertNil(card.item(dark: false))
+        XCTAssertNil(card.take(facts: facts, dark: false))
+        XCTAssertNotNil(card.take(facts: facts, dark: false))
+        XCTAssertEqual(making.renders, 3)
+    }
+
+    /// The appearance changes while the PNG is encoded: the light card that comes back late is not kept, and the dark
+    /// one is made from a picture of its own.
+    @MainActor
+    func testAppearanceChangeDuringTheEncoding() async throws {
+        L10n.use(language: "zh-Hans")
+        let facts: ShareCardFacts = try XCTUnwrap(ShareSheetTests.factsOfEachMode().first)
+        let making: Making = Making()
+        let card: PreparedShareCard = PreparedShareCard(pause: { (_: Double) in }, render: {
+            (_: ShareCardFacts, _: Bool) -> UIImage? in
+            making.renders += 1
+            return ShareSheetTests.picture()
+        }, encode: { (image: UIImage) -> Data? in
+            making.encodings += 1
+            if making.encodings == 1 {
+                await making.card?.prepare(facts: facts, dark: true)
+            }
+            return image.pngData()
+        })
+        making.card = card
+        await card.prepare(facts: facts, dark: false)
+        XCTAssertNil(card.item(dark: false))
+        XCTAssertEqual(card.item(dark: true)?.dark, true)
+        XCTAssertEqual(making.renders, 2)
     }
 
     /// An image that cannot be cut gives nil (`ShareCardItem.make` then shows the full image), never a crash.
