@@ -127,8 +127,6 @@ final class LessonCatalogTests: XCTestCase {
                     XCTAssertFalse(name.isEmpty, label)
                     XCTAssertTrue(lesson.group == .math || lesson.id == .sum45, label)
                     figureNames.append(name)
-                default:
-                    XCTFail("\(label): unexpected card kind")
                 }
             }
             if lesson.group == .techniques || lesson.group == .killer {

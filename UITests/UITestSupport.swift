@@ -303,6 +303,9 @@ enum UITestSupport {
     /// Beside it: how many taps on 「分享」 reached the victory screen, how many had a card, and how many taps the skip
     /// layer took (`waitForSharePage`).
     static let shareProbe: String = "uitest_share_probe"
+    /// And the touches the app's window got since the victory screen came, however little they did (`TouchRecord` in the
+    /// app): `screens=1 touches=1 last=ended after 62ms at 361.5,150.3 on _UIHostingView`.
+    static let touchProbe: String = "uitest_touch_probe"
     /// Part of the probe label once the settled stage (15) follows an earlier one: `stages=…,15 skip=…`.
     static let victoryProbeSettledMarker: String = ",15 skip="
     /// The board must not move when the victory overlay appears (APP-8 review fixes): frame tolerance in points.
@@ -1064,16 +1067,18 @@ extension XCTestCase {
         waitFor(app, "completion_back")
     }
 
-    /// `waitFor(app, "share_card")` after a tap on 「分享」. A failure also tells how far the tap got: with the probe
+    /// `waitFor(app, "share_card")` after a tap on 「分享」. A failure also tells how far the tap got: with the probes
     /// (`-uitest-motion 1`) `taps=0` = it never reached the button (`caught=1`: the skip layer took it), `pages=0` =
     /// there was no card, `pages=1` = the system did not show the sheet; `share_close` alone = the page is open without
-    /// its card. `stages=` starting over at 0 = the victory screen was made anew, and its counts with it. Then it taps
-    /// once more, only for the message: does the button answer to a second tap, or to none? The test fails either way.
+    /// its card. With `taps=0` the touch probe says where it went: `touches=0` = it never came to the app's window; else
+    /// where it landed, on which view, and whether the system `cancelled` it. `screens=2` = the victory screen was made
+    /// anew, its counts with it, and has played all its stages again meanwhile (`stages=` cannot tell). Then it taps once
+    /// more, only for the message: does the button answer to a second tap, or to none? The test fails either way.
     @MainActor
     func waitForSharePage(_ app: XCUIApplication, timeout: TimeInterval = UITestSupport.defaultTimeout) {
         if element(app, "share_card").waitForExistence(timeout: timeout) { return }
         let button: XCUIElement = element(app, "completion_share")
-        let seen: String = probeText(app, UITestSupport.shareProbe)
+        let seen: String = probeText(app, UITestSupport.shareProbe) + " " + probeText(app, UITestSupport.touchProbe)
         let sequence: String = probeText(app, UITestSupport.victoryProbe)
         let place: String = button.exists ? "\(button.frame), hittable \(button.isHittable)" : "gone"
         let closeExists: Bool = element(app, "share_close").exists
@@ -1085,7 +1090,8 @@ extension XCTestCase {
         if button.exists && button.isHittable {
             button.tap()
             let opened: Bool = element(app, "share_card").waitForExistence(timeout: 5)
-            second = "share_card \(opened), " + probeText(app, UITestSupport.shareProbe)
+            second = "share_card \(opened), " + probeText(app, UITestSupport.shareProbe) + " "
+                + probeText(app, UITestSupport.touchProbe)
         }
         XCTFail("Element 'share_card' did not appear within \(timeout) s after the tap on 'completion_share': " + seen
                 + "; completion_share " + place + "; share_close exists: \(closeExists); " + sequence
