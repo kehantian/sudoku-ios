@@ -37,6 +37,7 @@ enum VictoryExit {
 /// get the settled screen immediately while the board manages its sweep independently. A tap during the wait
 /// (follow-up F1) ends the sweep and opens the settled screen with its one success haptic, as a tap during the
 /// choreography jumps to the final frame (`VictoryOverlay.skip`); the game layout takes no taps once completed.
+/// Both taps land on a `VictoryTapCatcher`.
 struct VictoryHost: View {
     let model: GameModel
     /// The board's global frame (`GameContent`, UI-test probe only; `.zero` otherwise).
@@ -57,19 +58,11 @@ struct VictoryHost: View {
             VictoryOverlay(model: model, motion: presentation == VictoryPresentation.animated,
                            probe: VictoryHost.probe(app.config), boardFrame: boardFrame)
         } else {
-            sweepTapCatcher
-        }
-    }
-
-    /// Invisible, over the whole game content while the final sweep runs (never with VoiceOver: that presentation is
-    /// settled from the start).
-    private var sweepTapCatcher: some View {
-        Color.clear
-            .contentShape(Rectangle())
-            .onTapGesture {
+            // Over the whole game content while the final sweep runs.
+            VictoryTapCatcher {
                 skipSweep()
             }
-            .accessibilityHidden(true)
+        }
     }
 
     private func skipSweep() {
@@ -83,11 +76,32 @@ struct VictoryHost: View {
     }
 }
 
+/// Invisible, in front of everything while a tap skips something: the final sweep, then the celebration. It takes every
+/// tap for as long as it is there; its owner removes it when there is nothing left to skip. Never there with VoiceOver:
+/// that presentation is settled from the start.
+struct VictoryTapCatcher: View {
+    let action: () -> Void
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture {
+                action()
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 /// The victory screen (APP-8, PLAN-app8 D1): a full-screen in-place overlay over the dimmed, lightly blurred board:
 /// confetti cannons, a glowing gold-tinted glass card whose pieces arrive in sequence with haptics on the same beats
 /// (`VictoryScript`), then 下一关 / 下一题 / 再来一局 and 返回. Motion off: the final frame at once and one success
-/// haptic. A tap before the end jumps to the final frame (D12). Leaving fades the overlay (`VictoryExit`) and ends its
-/// beats and haptics at once.
+/// haptic. A tap before the buttons are there jumps to the final frame (D12). Leaving fades the overlay (`VictoryExit`)
+/// and ends its beats and haptics at once.
+///
+/// Until the `.buttons` beat every tap goes to the skip layer (`skipCatcher`), from then on to the buttons, and never do
+/// both listen (`VictoryStage.tapSkips`). The skip must not come back as a gesture around the whole screen, which a
+/// `GestureMask` switches off at the end: such a gesture stays an ancestor of every button and takes part in each of
+/// their taps. It is the likely reason why taps on 「分享」 got lost on the settled screen (`test20`, iOS 27.2).
 struct VictoryOverlay: View {
     let model: GameModel
     let motion: Bool
@@ -122,9 +136,11 @@ struct VictoryOverlay: View {
     @State private var shareItem: ShareCardItem? = nil
     /// The card made ahead of the tap (polish P11, C4). Not observed: see `PreparedShareCard`.
     @State private var prepared: PreparedShareCard = PreparedShareCard()
-    /// UI-test probe: how often 「分享」 was tapped, and how often it then had a card to open.
+    /// UI-test probe: how often 「分享」 was tapped, and how often it then had a card to open; and the taps that the skip
+    /// layer took.
     @State private var probeShareTaps: Int = 0
     @State private var probeSharePages: Int = 0
+    @State private var probeCaughtTaps: Int = 0
     /// 下一关 or 返回 was tapped: the screen fades out and takes no more taps.
     @State private var leaving: Bool = false
 
@@ -171,12 +187,12 @@ struct VictoryOverlay: View {
         .overlay(alignment: Alignment.topTrailing) {
             shareButton
         }
+        .overlay {
+            skipCatcher
+        }
         .background {
             hapticsCarrier
         }
-        .contentShape(Rectangle())
-        .gesture(TapGesture().onEnded { skip() },
-                 including: stage < VictoryStage.settled ? GestureMask.all : GestureMask.subviews)
         .accessibilityAddTraits(.isModal)
         .task(id: model.completionTick) {
             await run()
@@ -271,13 +287,33 @@ struct VictoryOverlay: View {
         }
     }
 
+    /// The skip layer, in front of every button. It leaves with the beat that shows them. That beat is animated, and a
+    /// view on its way out may still be hit, so the layer is taken out without the animation.
+    private var skipCatcher: some View {
+        ZStack {
+            if stage.tapSkips {
+                VictoryTapCatcher {
+                    if probe {
+                        probeCaughtTaps += 1
+                    }
+                    skip()
+                }
+                .transition(.identity)
+            }
+        }
+        .transaction { (transaction: inout Transaction) in
+            transaction.animation = nil
+        }
+    }
+
     /// UI-test probe (built only with `probe`): invisible, readable by XCUITest inside the modal overlay.
     @ViewBuilder
     private var probeLabel: some View {
         if probe {
             VictoryProbeLabel(text: VictoryProbeLabel.text(stages: probeStages, skippedAtMs: skippedAtMs,
                                                            boardFrame: boardFrame))
-            VictoryProbeLabel(text: VictoryProbeLabel.shareText(taps: probeShareTaps, pages: probeSharePages),
+            VictoryProbeLabel(text: VictoryProbeLabel.shareText(taps: probeShareTaps, pages: probeSharePages,
+                                                                caught: probeCaughtTaps),
                               identifier: "uitest_share_probe")
         }
     }
@@ -314,8 +350,9 @@ struct VictoryOverlay: View {
         }
     }
 
-    /// 下一关 (prominent glass) and 返回 (glass): fade up at the buttons beat and take taps from then on; they join the
-    /// accessibility tree when the screen has settled (so `completion_next` existing means "final frame").
+    /// 下一关 (prominent glass) and 返回 (glass): fade up at the buttons beat and take taps from then on (before it they
+    /// are under `skipCatcher`); they join the accessibility tree when the screen has settled (so `completion_next`
+    /// existing means "final frame").
     private var buttons: some View {
         let on: Bool = stage >= VictoryStage.buttons
         return VStack(spacing: 12) {
@@ -342,7 +379,6 @@ struct VictoryOverlay: View {
         }
         .opacity(on ? 1 : 0)
         .offset(y: on ? 0 : 12)
-        .allowsHitTesting(on)
         .accessibilityHidden(stage < VictoryStage.settled)
     }
 
@@ -369,7 +405,6 @@ struct VictoryOverlay: View {
         .padding(.top, 8)
         .padding(.trailing, 16)
         .opacity(on ? 1 : 0)
-        .allowsHitTesting(on)
     }
 
     private var cardFacts: ShareCardFacts {
@@ -546,8 +581,8 @@ struct VictoryOverlay: View {
 /// modal overlay whose accessibility label is, e.g., `"stages=0,1,2,…,15 skip=-1 board=16.0,118.0,370.0,370.0"`:
 /// every stage the overlay showed (the initial one, then each change), the skip time in ms (-1 = none) and the board's
 /// global frame (x, y, width, height). Built only with `-uitest-motion 1` in UI tests (`VictoryHost.probe`).
-/// A second one, `uitest_share_probe`, reads `"taps=1 pages=1"`: the taps on 「分享」 that reached the screen, and those
-/// that had a card to open.
+/// A second one, `uitest_share_probe`, reads `"taps=1 pages=1 caught=0"`: the taps on 「分享」 that reached the screen,
+/// those that had a card to open, and the taps that went to the skip layer instead of a button.
 struct VictoryProbeLabel: View {
     let text: String
     var identifier: String = "uitest_victory_probe"
@@ -562,8 +597,8 @@ struct VictoryProbeLabel: View {
             .accessibilityIdentifier(identifier)
     }
 
-    static func shareText(taps: Int, pages: Int) -> String {
-        return "taps=" + String(taps) + " pages=" + String(pages)
+    static func shareText(taps: Int, pages: Int, caught: Int) -> String {
+        return "taps=" + String(taps) + " pages=" + String(pages) + " caught=" + String(caught)
     }
 
     static func text(stages: [Int], skippedAtMs: Int?, boardFrame: CGRect) -> String {

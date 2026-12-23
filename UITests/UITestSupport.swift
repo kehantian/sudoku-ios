@@ -300,7 +300,8 @@ enum UITestSupport {
     static let killerAlmostDigit: String = "pad_9"
     /// The UI-test victory probe (`-uitest-motion 1` only, `VictoryProbeLabel` in the app; `VictoryProbeRecord`).
     static let victoryProbe: String = "uitest_victory_probe"
-    /// Beside it: how many taps on 「分享」 reached the victory screen and how many had a card (`waitForSharePage`).
+    /// Beside it: how many taps on 「分享」 reached the victory screen, how many had a card, and how many taps the skip
+    /// layer took (`waitForSharePage`).
     static let shareProbe: String = "uitest_share_probe"
     /// Part of the probe label once the settled stage (15) follows an earlier one: `stages=…,15 skip=…`.
     static let victoryProbeSettledMarker: String = ",15 skip="
@@ -1064,17 +1065,38 @@ extension XCTestCase {
     }
 
     /// `waitFor(app, "share_card")` after a tap on 「分享」. A failure also tells how far the tap got: with the probe
-    /// (`-uitest-motion 1`) `taps=0` = it never reached the button, `pages=0` = there was no card, `pages=1` = the system
-    /// did not show the sheet; `share_close` alone = the page is open without its card.
+    /// (`-uitest-motion 1`) `taps=0` = it never reached the button (`caught=1`: the skip layer took it), `pages=0` =
+    /// there was no card, `pages=1` = the system did not show the sheet; `share_close` alone = the page is open without
+    /// its card. `stages=` starting over at 0 = the victory screen was made anew, and its counts with it. Then it taps
+    /// once more, only for the message: does the button answer to a second tap, or to none? The test fails either way.
     @MainActor
     func waitForSharePage(_ app: XCUIApplication, timeout: TimeInterval = UITestSupport.defaultTimeout) {
         if element(app, "share_card").waitForExistence(timeout: timeout) { return }
-        let probe: XCUIElement = element(app, UITestSupport.shareProbe)
         let button: XCUIElement = element(app, "completion_share")
-        let seen: String = probe.exists ? probe.label : "no probe"
+        let seen: String = probeText(app, UITestSupport.shareProbe)
+        let sequence: String = probeText(app, UITestSupport.victoryProbe)
         let place: String = button.exists ? "\(button.frame), hittable \(button.isHittable)" : "gone"
+        let closeExists: Bool = element(app, "share_close").exists
+        let picture: XCTAttachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "share-page-missing"
+        picture.lifetime = .keepAlways
+        add(picture)
+        var second: String = "not possible"
+        if button.exists && button.isHittable {
+            button.tap()
+            let opened: Bool = element(app, "share_card").waitForExistence(timeout: 5)
+            second = "share_card \(opened), " + probeText(app, UITestSupport.shareProbe)
+        }
         XCTFail("Element 'share_card' did not appear within \(timeout) s after the tap on 'completion_share': " + seen
-                + "; completion_share " + place + "; share_close exists: \(element(app, "share_close").exists)")
+                + "; completion_share " + place + "; share_close exists: \(closeExists); " + sequence
+                + "; a second tap: " + second)
+    }
+
+    /// The label of a UI-test probe, for a failure message.
+    @MainActor
+    private func probeText(_ app: XCUIApplication, _ identifier: String) -> String {
+        let probe: XCUIElement = element(app, identifier)
+        return probe.exists ? probe.label : "no " + identifier
     }
 
     /// The open share page (portrait) shows the card's panel directly on the page's own mesh. Read from a screenshot

@@ -118,6 +118,14 @@ public enum VictoryStage: Int, CaseIterable, Comparable, Hashable, Sendable {
     public static func < (lhs: VictoryStage, rhs: VictoryStage) -> Bool {
         return lhs.rawValue < rhs.rawValue
     }
+
+    /// Whom a tap on the victory screen belongs to: until the buttons are there it skips the celebration, from then on
+    /// it is theirs alone. Nothing is lost by that: at the `.buttons` beat every confetti piece is in the air and every
+    /// haptic has played, so there is nothing left to skip, and the settled beat follows by itself
+    /// (`VictoryScript.settleAfterButtonsMs`).
+    public var tapSkips: Bool {
+        return self < VictoryStage.buttons
+    }
 }
 
 /// One step of the sequence: at `ms` after completion, reveal `stage` and play `haptic` (if any).
