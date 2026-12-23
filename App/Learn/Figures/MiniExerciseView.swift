@@ -10,6 +10,8 @@ struct MiniExerciseView: View {
     let selected: Int?
     /// Side of the figure square.
     let side: CGFloat
+    /// `BoardMotion.isOn`: digits land and fills glide, as on the game board (polish P11, B12).
+    var motion: Bool = false
     let select: (Int) -> Void
     let enter: (Int) -> Void
     let reset: () -> Void
@@ -28,7 +30,7 @@ struct MiniExerciseView: View {
         let board: CGFloat = MiniExerciseView.boardSide(side)
         let status: String = MiniExerciseView.status(exercise)
         VStack(spacing: MiniExerciseView.gap) {
-            MiniBoardGrid(exercise: exercise, selected: selected, side: board, select: select)
+            MiniBoardGrid(exercise: exercise, selected: selected, side: board, motion: motion, select: select)
             keys(width: board)
             Text(verbatim: status)
                 .font(.subheadline)
@@ -114,6 +116,7 @@ struct MiniBoardGrid: View {
     let exercise: LatinExercise
     let selected: Int?
     let side: CGFloat
+    var motion: Bool = false
     let select: (Int) -> Void
 
     var body: some View {
@@ -163,10 +166,11 @@ struct MiniBoardGrid: View {
             ZStack {
                 Rectangle()
                     .fill(fill)
-                if value != 0 {
+                    .animation(BoardMotion.fillAnimation(motion), value: repeated ? 2 : (isSelected ? 1 : 0))
+                MiniDigit(value: value, side: size, motion: motion) {
                     Text(verbatim: String(value))
                         .font(Font.system(size: size * 0.5, weight: given ? Font.Weight.semibold : Font.Weight.medium,
-                                      design: Font.Design.rounded))
+                                          design: Font.Design.rounded))
                         .foregroundStyle(color)
                 }
             }
@@ -178,6 +182,33 @@ struct MiniBoardGrid: View {
                                              repeated: repeated))
         .accessibilityAddTraits(isSelected ? AccessibilityTraits.isSelected : AccessibilityTraits())
         .accessibilityIdentifier("mini_cell_\(index)")
+    }
+}
+
+/// The digit of a cell of a small board. It lands and leaves as on the game board (`CellView`): a new view per value.
+struct MiniDigit<Digit: View>: View {
+    let value: UInt8
+    let side: CGFloat
+    let motion: Bool
+    private let digit: Digit
+
+    init(value: UInt8, side: CGFloat, motion: Bool, @ViewBuilder digit: () -> Digit) {
+        self.value = value
+        self.side = side
+        self.motion = motion
+        self.digit = digit()
+    }
+
+    var body: some View {
+        ZStack {
+            if value != 0 {
+                digit
+                    .id(value)
+                    .transition(BoardMotion.digitTransition(motion))
+            }
+        }
+        .frame(width: side, height: side)
+        .animation(BoardMotion.digitAnimation(motion), value: value)
     }
 }
 

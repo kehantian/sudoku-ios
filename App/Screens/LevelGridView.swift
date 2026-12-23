@@ -171,12 +171,13 @@ struct LevelGridView: View {
         let record: LevelRecord? = app.progress.record(mode: mode, preset: preset, level: level)
         let isCurrent: Bool = app.isSavedLevel(mode: mode, preset: preset, level: level)
         return Button {
-            app.startLevel(mode: mode, preset: preset, level: level)
+            app.openLevelTile(mode: mode, preset: preset, level: level)
         } label: {
             LevelCell(level: level, record: record, isCurrent: isCurrent)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("level_" + String(level))
+        .zoomSource(ZoomSource.level(level), cornerRadius: LevelCell.cornerRadius)
     }
 }
 

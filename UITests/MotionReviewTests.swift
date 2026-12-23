@@ -1,6 +1,6 @@
 import XCTest
 
-/// Scripted taps for the motion review clips of polish P6 to P9 (plan §4.3): one test per clip, each in light and
+/// Scripted taps for the motion review clips of polish P6 to P11 (plan §4.3): one test per clip, each in light and
 /// dark. They take no screenshots and check only that the script reached its screens; a person looks at the recordings.
 ///
 /// Skipped unless the runner's environment has `UITEST_MOTION_REVIEW=1`, so no normal run (or CI shard) launches them.
@@ -290,7 +290,186 @@ final class MotionReviewTests: XCTestCase {
         }
     }
 
+    /// 10. What grows out of what (polish P11, B10), each opened and closed again:
+    /// - 自定义 from the home and from 无限, dragged down;
+    /// - the home card into its game: a slow swipe back let go early, Back, and a whole swipe back; the card must be
+    ///   there again each time;
+    /// - level tile 3 into its game, a drag down over the board (the game must stay), Back into the tile;
+    /// - 「教学 ›」 in 讲解, closed with ✕ and dragged down.
+    @MainActor
+    func testClip10_Zooms() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchReview(appearance, UITestSupport.saveArguments)
+            waitForHomeTitle(app)
+            linger(0.8)
+            tap(app, "difficulty_custom")
+            dragSheetDown(app, above: "custom_clues", by: 60)
+            tap(app, "home_infinite")
+            tap(app, "infinite_custom")
+            dragSheetDown(app, above: "custom_clues", by: 60)
+            tapBack(app)
+
+            tap(app, "home_resume")
+            waitFor(app, "cell_5_5")
+            linger(1)
+            edgeSwipe(app, to: 0.35, hold: 1)
+            linger(1)
+            XCTAssertTrue(waitFor(app, "cell_5_5").isHittable, "the short swipe left the game")
+            tapBack(app)
+            waitForHomeTitle(app)
+            linger(1.5)
+            XCTAssertTrue(waitFor(app, "home_resume").isHittable, "no home card after Back")
+            tap(app, "home_resume")
+            waitFor(app, "cell_5_5")
+            linger(1)
+            edgeSwipe(app, to: 0.85, hold: 0.5)
+            waitForHomeTitle(app)
+            linger(1.5)
+            XCTAssertTrue(waitFor(app, "home_resume").isHittable, "no home card after the swipe back")
+
+            tap(app, "difficulty_easy")
+            tap(app, "level_3")
+            waitFor(app, "cell_5_5", timeout: 60)
+            linger(1)
+            let top: XCUICoordinate = waitFor(app, "cell_1_5")
+                .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: app.frame.height / 3)))
+            linger(1)
+            XCTAssertTrue(waitFor(app, "cell_5_5").isHittable, "a drag down closed the game")
+            tapBack(app)
+            waitFor(app, "level_3")
+            linger(1)
+            app.terminate()
+
+            var arguments: [String] = UITestSupport.fixtureArguments("classic-progress")
+            arguments.append(contentsOf: UITestSupport.explainArguments("hiddenSingle"))
+            let explain = launchReview(appearance, arguments)
+            waitFor(explain, "explain_text", timeout: 30)
+            linger(0.8)
+            tap(explain, "explain_lesson")
+            waitFor(explain, "lesson_card")
+            linger(1)
+            tap(explain, "lesson_close")
+            waitForDisappearance(explain, "lesson_card")
+            linger(0.8)
+            tap(explain, "explain_lesson")
+            dragSheetDown(explain, above: "lesson_card", by: 30)
+            waitForDisappearance(explain, "lesson_card")
+            linger(0.8)
+            explain.terminate()
+        }
+    }
+
+    /// 11. Victory (polish P11, B10, B11), in each mode's `*-almost` game after the celebration: 「分享」 grows into the
+    /// share page, whose own background must be whole (`checkShareSeam`), and shrinks back; then 返回, which must lead
+    /// home. Last 下一题 and 下一关: the victory screen fades while the next board comes in.
+    @MainActor
+    func testClip11_LeavingVictory() throws {
+        let games: [(fixture: String, cell: String, key: String)] = [
+            (fixture: "classic-almost", cell: "cell_9_1", key: "pad_9"),
+            (fixture: "killer-almost", cell: UITestSupport.killerAlmostCell, key: UITestSupport.killerAlmostDigit),
+            (fixture: "mine-almost", cell: "cell_9_7", key: "tool_mine"),
+        ]
+        for appearance in UITestSupport.appearances {
+            for game in games {
+                let app = launchReview(appearance, UITestSupport.fixtureArguments(game.fixture))
+                completeFixture(app, cell: game.cell, digit: game.key)
+                waitFor(app, "completion_next", timeout: 8)
+                linger(1)
+                tap(app, "completion_share")
+                waitFor(app, "share_card")
+                linger(1)
+                checkShareSeam(app, appearance + " " + game.fixture + " zoomed share page")
+                tap(app, "share_close")
+                waitForDisappearance(app, "share_card")
+                linger(0.8)
+                tap(app, "completion_back")
+                waitForHomeTitle(app)
+                linger(1)
+                app.terminate()
+            }
+            for fixture in ["infinite-almost", "classic-almost"] {
+                let app = launchReview(appearance, UITestSupport.fixtureArguments(fixture))
+                completeFixture(app, cell: "cell_9_1", digit: "pad_9")
+                waitFor(app, "completion_next", timeout: 8)
+                linger(0.8)
+                tap(app, "completion_next")
+                waitForDisappearance(app, "completion_title")
+                waitFor(app, "cell_5_5", timeout: 60)
+                linger(1.2)
+                app.terminate()
+            }
+        }
+    }
+
+    /// 12. Lessons (polish P11, B12), on iPad in portrait and then in landscape: 最后一个数 card by card, its demo forward
+    /// and back, a wrong and a right tap on its practice board; 数独是什么 to its small board: a digit that clashes, the
+    /// right one, 重来; 换个样子: a swap, the mirror, 重来.
+    @MainActor
+    func testClip12_LessonSteps() throws {
+        for landscape in isPad ? [false, true] : [false] {
+            for appearance in UITestSupport.appearances {
+                let app = launchReview(appearance, UITestSupport.learnArguments)
+                if landscape {
+                    XCUIDevice.shared.orientation = .landscapeLeft
+                }
+                tap(app, "learn_lesson_singles")
+                waitFor(app, "lesson_card")
+                linger(3)
+                for key in ["lesson_next", "lesson_next", "lesson_demo_next", "lesson_demo_next", "lesson_demo_prev",
+                            "lesson_prev", "lesson_next", "lesson_next"] {
+                    tap(app, key)
+                    linger(0.8)
+                }
+                for cell in ["practice_cell_0", "practice_cell_40"] {
+                    tap(app, cell)
+                    linger(0.6)
+                }
+                tapBack(app)
+
+                tap(app, "learn_lesson_rules")
+                for _ in 0..<4 {
+                    tap(app, "lesson_next")
+                    linger(0.4)
+                }
+                for key in ["mini_cell_\(UITestSupport.miniEmptyCell)", "mini_key_\(UITestSupport.miniConflictDigit)",
+                            "mini_key_\(UITestSupport.miniRightDigit)", "mini_reset"] {
+                    tap(app, key)
+                    linger(0.6)
+                }
+                tapBack(app)
+
+                let row: XCUIElement = element(app, "learn_lesson_" + UITestSupport.symmetryLesson)
+                for _ in 0..<6 where !(row.exists && row.isHittable) {
+                    app.swipeUp()
+                }
+                row.tap()
+                for key in ["sym_key_swap_rows", "sym_key_mirror", "sym_reset"] {
+                    tap(app, key)
+                    linger(0.8)
+                }
+                app.terminate()
+            }
+        }
+        if isPad {
+            XCUIDevice.shared.orientation = .portrait
+        }
+    }
+
     // MARK: - Helpers
+
+    /// Waits for `identifier` in the open sheet, then drags the sheet down by its header, `distance` above that
+    /// element.
+    @MainActor
+    private func dragSheetDown(_ app: XCUIApplication, above identifier: String, by distance: CGFloat) {
+        let inside: CGRect = waitFor(app, identifier).frame
+        linger(1)
+        let corner: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        let start: XCUICoordinate = corner.withOffset(CGVector(dx: inside.midX, dy: inside.minY - distance))
+        let end: XCUICoordinate = corner.withOffset(CGVector(dx: inside.midX, dy: app.frame.maxY - 20))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        linger(1)
+    }
 
     /// ⋯ → 错误提示, a toggle without an identifier.
     @MainActor

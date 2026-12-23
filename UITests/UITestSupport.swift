@@ -372,7 +372,9 @@ enum UITestSupport {
     static let probePaused: String = "paused "
 
     /// `-uitest-animations on` (APP-11, PLAN-app11 §2.6): UIView animations stay on in UI-test mode, so the push and
-    /// pop transitions really run. Only `test18_TabBarPop` uses it; every other test keeps animations off.
+    /// pop transitions really run, and with them the zooms of polish P11 (`ZoomMotion` in the app). `test18_TabBarPop`,
+    /// `test33_HomeCardZoom` and the pushed launch of `test24_HomeLayoutProbe` use it; every other test keeps
+    /// animations off, so its screenshots see no transition.
     static let animationsOnArguments: [String] = ["-uitest-animations", "on"]
     /// `-uitest-nav-probe on` (APP-11): hidden pop probes on the 「游戏」 and 「教学」 stack roots (`NavPopProbe` in the
     /// app). Label: 「n=<pops> h=<usable root height> empty=<ms> ev=<ms>:<h>,…」, times in ms since 1970.

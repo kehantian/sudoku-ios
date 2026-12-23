@@ -1018,6 +1018,8 @@ final class ScreenshotTests: XCTestCase {
         tap(app, "mini_cell_\(UITestSupport.miniEmptyCell)")
         tap(app, "mini_key_\(UITestSupport.miniConflictDigit)")
         waitForLabel(app, "mini_status", containing: UITestSupport.miniConflictWord)
+        // With the motion on the digit lands (polish P11, B12): the shot is of the board at rest.
+        pauseFor(0.5)
         snap("29-lesson-exercise", appearance: "light")
         tap(app, "mini_key_\(UITestSupport.miniRightDigit)")
         XCTAssertFalse(element(app, "mini_status").label.contains(UITestSupport.miniConflictWord),
@@ -1163,6 +1165,8 @@ final class ScreenshotTests: XCTestCase {
         tap(app, "mini_reset")
         XCTAssertEqual(element(app, cell).label, UITestSupport.miniCellEmptyLabel, "mini_reset did not empty the cell")
         XCTAssertEqual(element(app, "mini_status").label, UITestSupport.miniStartText, "mini_reset")
+        // As in test19: the digit has left.
+        pauseFor(0.5)
         snap("32-lesson-math", appearance: "light")
         for _ in 0..<3 {
             tap(app, "lesson_next")
@@ -2048,16 +2052,107 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
     }
 
-    /// Test18 after the pop to home (Y3c plan §1.4 A): waits until the home probe's hold ended, then checks A1 (the
-    /// page laid out at the rest height from the push at `pushAt` to the end; final viewport and latch = the rest
-    /// frame), A2 (the last frame change within `UITestSupport.homeSettleBudgetMs` of the commit; the delay is logged)
-    /// and A3 (no frame inside the rest frame with less height after the commit).
+    /// The home card's zoom and the home behind it (polish P11, B10; KT's decision D4 = B), light, ONE launch with
+    /// animations on and the probes of `test18_TabBarPop`, on a seeded save. No screenshot.
+    /// 1. 「继续」 opens the game (it zooms out of the card, the tab bar goes). A swipe from the edge that is let go early
+    ///    and a drag down over the board, which would close a zoomed page, both leave the game where it is.
+    /// 2. Back zooms into the card: `checkPop` and `checkHomeLayoutThroughThePop` as for a slide, so the zoom changes
+    ///    nothing about the tab bar and the home's layout latch.
+    /// 3. A whole swipe from the edge goes back too.
+    /// Each time the card is on the screen again, to be seen (its small board has its digits) and to be tapped: on iOS
+    /// 26 the system can lose the view a zoom came from, which is why it is a stand-in here (`View.zoomSource`).
     @MainActor
-    private func checkHomeLayoutThroughThePop(_ app: XCUIApplication, rest: HomeProbeRecord, pushAt: Int) {
-        guard let after = waitForHomeProbeSettled(app, "test18-after-pop") else { return }
+    func test33_HomeCardZoom() throws {
+        var args: [String] = UITestSupport.animationsOnArguments
+        args.append(contentsOf: UITestSupport.navProbeArguments)
+        args.append(contentsOf: UITestSupport.homeProbeArguments)
+        args.append(contentsOf: UITestSupport.saveArguments)
+        let app = launchApp(appearance: "light", extraArguments: args)
+        waitForHomeTitle(app)
+        waitFor(app, "home_resume")
+        let playBar: String = navProbeHeight(app, UITestSupport.navProbePlayIdentifier)
+        let homeRest: HomeProbeRecord? = waitForHomeProbeSettled(app, "test33-rest")
+        let ink: Double = homeCardInk(app)
+        XCTAssertGreaterThan(ink, 0.3, "the card's small board has no digits before the zoom")
+        let pushAt: Int = UITestSupport.nowMilliseconds()
+
+        tap(app, "home_resume")
+        waitFor(app, "cell_5_5", timeout: 30)
+        XCTAssertFalse(tabBarShown(app), "tab bar shown on the game")
+        let before: NavProbeRecord? = navProbeRecord(app, UITestSupport.navProbePlayIdentifier)
+        cancelledEdgeSwipe(app)
+        XCTAssertTrue(waitUntilHittable(element(app, "cell_5_5"), timeout: 5), "a cancelled swipe-back left the game")
+        dragDownOverTheBoard(app)
+        XCTAssertTrue(waitUntilHittable(element(app, "cell_5_5"), timeout: 5), "a drag down closed the game")
+        XCTAssertFalse(tabBarShown(app), "tab bar shown after a cancelled swipe-back")
+        if let first = before, let now = navProbeRecord(app, UITestSupport.navProbePlayIdentifier) {
+            XCTAssertEqual(now.pops, first.pops, "a cancelled swipe-back or a drag down committed a pop")
+        }
+
+        let tapped: Int = UITestSupport.nowMilliseconds()
+        tapBack(app)
+        checkPop(app, UITestSupport.navProbePlayIdentifier, barHeight: playBar, tappedAt: tapped)
+        if let rest = homeRest {
+            checkHomeLayoutThroughThePop(app, rest: rest, pushAt: pushAt, "test33")
+        }
+        checkHomeCardIsBack(app, ink: ink, "after Back")
+
+        tap(app, "home_resume")
+        waitFor(app, "cell_5_5", timeout: 30)
+        let middle: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        middle.withOffset(CGVector(dx: 2, dy: 0))
+            .press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: app.frame.width * 0.85, dy: 0)))
+        waitForHomeTitle(app)
+        checkHomeCardIsBack(app, ink: ink, "after a swipe from the edge")
+        app.terminate()
+    }
+
+    /// The card can be tapped, and its small board is drawn: at least half the ink it had at launch (`homeCardInk`).
+    @MainActor
+    private func checkHomeCardIsBack(_ app: XCUIApplication, ink: Double, _ moment: String) {
+        XCTAssertTrue(waitUntilHittable(element(app, "home_resume"), timeout: 5), "no home card " + moment)
+        XCTAssertTrue(tabBarShown(app), "no tab bar " + moment)
+        // The end of the zoom.
+        pauseFor(1)
+        let now: Double = homeCardInk(app)
+        XCTAssertGreaterThanOrEqual(now, ink / 2, "the home card is not drawn \(moment): ink \(now), before \(ink)")
+    }
+
+    /// `ScreenPixels.ink` of the middle of the small board, at the leading edge of the 「继续」 card (portrait).
+    @MainActor
+    private func homeCardInk(_ app: XCUIApplication) -> Double {
+        let card: CGRect = waitFor(app, "home_resume").frame
+        let inset: CGFloat = 40
+        let side: CGFloat = card.height - 2 * inset
+        let area: CGRect = CGRect(x: card.minX + inset, y: card.minY + inset, width: side, height: side)
+        let png: Data = XCUIScreen.main.screenshot().pngRepresentation
+        guard let ink = ScreenPixels(png: png, screen: app.frame)?.ink(in: area) else {
+            XCTFail("the home card \(card) is not in the screenshot")
+            return 0
+        }
+        return ink
+    }
+
+    /// A drag of a third of the screen down from the top row of the board, let go in motion.
+    @MainActor
+    private func dragDownOverTheBoard(_ app: XCUIApplication) {
+        let start: XCUICoordinate = waitFor(app, "cell_1_5")
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end: XCUICoordinate = start.withOffset(CGVector(dx: 0, dy: app.frame.height / 3))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    /// Test18 and test33 after the pop to home (Y3c plan §1.4 A): waits until the home probe's hold ended, then checks
+    /// A1 (the page laid out at the rest height from the push at `pushAt` to the end; final viewport and latch = the rest
+    /// frame), A2 (the last frame change within `UITestSupport.homeSettleBudgetMs` of the commit; the delay is
+    /// logged) and A3 (no frame inside the rest frame with less height after the commit).
+    @MainActor
+    private func checkHomeLayoutThroughThePop(_ app: XCUIApplication, rest: HomeProbeRecord, pushAt: Int,
+                                              _ test: String = "test18") {
+        guard let after = waitForHomeProbeSettled(app, test + "-after-pop") else { return }
         let slack: Double = UITestSupport.homeLayoutSlack
         let delay: String = after.settleDelay.map { (ms: Int) -> String in String(ms) } ?? "none"
-        print("HOME-PROBE " + UITestSupport.deviceSlug + " test18-settle-delay-ms " + delay)
+        print("HOME-PROBE " + UITestSupport.deviceSlug + " " + test + "-settle-delay-ms " + delay)
         if let problem = after.layoutProblem(restHeight: rest.height, fromPush: pushAt, slack: slack) {
             XCTFail("A1 (home relaid out through push / pop): " + problem)
         }

@@ -62,8 +62,55 @@ struct ShareCardItem: Identifiable {
         guard let image = ShareCardRenderer.image(facts: facts, dark: dark), let png = image.pngData() else {
             return nil
         }
+        return ShareCardItem.item(image: image, png: png, facts: facts, dark: dark)
+    }
+
+    /// `make` ahead of the tap (polish P11, C4): the same image and the same bytes, but the PNG, the slower half, is
+    /// encoded off the main thread. Only the rendering needs the main actor.
+    @MainActor
+    static func prepare(facts: ShareCardFacts, dark: Bool) async -> ShareCardItem? {
+        guard let image = ShareCardRenderer.image(facts: facts, dark: dark) else { return nil }
+        let encoded: Data? = await Task.detached(priority: TaskPriority.utility) { () -> Data? in
+            return image.pngData()
+        }.value
+        guard let png = encoded else { return nil }
+        return ShareCardItem.item(image: image, png: png, facts: facts, dark: dark)
+    }
+
+    private static func item(image: UIImage, png: Data, facts: ShareCardFacts, dark: Bool) -> ShareCardItem {
         return ShareCardItem(image: image, png: png, preview: ShareCardPreview.image(from: image) ?? image,
                              mode: facts.mode, dark: dark, summary: ShareCardRenderer.spokenSummary(facts),
                              fileName: ShareFile.name(facts.request))
+    }
+}
+
+/// The share card a victory screen holds ready for a tap on 「分享」 (polish P11, C4). A card belongs to one appearance;
+/// in the other one there is none until it has been made again.
+struct PreparedShareCard {
+    /// Pause between the end of the celebration and the rendering, so the two never share a frame.
+    static let rest: Double = 0.3
+
+    private var card: ShareCardItem? = nil
+
+    /// Time to make the card: nothing moves on the victory screen any more, and the app is in front.
+    static func isDue(settled: Bool, confetti: Bool, active: Bool) -> Bool {
+        return settled && !confetti && active
+    }
+
+    /// The card ready for a tap in this appearance; nil = make it at the tap.
+    func item(dark: Bool) -> ShareCardItem? {
+        guard let ready = card, ready.dark == dark else { return nil }
+        return ready
+    }
+
+    mutating func keep(_ item: ShareCardItem?) {
+        card = item
+    }
+
+    /// The app now shows this appearance: a card of the other one goes.
+    mutating func appearance(dark: Bool) {
+        if item(dark: dark) == nil {
+            card = nil
+        }
     }
 }

@@ -95,6 +95,9 @@ final class AppModel {
     var selectedTab: AppTab = AppTab.play
     /// Navigation path of the 「游戏」 tab.
     var path: [Route] = []
+    /// How the game on top of `path` was opened (polish P11, B10); nil = no zoom. Every push sets it, and 下一关 / 下一题
+    /// keep it. Not observed: it changes together with `path`, and the game screen reads it once, when it is made.
+    @ObservationIgnored private(set) var gameOpener: GameOpener? = nil
     /// Navigation path of the 「教学」 tab; in memory only, like `path` (PLAN-e4 §3.1).
     var learnPath: [LessonLink] = []
     private(set) var selectedMode: GameMode
@@ -215,6 +218,12 @@ final class AppModel {
         pushGame(GameLaunch.generate(AppModel.levelRequest(mode: mode, preset: preset, level: level)))
     }
 
+    /// A tap on a tile of the level list: `startLevel`, opened from that tile (`gameOpener`).
+    func openLevelTile(mode: GameMode, preset: Preset, level: Int) {
+        startLevel(mode: mode, preset: preset, level: level)
+        gameOpener = GameOpener.levelTile
+    }
+
     /// Resumes the stream's in-progress puzzle, or generates the puzzle at its cursor.
     func startInfinite(mode: GameMode, difficulty: Difficulty) {
         pushGame(infiniteLaunch(mode: mode, difficulty: difficulty))
@@ -257,8 +266,13 @@ final class AppModel {
         return GenerationRequest(mode: mode, difficulty: easy, source: SeedSource.infinite(index))
     }
 
-    /// Home hero: resume the most recent slot, else start `heroStartRequest()`.
+    /// Home hero: resume the most recent slot, else start `heroStartRequest()`, opened from the card (`gameOpener`).
     func startHero() {
+        launchHero()
+        gameOpener = GameOpener.homeCard
+    }
+
+    private func launchHero() {
         if recent != nil && resumeRecent() {
             return
         }
@@ -331,6 +345,7 @@ final class AppModel {
         }
         if let slot = newestSlot(mode: mode) {
             path = [Route.game(GameLaunch.resume(slot))]
+            gameOpener = nil
             return
         }
         let request: GenerationRequest = heroStartRequest()
@@ -406,18 +421,22 @@ final class AppModel {
         }
     }
 
-    /// Replaces the game screen on top of the stack (`RouteView` gives it a fresh identity per launch).
+    /// Replaces the game screen on top of the stack (`GameScreen` gives it a fresh identity per launch). The new game
+    /// goes back to where the old one was opened from.
     func replaceTop(with launch: GameLaunch) {
+        let opener: GameOpener? = gameOpener
         if !path.isEmpty {
             path.removeLast()
         }
         pushGame(launch)
+        gameOpener = opener
     }
 
     /// The single place where a game screen is pushed onto tab 1's stack (PLAN-tabbar §1.3; fallback F2 of §3
     /// would present the game here instead).
     private func pushGame(_ launch: GameLaunch) {
         path.append(Route.game(launch))
+        gameOpener = nil
     }
 
     /// Completion sheet's primary button: the next level; for infinite and legacy random games the stream's

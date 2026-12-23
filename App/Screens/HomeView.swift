@@ -201,6 +201,9 @@ struct HomeView: View {
     /// title-bar allowance applies.
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showsCustom: Bool = false
+    /// +1 per mode switch by hand (polish P11, B13: selection haptic). `app.selectedMode` is no trigger: a quick action
+    /// sets it too.
+    @State private var modeTick: Int = 0
     /// The latched bar-visible frame and its release rules (APP-21 F2a, `HomeLatchState`).
     @State private var latch: HomeLatchState = HomeLatchState()
     /// UI-test-only event trace of the latch (`-uitest-home-probe on`, `HomeProbeTrace`); never appended otherwise.
@@ -287,6 +290,11 @@ struct HomeView: View {
             noteHoldEnded(kind: "X", wasHolding: wasHolding)
         }
         .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.home) }
+        .background {
+            if app.settings.haptics {
+                SelectionHaptic(tick: modeTick)
+            }
+        }
         .rootTabTitle(AppTab.play)
         // UI tests only (`-uitest-home-title hidden`): no navigation bar, the pre-F1a chrome, to measure the allowance.
         .homeTitleProbe(hidden: app.config.homeTitleHidden)
@@ -374,6 +382,7 @@ struct HomeView: View {
                               killer: app.settings.killerCustom,
                               minefield: app.settings.minefieldCustom)
             .environment(app)
+            .zoomDestination(ZoomSource.homeCustom)
     }
 
     // MARK: - Hero
@@ -390,6 +399,7 @@ struct HomeView: View {
         return HomeHero(summary: summary, line: line, height: m.heroHeight, boardSide: m.miniBoardSide,
                         vertical: m.wide, large: m.regular, mode: app.selectedMode, motion: modeMotion,
                         action: { app.startHero() })
+            .zoomSource(ZoomSource.homeCard, cornerRadius: HomeHero.cornerRadius)
     }
 
     // MARK: - Mode switch
@@ -402,6 +412,9 @@ struct HomeView: View {
     /// One transaction moves the thumb, the counts, their rings and the start card in the time of the mesh cross-fade
     /// (`MeshMotion`, 0.35 s), which `MeshBackground` runs itself.
     private func switchMode(to mode: GameMode) {
+        if mode != app.selectedMode {
+            modeTick &+= 1
+        }
         withAnimation(MeshMotion.animation(modeMotion)) {
             app.selectMode(mode)
         }
@@ -489,5 +502,6 @@ struct HomeView: View {
 
     private func customTile(_ m: HomeMetrics) -> some View {
         return CustomTile(height: m.tileHeight, large: m.regular, action: { showsCustom = true })
+            .zoomSource(ZoomSource.homeCustom, cornerRadius: HomeTileStyle.cornerRadius)
     }
 }

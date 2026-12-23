@@ -12,7 +12,8 @@ extension EnvironmentValues {
 /// (「已存储」 / 「无法存储图像」). A ✕ closes the sheet, as on the lesson sheet.
 ///
 /// The mode's mesh fills the whole sheet and the panel lies directly on it, so there is no seam around the preview;
-/// the shared and stored image keeps its own mesh frame.
+/// the shared and stored image keeps its own mesh frame. When the sheet zooms out of 「分享」 (polish P11, B10) the page
+/// draws that mesh itself as well: `presentationBackground` has been reported not to follow a zoom.
 struct ShareSheet: View {
     let item: ShareCardItem
     /// False in UI tests without `-uitest-motion 1` and with VoiceOver (the victory screen's switch); Reduce Motion
@@ -23,6 +24,7 @@ struct ShareSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.shareSheetDynamicTypeSize) private var shareSheetDynamicTypeSize
+    @Environment(\.zoomNamespace) private var zoomNamespace
     @State private var saving: ShareSaveModel
 
     init(item: ShareCardItem, saver: PhotoSaver, motion: Bool, close: @escaping () -> Void) {
@@ -47,15 +49,28 @@ struct ShareSheet: View {
             }
         }
         .dynamicTypeSize(size)
+        .background {
+            if zooms {
+                page
+            }
+        }
         .onChange(of: saving.state) { _, state in
             announce(state)
         }
         .environment(\.colorScheme, scheme)
         .presentationBackground {
-            PageBackground(mode: item.mode, style: BackgroundStyle.home)
-                .environment(\.colorScheme, scheme)
-                .accessibilityHidden(true)
+            page
         }
+    }
+
+    private var zooms: Bool {
+        return zoomNamespace != nil && ZoomSource.share.isEnabled
+    }
+
+    private var page: some View {
+        PageBackground(mode: item.mode, style: BackgroundStyle.home)
+            .environment(\.colorScheme, scheme)
+            .accessibilityHidden(true)
     }
 
     /// The appearance the card was rendered in. The page keeps it even if the system switches while the sheet is

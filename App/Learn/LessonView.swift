@@ -6,6 +6,8 @@ import SudokuCore
 /// bottom the dots and ◀ ▶, which always step cards. Read-only: no 填入, no route into a game, nothing saved.
 /// Pushed on the 「教学」 stack (tab bar hidden by the destination) or shown in the explain sheet (`close` set: a ✕
 /// in the toolbar, `lesson_close`). `LessonMetrics` has the sizes, `LessonPage` puts the parts in their places.
+/// Cards and demo steps cross-fade (polish P11, B12): the figure on its own stage (`LessonFigureStage`), the texts in
+/// place (`textFade`).
 @MainActor
 struct LessonView: View {
     let link: LessonLink
@@ -69,9 +71,14 @@ struct LessonView: View {
     private func layout(_ metrics: LessonMetrics) -> some View {
         if let card = model.currentCard {
             let figure: LessonFigure = model.figure(for: card)
+            let item: LessonFigureItem = LessonFigureItem(
+                card: card, figure: figure, look: LessonFigureItem.look(card.card.kind, marks: shownMarks(figure)))
             LessonPage(metrics: metrics, card: card.index, scrolls: metrics.isRegular || largeText) {
-                figureView(card, figure, side: metrics.figureSide)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                LessonFigureStage(item: item, side: metrics.figureSide, motion: !frozen) {
+                    (shown: LessonFigureItem) in
+                    figureView(shown.card, shown.figure, side: metrics.figureSide)
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             } texts: {
                 texts(card, figure, metrics)
             } stepper: {
@@ -81,7 +88,26 @@ struct LessonView: View {
         }
     }
 
-    /// The figure square: the mini board (exercise), the practice board, or the animated figure.
+    // MARK: - Steps (polish P11, B12)
+
+    /// ◀ ▶ and ‹ ›: everything a step changes, changes in one 0.22 s fade; at once while motion is off.
+    private func step(_ change: () -> Void) {
+        guard let fade = ExplainMotion.animation(!frozen) else {
+            change()
+            return
+        }
+        withAnimation(fade) {
+            change()
+        }
+    }
+
+    /// The texts of a card come and go in place; the old ones take no touches and are gone for VoiceOver at once.
+    private var textFade: AnyTransition {
+        return ExplainMotion.transition(!frozen)
+    }
+
+    /// The figure square: the mini board (exercise), the practice board, or the animated figure. Its shadow is cast by
+    /// `LessonFigureStage`.
     @ViewBuilder
     private func figureView(_ card: DeckCard, _ figure: LessonFigure, side: CGFloat) -> some View {
         switch card.card.kind {
@@ -92,18 +118,17 @@ struct LessonView: View {
                                  change: { (c: CageExplorerChange) -> Void in model.changeExplorer(card, c) })
             } else if SymmetryExercise.named(name) != nil {
                 // 换个样子 (teach E5c): keys move the whole board.
-                SymmetryExerciseView(exercise: model.symmetry, side: side,
+                SymmetryExerciseView(exercise: model.symmetry, side: side, motion: !frozen,
                                      apply: { (move: SymmetryMove) -> Void in model.applySymmetry(move) },
                                      reset: { () -> Void in model.resetSymmetry() })
             } else {
-                MiniExerciseView(exercise: model.exercise, selected: model.miniSelected, side: side,
+                MiniExerciseView(exercise: model.exercise, selected: model.miniSelected, side: side, motion: !frozen,
                                  select: { (cell: Int) -> Void in model.selectMini(cell) },
                                  enter: { (digit: Int) -> Void in model.enterMini(digit) },
                                  reset: { () -> Void in model.resetMini() })
             }
         case .practice:
             practiceView(card, side: side)
-                .boardShadow()
         case .board, .pattern, .demo, .figure:
             if let drawing = model.drawing(for: card) {
                 drawnView(card, drawing, side: side)
@@ -121,7 +146,6 @@ struct LessonView: View {
         let probe: Bool = app.config.isUITest && app.config.motion && !still
         return FigurePlayer(drawing: drawing, side: side, frozen: still, probe: probe, cardText: card.text)
             .id("drawn-" + String(card.index))
-            .boardShadow()
     }
 
     /// The explain sheet (`close` set) keeps E4b's figure: the final scene, not animated, and of the overlay marks
@@ -132,18 +156,19 @@ struct LessonView: View {
         return close != nil
     }
 
+    private func shownMarks(_ figure: LessonFigure) -> FigureMarks {
+        return inSheet ? figure.marks.cagesOnly : figure.marks
+    }
+
     /// The figure player; a new identity per card, demo step and loaded state, so its stages start afresh.
     private func playerView(_ card: DeckCard, _ figure: LessonFigure, side: CGFloat) -> some View {
         let step: Int = figure.demoStep ?? 0
         let identity: String = String(card.index) + "-" + String(step) + "-" + String(figure.stages.count)
-        let sheet: Bool = inSheet
-        let marks: FigureMarks = sheet ? figure.marks.cagesOnly : figure.marks
-        let still: Bool = frozen || sheet
+        let still: Bool = frozen || inSheet
         let probe: Bool = app.config.isUITest && app.config.motion && !still
-        return FigurePlayer(stages: figure.stages, marks: marks, side: side, frozen: still, probe: probe,
+        return FigurePlayer(stages: figure.stages, marks: shownMarks(figure), side: side, frozen: still, probe: probe,
                             cages: figure.cages)
             .id(identity)
-            .boardShadow(insets: LessonView.figureBoardInsets(tagged: !marks.stageTags.isEmpty, side: side))
     }
 
     /// Where the board sits inside a `FigurePlayer` of side `side` (polish P5, C1: the static board shadow goes
@@ -165,7 +190,7 @@ struct LessonView: View {
         if let practice = model.practice(for: card), let puzzle = model.practicePuzzle(for: card) {
             PracticeBoardView(practice: practice, scene: PracticeBoardView.scene(practice, puzzle: puzzle),
                               side: side, tap: { (cell: Int) -> Void in model.tapPractice(card, cell: cell) },
-                              cages: puzzle.cages)
+                              cages: puzzle.cages, motion: !frozen)
         } else {
             BoardPlaceholder(boardSide: side)
         }
@@ -175,14 +200,16 @@ struct LessonView: View {
     @ViewBuilder
     private func texts(_ card: DeckCard, _ figure: LessonFigure, _ metrics: LessonMetrics) -> some View {
         let spokenByFigure: Bool = model.drawing(for: card) != nil
-        caption(figure, metrics)
-        demoRow(figure, width: metrics.columnWidth)
-        boardChips(figure, width: metrics.columnWidth)
+        caption(card, figure, metrics)
+        demoRow(card, figure, width: metrics.columnWidth)
+        boardChips(card, figure, width: metrics.columnWidth)
         practiceRow(card)
         Text(verbatim: card.text)
             .font(metrics.isRegular ? Font.title3 : Font.body)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: Alignment.leading)
+            .id(card.index)
+            .transition(textFade)
             .accessibilityHidden(spokenByFigure)
     }
 
@@ -192,22 +219,26 @@ struct LessonView: View {
     @ViewBuilder
     private func practiceRow(_ card: DeckCard) -> some View {
         if let practice = model.practice(for: card) {
-            if stacksRows {
-                VStack(alignment: .leading, spacing: 4) {
-                    practiceStatus(practice)
-                        .fixedSize(horizontal: false, vertical: true)
-                    practiceReset(card)
+            Group {
+                if stacksRows {
+                    VStack(alignment: .leading, spacing: 4) {
+                        practiceStatus(practice)
+                            .fixedSize(horizontal: false, vertical: true)
+                        practiceReset(card)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        practiceStatus(practice)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        Spacer(minLength: 0)
+                        practiceReset(card)
+                    }
+                    .frame(height: LessonMetrics.demoRowHeight)
                 }
-            } else {
-                HStack(spacing: 8) {
-                    practiceStatus(practice)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                    Spacer(minLength: 0)
-                    practiceReset(card)
-                }
-                .frame(height: LessonMetrics.demoRowHeight)
             }
+            .id(card.index)
+            .transition(textFade)
         }
     }
 
@@ -241,7 +272,7 @@ struct LessonView: View {
     // MARK: - Caption and demo row
 
     @ViewBuilder
-    private func caption(_ figure: LessonFigure, _ metrics: LessonMetrics) -> some View {
+    private func caption(_ card: DeckCard, _ figure: LessonFigure, _ metrics: LessonMetrics) -> some View {
         if let text = figure.caption {
             Text(verbatim: text)
                 .font(metrics.isRegular ? Font.body : Font.subheadline)
@@ -249,6 +280,8 @@ struct LessonView: View {
                 .lineLimit(largeText ? nil : 3)
                 .minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity, alignment: Alignment.leading)
+                .id(String(card.index) + "-" + String(figure.demoStep ?? 0))
+                .transition(textFade)
                 .accessibilityLabel(figure.spokenCaption ?? text)
                 .accessibilityIdentifier("lesson_caption")
         }
@@ -256,10 +289,12 @@ struct LessonView: View {
 
     /// Chips of a hand-built board card (两格的 45, 每组都有的数, 两个笼子抢数; E5–E6 review fix), under the figure.
     @ViewBuilder
-    private func boardChips(_ figure: LessonFigure, width: CGFloat) -> some View {
+    private func boardChips(_ card: DeckCard, _ figure: LessonFigure, width: CGFloat) -> some View {
         if figure.demoStep == nil && !figure.chips.isEmpty {
             CageComboChips(combos: figure.chips, struck: figure.struckChips,
                            perRow: LessonMetrics.chipsPerRow(figure.chips, width: width, digit: chipDigit))
+                .id(card.index)
+                .transition(textFade)
         }
     }
 
@@ -271,7 +306,7 @@ struct LessonView: View {
     /// ‹ 4/51 › and the step's chips (「只能是下面 4 组」), fitted as in the explain panel, then 「+n」. At the
     /// accessibility text sizes the chips have rows of their own, all of them.
     @ViewBuilder
-    private func demoRow(_ figure: LessonFigure, width: CGFloat) -> some View {
+    private func demoRow(_ card: DeckCard, _ figure: LessonFigure, width: CGFloat) -> some View {
         if model.isDemoCard {
             Group {
                 if stacksRows {
@@ -300,6 +335,8 @@ struct LessonView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("lesson_demo")
+            .id(card.index)
+            .transition(textFade)
         }
     }
 
@@ -307,12 +344,12 @@ struct LessonView: View {
         return HStack(spacing: 4) {
             demoButton(icon: "chevron.left", label: S.explainPrev, identifier: "lesson_demo_prev",
                        enabled: model.canStepDemoBack) {
-                model.stepDemoBack()
+                step { model.stepDemoBack() }
             }
             demoCounter(figure)
             demoButton(icon: "chevron.right", label: S.explainNext, identifier: "lesson_demo_next",
                        enabled: model.canStepDemoForward) {
-                model.stepDemoForward()
+                step { model.stepDemoForward() }
             }
         }
     }
@@ -361,14 +398,14 @@ struct LessonView: View {
                     ActionButton(icon: "chevron.left", label: S.lessonPrev, identifier: "lesson_prev",
                                  selected: false, height: LessonMetrics.keyHeight,
                                  cornerRadius: LessonMetrics.keyCornerRadius) {
-                        model.goBack()
+                        step { model.goBack() }
                     }
                     .frame(width: LessonMetrics.keyWidth)
                     .disabled(!model.canGoBack)
                     ActionButton(icon: "chevron.right", label: S.lessonNext, identifier: "lesson_next",
                                  selected: false, height: LessonMetrics.keyHeight,
                                  cornerRadius: LessonMetrics.keyCornerRadius) {
-                        model.goForward()
+                        step { model.goForward() }
                     }
                     .frame(width: LessonMetrics.keyWidth)
                     .disabled(!model.canGoForward)
@@ -431,6 +468,8 @@ struct LessonPage<Figure: View, Texts: View, Stepper: View>: View {
     /// Index of the card: each card starts at its top.
     let card: Int
     let scrolls: Bool
+    /// Where the scroll view is. It stays the same view on every card, so that the figure in it can fade.
+    @State private var position: ScrollPosition = ScrollPosition(edge: Edge.top)
     private let figure: Figure
     private let texts: Texts
     private let stepper: Stepper
@@ -446,6 +485,18 @@ struct LessonPage<Figure: View, Texts: View, Stepper: View>: View {
     }
 
     var body: some View {
+        arrangement
+            .onChange(of: card) { _, _ in
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    position.scrollTo(edge: Edge.top)
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var arrangement: some View {
         if metrics.isWide {
             beside
         } else if scrolls {
@@ -486,7 +537,7 @@ struct LessonPage<Figure: View, Texts: View, Stepper: View>: View {
                 .padding(.bottom, LevelListStart.fadeHeight)
                 .frame(maxWidth: .infinity)
             }
-            .id(card)
+            .scrollPosition($position)
             .scrollBounceBehavior(.basedOnSize)
             .anchorPreference(key: LevelListBoundsKey.self, value: .bounds) { $0 }
             stepper
@@ -508,7 +559,7 @@ struct LessonPage<Figure: View, Texts: View, Stepper: View>: View {
                     .frame(maxWidth: .infinity, alignment: Alignment.leading)
                     .padding(.bottom, LessonMetrics.rowSpacing)
                 }
-                .id(card)
+                .scrollPosition($position)
                 .scrollBounceBehavior(.basedOnSize)
                 stepper
             }

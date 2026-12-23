@@ -36,7 +36,8 @@ struct HomeHero: View {
         self.action = action
     }
 
-    private static let cornerRadius: CGFloat = 28
+    /// Also the corners the game screen zooms out of (`ZoomSource.homeCard`).
+    static let cornerRadius: CGFloat = 28
     /// Smallest scale of 「继续」 / 「开始」.
     static let titleScale: CGFloat = 0.6
 

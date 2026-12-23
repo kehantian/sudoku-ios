@@ -323,6 +323,60 @@ final class ShareSheetTests: XCTestCase {
         }
     }
 
+    // MARK: - Prepared ahead of the tap (polish P11, C4)
+
+    /// The card made after the celebration is the one a tap would have made: the same pixels, the same bytes, and `png`
+    /// is still `image`.
+    @MainActor
+    func testPreparedItemIsTheItemOfATap() async throws {
+        L10n.use(language: "zh-Hans")
+        for facts in ShareSheetTests.factsOfEachMode() {
+            for dark in [false, true] {
+                let what: String = "\(facts.mode.rawValue) dark=\(dark)"
+                let made: ShareCardItem = try XCTUnwrap(ShareCardItem.make(facts: facts, dark: dark), what)
+                let ahead: ShareCardItem? = await ShareCardItem.prepare(facts: facts, dark: dark)
+                let prepared: ShareCardItem = try XCTUnwrap(ahead, what)
+                XCTAssertEqual(prepared.png, prepared.image.pngData(), what)
+                XCTAssertEqual(prepared.png, made.png, what)
+                XCTAssertEqual(prepared.preview.pngData(), made.preview.pngData(), what)
+                XCTAssertEqual(prepared.mode, made.mode, what)
+                XCTAssertEqual(prepared.dark, dark, what)
+                XCTAssertEqual(prepared.summary, made.summary, what)
+                XCTAssertEqual(prepared.fileName, made.fileName, what)
+            }
+        }
+    }
+
+    /// A prepared card serves taps in its own appearance only, and goes when the appearance changes.
+    @MainActor
+    func testPreparedCardIsDroppedOnAnAppearanceChange() throws {
+        L10n.use(language: "zh-Hans")
+        let facts: ShareCardFacts = try XCTUnwrap(ShareSheetTests.factsOfEachMode().first)
+        let light: ShareCardItem = try XCTUnwrap(ShareCardItem.make(facts: facts, dark: false))
+        var prepared: PreparedShareCard = PreparedShareCard()
+        XCTAssertNil(prepared.item(dark: false), "nothing yet: the tap makes it")
+
+        prepared.keep(light)
+        XCTAssertEqual(prepared.item(dark: false)?.id, light.id)
+        XCTAssertEqual(prepared.item(dark: false)?.id, light.id, "the page can be opened again")
+        XCTAssertNil(prepared.item(dark: true), "never a light card on a dark page")
+        prepared.appearance(dark: false)
+        XCTAssertEqual(prepared.item(dark: false)?.id, light.id, "the same appearance keeps it")
+
+        prepared.appearance(dark: true)
+        XCTAssertNil(prepared.item(dark: true))
+        prepared.appearance(dark: false)
+        XCTAssertNil(prepared.item(dark: false), "dropped, not only hidden")
+    }
+
+    /// Never while something moves or the app is not in front.
+    func testCardIsPreparedAfterTheCelebration() {
+        XCTAssertTrue(PreparedShareCard.isDue(settled: true, confetti: false, active: true))
+        XCTAssertFalse(PreparedShareCard.isDue(settled: false, confetti: false, active: true))
+        XCTAssertFalse(PreparedShareCard.isDue(settled: true, confetti: true, active: true))
+        XCTAssertFalse(PreparedShareCard.isDue(settled: true, confetti: false, active: false))
+    }
+
     /// An image that cannot be cut gives nil (`ShareCardItem.make` then shows the full image), never a crash.
     @MainActor
     func testPreviewOfAnEmptyImageIsNil() {

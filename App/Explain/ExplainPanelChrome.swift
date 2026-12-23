@@ -368,6 +368,8 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
             .buttonStyle(.plain)
             .accessibilityLabel(S.explainLessonLabel(title))
             .accessibilityIdentifier("explain_lesson")
+            // A capsule: the radius is larger than half the chip's height at any text size.
+            .zoomSource(ZoomSource.lesson, cornerRadius: 100)
         }
     }
 

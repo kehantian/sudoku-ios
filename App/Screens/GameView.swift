@@ -325,6 +325,7 @@ struct GameContent: View {
         }
         .environment(app)
         .presentationDetents([.large])
+        .zoomDestination(ZoomSource.lesson)
     }
 
     /// UI-test-only clock probe on the game screen (`-uitest-clock run`, PLAN-e4b-fix §2.3); never built otherwise.
@@ -364,7 +365,7 @@ struct GameContent: View {
     private var hapticsProbe: some View {
         if app.settings.haptics {
             GameHaptics(inputTick: model.inputTick, noticeToken: model.noticeToken,
-                        sweepSerial: model.unitSweepSerial)
+                        sweepSerial: model.unitSweepSerial, actionTick: model.actionTick)
         }
     }
 
@@ -1021,11 +1022,13 @@ struct GameHapticKey: Equatable {
     let inputTick: Int
     let sweepSerial: Int
     let noticeToken: Int
+    /// 撤销, 笔记, 连点, 自动笔记, 自动标安全, 填入 (`GameModel.actionTick`, polish P11, B13).
+    var actionTick: Int = 0
 }
 
 /// The haptic of one change of `GameHapticKey` (improvement plan A1-2, A2-5).
 enum GameHapticKind: Equatable {
-    /// A number-pad entry or erase.
+    /// A number-pad entry or erase, or one of the actions of `GameModel.actionTick`.
     case selection
     /// The entry finished a row, column or box.
     case unitComplete
@@ -1039,7 +1042,7 @@ enum GameHapticKind: Equatable {
         if new.sweepSerial != old.sweepSerial {
             return GameHapticKind.unitComplete
         }
-        if new.inputTick != old.inputTick {
+        if new.inputTick != old.inputTick || new.actionTick != old.actionTick {
             return GameHapticKind.selection
         }
         return nil
@@ -1058,19 +1061,33 @@ enum GameHapticKind: Equatable {
 }
 
 /// Picks one game haptic per change while 触感反馈 is on. The "还有错误" warning takes priority, followed by the
-/// unit completion impact and the selection tick. Victory success feedback belongs to `VictoryHaptics`.
+/// unit completion impact and the selection tick, so a batch that also finishes a unit is one haptic. Victory success
+/// feedback belongs to `VictoryHaptics`.
 struct GameHaptics: View {
     let inputTick: Int
     let noticeToken: Int
     var sweepSerial: Int = 0
+    var actionTick: Int = 0
 
     var body: some View {
         Color.clear
             .sensoryFeedback(trigger: GameHapticKey(inputTick: inputTick, sweepSerial: sweepSerial,
-                                                   noticeToken: noticeToken)) {
+                                                   noticeToken: noticeToken, actionTick: actionTick)) {
                 (old: GameHapticKey, new: GameHapticKey) -> SensoryFeedback? in
                 return GameHapticKind.make(old: old, new: new)?.feedback
             }
+            .accessibilityHidden(true)
+    }
+}
+
+/// One selection tick per change of `tick`: the home's mode switch (polish P11, B13). Like `GameHaptics` an invisible
+/// background that exists only while 触感反馈 is on.
+struct SelectionHaptic: View {
+    let tick: Int
+
+    var body: some View {
+        Color.clear
+            .sensoryFeedback(SensoryFeedback.selection, trigger: tick)
             .accessibilityHidden(true)
     }
 }

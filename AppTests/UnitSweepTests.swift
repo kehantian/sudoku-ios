@@ -271,5 +271,98 @@ final class UnitSweepTests: XCTestCase {
                        GameHapticKind.warning)
         XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 5, sweepSerial: 2, noticeToken: 1)),
                        GameHapticKind.warning, "a warning takes priority when the same tap also completes a unit")
+
+        // Polish P11 (B13): the actions have a counter of their own and the same selection tick.
+        var action: GameHapticKey = base
+        action.actionTick = 1
+        XCTAssertEqual(GameHapticKind.make(old: base, new: action), GameHapticKind.selection)
+        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 4, sweepSerial: 2, noticeToken: 0,
+                                                                         actionTick: 1)),
+                       GameHapticKind.unitComplete, "a batch that finishes units is one haptic")
+        XCTAssertEqual(GameHapticKind.make(old: base, new: GameHapticKey(inputTick: 4, sweepSerial: 2, noticeToken: 1,
+                                                                         actionTick: 1)),
+                       GameHapticKind.warning)
+    }
+
+    // MARK: - One haptic per action and per batch (polish P11, B13)
+
+    /// What the haptics carrier sees of `game`.
+    @MainActor
+    private static func key(_ game: GameModel) -> GameHapticKey {
+        return GameHapticKey(inputTick: game.inputTick, sweepSerial: game.unitSweepSerial,
+                             noticeToken: game.noticeToken, actionTick: game.actionTick)
+    }
+
+    /// `action` raises `actionTick` by one, whatever it changes, leaves `inputTick` alone, and plays `kind`.
+    @MainActor
+    private func assertOneTick(_ game: GameModel, _ what: String, plays kind: GameHapticKind = GameHapticKind.selection,
+                               file: StaticString = #filePath, line: UInt = #line, _ action: () -> Void) {
+        let before: GameHapticKey = UnitSweepTests.key(game)
+        action()
+        let after: GameHapticKey = UnitSweepTests.key(game)
+        XCTAssertEqual(after.actionTick, before.actionTick &+ 1, what, file: file, line: line)
+        XCTAssertEqual(after.inputTick, before.inputTick, what, file: file, line: line)
+        XCTAssertEqual(GameHapticKind.make(old: before, new: after), kind, what, file: file, line: line)
+    }
+
+    /// `action` plays nothing.
+    @MainActor
+    private func assertSilent(_ game: GameModel, _ what: String, file: StaticString = #filePath, line: UInt = #line,
+                              _ action: () -> Void) {
+        let before: GameHapticKey = UnitSweepTests.key(game)
+        action()
+        XCTAssertEqual(UnitSweepTests.key(game), before, what, file: file, line: line)
+    }
+
+    /// 撤销, 笔记, 自动笔记 and 填入 in Classic. 「自动笔记」 writes many cells, and its undo clears them: one tick each.
+    @MainActor
+    func testClassicActionsTickOnce() async throws {
+        let game: GameModel = UITestFixtures.classicIdle(app: UnitSweepTests.makeApp())
+        assertSilent(game, "nothing to undo") { game.undo() }
+        assertOneTick(game, "笔记 on") { game.toggleNotes() }
+        assertOneTick(game, "笔记 off") { game.toggleNotes() }
+        assertOneTick(game, "自动笔记") { game.autoNotes(motion: true) }
+        XCTAssertGreaterThan(try XCTUnwrap(game.state.undoStack.last).changes.count, 1, "a batch")
+        assertSilent(game, "自动笔记 with nothing to add") { game.autoNotes(motion: true) }
+        assertOneTick(game, "undo of the batch") { game.undo() }
+        assertSilent(game, "连点 is for Minefield") { game.toggleLatch() }
+
+        // A digit is an entry, not an action. A wrong one feels like any other.
+        game.select(10)
+        let before: GameHapticKey = UnitSweepTests.key(game)
+        game.input(digit: 1)
+        XCTAssertTrue(game.state.isWrong(10))
+        XCTAssertEqual(game.actionTick, before.actionTick)
+        XCTAssertEqual(GameHapticKind.make(old: before, new: UnitSweepTests.key(game)), GameHapticKind.selection)
+        assertOneTick(game, "撤销") { game.undo() }
+
+        // 填入 finishes row 2 and box 1: the soft impact, alone.
+        game.openExplain()
+        await game.explain?.load()
+        XCTAssertEqual(game.explainApplyCell, 10)
+        assertOneTick(game, "填入", plays: GameHapticKind.unitComplete) { game.applyExplainedStep() }
+    }
+
+    /// 连点, 自动标安全 and its undo in Minefield. The batch resolves units, so it plays the soft impact, once.
+    @MainActor
+    func testMinefieldActionsTickOnce() async throws {
+        let game: GameModel = UITestFixtures.mineProgress(app: UnitSweepTests.makeApp())
+        assertOneTick(game, "连点 on") { game.toggleLatch() }
+        assertOneTick(game, "连点 off") { game.toggleLatch() }
+        assertSilent(game, "there are no notes") { game.toggleNotes() }
+        XCTAssertTrue(game.canAutoSafe)
+        let sweeps: Int = game.unitSweepSerial
+        assertOneTick(game, "自动标安全", plays: GameHapticKind.unitComplete) { game.autoMarkSafe(motion: true) }
+        XCTAssertEqual(game.unitSweepSerial, sweeps &+ 1)
+        assertOneTick(game, "undo of the batch") { game.undo() }
+
+        game.openExplain()
+        await game.mineExplain?.load()
+        XCTAssertFalse(game.mineExplainApplyCells.isEmpty)
+        let before: GameHapticKey = UnitSweepTests.key(game)
+        game.applyMineExplainedStep()
+        XCTAssertEqual(game.actionTick, before.actionTick &+ 1, "填入")
+        XCTAssertEqual(game.inputTick, before.inputTick)
+        assertSilent(game, "closing 讲解") { game.closeExplain() }
     }
 }

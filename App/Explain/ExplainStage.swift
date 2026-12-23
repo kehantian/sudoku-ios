@@ -68,13 +68,16 @@ enum ExplainStageBoard: Equatable {
     }
 }
 
-/// The layers of the board slot, a pure value. At rest there is one, opaque. A new board comes in as the top layer at
+/// The stage of the board slot. The lesson figures have one of their own (`LessonFigureStage`).
+typealias ExplainStage = FadeStage<ExplainStageBoard>
+
+/// The layers of a stage, a pure value. At rest there is one, opaque. A new board comes in as the top layer at
 /// opacity 0 (`show`), fades in (`advance`), and when it is opaque everything below it goes (`settle`). A step during a
 /// fade only adds a layer: the fades below run on, so nothing jumps.
-struct ExplainStage: Equatable {
+struct FadeStage<Board: Equatable>: Equatable {
     struct Layer: Equatable, Identifiable {
         let id: Int
-        let board: ExplainStageBoard
+        let board: Board
         /// Opacity of the 9 × 9 board, 0...1.
         fileprivate(set) var opacity: Double
         /// The top layer, the board that is shown. The others are on their way out.
@@ -85,7 +88,7 @@ struct ExplainStage: Equatable {
     private(set) var layers: [Layer]
     private var nextID: Int = 1
 
-    init(_ board: ExplainStageBoard) {
+    init(_ board: Board) {
         layers = [Layer(id: 0, board: board, opacity: 1, isCurrent: true)]
     }
 
@@ -96,7 +99,7 @@ struct ExplainStage: Equatable {
     /// Makes `board` the current one. The result is the layer to fade in; nil = nothing to fade: the board is there
     /// already, or `motion` is off, and then it is the only layer at once, in the current layer's place.
     @discardableResult
-    mutating func show(_ board: ExplainStageBoard, motion: Bool) -> Int? {
+    mutating func show(_ board: Board, motion: Bool) -> Int? {
         guard motion else {
             layers = [Layer(id: current.id, board: board, opacity: 1, isCurrent: true)]
             return nil
@@ -114,8 +117,8 @@ struct ExplainStage: Equatable {
     }
 
     /// The stage as it is once `board` is shown, before its fade has begun.
-    func showing(_ board: ExplainStageBoard, motion: Bool) -> ExplainStage {
-        var next: ExplainStage = self
+    func showing(_ board: Board, motion: Bool) -> FadeStage<Board> {
+        var next: FadeStage<Board> = self
         next.show(board, motion: motion)
         return next
     }
@@ -171,27 +174,32 @@ extension View {
     /// new digit makes up for it, and a digit both scenes share would let p × (1 − p) of the page through, 25 % half
     /// way. At opacity 1 the group changes nothing.
     func stageFade(_ layer: ExplainStage.Layer) -> some View {
+        return self.stageFade(opacity: layer.opacity)
+    }
+
+    /// The same for a layer that shows with `opacity`.
+    func stageFade(opacity: Double) -> some View {
         return self
             .compositingGroup()
-            .opacity(layer.opacity)
+            .opacity(opacity)
             .stageElement()
     }
 }
 
 /// Draws a stage. `content` draws one layer and fades its board with `stageFade`. Only the current layer can be touched
 /// or found by accessibility; the latter is up to its elements (`stageFade` for the board, `stageElement` for others).
-struct ExplainStageLayers<Content: View>: View {
-    private let stage: ExplainStage
-    private let content: (ExplainStage.Layer) -> Content
+struct ExplainStageLayers<Board: Equatable, Content: View>: View {
+    private let stage: FadeStage<Board>
+    private let content: (FadeStage<Board>.Layer) -> Content
 
-    init(stage: ExplainStage, @ViewBuilder content: @escaping (ExplainStage.Layer) -> Content) {
+    init(stage: FadeStage<Board>, @ViewBuilder content: @escaping (FadeStage<Board>.Layer) -> Content) {
         self.stage = stage
         self.content = content
     }
 
     var body: some View {
         ZStack {
-            ForEach(stage.layers) { (layer: ExplainStage.Layer) in
+            ForEach(stage.layers) { (layer: FadeStage<Board>.Layer) in
                 content(layer)
                     .allowsHitTesting(layer.isCurrent)
                     .environment(\.isCurrentStageLayer, layer.isCurrent)
@@ -207,25 +215,44 @@ struct ExplainStageView<Content: View>: View {
     private let motion: Bool
     private let content: (ExplainStage.Layer) -> Content
 
-    @State private var stage: ExplainStage
-
     init(board: ExplainStageBoard, motion: Bool,
          @ViewBuilder content: @escaping (ExplainStage.Layer) -> Content) {
         self.board = board
         self.motion = motion
         self.content = content
-        _stage = State(initialValue: ExplainStage(board))
+    }
+
+    var body: some View {
+        FadeStageView(board: board, motion: motion) { (stage: ExplainStage) in
+            ExplainStageLayers(stage: stage, content: content)
+        }
+    }
+}
+
+/// Keeps the stage of `board` and runs its fades; `content` draws the whole stage.
+struct FadeStageView<Board: Equatable, Content: View>: View {
+    private let board: Board
+    private let motion: Bool
+    private let content: (FadeStage<Board>) -> Content
+
+    @State private var stage: FadeStage<Board>
+
+    init(board: Board, motion: Bool, @ViewBuilder content: @escaping (FadeStage<Board>) -> Content) {
+        self.board = board
+        self.motion = motion
+        self.content = content
+        _stage = State(initialValue: FadeStage<Board>(board))
     }
 
     var body: some View {
         // `showing`: `onChange` runs after this update, so a new board has its layer, still unseen, from the start.
-        ExplainStageLayers(stage: stage.showing(board, motion: motion), content: content)
+        content(stage.showing(board, motion: motion))
             .onChange(of: board) { _, new in
                 show(new)
             }
     }
 
-    private func show(_ new: ExplainStageBoard) {
+    private func show(_ new: Board) {
         guard let id = stage.show(new, motion: motion), let fade = ExplainMotion.animation(motion) else { return }
         withAnimation(fade) {
             stage.advance(id, to: 1)

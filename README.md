@@ -190,14 +190,17 @@ Logs are per device and shard in `logs-app-<device>-s<shard>` (the unit-test log
 result bundle of any failing device and shard is uploaded too (`xcresult-<device>-s<shard>`, and `xcresult-unit` for
 the unit tests).
 
-UI tests run with animations off, and lesson figures show their final frame. The idle hint is off in UI tests unless a launch passes `-uitest-idle-hint <seconds>` (`test23_IdleHint` uses 3), so no other screenshot can show it; its flash is the static frame there. `test19_LessonFigures` passes `-uitest-motion 1` in its first launch so one figure really plays (time path) and replays on a tap. Only `test18_TabBarPop` passes `-uitest-animations on` (animations stay on) and
-`-uitest-nav-probe on`: hidden probes on the 「游戏」 and 「教学」 stack roots record, in the app, when the path became
+UI tests run with animations off, and lesson figures show their final frame. The idle hint is off in UI tests unless a launch passes `-uitest-idle-hint <seconds>` (`test23_IdleHint` uses 3), so no other screenshot can show it; its flash is the static frame there. `test19_LessonFigures` passes `-uitest-motion 1` in its first launch so one figure really plays (time path) and replays on a tap. Only `test18_TabBarPop`, `test33_HomeCardZoom` and the pushed launch of `test24_HomeLayoutProbe` pass
+`-uitest-animations on` (animations stay on, and with them the zoom transitions; every other launch shows a screen at
+once). `test18_TabBarPop` also passes `-uitest-nav-probe on`: hidden probes on the 「游戏」 and 「教学」 stack roots record, in the app, when the path became
 empty and when the root's height settled at its tab-bar value. The test asserts that this takes at most 0.4 s and that
 the root never grows to a no-bar height and shrinks back, covers a pop from the game to the level list and a cancelled
 edge swipe (the bar stays hidden), and runs in one launch. Probe labels are parsed strictly (`NavProbeRecord`; a missing
 or malformed field fails the test, `NavProbeParserTests` checks the parser without a launch); the pop must be in the
 probe's own record (after the Back tap, ending at the bar height), and the cancelled swipe must show that the
-interactive pop started (the root appeared and left again, or moved) without a committed pop.
+interactive pop started (the root appeared and left again, or moved) without a committed pop. `test33_HomeCardZoom`
+checks the same for a game that zooms out of the 「继续」 card, that a drag down does not close the game, and that the
+card is drawn again after each way back.
 
 ## License
 

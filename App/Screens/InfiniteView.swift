@@ -52,6 +52,7 @@ struct InfiniteView: View {
                               killer: app.settings.killerCustom,
                               minefield: app.settings.minefieldCustom)
             .environment(app)
+            .zoomDestination(ZoomSource.infiniteCustom)
     }
 
     /// All custom parameter sets of the mode share one stats bucket.
@@ -115,6 +116,7 @@ struct InfiniteView: View {
         .accessibilityLabel(S.infiniteRowLabel(S.custom, completed: stats.completed, streak: stats.currentStreak,
                                                best: stats.bestStreak, inProgress: false))
         .accessibilityIdentifier("infinite_custom")
+        .zoomSource(ZoomSource.infiniteCustom, cornerRadius: InfiniteRowContent.cornerRadius)
     }
 }
 
@@ -148,7 +150,7 @@ struct InfiniteRowContent: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private static let cornerRadius: CGFloat = 24
+    static let cornerRadius: CGFloat = 24
 
     // Sizes shared with `L10nFitTests`.
     static func spacing(large: Bool) -> CGFloat {

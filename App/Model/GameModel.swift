@@ -100,6 +100,9 @@ final class GameModel {
     private(set) var noticeToken: Int = 0
     /// +1 per successful number-pad entry or erase (selection haptic).
     private(set) var inputTick: Int = 0
+    /// +1 per 撤销, 笔记, 连点, 自动笔记, 自动标安全 and 填入 that did something, a whole batch counting once (polish P11, B13:
+    /// selection haptic). Apart from `inputTick`, which counts only the player's own entries.
+    private(set) var actionTick: Int = 0
     /// Unit sweeps in placement order (improvement plan A1-2). A digit starts a sweep when it leaves a row, column
     /// or box with nine different digits. Sweeps expire individually and are never saved.
     private(set) var unitSweeps: [UnitSweep] = []
@@ -285,6 +288,7 @@ final class GameModel {
         let previousMines = mineMarkCount
         if let i = state.undo() {
             selected = i
+            actionTick &+= 1
             dropWaitingSweep()
             afterMutation(previousMines: previousMines)
         }
@@ -635,6 +639,7 @@ final class GameModel {
         guard let i = state.hint(preferred: target) else { return }
         selected = i
         assisted = true
+        actionTick &+= 1
         current.noteCorrected(i)
         current.advanceAfterApply()
         afterMutation(placedCell: i)
@@ -668,6 +673,7 @@ final class GameModel {
         guard let first = changed.first else { return }
         selected = first
         assisted = true
+        actionTick &+= 1
         current.noteApplied(changed)
         current.advanceAfterApply()
         afterMutation(previousMines: previousMines)
@@ -679,6 +685,7 @@ final class GameModel {
         // Minefield has no notes (D12): the N key and a stale call change nothing.
         guard !isMinefield else { return }
         noteMode.toggle()
+        actionTick &+= 1
         save()
     }
 
@@ -709,6 +716,7 @@ final class GameModel {
         noteActivity()
         guard canAutoNote else { return }
         if state.fillAllNotes(primary: selected) {
+            actionTick &+= 1
             afterMutation(cascade: motion ? BoardCascade(cells: lastChangedCells) : nil)
         }
     }
@@ -782,6 +790,7 @@ final class GameModel {
         noteActivity()
         guard isMinefield else { return }
         mineLatch.toggle()
+        actionTick &+= 1
     }
 
     private func applyMark(_ mark: MineMark, at i: Int) {
@@ -809,6 +818,7 @@ final class GameModel {
     func autoMarkSafe(motion: Bool = false) {
         noteActivity()
         guard canAutoSafe, state.fillAutoSafe(primary: selected, countMistake: true) else { return }
+        actionTick &+= 1
         let changed: [Int] = lastChangedCells
         let wave: BoardCascade? = motion ? BoardCascade(cells: changed) : nil
         afterMutation(cascade: wave)

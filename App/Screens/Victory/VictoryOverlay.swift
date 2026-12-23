@@ -17,6 +17,22 @@ enum VictoryPresentation: Equatable {
     }
 }
 
+/// Leaving the victory screen (polish P11, B11): it fades for 0.2 s while the next screen comes in. `on` is
+/// `BoardMotion.isOn`; off, it is gone at once.
+enum VictoryExit {
+    static let duration: Double = 0.2
+
+    static func animation(_ on: Bool) -> Animation? {
+        return on ? Animation.easeOut(duration: duration) : nil
+    }
+
+    /// The finished game and the next one, when they change places inside one screen (`GameScreen`).
+    @MainActor
+    static func transition(_ on: Bool) -> AnyTransition {
+        return on ? AnyTransition.opacity : AnyTransition.identity
+    }
+}
+
 /// Animated victory waits for the final sweep. Reduce Motion, VoiceOver and UI tests without `-uitest-motion 1`
 /// get the settled screen immediately while the board manages its sweep independently. A tap during the wait
 /// (follow-up F1) ends the sweep and opens the settled screen with its one success haptic, as a tap during the
@@ -70,7 +86,8 @@ struct VictoryHost: View {
 /// The victory screen (APP-8, PLAN-app8 D1): a full-screen in-place overlay over the dimmed, lightly blurred board:
 /// confetti cannons, a glowing gold-tinted glass card whose pieces arrive in sequence with haptics on the same beats
 /// (`VictoryScript`), then 下一关 / 下一题 / 再来一局 and 返回. Motion off: the final frame at once and one success
-/// haptic. A tap before the end jumps to the final frame (D12). Leaving removes the overlay (and its task / haptics).
+/// haptic. A tap before the end jumps to the final frame (D12). Leaving fades the overlay (`VictoryExit`) and ends its
+/// beats and haptics at once.
 struct VictoryOverlay: View {
     let model: GameModel
     let motion: Bool
@@ -101,8 +118,12 @@ struct VictoryOverlay: View {
     @State private var hapticTick: Int = 0
     @State private var hapticKind: VictoryHaptic? = nil
     @State private var sealTrigger: Int = 0
-    /// The open share page (improvement plan C, slice S2): the card rendered when 「分享」 was tapped; nil = closed.
+    /// The open share page (improvement plan C, slice S2) with its rendered card; nil = closed.
     @State private var shareItem: ShareCardItem? = nil
+    /// The card made ahead of the tap (polish P11, C4).
+    @State private var prepared: PreparedShareCard = PreparedShareCard()
+    /// 下一关 or 返回 was tapped: the screen fades out and takes no more taps.
+    @State private var leaving: Bool = false
 
     init(model: GameModel, motion: Bool, probe: Bool, boardFrame: CGRect) {
         self.model = model
@@ -160,6 +181,9 @@ struct VictoryOverlay: View {
         .task(id: skippedAtMs) {
             await removeConfettiAtEnd()
         }
+        .task(id: shareKey) { [key = self.shareKey] in
+            await prepareShare(key)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != ScenePhase.active {
                 interrupt()
@@ -175,11 +199,14 @@ struct VictoryOverlay: View {
             ShareSheet(item: item, saver: PhotoSaver.make(isUITest: app.config.isUITest), motion: motion,
                        close: { shareItem = nil })
                 .presentationDetents([.large])
+                .zoomDestination(ZoomSource.share)
         }
         .onChange(of: app.quickActionToken) { _, _ in
             // A home-screen quick action closes this screen's presentations before it navigates (APP-14).
             shareItem = nil
         }
+        .opacity(leaving ? 0 : 1)
+        .allowsHitTesting(!leaving)
     }
 
     // MARK: - Layers
@@ -253,7 +280,7 @@ struct VictoryOverlay: View {
     /// Haptics carrier: exists only while 触感反馈 is on (the `GameHaptics` pattern).
     @ViewBuilder
     private var hapticsCarrier: some View {
-        if app.settings.haptics {
+        if app.settings.haptics && !leaving {
             VictoryHaptics(tick: hapticTick, kind: hapticKind)
         }
     }
@@ -329,6 +356,8 @@ struct VictoryOverlay: View {
         .glassCircleButton()
         .accessibilityLabel(S.share)
         .accessibilityIdentifier("completion_share")
+        // The circle: the radius is larger than half the button at any text size.
+        .zoomSource(ZoomSource.share, cornerRadius: 100)
         .padding(.top, 8)
         .padding(.trailing, 16)
         .opacity(on ? 1 : 0)
@@ -336,22 +365,68 @@ struct VictoryOverlay: View {
         .accessibilityHidden(stage < VictoryStage.settled)
     }
 
-    /// Renders the card once, in the appearance the app is showing, and opens the share page with that image.
+    private var cardFacts: ShareCardFacts {
+        return ShareCardFacts(state: model.state, request: model.request, facts: facts)
+    }
+
+    /// Opens the share page with the card in the appearance the app is showing: the prepared one, or, right after the
+    /// celebration, one rendered now.
     private func openShare() {
         guard shareItem == nil else { return }
-        let card: ShareCardFacts = ShareCardFacts(state: model.state, request: model.request, facts: facts)
-        shareItem = ShareCardItem.make(facts: card, dark: dark)
+        shareItem = prepared.item(dark: dark) ?? ShareCardItem.make(facts: cardFacts, dark: dark)
+    }
+
+    /// When the card is made, and for which appearance; a change of either starts `prepareShare` again.
+    private struct ShareKey: Equatable {
+        let due: Bool
+        let dark: Bool
+    }
+
+    private var shareKey: ShareKey {
+        let due: Bool = PreparedShareCard.isDue(settled: stage == VictoryStage.settled, confetti: confettiOn,
+                                                active: scenePhase == ScenePhase.active && !leaving)
+        return ShareKey(due: due, dark: dark)
+    }
+
+    private func prepareShare(_ key: ShareKey) async {
+        prepared.appearance(dark: key.dark)
+        guard key.due, prepared.item(dark: key.dark) == nil else { return }
+        try? await Task.sleep(for: .seconds(PreparedShareCard.rest))
+        if Task.isCancelled { return }
+        let made: ShareCardItem? = await ShareCardItem.prepare(facts: cardFacts, dark: key.dark)
+        if Task.isCancelled { return }
+        prepared.keep(made)
     }
 
     private func goNext() {
-        let request = model.request
-        model.showsCompletion = false
-        app.playNext(after: request)
+        leave { (exit: Animation?) in
+            // The finished game and the next one may change places inside one screen (`GameScreen`).
+            withAnimation(exit) {
+                app.playNext(after: model.request)
+            }
+        }
     }
 
     private func goBack() {
-        model.showsCompletion = false
-        app.leaveGame()
+        leave { (_: Animation?) in
+            app.leaveGame()
+        }
+    }
+
+    /// Fades this screen while `go` brings the next one in (polish P11, B11). `showsCompletion` stays set, so the
+    /// finished game does not get its bar and its controls back on the way out.
+    private func leave(_ go: (Animation?) -> Void) {
+        guard !leaving else { return }
+        let exit: Animation? = VictoryExit.animation(BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config))
+        let before: [Route] = app.path
+        withAnimation(exit) {
+            leaving = true
+        }
+        go(exit)
+        if app.path == before {
+            // Nowhere to go: the finished board.
+            model.showsCompletion = false
+        }
     }
 
     // MARK: - Choreography
@@ -379,7 +454,7 @@ struct VictoryOverlay: View {
             if wait > 0 {
                 try? await Task.sleep(for: .seconds(wait))
             }
-            if Task.isCancelled { return }
+            if Task.isCancelled || leaving { return }
             if stage >= beat.stage { continue }
             withAnimation(VictoryOverlay.reveal) {
                 stage = beat.stage

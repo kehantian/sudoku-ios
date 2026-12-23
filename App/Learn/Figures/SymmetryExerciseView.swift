@@ -9,6 +9,8 @@ struct SymmetryExerciseView: View {
     let exercise: SymmetryExercise
     /// Side of the figure square.
     let side: CGFloat
+    /// `BoardMotion.isOn`: digits land and tints glide, as on the game board (polish P11, B12).
+    var motion: Bool = false
     let apply: (SymmetryMove) -> Void
     let reset: () -> Void
 
@@ -16,7 +18,7 @@ struct SymmetryExerciseView: View {
         let board: CGFloat = MiniExerciseView.boardSide(side)
         let status: String = SymmetryExerciseView.status(exercise)
         VStack(spacing: MiniExerciseView.gap) {
-            SymmetryBoardGrid(exercise: exercise, side: board)
+            SymmetryBoardGrid(exercise: exercise, side: board, motion: motion)
             keys(width: min(side - 16, board * 1.25))
             Text(verbatim: status)
                 .font(.subheadline)
@@ -74,6 +76,7 @@ struct SymmetryExerciseView: View {
 struct SymmetryBoardGrid: View {
     let exercise: SymmetryExercise
     let side: CGFloat
+    var motion: Bool = false
 
     var body: some View {
         let n: Int = max(exercise.size, 1)
@@ -129,7 +132,8 @@ struct SymmetryBoardGrid: View {
         return ZStack {
             Rectangle()
                 .fill(moved ? Theme.selectedFill : Color.clear)
-            if value != 0 {
+                .animation(BoardMotion.fillAnimation(motion), value: moved)
+            MiniDigit(value: value, side: size, motion: motion) {
                 Text(verbatim: String(value))
                     .font(Font.system(size: size * 0.5, weight: Font.Weight.medium, design: Font.Design.rounded))
                     .foregroundStyle(moved ? Color.accentColor : Color.primary)

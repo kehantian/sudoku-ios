@@ -4,6 +4,7 @@ import SudokuCore
 /// A technique lesson's practice card (teach E4c, KT Q2): the board of the real step, read-only, drawn by
 /// `ExplainBoardView`, under a 9 x 9 grid of transparent cell buttons (`practice_cell_<0…80>`, row-major). The player
 /// taps the cells the card asks for; found cells get the selected fill, a wrong tap the wrong fill until the next tap.
+/// A tap fades the board to its new fills in 0.22 s, with the layers of 讲解 (polish P11, B12).
 /// State lives in `LessonModel` (`LessonPractice`, never saved).
 struct PracticeBoardView: View {
     let practice: LessonPractice
@@ -14,14 +15,21 @@ struct PracticeBoardView: View {
     /// The puzzle's cages (teach E5b: killer practice boards draw outlines and sums as the explain board does, read
     /// only); [] for classic.
     var cages: [Cage] = []
+    /// `BoardMotion.isOn`; off, a tap shows at once.
+    var motion: Bool = false
 
     var body: some View {
         let cell: CGFloat = floor(side / 9 * 2) / 2
         let total: CGFloat = cell * 9
         ZStack(alignment: .topLeading) {
-            ExplainBoardView(scene: scene, cages: cages, cageOf: BoardAnimationView.cageOwners(cages),
-                             isKiller: !cages.isEmpty, boardSide: side)
-                .accessibilityHidden(true)
+            ExplainStageView(board: ExplainStageBoard.explain(scene), motion: motion) { (layer: ExplainStage.Layer) in
+                if case .explain(let shown) = layer.board {
+                    ExplainBoardView(scene: shown, cages: cages, cageOf: BoardAnimationView.cageOwners(cages),
+                                     isKiller: !cages.isEmpty, boardSide: side)
+                        .stageFade(layer)
+                }
+            }
+            .accessibilityHidden(true)
             VStack(spacing: 0) {
                 ForEach(0..<9, id: \.self) { (row: Int) in
                     PracticeRow(practice: practice, row: row, cell: cell, tap: tap)
