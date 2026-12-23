@@ -139,20 +139,47 @@ struct ExplainStage: Equatable {
     }
 }
 
+extension EnvironmentValues {
+    /// False on a stage layer that is on its way out (`ExplainStageLayers`), true on the current one and off the stage.
+    @Entry var isCurrentStageLayer: Bool = true
+}
+
+/// The body of `View.stageElement`. It reads the environment and takes no parameter: a toast that leaves together with
+/// its layer still has the parameters it was last drawn with, but the environment goes on reaching it.
+private struct StageElement: ViewModifier {
+    @Environment(\.isCurrentStageLayer) private var isCurrent: Bool
+
+    func body(content: Content) -> some View {
+        content.accessibilityHidden(!isCurrent)
+    }
+}
+
 extension View {
-    /// Fades the 9 × 9 board of a stage layer in, as one picture. Every board on the stage must use this and not a bare
-    /// `opacity`: SwiftUI hands that on to each part of the board (background, digits, lines) by itself. The new
-    /// background would then cover the old digit before the new digit makes up for it, and a digit both scenes share
-    /// would let p × (1 − p) of the page through, 25 % half way. At opacity 1 the group changes nothing.
+    /// Takes this accessibility element out of the tree while its stage layer is on its way out. It goes on each
+    /// element of a layer, at the element's own bounds, and never around the layer: when a view holds a single element,
+    /// SwiftUI folds an accessibility modifier around the view into that element, and the element's frame grows to all
+    /// the view contains. That made `board` cover the empty slot of the toast, and with its width the row rail
+    /// (`test26`). A `.contain` element around the layer would not help: it is folded into `board` too, which has
+    /// children already.
+    func stageElement() -> some View {
+        return self.modifier(StageElement())
+    }
+
+    /// Fades the 9 × 9 board of a stage layer in, as one picture. Every board on the stage must use this, before any
+    /// padding (it is also the board's `stageElement`), and not a bare `opacity`: SwiftUI hands that on to each part of
+    /// the board (background, digits, lines) by itself. The new background would then cover the old digit before the
+    /// new digit makes up for it, and a digit both scenes share would let p × (1 − p) of the page through, 25 % half
+    /// way. At opacity 1 the group changes nothing.
     func stageFade(_ layer: ExplainStage.Layer) -> some View {
         return self
             .compositingGroup()
             .opacity(layer.opacity)
+            .stageElement()
     }
 }
 
 /// Draws a stage. `content` draws one layer and fades its board with `stageFade`. Only the current layer can be touched
-/// or found by accessibility.
+/// or found by accessibility; the latter is up to its elements (`stageFade` for the board, `stageElement` for others).
 struct ExplainStageLayers<Content: View>: View {
     private let stage: ExplainStage
     private let content: (ExplainStage.Layer) -> Content
@@ -167,7 +194,7 @@ struct ExplainStageLayers<Content: View>: View {
             ForEach(stage.layers) { (layer: ExplainStage.Layer) in
                 content(layer)
                     .allowsHitTesting(layer.isCurrent)
-                    .accessibilityHidden(!layer.isCurrent)
+                    .environment(\.isCurrentStageLayer, layer.isCurrent)
                     .transition(AnyTransition.identity)
             }
         }

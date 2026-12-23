@@ -373,6 +373,7 @@ struct GameContent: View {
     /// under (or beside) the board: inset inside the board's bottom edge. APP-18: the idle hint's flashing cells
     /// inside the board, and its capsule inside the board (`IdleHintPlacement.insideBoard`; the iPhone gap capsule is an
     /// overlay of the action row, `layout`). `layer`: its place on the stage of `boardSlot`, which also casts the shadow.
+    /// No accessibility modifier may go around the board and these slots together (`stageElement`).
     private func board(_ metrics: GameMetrics, highlight: Bool, layer: ExplainStage.Layer) -> some View {
         let inside: Bool = !metrics.topAligned || metrics.isWide
         let gap: CGFloat = metrics.boardToActions
@@ -545,6 +546,7 @@ struct GameContent: View {
                        testValue: app.config.isUITest ? String(shown.serial) : "",
                        onOpen: { model.openIdleHint() },
                        onDismiss: { model.dismissIdleHint() })
+            .stageElement()
             .padding(.horizontal, 8)
     }
 
@@ -691,6 +693,7 @@ struct GameContent: View {
         let edge: Alignment = inside ? Alignment.bottom : Alignment.center
         return GlassCapsuleSlot(id: notice.isShown ? 1 : nil, motion: boardMotion, alignment: edge) {
             NoticeToast(text: S.stillWrong)
+                .stageElement()
         }
         .frame(height: inside ? NoticeToast.slotHeight : gap, alignment: edge)
         .offset(y: inside ? -16 : gap)
