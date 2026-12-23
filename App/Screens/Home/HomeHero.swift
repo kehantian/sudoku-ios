@@ -8,6 +8,8 @@ import SudokuCore
 /// next to a smaller preview, and the preview shows a faint decorative digit pattern instead of an empty grid.
 /// Polish P4 (A7, KT's decision D2 = A): nothing covers the board any more, the play symbol stands beside the title;
 /// a killer save and the killer preview show their cages.
+/// At the accessibility text sizes only the title stands beside the board: the game line, the time and the fill ring
+/// get the whole width below, and the card is as tall as they need.
 struct HomeHero: View {
     /// The most recent save, or nil (start state).
     let summary: SaveSummary?
@@ -22,6 +24,10 @@ struct HomeHero: View {
     /// `BoardMotion.isOn`: a mode switch cross-fades the start card's preview and line (polish P6, B3).
     let motion: Bool
     let action: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// How much larger than at the default text size the figures are.
+    @ScaledMetric(relativeTo: .subheadline) private var figureScale: CGFloat = 1
 
     init(summary: SaveSummary?, line: String, height: CGFloat, boardSide: CGFloat, vertical: Bool, large: Bool,
          mode: GameMode, motion: Bool, action: @escaping () -> Void) {
@@ -40,6 +46,13 @@ struct HomeHero: View {
     static let cornerRadius: CGFloat = 28
     /// Smallest scale of 「继续」 / 「开始」.
     static let titleScale: CGFloat = 0.6
+    /// The same at the accessibility text sizes: the largest is more than twice the default, beside the same board.
+    static let largeTextTitleScale: CGFloat = 0.4
+
+    /// The texts stand below the board (accessibility text sizes; `HomeMetrics` is never `vertical` there).
+    private var isStacked: Bool {
+        return dynamicTypeSize.isAccessibilitySize
+    }
 
     private var cardPadding: CGFloat {
         return large ? 24 : 16
@@ -75,12 +88,54 @@ struct HomeHero: View {
 
     private var card: some View {
         let shape = RoundedRectangle(cornerRadius: HomeHero.cornerRadius, style: .continuous)
-        return arrangement
-            .padding(cardPadding)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
+        return sized
             .contentShape(shape)
             .glassCard(cornerRadius: HomeHero.cornerRadius, interactive: true)
+    }
+
+    @ViewBuilder
+    private var sized: some View {
+        if isStacked {
+            stacked
+                .padding(cardPadding)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        } else {
+            arrangement
+                .padding(cardPadding)
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+        }
+    }
+
+    /// Time and ring stay in one line while both fit it whole, else each gets its own.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: large ? 16 : 12) {
+            HStack(alignment: .center, spacing: large ? 24 : 16) {
+                board
+                title(scale: HomeHero.largeTextTitleScale)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            gameLine
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+            if summary != nil {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 0) {
+                        clock
+                            .fixedSize()
+                        Spacer(minLength: 16)
+                        largeTextFill
+                            .fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        clock
+                        largeTextFill
+                    }
+                    .minimumScaleFactor(0.7)
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -217,41 +272,46 @@ struct HomeHero: View {
         return large ? Font.largeTitle.weight(.bold) : Font.title2.weight(.bold)
     }
 
-    /// The action with the play symbol beside it, and the game line. The symbol stops growing at `.xxxLarge` and the
-    /// title may shrink a little further than the line, so the symbol never costs the title a letter.
     private var titles: some View {
         VStack(alignment: .leading, spacing: large ? 6 : 2) {
-            HStack(alignment: .firstTextBaseline, spacing: large ? 10 : 6) {
-                Text(actionTitle)
-                    .font(titleFont)
-                    .foregroundStyle(Color.primary)
-                    .minimumScaleFactor(HomeHero.titleScale)
-                Image(systemName: "play.fill")
-                    .font(titleFont)
-                    .imageScale(.small)
-                    .foregroundStyle(Color.accentColor)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .accessibilityHidden(true)
-            }
-            Text(verbatim: line)
-                .font(large ? Font.title3 : Font.subheadline)
-                .foregroundStyle(Color.secondary)
-                .contentTransition(motion ? ContentTransition.opacity : ContentTransition.identity)
+            title(scale: HomeHero.titleScale)
+            gameLine
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
     }
 
-    private var fillRingSide: CGFloat {
-        return large ? 30 : 20
+    /// The action with the play symbol beside it. The symbol stops growing at `.xxxLarge` and the title may shrink a
+    /// little further than the game line, so the symbol never costs the title a letter.
+    private func title(scale: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: large ? 10 : 6) {
+            Text(actionTitle)
+                .font(titleFont)
+                .foregroundStyle(Color.primary)
+                .minimumScaleFactor(scale)
+            Image(systemName: "play.fill")
+                .font(titleFont)
+                .imageScale(.small)
+                .foregroundStyle(Color.accentColor)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var gameLine: some View {
+        Text(verbatim: line)
+            .font(large ? Font.title3 : Font.subheadline)
+            .foregroundStyle(Color.secondary)
+            .contentTransition(motion ? ContentTransition.opacity : ContentTransition.identity)
     }
 
     private var footerFont: Font {
         return large ? Font.title3.monospacedDigit() : Font.subheadline.monospacedDigit()
     }
 
+    /// Not private, like `fillFigure`: `HomePreviewTests` measures both at the largest text sizes.
     @ViewBuilder
-    private var clock: some View {
+    var clock: some View {
         if let save = summary {
             HStack(spacing: 4) {
                 Image(systemName: "clock")
@@ -264,12 +324,22 @@ struct HomeHero: View {
         }
     }
 
-    @ViewBuilder
     private var fill: some View {
+        return fillFigure(ring: large ? 30 : 20, lineWidth: large ? 4 : 3)
+    }
+
+    /// The ring as large as the clock symbol above or beside it.
+    private var largeTextFill: some View {
+        let ring: CGFloat = (large ? 20 : 15) * figureScale
+        return fillFigure(ring: ring, lineWidth: ring * 0.15)
+    }
+
+    @ViewBuilder
+    func fillFigure(ring: CGFloat, lineWidth: CGFloat) -> some View {
         if summary != nil {
             HStack(spacing: 6) {
-                ProgressRing(fraction: fillFraction, lineWidth: large ? 4 : 3)
-                    .frame(width: fillRingSide, height: fillRingSide)
+                ProgressRing(fraction: fillFraction, lineWidth: lineWidth)
+                    .frame(width: ring, height: ring)
                 Text(verbatim: S.percent(fillFraction))
                     .font(footerFont)
                     .foregroundStyle(Color.secondary)

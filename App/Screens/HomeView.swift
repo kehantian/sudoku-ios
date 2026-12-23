@@ -59,6 +59,8 @@ struct HomeMetrics {
 
     /// Width of the single column (tall) or of both panes plus their spacing (wide).
     let contentWidth: CGFloat
+    /// The height of the hero card; at the accessibility type sizes the least it has (`HomeHero` stacks its texts there
+    /// and grows with them, and the page scrolls).
     let heroHeight: CGFloat
     let miniBoardSide: CGFloat
     let switchHeight: CGFloat

@@ -1812,8 +1812,9 @@ final class ScreenshotTests: XCTestCase {
     /// The screens at an accessibility text size (polish P10, A14; iPhone 17e only: runs when `UITEST_LARGE_TEXT` is
     /// on), one light launch with seeded levels, streaks and history. Each screen is snapped as it opens (`ax-…`), then its
     /// main controls are brought into view and must be tappable; most are tapped.
-    /// 1. Home → `ax-01-home`; 简单 → the levels `ax-03-levels`: the header stacks its three figures, 下一关 and ∞ can be
-    ///    tapped, level 1 opens a game with a board and a number pad.
+    /// 1. Home → `ax-01-home`: the 「继续」 card stacks its texts, so that time and percentage are whole; 简单 → the levels
+    ///    `ax-03-levels`: the header stacks its three figures, 下一关 and ∞ can be tapped, level 1 opens a game with a
+    ///    board and a number pad.
     /// 2. 无限 → `ax-14-infinite`: every row down to 自定义.
     /// 3. 「记录」 → `ax-19-history`: the rows are inside the screen and the last one can be reached.
     /// 4. 「教学」 → `ax-24-learn`; 最后一个数 → `ax-25-lesson`: on all four cards ◀ ▶ stand where they stood on the
@@ -1829,6 +1830,10 @@ final class ScreenshotTests: XCTestCase {
 
         waitForHomeTitle(app)
         waitFor(app, "difficulty_easy")
+        let card: CGRect = waitFor(app, "home_resume").frame
+        XCTAssertGreaterThan(card.height, UITestSupport.stackedHomeCardMinHeight,
+                             "the texts of the home card do not stand below its board: \(card)")
+        checkInsideScreen(app, "home_resume")
         snap("ax-01-home", appearance: "light")
         tapRevealed(app, "mode_killer", above: tabBarTop(app))
         tapRevealed(app, "mode_classic", above: tabBarTop(app))

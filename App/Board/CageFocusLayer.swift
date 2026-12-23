@@ -3,8 +3,9 @@ import SudokuCore
 
 /// Killer: the thin accent outline around the cage of the selected cell (polish P9, B9). It lies exactly on that cage's
 /// dashes, so it keeps their distance from the grid lines and from the digits and notes, and it leaves the same gap for
-/// the sum. With another cage the old outline fades out while the new one fades in, in step with the cell highlights.
-/// Only the game board has this layer; 讲解 outlines its own cages (`ExplainBoardView`) and the share card none.
+/// the sum (`CageLabelMetrics.room`). With another cage the old outline fades out while the new one fades in, in step
+/// with the cell highlights. Only the game board has this layer; 讲解 outlines its own cages (`ExplainBoardView`) and the
+/// share card none.
 struct CageFocusLayer: View {
     let cages: [Cage]
     /// The outlined cage, an index into `cages` (`GameModel.selectedCage`); nil = none.
@@ -27,9 +28,8 @@ struct CageFocusLayer: View {
         return LevelVector((0..<count).map { (k: Int) -> Double in k == focus ? 1 : 0 })
     }
 
-    /// Wider than the dashes by a quarter of a point on each side, so none of them shows beside the outline.
     nonisolated static func lineWidth(_ side: CGFloat) -> CGFloat {
-        return CageLabelMetrics.dashWidth(side) + 0.5
+        return CageLabelMetrics.focusWidth(side)
     }
 
     /// The outline of `cells`: the perimeter the dashes follow (`CageOutline`), with one difference. In the corner cells
@@ -83,7 +83,7 @@ struct CageFocusLayer: View {
             var layer: GraphicsContext = context
             layer.opacity *= level
             if let sum = BoardOverlay.sumLabel(cages[k], in: context, side: side) {
-                layer.clip(to: sum.patch, options: .inverse)
+                layer.clip(to: Path(sum.room), options: .inverse)
             }
             layer.stroke(outline(cells: cages[k].cells, side: side),
                          with: GraphicsContext.Shading.color(Color.accentColor), style: style)

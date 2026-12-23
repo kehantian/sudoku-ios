@@ -260,10 +260,37 @@ final class KillerCageStateTests: XCTestCase {
         return CageFocusLayer.outline(cells: cells, side: side).strokedPath(style).contains(point)
     }
 
+    /// The room for a sum starts at least a point before the lines it cuts (the outline's; the dashes lie inside them).
+    /// Any closer, line and room could both end in one row of pixels, and a trace of the line would cross the sum. After
+    /// and below the sum the gap is that of `bottom` and the patch, on the iPad 1 pt more below.
+    func testTheRoomForTheSumKeepsClearOfTheLines() {
+        for side in KillerCageStateTests.phoneSides + [60, 75, 80, 90] + KillerCageStateTests.padSides {
+            let near: CGFloat = CageLabelMetrics.dashInset(side) - CageFocusLayer.lineWidth(side) / 2
+            let far: CGFloat = near + CageFocusLayer.lineWidth(side)
+            let isPhone: Bool = KillerCageStateTests.phoneSides.contains(side)
+            let textWidth: CGFloat = 1.3 * CageLabelMetrics.fontSize(side)
+            for cell in [0, 10] {
+                let tag: String = "cell \(cell), side \(side)"
+                let text: CGPoint = CageLabelMetrics.origin(side, cell: cell)
+                let room: CGRect = CageLabelMetrics.room(side, cell: cell, textWidth: textWidth)
+                XCTAssertLessThanOrEqual(room.minY, near - 1, tag + ": the top line")
+                if cell == 0 && isPhone {
+                    XCTAssertLessThanOrEqual(far, room.minX - 1, tag + ": the left line beside the sum")
+                } else {
+                    XCTAssertTrue(room.minX <= near - 1 || far <= room.minX, tag + ": the left line")
+                }
+                XCTAssertLessThanOrEqual(room.minX, text.x - 1, tag)
+                XCTAssertEqual(room.maxX, text.x + textWidth + 1.5, accuracy: 0.001, tag)
+                XCTAssertEqual(room.maxY - CageLabelMetrics.bottom(side), isPhone ? 0 : 2 * (min(1.5, side / 60) - 1),
+                               accuracy: 0.001, tag)
+            }
+        }
+    }
+
     // MARK: - Rendering
 
-    /// Cell sizes of the rendered boards (iPhone 17e, iPad portrait) and pixels per point.
-    private static let boards: [(side: CGFloat, scale: CGFloat)] = [(40.5, 2), (109, 1)]
+    /// Cell sizes of the rendered boards (iPhone 17e, iPad portrait, iPad landscape) and pixels per point.
+    private static let boards: [(side: CGFloat, scale: CGFloat)] = [(40.5, 2), (109, 1), (97.5, 2)]
 
     /// A 9 × 9 board drawn over white; row 0 is the top.
     private struct Pixels {

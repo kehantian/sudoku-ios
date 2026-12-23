@@ -82,6 +82,9 @@ enum UITestSupport {
     /// Height of the level header above which its three figures stand below each other; 72 pt side by side. It shows
     /// that the text size reached the app.
     static let stackedHeaderMinHeight: CGFloat = 120
+    /// Height of the 「继续」 card above which the game line and the figures stand below its board; at most 200 pt with
+    /// everything side by side (`HomeMetrics.heroHeight` on iPhone).
+    static let stackedHomeCardMinHeight: CGFloat = 220
 
     /// `-AppleLanguages (<language>) -AppleLocale <locale>` for one launch.
     static func languageArguments(_ language: String) -> [String] {

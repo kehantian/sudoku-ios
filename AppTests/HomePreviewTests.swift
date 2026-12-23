@@ -25,6 +25,57 @@ final class HomePreviewTests: XCTestCase {
         XCTAssertEqual(HomePreviewTests.summary(MineSamplePuzzles.fixturePuzzle).cages, [])
     }
 
+    // MARK: - Large text
+
+    /// The 「继续」 card of a game that has run for more than ten hours, on an iPhone 17e (page margins 20 pt).
+    private static let cardWidth: CGFloat = 390 - 2 * 20
+    private static let cardHeight: CGFloat = 170
+
+    @MainActor
+    private static func resumeCard() -> HomeHero {
+        let request = GenerationRequest(mode: GameMode.classic, difficulty: Difficulty.preset(Preset.medium),
+                                        source: SeedSource.level(1))
+        let save = SaveGame(request: request, baseSeed: 0, state: GameState(puzzle: SamplePuzzles.classicFixture),
+                            elapsedSeconds: 12 * 3600 + 34 * 60 + 56, noteMode: false, selectedCell: nil,
+                            assisted: false)
+        return HomeHero(summary: SaveSummary(slot: SaveSlot.main, save: save), line: S.heroLine(request),
+                        height: cardHeight, boardSide: cardHeight - 32, vertical: false, large: false,
+                        mode: GameMode.classic, motion: false, action: {})
+    }
+
+    @MainActor
+    private static func size<Content: View>(_ view: Content, width: CGFloat, text: DynamicTypeSize) -> CGSize {
+        let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, text))
+        return host.sizeThatFits(in: CGSize(width: width, height: 10_000))
+    }
+
+    /// The card keeps the height the page gives it up to the largest ordinary text size. At the accessibility sizes it
+    /// grows with its texts, and time and percentage each fit one line of it whole: "…" stood there before.
+    @MainActor
+    func testTheResumeCardGrowsWithLargeText() {
+        let card: HomeHero = HomePreviewTests.resumeCard()
+        for text in DynamicTypeSize.allCases {
+            let size: CGSize = HomePreviewTests.size(card, width: HomePreviewTests.cardWidth, text: text)
+            XCTAssertEqual(size.width, HomePreviewTests.cardWidth, accuracy: 0.5, "\(text)")
+            guard text.isAccessibilitySize else {
+                XCTAssertEqual(size.height, HomePreviewTests.cardHeight, accuracy: 0.5, "\(text)")
+                continue
+            }
+            // The game line and one line of figures, at least.
+            XCTAssertGreaterThan(size.height, HomePreviewTests.cardHeight + 60, "\(text)")
+            let room: CGFloat = HomePreviewTests.cardWidth - 2 * 16
+            let clock: CGSize = HomePreviewTests.size(card.clock.fixedSize(), width: 10_000, text: text)
+            XCTAssertGreaterThan(clock.width, 0)
+            XCTAssertLessThanOrEqual(clock.width, room, "the time, \(text)")
+            let fill: CGSize = HomePreviewTests.size(card.fillFigure(ring: 50, lineWidth: 7).fixedSize(), width: 10_000,
+                                                     text: text)
+            XCTAssertGreaterThan(fill.width, 50)
+            XCTAssertLessThanOrEqual(fill.width, room, "the percentage, \(text)")
+        }
+    }
+
+    // MARK: - Killer preview
+
     /// The preview's cages cover the board once, and its digits break no cage.
     @MainActor
     func testKillerPreviewIsAValidKillerBoard() {
