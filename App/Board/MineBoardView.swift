@@ -81,6 +81,10 @@ struct MineBoardBlock: View {
     var sweeps: [UnitSweep] = []
     var sweepUniform: Bool = false
     var motion: Bool = false
+    /// On an `ExplainStage`: the opacity of the 9 × 9 board while it fades in as 讲解 closes.
+    var gridOpacity: Double = 1
+    /// On an `ExplainStage`: false once 讲解 has taken over (`stageRail`).
+    var showsRails: Bool = true
 
     var body: some View {
         let cell: CGFloat = floor(boardSide / 9 * 2) / 2
@@ -93,12 +97,15 @@ struct MineBoardBlock: View {
                     .frame(width: rails, height: rails)
                 MineRail(rows: false, counts: columnCounts, cell: cell, thickness: rails,
                          highlightErrors: highlightErrors, motion: motion)
+                    .stageRail(shown: showsRails)
             }
             HStack(alignment: .top, spacing: 0) {
                 MineRail(rows: true, counts: rowCounts, cell: cell, thickness: rails,
                          highlightErrors: highlightErrors, motion: motion)
+                    .stageRail(shown: showsRails)
                 MineBoardView(model: model, boardSide: boardSide, highlightErrors: highlightErrors, flash: flash,
                               flashLevel: flashLevel, sweeps: sweeps, sweepUniform: sweepUniform, motion: motion)
+                    .opacity(gridOpacity)
             }
         }
         .frame(width: cell * 9 + rails, height: cell * 9 + rails, alignment: .topLeading)

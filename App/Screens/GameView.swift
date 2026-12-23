@@ -368,20 +368,18 @@ struct GameContent: View {
         }
     }
 
-    /// Board (with a soft shadow) and the transient notice (drawn above the controls; never intercepts taps).
+    /// The game's board and the transient notice (drawn above the controls; never intercepts taps).
     /// iPhone (top-aligned): centred in the board → action row gap. iPad layouts, whose controls sit close
     /// under (or beside) the board: inset inside the board's bottom edge. APP-18: the idle hint's flashing cells
     /// inside the board, and its capsule inside the board (`IdleHintPlacement.insideBoard`; the iPhone gap capsule is an
-    /// overlay of the action row, `layout`).
-    private func board(_ metrics: GameMetrics, highlight: Bool) -> some View {
+    /// overlay of the action row, `layout`). `layer`: its place on the stage of `boardSlot`, which also casts the shadow.
+    private func board(_ metrics: GameMetrics, highlight: Bool, layer: ExplainStage.Layer) -> some View {
         let inside: Bool = !metrics.topAligned || metrics.isWide
         let gap: CGFloat = metrics.boardToActions
         let shown: IdleHintState? = model.idleHint
         let level: Double = flashSequence.level(serial: shown?.serial ?? 0, still: flashStill)
-        return boardView(metrics, highlight: highlight, flash: shown?.flash ?? [], level: level)
+        return boardView(metrics, highlight: highlight, flash: shown?.flash ?? [], level: level, layer: layer)
             .victoryBoardSensor(enabled: VictoryHost.probe(app.config), frame: $boardFrame)
-            // C1: one static plate behind the board grid (not the minefield rails) casts the shadow.
-            .boardShadow(insets: BoardSurface.railInsets(metrics.rails))
             .overlay(alignment: .bottom) {
                 noticeOverlay(inside: inside, gap: gap)
             }
@@ -391,21 +389,23 @@ struct GameContent: View {
             .overlay(alignment: .top) {
                 idleOverlay(metrics, at: IdleHintPlacement.insideBoard(top: true))
             }
-            .zIndex(1)
     }
 
     /// The sudoku `BoardView`, or in the minefield mode the board block with its bead rails (`MineBoardBlock`),
-    /// both with the idle hint's flash.
+    /// both with the idle hint's flash. `layer`: how much of the board has faded in, and whether its rails show.
     @ViewBuilder
-    private func boardView(_ metrics: GameMetrics, highlight: Bool, flash: [Int], level: Double) -> some View {
+    private func boardView(_ metrics: GameMetrics, highlight: Bool, flash: [Int], level: Double,
+                           layer: ExplainStage.Layer) -> some View {
         if model.isMinefield {
             MineBoardBlock(model: model, boardSide: metrics.boardSide, rails: metrics.rails,
                            highlightErrors: highlight, flash: flash, flashLevel: level, sweeps: shownSweeps,
-                           sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
+                           sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion,
+                           gridOpacity: layer.opacity, showsRails: layer.isCurrent)
         } else {
             BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
                       flash: flash, flashLevel: level, sweeps: shownSweeps,
                       sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
+                .opacity(layer.opacity)
         }
     }
 
@@ -575,8 +575,8 @@ struct GameContent: View {
         }
     }
 
-    /// The action row draws above the board (and its shadow) only while the gap capsule shows; otherwise 0, the
-    /// default, so every other frame is drawn as before.
+    /// The keys draw above the board (and its shadow) only while the gap capsule shows; otherwise 0, the default, so
+    /// every other frame is drawn as before.
     private func actionRowLayer(_ metrics: GameMetrics) -> Double {
         if model.idleHint != nil && idlePlacement(metrics) == IdleHintPlacement.gap {
             return 2
@@ -584,41 +584,81 @@ struct GameContent: View {
         return 0
     }
 
-    /// The board slot: `BoardView`, or in explain mode the read-only `ExplainBoardView` (minefield:
-    /// `MineExplainBoardBlock`) with the same frame and shadow.
-    @ViewBuilder
+    /// The board slot: the game's board, or in explain mode a read-only one with the same frame. One fades in over the
+    /// other, and so does every new card (polish P7, B5; `ExplainStage`). One static plate behind the board grid (not
+    /// the minefield rails) casts the shadow for all of them (C1).
     private func boardSlot(_ metrics: GameMetrics, highlight: Bool) -> some View {
-        if let current = model.explain {
-            ExplainBoardView(scene: current.scene(cages: model.state.puzzle.cages), cages: model.state.puzzle.cages,
-                             cageOf: model.cageOf, isKiller: model.isKiller, boardSide: metrics.boardSide,
-                             sweeps: shownSweeps, sweepUniform: sweepMode == UnitSweepMode.fade)
-                .boardShadow()
-                .zIndex(1)
-        } else if let mine = model.mineExplain {
-            // Minefield (M7d): the read-only explain board with its rails, in `MineBoardBlock`'s frame.
-            MineExplainBoardBlock(scene: mine.scene, n: mine.board.n,
-                                  hinted: model.state.cells.map { (cell: CellState) -> Bool in cell.isHinted },
+        let shown: ExplainStageBoard = ExplainStageBoard.shown(by: model)
+        return ExplainStageView(board: shown, motion: boardMotion) { (layer: ExplainStage.Layer) in
+            stageLayer(layer, metrics: metrics, highlight: highlight)
+        }
+        .boardShadow(insets: BoardSurface.railInsets(metrics.rails))
+        .zIndex(1)
+    }
+
+    /// One layer of the board slot: `board`, `ExplainBoardView`, or in Minefield `MineExplainBoardBlock` with its rails
+    /// (M7d). A layer on its way out still draws the scene it was made for, so nothing here may ask for the open card.
+    @ViewBuilder
+    private func stageLayer(_ layer: ExplainStage.Layer, metrics: GameMetrics, highlight: Bool) -> some View {
+        switch layer.board {
+        case .game:
+            board(metrics, highlight: highlight, layer: layer)
+        case .explain(let scene):
+            ExplainBoardView(scene: scene, cages: model.state.puzzle.cages, cageOf: model.cageOf,
+                             isKiller: model.isKiller, boardSide: metrics.boardSide, sweeps: shownSweeps,
+                             sweepUniform: sweepMode == UnitSweepMode.fade)
+                .opacity(layer.opacity)
+        case .mineExplain(let scene, let hinted):
+            MineExplainBoardBlock(scene: scene, n: model.mineBoard?.n ?? 0, hinted: hinted,
                                   boardSide: metrics.boardSide, rails: metrics.rails, sweeps: shownSweeps,
-                                  sweepUniform: sweepMode == UnitSweepMode.fade)
-                .boardShadow(insets: BoardSurface.railInsets(metrics.rails))
-                .zIndex(1)
-        } else {
-            board(metrics, highlight: highlight)
+                                  sweepUniform: sweepMode == UnitSweepMode.fade, gridOpacity: layer.opacity,
+                                  showsRails: layer.isCurrent)
         }
     }
 
-    /// The explain panel in the frame of the action bar + number pad.
-    private func explainPanel(_ current: ExplainModel, metrics: GameMetrics) -> some View {
-        return ExplainPanel(model: model, explain: current, width: metrics.controlsWidth,
-                            height: metrics.controlsHeight, keyHeight: min(metrics.actionHeight, 60),
-                            keyCornerRadius: metrics.actionCornerRadius)
+    /// The explain panel of the open explanation (`ExplainPanel`, Minefield: `MineExplainPanel`, M7d), at the top of
+    /// the keys' place, `top` below its edge, or centred in it (`controlsSlot`). Nothing while the keys are there.
+    @ViewBuilder
+    private func explainPanel(_ metrics: GameMetrics, top: CGFloat) -> some View {
+        if let current = model.explain {
+            ExplainPanel(model: model, explain: current, width: metrics.controlsWidth,
+                         height: metrics.controlsHeight, keyHeight: min(metrics.actionHeight, 60),
+                         keyCornerRadius: metrics.actionCornerRadius)
+                .padding(.top, top)
+                .transition(ExplainMotion.transition(boardMotion))
+        } else if let mine = model.mineExplain {
+            MineExplainPanel(model: model, explain: mine, width: metrics.controlsWidth,
+                             height: metrics.controlsHeight, keyHeight: min(metrics.actionHeight, 60),
+                             keyCornerRadius: metrics.actionCornerRadius)
+                .padding(.top, top)
+                .transition(ExplainMotion.transition(boardMotion))
+        }
     }
 
-    /// The minefield explain panel (M7d) in the same frame.
-    private func mineExplainPanel(_ current: MineExplainModel, metrics: GameMetrics) -> some View {
-        return MineExplainPanel(model: model, explain: current, width: metrics.controlsWidth,
-                                height: metrics.controlsHeight, keyHeight: min(metrics.actionHeight, 60),
-                                keyCornerRadius: metrics.actionCornerRadius)
+    /// The place of the keys, taken over by the explain panel in explain mode (polish P7, B5): the panel materialises
+    /// while the keys fade, and the reverse. The slot is `height` high either way, the keys' own height, so neither
+    /// moves while they change places, and the board beside or above it stays where it is. `top`: space above the
+    /// panel (iPhone: the board → action row gap, which the keys include themselves).
+    private func controlsSlot<Keys: View>(_ metrics: GameMetrics, height: CGFloat, alignment: Alignment,
+                                          top: CGFloat = 0, @ViewBuilder keys: () -> Keys) -> some View {
+        let open: Bool = model.explainOpen
+        return ZStack {
+            // Always there, or the panel's glass would have no group to materialise in (as in `GlassCapsuleSlot`).
+            GlassGroup {
+                ZStack(alignment: alignment) {
+                    Color.clear
+                    explainPanel(metrics, top: top)
+                }
+            }
+            .allowsHitTesting(open)
+            if !open {
+                keys()
+                    .frame(height: height, alignment: alignment)
+                    .transition(ExplainMotion.transition(boardMotion))
+            }
+        }
+        .frame(width: metrics.controlsWidth, height: height)
+        .animation(ExplainMotion.animation(boardMotion), value: open)
     }
 
     /// The toast's slot, an overlay on the board's bottom edge in which the toast comes and goes as glass (polish P6,
@@ -641,11 +681,7 @@ struct GameContent: View {
         if metrics.isWide {
             HStack(spacing: metrics.columnGap) {
                 boardSlot(metrics, highlight: highlight)
-                if let current = model.explain {
-                    explainPanel(current, metrics: metrics)
-                } else if let mine = model.mineExplain {
-                    mineExplainPanel(mine, metrics: metrics)
-                } else {
+                controlsSlot(metrics, height: metrics.controlsHostHeight, alignment: .center) {
                     VStack(spacing: metrics.stackSpacing) {
                         actionBar(metrics, columns: 2)
                         keyPad(metrics)
@@ -664,40 +700,35 @@ struct GameContent: View {
         } else if metrics.topAligned {
             // iPhone: board just below the navigation bar, then the action row and the number pad
             // (3×3 grid or one row, `GameMetrics.phonePad`); the rest of the height stays below the pad.
-            // Explain mode: the panel takes the frame of action row + pad (`controlsHeight`).
+            // Explain mode: the panel takes the place of action row + pad (`controlsHeight`).
             VStack(spacing: 0) {
                 boardSlot(metrics, highlight: highlight)
-                if let current = model.explain {
-                    explainPanel(current, metrics: metrics)
-                        .padding(.top, metrics.boardToActions)
-                } else if let mine = model.mineExplain {
-                    mineExplainPanel(mine, metrics: metrics)
-                        .padding(.top, metrics.boardToActions)
-                } else {
-                    actionBar(metrics, columns: 4)
-                        .frame(width: metrics.controlsWidth)
-                        .padding(.top, metrics.boardToActions)
-                        .overlay(alignment: .top) {
-                            idleOverlay(metrics, at: IdleHintPlacement.gap)
-                        }
-                        .zIndex(actionRowLayer(metrics))
-                    keyPad(metrics)
-                        .padding(.top, metrics.groupGap)
+                controlsSlot(metrics, height: metrics.boardToActions + metrics.controlsHeight, alignment: .top,
+                             top: metrics.boardToActions) {
+                    VStack(spacing: 0) {
+                        actionBar(metrics, columns: 4)
+                            .frame(width: metrics.controlsWidth)
+                            .padding(.top, metrics.boardToActions)
+                            .overlay(alignment: .top) {
+                                idleOverlay(metrics, at: IdleHintPlacement.gap)
+                            }
+                        keyPad(metrics)
+                            .padding(.top, metrics.groupGap)
+                    }
                 }
+                .zIndex(actionRowLayer(metrics))
             }
             .padding(.top, metrics.topInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             VStack(spacing: metrics.stackSpacing) {
                 boardSlot(metrics, highlight: highlight)
-                if let current = model.explain {
-                    explainPanel(current, metrics: metrics)
-                } else if let mine = model.mineExplain {
-                    mineExplainPanel(mine, metrics: metrics)
-                } else {
-                    actionBar(metrics, columns: 4)
-                        .frame(width: metrics.controlsWidth)
-                    keyPad(metrics)
+                controlsSlot(metrics, height: metrics.controlsHeight, alignment: .top) {
+                    VStack(spacing: metrics.stackSpacing) {
+                        actionBar(metrics, columns: 4)
+                            .frame(width: metrics.controlsWidth)
+                        keyPad(metrics)
+                    }
                 }
             }
         }

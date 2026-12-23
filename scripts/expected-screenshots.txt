@@ -31,7 +31,9 @@
 # iPhone 17 92, iPhone 17e 99, Pro Max 89, iPad 103. Polish P2 adds dark-56-lesson-cage-shape (test22_KillerLessons,
 # 「两格的 45」 card 3: the true outline of a non-rectangular cage) on every device: iPhone 17 93, iPhone 17e 100,
 # Pro Max 90, iPad 104. Polish P4 adds light- and dark-57-levels-far (test02_LevelGrid, the level list opened at level
-# 141) on every device: iPhone 17 95, iPhone 17e 102, Pro Max 92, iPad 106. A new snap() in
+# 141) on every device: iPhone 17 95, iPhone 17e 102, Pro Max 92, iPad 106. The tab titles add light- and
+# dark-24-learn-scrolled (test11_Settings) on the iPhones: iPhone 17 97, iPhone 17e 104, Pro Max 94. Polish P7 adds
+# light-48-mine-explain-landscape (test27_MinefieldHintVictory, the panel beside the board) on iPad: iPad 107. A new snap() in
 # the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
@@ -132,6 +134,7 @@ light-46-mine-board-landscape ipad
 light-47-mine-errors all
 dark-48-mine-explain all
 light-48-mine-explain all
+light-48-mine-explain-landscape ipad
 light-49-mine-completion all
 light-50-generated-mine-expert all
 light-52-custom-minefield all

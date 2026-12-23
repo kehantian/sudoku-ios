@@ -10,6 +10,8 @@ struct ExplainPanelKey: Identifiable {
     var isEnabled: Bool = true
     /// Whether the action is a step change that cross-fades (`ExplainPanelChrome.perform`); ✕ is not.
     var animated: Bool = true
+    /// The key that fills in the answer (✓): filled in the deep accent while it is enabled (polish P7, A11).
+    var isPrimary: Bool = false
     let action: () -> Void
 
     var id: String {
@@ -24,12 +26,107 @@ struct ExplainPanelSource {
     let toggle: () -> Void
 }
 
+/// Look of one key of the panel (polish P7, A11): a flat fill on the glass card, no glass of its own (no glass on
+/// glass, the rule of the victory card's chips). ✓ is filled in the deep accent under a white symbol; while it has
+/// nothing to fill in, it is a dimmed neutral key like the others.
+struct ExplainKeyLook: Equatable {
+    /// `Theme.prominentTint` and a white symbol, else `Theme.flatKeyFill` and a primary one.
+    let isFilled: Bool
+    /// The symbol at full strength, else at `Theme.disabledKeyContentOpacity`; the fill stays.
+    let isEnabled: Bool
+
+    static func make(primary: Bool, enabled: Bool) -> ExplainKeyLook {
+        return ExplainKeyLook(isFilled: primary && enabled, isEnabled: enabled)
+    }
+
+    func fill(dark: Bool) -> Color {
+        return isFilled ? Theme.prominentTint : Theme.flatKeyFill(dark: dark)
+    }
+
+    var ink: Color {
+        return isFilled ? Color.white : Color.primary
+    }
+
+    var inkOpacity: Double {
+        return Theme.keyContentOpacity(dimmed: !isEnabled)
+    }
+}
+
+/// Draws an `ExplainKeyLook`. A style of its own, so nothing but the look says whether a key is enabled.
+struct ExplainKeyStyle: ButtonStyle {
+    let look: ExplainKeyLook
+    let dark: Bool
+    let height: CGFloat
+    let cornerRadius: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(look.ink)
+            .opacity(look.inkOpacity)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .background {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(look.fill(dark: dark))
+            }
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// One key: the frame and symbol size of `ActionButton`, drawn flat.
+struct ExplainKeyButton: View {
+    let key: ExplainPanelKey
+    let height: CGFloat
+    let cornerRadius: CGFloat
+    /// `BoardMotion.isOn`: a key whose card has just been loaded lights up in a fade.
+    let motion: Bool
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    /// As in `ActionButton`: 20 pt at the iPhone bar height (52 pt), follows Dynamic Type and grows with taller keys.
+    @ScaledMetric(relativeTo: .title3) private var baseIconSize: CGFloat = 20
+
+    var body: some View {
+        let look: ExplainKeyLook = ExplainKeyLook.make(primary: key.isPrimary, enabled: key.isEnabled)
+        Button(action: action) {
+            Image(systemName: key.icon)
+                .font(.system(size: baseIconSize * max(1, height / 52), weight: .semibold))
+        }
+        .buttonStyle(ExplainKeyStyle(look: look, dark: colorScheme == ColorScheme.dark, height: height,
+                                     cornerRadius: cornerRadius))
+        .disabled(!key.isEnabled)
+        .animation(ExplainMotion.animation(motion), value: look)
+        .accessibilityLabel(key.label)
+        .accessibilityIdentifier(key.identifier)
+    }
+}
+
+/// Type of the panel's title and sentence. iPad: `.title3` for both (polish P7, A11), beside cells of about 100 pt. The
+/// smallest size each may shrink to is the one of the iPhone type (13.6 and 14.4 pt at the default text size), and no
+/// slot of the panel is narrower, so a text that fitted before still fits.
+struct ExplainPanelType: Equatable {
+    let title: Font
+    let titleScale: CGFloat
+    let sentence: Font
+    let sentenceScale: CGFloat
+
+    static let phone: ExplainPanelType = ExplainPanelType(
+        title: Font.headline, titleScale: 0.8, sentence: Font.body, sentenceScale: 0.85)
+    static let pad: ExplainPanelType = ExplainPanelType(
+        title: Font.title3.weight(Font.Weight.semibold), titleScale: 0.68, sentence: Font.title3, sentenceScale: 0.72)
+}
+
 /// Shared layout of the explain panel (minefield M7b; PLAN-teach §3.7, D11), moved unchanged out of `ExplainPanel`:
 /// it takes the frame of the action bar + number pad. Title row (technique name, the 「教学 ›」 chip since teach E4b,
 /// 「从头讲」, counter), one sentence (a spinner once the trace takes longer than 0.3 s; until then nothing new shows and
-/// the title does not flip, polish P6, B1), a chip row, then the keys. Only the
-/// existing `glassCard` / `glassKey` wrappers. Since teach E4a the compact arrangement has a fixed height of its own
-/// (`compactHeight`, at most the slot): 3 sentence lines at scale ≥ 0.85 (4 outside Chinese, APP-7) and a chip row.
+/// the title does not flip, polish P6, B1), a chip row, then the keys. Since teach E4a the compact arrangement has a
+/// fixed height of its own (`compactHeight`, at most the slot): 3 sentence lines at scale ≥ 0.85 (4 outside Chinese,
+/// APP-7) and a chip row.
+///
+/// Polish P7 (A11): the card is the only glass (`glassCard`), the keys on it are flat (`ExplainKeyLook`). On iPad the
+/// title and the sentence are larger (`ExplainPanelType`), and in portrait the title row spans the panel, so 「从头讲」
+/// and the counter stand at its right edge.
 ///
 /// The game supplies the values: `ExplainPanel` (Classic and Killer) passes what it showed before the extraction;
 /// the Minefield panel will pass its own title, sentence, keys and, optionally, `source`.
@@ -87,6 +184,7 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// The trace has taken longer than `QuietProgress.delay`: the spinner and 「讲解」 as the title show.
     @State private var showsProgress: Bool = false
     /// The title of the last card shown, kept while the next trace loads quietly; nil = none yet (just opened).
@@ -101,9 +199,21 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
     @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 22
     @ScaledMetric(relativeTo: .subheadline) private var chipRowHeight: CGFloat = 26
 
-    /// iPad portrait: text left, keys right.
+    /// iPad portrait: the title row over the whole width, below it the text on the left and the keys on the right.
     private var isWide: Bool {
         return width >= 560
+    }
+
+    /// iPad, also for the narrow panel beside the board in landscape (narrower than the one of the largest iPhone, so
+    /// its width cannot tell).
+    private var panelType: ExplainPanelType {
+        let pad: Bool = isWide || horizontalSizeClass == UserInterfaceSizeClass.regular
+        return pad ? ExplainPanelType.pad : ExplainPanelType.phone
+    }
+
+    /// The panel may animate.
+    private var motion: Bool {
+        return BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config)
     }
 
     private var keyCount: Int {
@@ -140,9 +250,12 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
 
     var body: some View {
         content
+            // A card that has just been loaded fades in together with its scene on the board.
+            .animation(ExplainMotion.animation(motion), value: isLoading)
             .padding(inset)
             .frame(width: width, height: panelHeight, alignment: Alignment.topLeading)
             .glassCard(cornerRadius: 24)
+            .glassMaterialize()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("explain_panel")
             .quietProgress(active: isLoading, visible: $showsProgress)
@@ -168,16 +281,18 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
     @ViewBuilder
     private var content: some View {
         if isWide {
-            HStack(alignment: .bottom, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    header
-                    sentenceView(lines: hasChips ? 2 : 3)
-                    chips(width - 2 * inset - wideKeysWidth - 16)
-                    Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 6) {
+                header
+                HStack(alignment: .bottom, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        sentenceView(lines: hasChips ? 2 : 3)
+                        chips(width - 2 * inset - wideKeysWidth - 16)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment.topLeading)
+                    keyRow
+                        .frame(width: wideKeysWidth)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment.topLeading)
-                keyRow
-                    .frame(width: wideKeysWidth)
             }
         } else {
             VStack(alignment: .leading, spacing: rowSpacing) {
@@ -206,7 +321,7 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
     }
 
     private var progressAnimation: Animation? {
-        return ChromeMotion.animation(BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config))
+        return ChromeMotion.animation(motion)
     }
 
     // MARK: - Title row
@@ -215,9 +330,9 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
         let shown: QuietTitle = QuietProgress.title(title, held: heldTitle, loading: isLoading, visible: showsProgress)
         return HStack(alignment: .center, spacing: 8) {
             Text(verbatim: shown.text)
-                .font(.headline)
+                .font(panelType.title)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(panelType.titleScale)
                 .opacity(shown.isShown ? 1 : 0)
                 .animation(progressAnimation, value: showsProgress)
                 .accessibilityHidden(!shown.isShown)
@@ -301,7 +416,7 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
             HStack(spacing: 8) {
                 ProgressView()
                 Text(verbatim: S.explainLoading)
-                    .font(.body)
+                    .font(panelType.sentence)
                     .foregroundStyle(Color.secondary)
             }
             .opacity(showsProgress ? 1 : 0)
@@ -309,14 +424,15 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
             .accessibilityElement(children: .combine)
             .accessibilityHidden(!showsProgress)
             .accessibilityIdentifier("explain_loading")
+            .transition(ExplainMotion.transition(motion))
         } else {
             Text(verbatim: sentence)
-                .font(.body)
+                .font(panelType.sentence)
                 .lineLimit(lines)
-                .minimumScaleFactor(0.85)
+                .minimumScaleFactor(panelType.sentenceScale)
                 .frame(maxWidth: .infinity, alignment: Alignment.leading)
                 .id(cardID)
-                .transition(.opacity)
+                .transition(ExplainMotion.transition(motion))
                 .accessibilityLabel(spokenSentence)
                 .accessibilityIdentifier("explain_text")
         }
@@ -325,18 +441,14 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
     // MARK: - Keys
 
     private var keyRow: some View {
-        GlassGroup(spacing: keySpacing) {
-            HStack(spacing: keySpacing) {
-                ForEach(keys) { (key: ExplainPanelKey) in
-                    ActionButton(icon: key.icon, label: key.label, identifier: key.identifier, selected: false,
-                                 height: keyHeight, cornerRadius: keyCornerRadius) {
-                        if key.animated {
-                            perform(key.action)
-                        } else {
-                            key.action()
-                        }
+        HStack(spacing: keySpacing) {
+            ForEach(keys) { (key: ExplainPanelKey) in
+                ExplainKeyButton(key: key, height: keyHeight, cornerRadius: keyCornerRadius, motion: motion) {
+                    if key.animated {
+                        perform(key.action)
+                    } else {
+                        key.action()
                     }
-                    .disabled(!key.isEnabled)
                 }
             }
         }
@@ -344,14 +456,14 @@ struct ExplainPanelChrome<CardID: Hashable, Chips: View>: View {
 
     // MARK: - Helpers
 
-    /// Step changes cross-fade (0.15 s), except with Reduce Motion or in UI tests.
+    /// Step changes cross-fade together with the scene on the board (`ExplainMotion`); at once when motion is off.
     private func perform(_ change: () -> Void) {
-        if reduceMotion || app.config.isUITest {
+        guard let fade = ExplainMotion.animation(motion) else {
             change()
-        } else {
-            withAnimation(Animation.easeInOut(duration: 0.15)) {
-                change()
-            }
+            return
+        }
+        withAnimation(fade) {
+            change()
         }
     }
 

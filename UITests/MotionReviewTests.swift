@@ -1,7 +1,7 @@
 import XCTest
 
-/// Scripted taps for the motion review clips of polish P6 (plan §4.3): one test per clip, each in light and dark. They
-/// take no screenshots and check only that the script reached its screens; a person looks at the recordings.
+/// Scripted taps for the motion review clips of polish P6 and P7 (plan §4.3): one test per clip, each in light and
+/// dark. They take no screenshots and check only that the script reached its screens; a person looks at the recordings.
 ///
 /// Skipped unless the runner's environment has `UITEST_MOTION_REVIEW=1`, so no normal run (or CI shard) launches them.
 /// xcodebuild strips the `TEST_RUNNER_` prefix on the way to the runner. While `xcrun simctl io <udid> recordVideo
@@ -159,6 +159,48 @@ final class MotionReviewTests: XCTestCase {
             waitFor(app, "home_resume")
             linger(2)
             app.terminate()
+        }
+    }
+
+    /// 7. 讲解 in each mode (polish P7, B5), on iPad in landscape: open, ▶ ▶ ◀, ⏭ (not in Minefield), ✓, 「从头讲」 and
+    /// back, ✕. With the motion on, a board on its way out must be gone for accessibility at once.
+    @MainActor
+    func testClip7_Explain() throws {
+        if isPad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
+        for appearance in UITestSupport.appearances {
+            for fixture in ["classic-progress", "killer-progress", "mine-progress"] {
+                let app = launchReview(appearance, UITestSupport.fixtureArguments(fixture))
+                waitFor(app, "board")
+                linger(0.8)
+                tap(app, "action_hint")
+                waitFor(app, "explain_board")
+                XCTAssertFalse(element(app, "board").exists, fixture + ": the game board is still there in 讲解")
+                waitFor(app, "explain_text", timeout: 30)
+                linger(1.2)
+                for key in ["explain_next", "explain_next", "explain_prev", "explain_next_digit", "explain_apply"] {
+                    let el: XCUIElement = element(app, key)
+                    if el.exists && el.isEnabled {
+                        el.tap()
+                        linger(0.8)
+                    }
+                }
+                for _ in 0..<2 {
+                    tap(app, "explain_restart")
+                    waitFor(app, "explain_text", timeout: 30)
+                    linger(0.8)
+                }
+                tap(app, "explain_close")
+                waitFor(app, "board")
+                XCTAssertFalse(element(app, "explain_board").exists, fixture + ": the explain board is still there")
+                XCTAssertFalse(element(app, "explain_panel").exists, fixture + ": the panel is still there")
+                linger(0.8)
+                app.terminate()
+            }
+        }
+        if isPad {
+            XCUIDevice.shared.orientation = .portrait
         }
     }
 

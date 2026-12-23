@@ -229,9 +229,10 @@ final class MinefieldScreenshotTests: XCTestCase {
     /// `mine-progress`, light and dark: 提示 opens the minefield explain mode on the first hint step (a saturation
     /// card that concludes r4c2). The panel is clean: the technique name, the 「从头讲」 toggle (`explain_restart`, KT
     /// decision 2), one sentence and ✕ ◀ ▶ ✓; no ⏭, counter, lesson chip or chips. Layout probe (also in iPad
-    /// landscape, no shot): the explain board, both rails and the panel are inside the window and apart. Shot
-    /// 48-mine-explain. Light only: 「从头讲」 hides ✓ and explains from the open cells, 「从当前讲」 brings both back;
-    /// ✓ moves to the next card; after ✕ r4c2 is a hinted mine; 提示 opens again. Then `mine-progress` with
+    /// landscape, shot 48-mine-explain-landscape, light only): the explain board, both rails and the panel are inside
+    /// the window and apart. Shot 48-mine-explain.
+    /// Light only: 「从头讲」 hides ✓ and explains from the open cells, 「从当前讲」 brings both back; ✓ moves to the next
+    /// card; after ✕ r4c2 is a hinted mine; 提示 opens again. Then `mine-progress` with
     /// `-uitest-idle-hint 3` (light): the capsule 「试试第 4 行第 2 列」 appears and a tap on it opens the same first
     /// card. Then `mine-almost` (light and dark): marking r9c7 completes the game, shot 49-mine-completion (light
     /// only), then the share page of that game, shot 53-share-card-mine (M8a).
@@ -262,6 +263,9 @@ final class MinefieldScreenshotTests: XCTestCase {
                 let board: XCUIElement = waitFor(app, "explain_board")
                 XCTAssertFalse(board.frame.isEmpty, "explain_board has no frame after rotation")
                 checkExplainLayout(app, moment: "landscape")
+                if appearance == "light" {
+                    snap("48-mine-explain-landscape", appearance: appearance, landscape: .landscapeLeft)
+                }
                 XCUIDevice.shared.orientation = .portrait
                 _ = waitFor(app, "explain_board").frame
             }

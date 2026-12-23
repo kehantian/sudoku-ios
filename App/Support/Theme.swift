@@ -143,6 +143,16 @@ enum Theme {
         return dimmed ? disabledKeyContentOpacity : 1
     }
 
+    /// Fill of a flat key on a glass card (讲解 panel, polish P7, A11): no glass on glass. Stronger in dark mode, where
+    /// the card is nearly black and a faint fill disappears in it.
+    static func flatKeyFill(dark: Bool) -> Color {
+        return Color.primary.opacity(flatKeyFillOpacity(dark: dark))
+    }
+
+    static func flatKeyFillOpacity(dark: Bool) -> Double {
+        return dark ? 0.16 : 0.08
+    }
+
     /// Widest single column on iPad-sized (regular) screens: home (tall variant) and the infinite picker share it,
     /// so cards are not stretched across a 13" iPad.
     static let regularColumnMaxWidth: CGFloat = 720

@@ -58,7 +58,7 @@ struct MineExplainPanel: View {
         ]
         if explain.showsApply {
             list.append(ExplainPanelKey(icon: "checkmark", label: S.explainApply, identifier: "explain_apply",
-                                        isEnabled: !model.mineExplainApplyCells.isEmpty) {
+                                        isEnabled: !model.mineExplainApplyCells.isEmpty, isPrimary: true) {
                 model.applyMineExplainedStep()
             })
         }

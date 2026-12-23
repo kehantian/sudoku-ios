@@ -67,7 +67,7 @@ struct ExplainPanel: View {
         ]
         if !explain.fromGivens {
             list.append(ExplainPanelKey(icon: "checkmark", label: S.explainApply, identifier: "explain_apply",
-                                        isEnabled: model.explainApplyCell != nil) {
+                                        isEnabled: model.explainApplyCell != nil, isPrimary: true) {
                 model.applyExplainedStep()
             })
         }
