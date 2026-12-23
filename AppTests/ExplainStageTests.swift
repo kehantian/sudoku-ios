@@ -321,30 +321,59 @@ final class ExplainStageTests: XCTestCase {
         }
     }
 
+    /// Why there is nothing to measure. Every stage drawn here has an opaque board at the bottom, so an empty bitmap is
+    /// never what a stage looks like.
+    private enum RenderFailure: Error {
+        case noBitmap
+        case nothingDrawn
+    }
+
     @MainActor
-    private static func render(_ stage: ExplainStage) -> Pixels? {
-        let view = ExplainStageLayers(stage: stage) { (layer: ExplainStage.Layer) in
+    private static func render(_ stage: ExplainStage) throws -> Pixels {
+        return try render(stage) { (layer: ExplainStage.Layer) in
             ExplainStageTests.drawn(layer)
         }
-        .environment(\.colorScheme, ColorScheme.light)
+    }
+
+    /// Draws `stage` straight into a bitmap of this test, at `scale` pixels per point. Not `ImageRenderer.uiImage`: on
+    /// the iOS 27.2 simulator that can return an image nothing was drawn into. The first half-faded stage of a run came
+    /// out without its board, and the next ones were right.
+    @MainActor
+    private static func render<Content: View>(
+        _ stage: ExplainStage, @ViewBuilder layer: @escaping (ExplainStage.Layer) -> Content
+    ) throws -> Pixels {
+        let view = ExplainStageLayers(stage: stage, content: layer)
+            .environment(\.colorScheme, ColorScheme.light)
         let renderer = ImageRenderer(content: view)
         renderer.scale = scale
-        renderer.isOpaque = false
-        guard let image = renderer.uiImage?.cgImage else { return nil }
-        let width: Int = image.width
-        let height: Int = image.height
-        guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        var bytes: [UInt8] = [UInt8](repeating: 0, count: width * height * 4)
-        let drawn: Bool = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
-            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height,
-                                          bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-                return false
+        var pixels: Pixels?
+        renderer.render(rasterizationScale: scale) { (size: CGSize, draw: (CGContext) -> Void) in
+            let width: Int = Int((size.width * scale).rounded())
+            let height: Int = Int((size.height * scale).rounded())
+            guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return }
+            var bytes: [UInt8] = [UInt8](repeating: 0, count: width * height * 4)
+            let hasContext: Bool = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
+                guard let context = CGContext(data: buffer.baseAddress, width: width, height: height,
+                                              bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                    return false
+                }
+                // Font smoothing is not meant for bitmaps, and could treat a digit inside a group differently.
+                context.setShouldSmoothFonts(false)
+                // `draw` has its origin at the bottom left, as the context has: row 0 of `bytes` is the top.
+                context.scaleBy(x: scale, y: scale)
+                draw(context)
+                return true
             }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
+            if hasContext {
+                pixels = Pixels(width: width, height: height, bytes: bytes)
+            }
         }
-        return drawn ? Pixels(width: width, height: height, bytes: bytes) : nil
+        guard let result = pixels else { throw RenderFailure.noBitmap }
+        guard result.bytes.contains(where: { (byte: UInt8) -> Bool in byte != 0 }) else {
+            throw RenderFailure.nothingDrawn
+        }
+        return result
     }
 
     /// `old` with `new` faded in over it to `progress`.
@@ -356,29 +385,55 @@ final class ExplainStageTests: XCTestCase {
         return stage
     }
 
+    /// Cell `i` of a rendered board without rails.
+    private static func area(_ i: Int) -> CGRect {
+        return CGRect(x: CGFloat(i % 9) * cell, y: CGFloat(i / 9) * cell, width: cell, height: cell)
+    }
+
+    /// The cells `plain` and `first` share, without the four corners: those are rounded and half transparent, so two
+    /// boards cover more of the page there than one.
+    private static let sharedCells: [Int] = (0..<81).filter { (i: Int) -> Bool in ![0, 8, 40, 72, 80].contains(i) }
+
     /// Half way through a step everything the two cards share is as it was, to the pixel; only the spotlight has moved
     /// part of the way. (A bare `opacity` instead of `stageFade` lets the page shine through every digit: black ink on
     /// white is then off by 255 × p × (1 − p), which is 48 at a quarter and 64 half way.)
     @MainActor
     func testSharedDigitsDoNotFlickerDuringAStep() throws {
-        let old: Pixels = try XCTUnwrap(ExplainStageTests.render(ExplainStage(ExplainStageTests.plain)))
-        let new: Pixels = try XCTUnwrap(ExplainStageTests.render(ExplainStage(ExplainStageTests.first)))
-        let side: CGFloat = ExplainStageTests.cell
-        XCTAssertEqual(old.width, Int(side * 9 * ExplainStageTests.scale))
-        func area(_ i: Int) -> CGRect {
-            return CGRect(x: CGFloat(i % 9) * side, y: CGFloat(i / 9) * side, width: side, height: side)
-        }
-        // The rounded corners are half transparent, so two boards cover more of the page there than one.
-        let shared: [Int] = (0..<81).filter { (i: Int) -> Bool in ![0, 8, 40, 72, 80].contains(i) }
+        let old: Pixels = try ExplainStageTests.render(ExplainStage(ExplainStageTests.plain))
+        let new: Pixels = try ExplainStageTests.render(ExplainStage(ExplainStageTests.first))
+        XCTAssertEqual(old.width, Int(ExplainStageTests.cell * 9 * ExplainStageTests.scale))
+        let spot: CGRect = ExplainStageTests.area(40)
         for progress in [0.25, 0.5, 0.75] as [Double] {
             let stage: ExplainStage = try ExplainStageTests.fading(from: ExplainStageTests.plain,
                                                                    to: ExplainStageTests.first, progress: progress)
-            let mid: Pixels = try XCTUnwrap(ExplainStageTests.render(stage))
-            for i in shared {
-                XCTAssertLessThanOrEqual(mid.step(to: old, in: area(i)), 3, "cell \(i) at \(progress)")
+            let mid: Pixels = try ExplainStageTests.render(stage)
+            XCTAssertEqual(mid.bytes.count, old.bytes.count, "another size at \(progress)")
+            for i in ExplainStageTests.sharedCells {
+                XCTAssertLessThanOrEqual(mid.step(to: old, in: ExplainStageTests.area(i)), 3,
+                                         "cell \(i) at \(progress)")
             }
-            XCTAssertLessThan(mid.red(in: area(40)), old.red(in: area(40)) - 2, "the spotlight has not begun to come")
-            XCTAssertGreaterThan(mid.red(in: area(40)), new.red(in: area(40)) + 2, "the spotlight is there already")
+            XCTAssertLessThan(mid.red(in: spot), old.red(in: spot) - 2, "the spotlight has not begun to come")
+            XCTAssertGreaterThan(mid.red(in: spot), new.red(in: spot) + 2, "the spotlight is there already")
+        }
+    }
+
+    /// The check above can see the flicker: the same step with a bare `opacity`, as before `stageFade`, is far outside
+    /// its tolerance.
+    @MainActor
+    func testABareOpacityWouldFlicker() throws {
+        let old: Pixels = try ExplainStageTests.render(ExplainStage(ExplainStageTests.plain))
+        let stage: ExplainStage = try ExplainStageTests.fading(from: ExplainStageTests.plain,
+                                                               to: ExplainStageTests.first, progress: 0.5)
+        let mid: Pixels = try ExplainStageTests.render(stage) { (layer: ExplainStage.Layer) in
+            if case .explain(let scene) = layer.board {
+                ExplainBoardView(scene: scene, cages: [], cageOf: [], isKiller: false,
+                                 boardSide: ExplainStageTests.cell * 9)
+                    .opacity(layer.opacity)
+            }
+        }
+        XCTAssertEqual(mid.bytes.count, old.bytes.count, "another size")
+        for i in ExplainStageTests.sharedCells {
+            XCTAssertGreaterThan(mid.step(to: old, in: ExplainStageTests.area(i)), 20, "cell \(i)")
         }
     }
 
@@ -400,8 +455,8 @@ final class ExplainStageTests: XCTestCase {
         XCTAssertEqual(to.mineScene, after)
         XCTAssertNil(ExplainStageBoard.game.mineScene)
         XCTAssertNil(ExplainStageTests.plain.mineScene)
-        let old: Pixels = try XCTUnwrap(ExplainStageTests.render(ExplainStage(from)))
-        let new: Pixels = try XCTUnwrap(ExplainStageTests.render(ExplainStage(to)))
+        let old: Pixels = try ExplainStageTests.render(ExplainStage(from))
+        let new: Pixels = try ExplainStageTests.render(ExplainStage(to))
 
         let side: CGFloat = ExplainStageTests.cell * 9
         let rail: CGFloat = ExplainStageTests.rails
@@ -416,7 +471,7 @@ final class ExplainStageTests: XCTestCase {
                            bytes: [UInt8](repeating: 0, count: old.bytes.count))
         for progress in [0, 0.5, 1] as [Double] {
             let stage: ExplainStage = try ExplainStageTests.fading(from: from, to: to, progress: progress)
-            let mid: Pixels = try XCTUnwrap(ExplainStageTests.render(stage))
+            let mid: Pixels = try ExplainStageTests.render(stage)
             XCTAssertEqual(mid.step(to: empty, in: rows), 0, "row rail at \(progress)")
             XCTAssertEqual(mid.step(to: empty, in: columns), 0, "column rail at \(progress)")
             if progress == 0 {
