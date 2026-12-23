@@ -1,6 +1,6 @@
 import XCTest
 
-/// Scripted taps for the motion review clips of polish P6 to P8 (plan §4.3): one test per clip, each in light and
+/// Scripted taps for the motion review clips of polish P6 to P9 (plan §4.3): one test per clip, each in light and
 /// dark. They take no screenshots and check only that the script reached its screens; a person looks at the recordings.
 ///
 /// Skipped unless the runner's environment has `UITEST_MOTION_REVIEW=1`, so no normal run (or CI shard) launches them.
@@ -265,6 +265,28 @@ final class MotionReviewTests: XCTestCase {
         }
         if isPad {
             XCUIDevice.shared.orientation = .portrait
+        }
+    }
+
+    /// 9. Killer cages (polish P9, B9), from the fixture's r4c4: the outline moves through cages of every shape, among them
+    /// two in corners of the board (r1c1, r9c9), and within one cage (r4c5) it stays. Then the cage of r4c7 (sum 24, its
+    /// other three cells are filled): a 5 finishes it and the sum fades, 擦除 brings the sum back, 撤销 finishes it again,
+    /// and a 6 in place of the 5 (25) does not.
+    @MainActor
+    func testClip9_KillerCages() throws {
+        for appearance in UITestSupport.appearances {
+            let app = launchReview(appearance, UITestSupport.fixtureArguments("killer-progress"))
+            waitFor(app, "board")
+            linger(1)
+            for cell in ["cell_4_5", "cell_5_7", "cell_4_1", "cell_1_1", "cell_9_9", "cell_8_5", "cell_4_7"] {
+                tap(app, cell)
+                linger(0.8)
+            }
+            for key in ["pad_5", "action_erase", "action_undo", "pad_6"] {
+                tap(app, key)
+                linger(1.2)
+            }
+            app.terminate()
         }
     }
 

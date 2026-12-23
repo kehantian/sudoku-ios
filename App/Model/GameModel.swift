@@ -1061,6 +1061,38 @@ final class GameModel {
                         noteMode: noteMode, selectedCell: selected, assisted: assisted, startedAt: startedAt)
     }
 
+    // MARK: - Killer cages (polish P9, B9)
+
+    /// The cage of the selected cell (an index into the puzzle's cages), which the board outlines; nil with nothing
+    /// selected and outside Killer.
+    var selectedCage: Int? {
+        guard isKiller, let i = selected, i >= 0, i < cageOf.count, cageOf[i] >= 0 else { return nil }
+        return cageOf[i]
+    }
+
+    /// Per cage of the puzzle: finished, so the board fades its sum. Only what the player could add up on the board
+    /// counts (`isFinished`), never the answer, and 错误提示 makes no difference: a cage can be finished with wrong digits.
+    /// [] outside Killer.
+    var finishedCages: [Bool] {
+        guard isKiller else { return [] }
+        let cells: [CellState] = state.cells
+        return state.puzzle.cages.map { (cage: Cage) -> Bool in GameModel.isFinished(cage, cells: cells) }
+    }
+
+    /// Every cell of `cage` shows a digit, no digit twice, and together they make its sum.
+    nonisolated static func isFinished(_ cage: Cage, cells: [CellState]) -> Bool {
+        var seen: UInt16 = 0
+        var total: Int = 0
+        for i in cage.cells {
+            guard i >= 0, i < cells.count else { return false }
+            let bit: UInt16 = Board.bit(cells[i].value)
+            if bit == 0 || seen & bit != 0 { return false }
+            seen |= bit
+            total += Int(cells[i].value)
+        }
+        return seen != 0 && total == cage.sum
+    }
+
     // MARK: - Presentation
 
     func displays(highlightErrors showWrong: Bool) -> [CellDisplay] {

@@ -1,7 +1,7 @@
 import SwiftUI
 import SudokuCore
 
-/// 81 cell buttons plus the Canvas overlay (grid lines, killer cages).
+/// 81 cell buttons plus the Canvas overlay (grid lines, killer cages) and the outline of the selected cage.
 struct BoardView: View {
     let model: GameModel
     /// Side of the whole board.
@@ -41,8 +41,13 @@ struct BoardView: View {
                     }
                 }
             }
-            BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, dark: dark)
+            BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, dark: dark, finished: model.finishedCages,
+                         motion: motion)
                 .frame(width: total, height: total)
+            if killer {
+                CageFocusLayer(cages: cages, focus: model.selectedCage, side: side, motion: motion)
+                    .frame(width: total, height: total)
+            }
             if !sweeps.isEmpty {
                 UnitSweepLayer(sweeps: sweeps, uniform: sweepUniform)
                     .frame(width: total, height: total)
