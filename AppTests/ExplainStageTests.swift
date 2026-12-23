@@ -315,8 +315,9 @@ final class ExplainStageTests: XCTestCase {
             ExplainBoardView(scene: scene, cages: [], cageOf: [], isKiller: false, boardSide: cell * 9)
                 .opacity(layer.opacity)
         case .mineExplain(let scene, let hinted):
-            MineExplainBoardBlock(scene: scene, n: 2, hinted: hinted, boardSide: cell * 9, rails: rails,
-                                  gridOpacity: layer.opacity, showsRails: layer.isCurrent)
+            MineExplainBoardView(scene: scene, hinted: hinted, boardSide: cell * 9)
+                .opacity(layer.opacity)
+                .padding(BoardSurface.railInsets(rails))
         }
     }
 
@@ -380,10 +381,11 @@ final class ExplainStageTests: XCTestCase {
         }
     }
 
-    /// Minefield: the rails lie on the page, not on the opaque board. Their emphasis switches with the first frame
-    /// (until P8), and the old rails do not show through the new ones, while the board itself still fades.
+    /// Minefield: the rails lie on the page, not on the opaque board, so two pairs would show through each other. The
+    /// stage keeps their place free on every layer, at the size of the board slot; `MineRails` stands there once, and
+    /// how it moves is checked in `MineCountRenderTests`. The board itself fades.
     @MainActor
-    func testRailsSwitchAtOnceWhileTheBoardFades() throws {
+    func testTheStageLeavesThePlaceOfTheRailsFree() throws {
         let unknown: [MineMark] = [MineMark](repeating: MineMark.unknown, count: 81)
         let before: MineExplainScene = MineExplainScene.plain(marks: unknown, shown: unknown,
                                                               board: MineSamplePuzzles.fixture, wrong: [],
@@ -394,24 +396,32 @@ final class ExplainStageTests: XCTestCase {
         let none: [Bool] = [Bool](repeating: false, count: 81)
         let from: ExplainStageBoard = ExplainStageBoard.mineExplain(before, hinted: none)
         let to: ExplainStageBoard = ExplainStageBoard.mineExplain(after, hinted: none)
+        XCTAssertEqual(to.mineScene, after)
+        XCTAssertNil(ExplainStageBoard.game.mineScene)
+        XCTAssertNil(ExplainStageTests.plain.mineScene)
         let old: Pixels = try XCTUnwrap(ExplainStageTests.render(ExplainStage(from)))
         let new: Pixels = try XCTUnwrap(ExplainStageTests.render(ExplainStage(to)))
 
         let side: CGFloat = ExplainStageTests.cell * 9
         let rail: CGFloat = ExplainStageTests.rails
+        XCTAssertEqual(old.width, Int((side + rail) * ExplainStageTests.scale))
+        XCTAssertEqual(old.height, Int((side + rail) * ExplainStageTests.scale))
         let rows: CGRect = CGRect(x: 0, y: rail, width: rail, height: side)
         let columns: CGRect = CGRect(x: rail, y: 0, width: side, height: rail)
         let spot: CGRect = CGRect(x: rail + 4 * ExplainStageTests.cell, y: rail + 4 * ExplainStageTests.cell,
                                   width: ExplainStageTests.cell, height: ExplainStageTests.cell)
-        XCTAssertGreaterThan(new.step(to: old, in: rows), 20, "the two cards have the same rails")
         XCTAssertGreaterThan(new.step(to: old, in: spot), 20, "the two cards have the same board")
-        for progress in [0, 0.5] as [Double] {
+        let empty = Pixels(width: old.width, height: old.height,
+                           bytes: [UInt8](repeating: 0, count: old.bytes.count))
+        for progress in [0, 0.5, 1] as [Double] {
             let stage: ExplainStage = try ExplainStageTests.fading(from: from, to: to, progress: progress)
             let mid: Pixels = try XCTUnwrap(ExplainStageTests.render(stage))
-            XCTAssertLessThanOrEqual(mid.step(to: new, in: rows), 3, "row rail at \(progress)")
-            XCTAssertLessThanOrEqual(mid.step(to: new, in: columns), 3, "column rail at \(progress)")
+            XCTAssertEqual(mid.step(to: empty, in: rows), 0, "row rail at \(progress)")
+            XCTAssertEqual(mid.step(to: empty, in: columns), 0, "column rail at \(progress)")
             if progress == 0 {
                 XCTAssertLessThanOrEqual(mid.step(to: old, in: spot), 3, "the board has not begun to fade")
+            } else if progress == 1 {
+                XCTAssertLessThanOrEqual(mid.step(to: new, in: spot), 3, "the board has not come")
             } else {
                 XCTAssertGreaterThan(mid.step(to: old, in: spot), 5)
                 XCTAssertGreaterThan(mid.step(to: new, in: spot), 5)

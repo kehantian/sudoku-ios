@@ -13,8 +13,8 @@ enum BoardSurface {
     static let shadowX: CGFloat = 0
     static let shadowY: CGFloat = 6
 
-    /// Where the board grid sits inside a minefield board block (`MineBoardBlock`, `MineExplainBoardBlock`): below
-    /// the column rail and right of the row rail. `rails` 0 (the sudoku modes) = the whole view.
+    /// Where the board grid sits in the board slot of a game screen: below the column rail and right of the row rail
+    /// (`MineRails`). `rails` 0 (the sudoku modes) = the whole slot.
     static func railInsets(_ rails: CGFloat) -> EdgeInsets {
         let r: CGFloat = max(0, rails)
         return EdgeInsets(top: r, leading: r, bottom: 0, trailing: 0)

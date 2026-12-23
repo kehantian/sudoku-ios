@@ -7,6 +7,8 @@ import SudokuCore
 //   fade has ended (the layering of `BoardAnimationView`), so what both scenes draw never flickers and only the
 //   spotlight seems to move.
 // - The panel and the keys change places in the same 0.22 s: the panel's glass materialises while the keys fade.
+// - The minefield rails are not on the stage: they lie on the page, where two pairs would show through each other. One
+//   pair (`MineRails`) stands beside it, and its beads and its emphasis move to the new card (polish P8).
 // - What is on its way out takes no touches and is not in the accessibility tree from the first frame on.
 
 /// Timing of the 讲解 transitions. `on` is `BoardMotion.isOn`; off, everything is in its end state at once.
@@ -43,6 +45,14 @@ enum ExplainStageBoard: Equatable {
     /// A card of 讲解 in Minefield; `hinted`: the 81 flags of `MineExplainBoardView.hinted` when it was shown.
     case mineExplain(MineExplainScene, hinted: [Bool])
 
+    /// The card of a Minefield 讲解; nil for every other board.
+    var mineScene: MineExplainScene? {
+        if case .mineExplain(let scene, _) = self {
+            return scene
+        }
+        return nil
+    }
+
     /// The board `model` shows now: the game's, or the scene of the open card. Equal for as long as neither 讲解 nor its
     /// card changes, so moves in the game and redraws of a card start no fade.
     @MainActor
@@ -65,7 +75,7 @@ struct ExplainStage: Equatable {
     struct Layer: Equatable, Identifiable {
         let id: Int
         let board: ExplainStageBoard
-        /// Opacity of the 9 × 9 board, 0...1. The minefield rails do not follow it (`stageRail`).
+        /// Opacity of the 9 × 9 board, 0...1.
         fileprivate(set) var opacity: Double
         /// The top layer, the board that is shown. The others are on their way out.
         fileprivate(set) var isCurrent: Bool
@@ -129,8 +139,8 @@ struct ExplainStage: Equatable {
     }
 }
 
-/// Draws a stage. `content` draws one layer and applies its `opacity` to the board (not to the minefield rails). Only
-/// the current layer can be touched or found by accessibility.
+/// Draws a stage. `content` draws one layer and applies its `opacity` to the board. Only the current layer can be touched
+/// or found by accessibility.
 struct ExplainStageLayers<Content: View>: View {
     private let stage: ExplainStage
     private let content: (ExplainStage.Layer) -> Content
@@ -183,16 +193,5 @@ struct ExplainStageView<Content: View>: View {
         } completion: {
             stage.settle(id)
         }
-    }
-}
-
-extension View {
-    /// A bead rail of a minefield board on the stage. The rails lie beside the opaque board, on the page, where two of
-    /// them would show through each other. So only the current layer draws them, at full strength from its first frame:
-    /// their emphasis switches at once (until P8).
-    func stageRail(shown: Bool) -> some View {
-        return self
-            .opacity(shown ? 1 : 0)
-            .animation(nil, value: shown)
     }
 }

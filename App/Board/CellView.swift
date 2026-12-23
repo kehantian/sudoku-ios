@@ -12,6 +12,8 @@ struct CellView: View {
     let model: GameModel
     /// Board micro-motion (`BoardMotion.isOn`); false = every change shows at once, as before.
     var motion: Bool = false
+    /// 「自动笔记」 changed this cell with the last move: seconds it waits (`BoardCascade.delay`); nil = it did not.
+    var wave: Double? = nil
 
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -48,6 +50,8 @@ struct CellView: View {
             // digit leaves (erase, undo) fade in after the digit's fade, so the glyphs never overlap (follow-up
             // F1). A note toggle does not change the digit, so it carries no animation and shows at once; notes
             // leave at once. Motion off: no animation, identity transition, as before.
+            // The notes of 「自动笔记」 fade in when the wave reaches the cell. The next move ends the wave (`wave` is
+            // nil again), so its undo and the notes the player adds by hand show at once.
             ZStack {
                 if display.value == 0 && display.notes != 0 {
                     NotesView(notes: display.notes, accentDigit: display.accentDigit, side: side,
@@ -57,6 +61,7 @@ struct CellView: View {
                 }
             }
             .frame(width: side, height: side)
+            .animation(BoardMotion.waveNotesAnimation(motion, delay: wave), value: wave)
             .animation(BoardMotion.notesAnimation(motion), value: display.value)
         }
         .frame(width: side, height: side)

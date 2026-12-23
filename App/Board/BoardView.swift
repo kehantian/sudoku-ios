@@ -69,7 +69,7 @@ struct BoardView: View {
         if index < displays.count {
             let hasSum: Bool = index < sumCells.count && sumCells[index]
             CellView(display: displays[index], side: side, isKiller: killer, hasCageSum: hasSum, model: model,
-                     motion: motion)
+                     motion: motion, wave: model.cascade?.delay(of: index))
         } else {
             Color.clear.frame(width: side, height: side)
         }

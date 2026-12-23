@@ -155,6 +155,81 @@ final class MineAutoSafeTests: XCTestCase {
         XCTAssertFalse(game.assisted)
     }
 
+    // MARK: - The wave before the sweep (polish P8, B7)
+
+    /// With motion on the board shows the 13 marks in a wave, and the one sweep starts when the wave has reached its
+    /// last cell. The state, the undo entry and the sweep itself are those of a tap without motion.
+    @MainActor
+    func testTheSweepStartsAfterTheWaveOnlyWithMotion() throws {
+        let app: AppModel = MineAutoSafeTests.makeApp()
+        let still: GameModel = UITestFixtures.mineProgress(app: app)
+        let first: Date = Date()
+        still.autoMarkSafe(motion: false)
+        XCTAssertNil(still.cascade)
+        let atOnce: UnitSweep = try XCTUnwrap(still.unitSweeps.first)
+        XCTAssertGreaterThanOrEqual(atOnce.start, first)
+        XCTAssertLessThanOrEqual(atOnce.start, Date(), "motion off: the sweep does not wait")
+
+        let game: GameModel = UITestFixtures.mineProgress(app: app)
+        let before: Date = Date()
+        game.autoMarkSafe(motion: true)
+        let after: Date = Date()
+        XCTAssertEqual(game.state, still.state)
+        XCTAssertEqual(game.state.undoStack.count, still.state.undoStack.count)
+        let wave: BoardCascade = try XCTUnwrap(game.cascade)
+        XCTAssertEqual((0..<81).filter { (i: Int) -> Bool in wave.delay(of: i) != nil },
+                       MineAutoSafeTests.progressCells)
+        // From r3c1 (the third diagonal) to r8c9 and r9c8 (the sixteenth).
+        XCTAssertEqual(wave.length, 13 * 0.015, accuracy: 1e-9)
+        XCTAssertEqual(game.unitSweepSerial, 1)
+        XCTAssertEqual(game.unitSweeps.count, 1, "one sweep for the batch")
+        let sweep: UnitSweep = try XCTUnwrap(game.unitSweeps.first)
+        XCTAssertEqual(sweep.cells, atOnce.cells)
+        XCTAssertEqual(sweep.steps, atOnce.steps, "the sweep keeps its own order")
+        XCTAssertGreaterThanOrEqual(sweep.start, before.addingTimeInterval(wave.length))
+        XCTAssertLessThanOrEqual(sweep.start, after.addingTimeInterval(wave.length))
+        // Nothing is drawn while it waits; its 0.45 s count from its own start.
+        XCTAssertEqual(UnitSweepMotion.level(elapsed: before.timeIntervalSince(sweep.start), step: 0, uniform: false), 0)
+        XCTAssertEqual(UnitSweepMotion.remaining(start: sweep.start, now: sweep.start), UnitSweepMotion.total,
+                       accuracy: 1e-6)
+    }
+
+    /// One undo takes the whole batch back with no wave, and with it the sweep that had not begun. A sweep that has
+    /// begun runs to its end, as after every other undo.
+    @MainActor
+    func testUndoHasNoWaveAndDropsAWaitingSweep() {
+        let app: AppModel = MineAutoSafeTests.makeApp()
+        let game: GameModel = UITestFixtures.mineProgress(app: app)
+        let before: GameState = game.state
+        game.autoMarkSafe(motion: true)
+        XCTAssertEqual(game.unitSweeps.count, 1)
+        game.undo()
+        XCTAssertEqual(game.state, before)
+        XCTAssertNil(game.cascade)
+        XCTAssertTrue(game.unitSweeps.isEmpty, "the sweep would run over marks that are gone")
+        XCTAssertEqual(game.unitSweepSerial, 1)
+
+        let still: GameModel = UITestFixtures.mineProgress(app: app)
+        still.autoMarkSafe(motion: false)
+        still.undo()
+        XCTAssertEqual(still.unitSweeps.count, 1)
+    }
+
+    /// A mark by hand is never part of a wave, and ends the one before it. The sweep of the batch stays.
+    @MainActor
+    func testMarksByHandAreInstant() {
+        let game: GameModel = UITestFixtures.mineProgress(app: MineAutoSafeTests.makeApp())
+        game.select(38)
+        game.mark(MineMark.mine)
+        XCTAssertNil(game.cascade)
+        game.undo()
+        game.autoMarkSafe(motion: true)
+        XCTAssertNotNil(game.cascade)
+        game.markCell(MineMark.mine, at: 38)
+        XCTAssertNil(game.cascade)
+        XCTAssertEqual(game.unitSweeps.map(\.serial), [1])
+    }
+
     // MARK: - Availability
 
     /// Explain mode shows its own board: closed there (and still activity). After ✕ it works again.

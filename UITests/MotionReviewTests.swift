@@ -1,6 +1,6 @@
 import XCTest
 
-/// Scripted taps for the motion review clips of polish P6 and P7 (plan §4.3): one test per clip, each in light and
+/// Scripted taps for the motion review clips of polish P6 to P8 (plan §4.3): one test per clip, each in light and
 /// dark. They take no screenshots and check only that the script reached its screens; a person looks at the recordings.
 ///
 /// Skipped unless the runner's environment has `UITEST_MOTION_REVIEW=1`, so no normal run (or CI shard) launches them.
@@ -204,7 +204,81 @@ final class MotionReviewTests: XCTestCase {
         }
     }
 
+    /// 8. Minefield marks (polish P8, B6 to B8) and 「自动笔记」, on iPad in portrait and then in landscape:
+    /// - r5c3: 「雷」, changed to 「安全」, cleared, and undone back to the start;
+    /// - 连点 with 「雷」 on five mines, then five undos: one bead of each rail and of the dial at a time, and 「剩 n」;
+    /// - 「自动标安全」 (a wave, then one sweep) and one undo;
+    /// - r3c2 wrongly marked as a mine (slash, row 3 over), then 错误提示 off and on again;
+    /// - 「自动笔记」 and one undo in Classic and Killer.
+    @MainActor
+    func testClip8_MinefieldMotion() throws {
+        for landscape in isPad ? [false, true] : [false] {
+            if isPad {
+                XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+            }
+            for appearance in UITestSupport.appearances {
+                let app = launchReview(appearance, UITestSupport.fixtureArguments("mine-progress"))
+                tap(app, "cell_5_3")
+                linger(0.8)
+                for key in ["tool_mine", "tool_safe", "tool_safe", "action_undo", "action_undo", "action_undo"] {
+                    tap(app, key)
+                    linger(0.8)
+                }
+
+                tap(app, "action_latch")
+                tap(app, "tool_mine")
+                for cell in ["cell_4_2", "cell_4_8", "cell_5_3", "cell_5_5", "cell_6_6"] {
+                    tap(app, cell)
+                    linger(0.5)
+                }
+                tap(app, "action_latch")
+                for _ in 0..<5 {
+                    tap(app, "action_undo")
+                    linger(0.5)
+                }
+
+                openMenuItem(app, identifier: "game_auto_safe", label: "自动标安全")
+                linger(1.5)
+                tap(app, "action_undo")
+                linger(1)
+
+                tap(app, "cell_3_2")
+                tap(app, "tool_mine")
+                linger(1)
+                for _ in 0..<2 {
+                    tapErrorHighlight(app)
+                    linger(1)
+                }
+                app.terminate()
+
+                for fixture in ["classic-idle", "killer-progress"] {
+                    let notes = launchReview(appearance, UITestSupport.fixtureArguments(fixture))
+                    waitFor(notes, "board")
+                    linger(0.8)
+                    openMenuItem(notes, identifier: "game_auto_notes", label: "自动笔记")
+                    linger(1.2)
+                    tap(notes, "action_undo")
+                    linger(1)
+                    notes.terminate()
+                }
+            }
+        }
+        if isPad {
+            XCUIDevice.shared.orientation = .portrait
+        }
+    }
+
     // MARK: - Helpers
+
+    /// ⋯ → 错误提示, a toggle without an identifier.
+    @MainActor
+    private func tapErrorHighlight(_ app: XCUIApplication) {
+        tap(app, "game_menu")
+        let title = NSPredicate(format: "label == %@", "错误提示")
+        let toggle: XCUIElement = app.descendants(matching: .any).matching(title).firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: UITestSupport.defaultTimeout), "错误提示 is not in the menu")
+        toggle.tap()
+    }
 
     @MainActor
     private func launchReview(_ appearance: String, _ extra: [String] = []) -> XCUIApplication {

@@ -8,6 +8,8 @@ struct MineCellView: View {
     let side: CGFloat
     let model: GameModel
     var motion: Bool = false
+    /// 「自动标安全」 marked this cell with the last move: seconds it waits (`BoardCascade.delay`); nil = it did not.
+    var wave: Double? = nil
 
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -32,27 +34,34 @@ struct MineCellView: View {
     }
 
     private var content: some View {
-        ZStack {
+        let delay: Double = wave ?? 0
+        return ZStack {
             Rectangle()
                 .fill(Theme.fillColor(display.fill) ?? Color.clear)
                 .animation(BoardMotion.fillAnimation(motion), value: display.fill)
             // A new view per mark, so a placed bead lands (scale + opacity, `digitTransition`) and a cleared mark fades.
+            // Whether it is wrong is no part of its identity: with 错误提示 its colour changes in place (B8).
             ZStack {
                 glyph
+                    .animation(BoardMotion.errorAnimation(motion, delay: delay), value: display.isError)
                     .id(glyphKey)
                     .transition(motion && display.kind == .safe ? AnyTransition.opacity : BoardMotion.digitTransition(motion))
             }
             .frame(width: side, height: side)
-            .animation(BoardMotion.digitAnimation(motion), value: glyphKey)
-            if display.isError {
-                slash
-            }
+            .animation(BoardMotion.digitAnimation(motion, delay: delay), value: glyphKey)
+            // The colour-independent error signal: a 2-pt red slash across the cell (plan §5.1). In every cell, so that
+            // it can draw and withdraw; without an error its path is empty.
+            MineSlash(progress: display.isError ? 1 : 0)
+                .stroke(Color.red, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .frame(width: side, height: side)
+                .allowsHitTesting(false)
+                .animation(BoardMotion.errorAnimation(motion, delay: delay), value: display.isError)
         }
         .frame(width: side, height: side)
         .contentShape(Rectangle())
     }
 
-    /// Identity of the drawn glyph (changes when the mark or its colour changes).
+    /// Identity of the drawn glyph: the mark, and whether a hint placed it.
     private var glyphKey: Int {
         var key: Int
         switch display.kind {
@@ -66,7 +75,6 @@ struct MineCellView: View {
             key = 2
         }
         if display.hinted { key += 10 }
-        if display.isError { key += 20 }
         return key
     }
 
@@ -100,17 +108,26 @@ struct MineCellView: View {
         }
         return nil
     }
+}
 
-    /// The colour-independent error signal: a 2-pt red slash across the cell (plan §5.1).
-    private var slash: some View {
-        let inset: CGFloat = side * 0.18
-        let length: CGFloat = side - 2 * inset
-        return Path { (path: inout Path) in
-            path.move(to: CGPoint(x: inset + length, y: inset))
-            path.addLine(to: CGPoint(x: inset, y: inset + length))
-        }
-        .stroke(Color.red, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-        .frame(width: side, height: side)
-        .allowsHitTesting(false)
+/// The line of the error slash across a square cell, drawn from the top right corner to `progress` (0...1) of its way.
+struct MineSlash: Shape {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { return progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        // Nothing at all at 0: the round cap would leave a dot.
+        guard progress > 0 else { return path }
+        let inset: CGFloat = rect.width * 0.18
+        let length: CGFloat = rect.width - 2 * inset
+        let left: CGFloat = length * (1 - min(1, progress))
+        path.move(to: CGPoint(x: inset + length, y: inset))
+        path.addLine(to: CGPoint(x: inset + left, y: inset + (length - left)))
+        return path
     }
 }

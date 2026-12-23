@@ -105,6 +105,9 @@ final class GameModel {
     private(set) var unitSweeps: [UnitSweep] = []
     /// +1 per unit sweep (its serial; also the haptic trigger). Never reset within a game model.
     private(set) var unitSweepSerial: Int = 0
+    /// The wave in which the board shows the last move (polish P8, B7): set only by 「自动笔记」 and 「自动标安全」 with
+    /// motion on, nil again with the next move of any kind, undo included. Never saved.
+    private(set) var cascade: BoardCascade? = nil
     /// +1 when the game is completed (the victory choreography key, APP-8).
     private(set) var completionTick: Int = 0
     /// A closed game (skipped or finished) never saves and never restarts its clock (PLAN-v2 §7.5).
@@ -282,6 +285,7 @@ final class GameModel {
         let previousMines = mineMarkCount
         if let i = state.undo() {
             selected = i
+            dropWaitingSweep()
             afterMutation(previousMines: previousMines)
         }
     }
@@ -700,11 +704,12 @@ final class GameModel {
     /// ⋯ → 「自动笔记」 (improvement plan A4-1, K12): the candidates of every empty cell by the row / column / box /
     /// cage rule, as one undo entry. It shows nothing the board does not, so it is not help: `assisted`, the hint
     /// count, the mistakes, the selection and note mode are untouched (the 「无提示」 star and the streak stay).
-    func autoNotes() {
+    /// `motion` (`BoardMotion.isOn`): the board shows the notes in a wave (`cascade`); false = all at once.
+    func autoNotes(motion: Bool = false) {
         noteActivity()
         guard canAutoNote else { return }
         if state.fillAllNotes(primary: selected) {
-            afterMutation()
+            afterMutation(cascade: motion ? BoardCascade(cells: lastChangedCells) : nil)
         }
     }
 
@@ -716,6 +721,7 @@ final class GameModel {
         state.restart()
         selected = nil
         unitSweeps.removeAll()
+        cascade = nil
         noteMode = false
         if isMinefield {
             mineLatch = false
@@ -798,12 +804,21 @@ final class GameModel {
     /// marked and around the clues whose mines are all marked, as one undo entry (the selected cell first if it is one
     /// of them). It is not help: `assisted`, the hint count, the selection and the tool are untouched. A cell marked
     /// safe on a mine (only after a wrong mine mark) counts as a mistake, as by hand (D8). One sweep for the batch.
-    func autoMarkSafe() {
+    /// `motion` (`BoardMotion.isOn`): the board shows the marks in a wave (`cascade`), and the sweep starts when the
+    /// wave has reached its last cell; false = marks and sweep at once.
+    func autoMarkSafe(motion: Bool = false) {
         noteActivity()
         guard canAutoSafe, state.fillAutoSafe(primary: selected, countMistake: true) else { return }
+        let changed: [Int] = lastChangedCells
+        let wave: BoardCascade? = motion ? BoardCascade(cells: changed) : nil
+        afterMutation(cascade: wave)
+        startMineSweep(afterMarking: changed, delay: wave?.length ?? 0)
+    }
+
+    /// The cells of the newest undo entry.
+    private var lastChangedCells: [Int] {
         let changes: [CellChange] = state.undoStack.last?.changes ?? []
-        afterMutation()
-        startMineSweep(afterMarking: changes.map { (change: CellChange) -> Int in change.index })
+        return changes.map { (change: CellChange) -> Int in change.index }
     }
 
     /// Mine marks on the board (hinted ones included).
@@ -932,7 +947,12 @@ final class GameModel {
 
     /// Sudoku raises "还有错误" only on a number-pad placement (F3). Minefield raises it when a move brings
     /// the mine count to 9N (D9), including undo or removing an excess mark. Safe-only edits do not repeat it.
-    private func afterMutation(placedCell: Int? = nil, fromPad: Bool = false, previousMines: Int? = nil) {
+    /// Every move comes through here, so `cascade` is the wave of this one, and nil when it has none.
+    private func afterMutation(placedCell: Int? = nil, fromPad: Bool = false, previousMines: Int? = nil,
+                               cascade wave: BoardCascade? = nil) {
+        if cascade != wave {
+            cascade = wave
+        }
         if state.isComplete {
             complete()
         } else {
@@ -957,8 +977,8 @@ final class GameModel {
     }
 
     /// Minefield (D35): one sweep over every unit the marks just placed on `cells` resolved (a key, 「填入」 or
-    /// 「自动标安全」); none when they resolve nothing.
-    private func startMineSweep(afterMarking cells: [Int]) {
+    /// 「自动标安全」); none when they resolve nothing. It begins in `delay` seconds.
+    private func startMineSweep(afterMarking cells: [Int], delay: Double = 0) {
         var units: [Int] = []
         for i in cells {
             for u in state.resolvedUnits(afterMarking: i) where !units.contains(u) {
@@ -967,7 +987,16 @@ final class GameModel {
         }
         guard !units.isEmpty else { return }
         unitSweepSerial &+= 1
-        unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units.sorted(), start: Date()))
+        unitSweeps.append(UnitSweep.make(serial: unitSweepSerial, units: units.sorted(),
+                                         start: Date().addingTimeInterval(delay)))
+    }
+
+    /// Undo while the wave of 「自动标安全」 still runs: its sweep has not begun, and goes with the marks. (A sweep that
+    /// has begun always runs to its end.)
+    private func dropWaitingSweep() {
+        guard cascade != nil else { return }
+        let now: Date = Date()
+        unitSweeps.removeAll { (sweep: UnitSweep) -> Bool in sweep.start > now }
     }
 
     /// Retire the sweep whose deadline elapsed. Restart may have cleared it while the task was suspended.

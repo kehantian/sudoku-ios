@@ -391,16 +391,17 @@ struct GameContent: View {
             }
     }
 
-    /// The sudoku `BoardView`, or in the minefield mode the board block with its bead rails (`MineBoardBlock`),
-    /// both with the idle hint's flash. `layer`: how much of the board has faded in, and whether its rails show.
+    /// The sudoku `BoardView`, or in the minefield mode `MineBoardView` with the space of its rails around it
+    /// (`mineRails` draws them), both with the idle hint's flash. `layer`: how much of the board has faded in.
     @ViewBuilder
     private func boardView(_ metrics: GameMetrics, highlight: Bool, flash: [Int], level: Double,
                            layer: ExplainStage.Layer) -> some View {
         if model.isMinefield {
-            MineBoardBlock(model: model, boardSide: metrics.boardSide, rails: metrics.rails,
-                           highlightErrors: highlight, flash: flash, flashLevel: level, sweeps: shownSweeps,
-                           sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion,
-                           gridOpacity: layer.opacity, showsRails: layer.isCurrent)
+            MineBoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
+                          flash: flash, flashLevel: level, sweeps: shownSweeps,
+                          sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
+                .opacity(layer.opacity)
+                .padding(BoardSurface.railInsets(metrics.rails))
         } else {
             BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
                       flash: flash, flashLevel: level, sweeps: shownSweeps,
@@ -429,7 +430,7 @@ struct GameContent: View {
             MineToolPad(model: model, arrangement: MineToolArrangement.make(metrics), width: metrics.controlsWidth,
                         height: MineToolArrangement.height(metrics), keyHeight: metrics.padButtonHeight,
                         spacing: metrics.padSpacing, cornerRadius: metrics.keyCornerRadius,
-                        highlightErrors: app.settings.highlightErrors)
+                        highlightErrors: app.settings.highlightErrors, motion: boardMotion)
         } else {
             NumberPad(model: model, columns: metrics.padColumns, buttonWidth: metrics.padButtonWidth,
                       buttonHeight: metrics.padButtonHeight, spacing: metrics.padSpacing,
@@ -592,12 +593,33 @@ struct GameContent: View {
         return ExplainStageView(board: shown, motion: boardMotion) { (layer: ExplainStage.Layer) in
             stageLayer(layer, metrics: metrics, highlight: highlight)
         }
+        .background(alignment: .topLeading) {
+            mineRails(metrics, shown: shown, highlight: highlight)
+        }
         .boardShadow(insets: BoardSurface.railInsets(metrics.rails))
         .zIndex(1)
     }
 
-    /// One layer of the board slot: `board`, `ExplainBoardView`, or in Minefield `MineExplainBoardBlock` with its rails
-    /// (M7d). A layer on its way out still draws the scene it was made for, so nothing here may ask for the open card.
+    /// Minefield: the bead rails of the board slot, below and beside its boards. The counts of the game, or in 讲解 those
+    /// of the open card (never the player's wrong marks, so they agree with the sentence, and never over N), with the
+    /// rows and columns dimmed that are no premise of its step. One view for both, so it moves from one to the other
+    /// (polish P8, B6).
+    @ViewBuilder
+    private func mineRails(_ metrics: GameMetrics, shown: ExplainStageBoard, highlight: Bool) -> some View {
+        if let board = model.mineBoard {
+            let scene: MineExplainScene? = shown.mineScene
+            let told: [MineUnitCount]? = scene?.unitCounts.map { (marked: Int) -> MineUnitCount in
+                MineUnitCount(marked: marked, n: board.n)
+            }
+            MineRails(counts: told ?? model.mineUnitCounts, boardSide: metrics.boardSide, thickness: metrics.rails,
+                      highlightErrors: highlight, motion: boardMotion, rowEmphasis: scene?.rowEmphasis,
+                      columnEmphasis: scene?.columnEmphasis)
+        }
+    }
+
+    /// One layer of the board slot: `board`, `ExplainBoardView`, or in Minefield `MineExplainBoardView` with the space of
+    /// the rails around it (M7d). A layer on its way out still draws the scene it was made for, so nothing here may ask
+    /// for the open card.
     @ViewBuilder
     private func stageLayer(_ layer: ExplainStage.Layer, metrics: GameMetrics, highlight: Bool) -> some View {
         switch layer.board {
@@ -609,10 +631,10 @@ struct GameContent: View {
                              sweepUniform: sweepMode == UnitSweepMode.fade)
                 .opacity(layer.opacity)
         case .mineExplain(let scene, let hinted):
-            MineExplainBoardBlock(scene: scene, n: model.mineBoard?.n ?? 0, hinted: hinted,
-                                  boardSide: metrics.boardSide, rails: metrics.rails, sweeps: shownSweeps,
-                                  sweepUniform: sweepMode == UnitSweepMode.fade, gridOpacity: layer.opacity,
-                                  showsRails: layer.isCurrent)
+            MineExplainBoardView(scene: scene, hinted: hinted, boardSide: metrics.boardSide, sweeps: shownSweeps,
+                                 sweepUniform: sweepMode == UnitSweepMode.fade)
+                .opacity(layer.opacity)
+                .padding(BoardSurface.railInsets(metrics.rails))
         }
     }
 
@@ -812,7 +834,7 @@ struct GameContent: View {
             if model.isMinefield {
                 // 自动标安全 (K-M5): the cells the marks already prove safe, once per tap, one undo entry; not help.
                 Button {
-                    model.autoMarkSafe()
+                    model.autoMarkSafe(motion: boardMotion)
                 } label: {
                     Label(S.mineAutoSafe, systemImage: "circle")
                 }
@@ -821,7 +843,7 @@ struct GameContent: View {
             } else {
                 // 自动笔记 (improvement plan A4-1): candidates of every empty cell, one undo entry; not help (K12).
                 Button {
-                    model.autoNotes()
+                    model.autoNotes(motion: boardMotion)
                 } label: {
                     Label(S.autoNotes, systemImage: "square.grid.3x3")
                 }

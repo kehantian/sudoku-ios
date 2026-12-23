@@ -64,31 +64,45 @@ enum MineCountDrawing {
 
     /// `first` is the centre of the first bead; beads advance by 4/3 of a bead down (`vertical`) or to the right, and
     /// the over-count label follows the last slot.
+    /// While a count changes (polish P8, B6): `slots` is the fill of each slot, 0 (empty ring) to 1 (bead), and
+    /// `labelOpacity` how much of the label is there. The defaults draw the count at rest.
     static func draw(_ count: MineUnitCount, in context: inout GraphicsContext, first: CGPoint, vertical: Bool,
                      bead: CGFloat, ink: Color, ring: Color, label: GraphicsContext.ResolvedText?,
-                     labelBelow: Bool = false) {
+                     labelBelow: Bool = false, slots: [Double]? = nil, labelOpacity: Double = 1) {
         let step: CGFloat = bead * 4 / 3
         let line: CGFloat = max(0.75, bead * 0.14)
         for k in 0..<max(0, count.n) {
             let offset: CGFloat = CGFloat(k) * step
             let center: CGPoint = vertical ? CGPoint(x: first.x, y: first.y + offset)
                 : CGPoint(x: first.x + offset, y: first.y)
-            if k < count.marked {
-                MineGlyph.drawBead(in: &context, center: center, diameter: bead, color: ink, highlight: nil)
-            } else {
+            var fill: Double = k < count.marked ? 1 : 0
+            if let levels = slots {
+                fill = k < levels.count ? levels[k] : 0
+            }
+            if fill < 1 {
                 MineGlyph.drawRing(in: &context, center: center, diameter: bead, lineWidth: line, color: ring)
             }
+            if fill > 0 {
+                // On its way a bead grows inside its ring; at 1 it covers the ring, which is then not drawn.
+                MineGlyph.drawBead(in: &context, center: center, diameter: bead * CGFloat(min(1, fill)), color: ink,
+                                   highlight: nil)
+            }
         }
-        if let resolved = label {
+        if let resolved = label, labelOpacity > 0 {
             // Just past the last slot's edge, with the gap included in MineRailMetrics.segment.
             let offset: CGFloat = CGFloat(max(1, count.n) - 1) * step + bead / 2 + bead * 0.15
             let at: CGPoint = vertical ? CGPoint(x: first.x, y: first.y + offset)
                 : CGPoint(x: first.x + offset, y: first.y)
+            // A copy, so the label's opacity stays its own.
+            var text: GraphicsContext = context
+            if labelOpacity < 1 {
+                text.opacity *= labelOpacity
+            }
             if labelBelow {
                 let midX = first.x + CGFloat(count.n - 1) * step / 2
-                context.draw(resolved, at: CGPoint(x: midX, y: first.y + bead * 0.65), anchor: UnitPoint.top)
+                text.draw(resolved, at: CGPoint(x: midX, y: first.y + bead * 0.65), anchor: UnitPoint.top)
             } else {
-                context.draw(resolved, at: at, anchor: vertical ? UnitPoint.top : UnitPoint.leading)
+                text.draw(resolved, at: at, anchor: vertical ? UnitPoint.top : UnitPoint.leading)
             }
         }
     }

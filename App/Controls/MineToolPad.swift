@@ -53,11 +53,13 @@ struct MineToolPad: View {
     let spacing: CGFloat
     let cornerRadius: CGFloat
     let highlightErrors: Bool
+    /// `BoardMotion.isOn`: the dial's beads fill and 「剩 n」 rolls, as the number pad's counts do; false = at once.
+    var motion: Bool = false
 
     var body: some View {
         let dial: CGFloat = MineToolArrangement.dialSide(arrangement, width: width, height: height,
                                                          keyHeight: keyHeight, spacing: spacing)
-        let counts: [MineUnitCount] = MineBoardBlock.slice(model.mineUnitCounts, 18)
+        let counts: [MineUnitCount] = MineRails.slice(model.mineUnitCounts, 18)
         Group {
             switch arrangement {
             case .grid:
@@ -103,13 +105,13 @@ struct MineToolPad: View {
 
     private func dialView(_ counts: [MineUnitCount], side: CGFloat, height: CGFloat? = nil) -> some View {
         MineBoxCounter(counts: counts, side: side, height: height, cornerRadius: cornerRadius,
-                       highlightErrors: highlightErrors)
+                       highlightErrors: highlightErrors, motion: motion)
     }
 
     private func mineKey(vertical: Bool) -> some View {
         MineToolKey(kind: MineMark.mine, title: S.mineKeyMine, count: model.minesRemaining,
                     selected: model.mineLatch && model.mineTool == MineMark.mine, vertical: vertical,
-                    cornerRadius: cornerRadius) {
+                    cornerRadius: cornerRadius, motion: motion) {
             model.mark(MineMark.mine)
         }
         .disabled(!model.canMarkSelection)
@@ -138,6 +140,8 @@ struct MineToolKey: View {
     let selected: Bool
     let vertical: Bool
     let cornerRadius: CGFloat
+    /// The count rolls when it changes (`BoardMotion.countTransition`).
+    var motion: Bool = false
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -149,6 +153,7 @@ struct MineToolKey: View {
         Button(action: action) {
             label
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(BoardMotion.keyAnimation(motion), value: count)
                 .contentShape(Rectangle())
                 .glassKey(selected: selected, cornerRadius: cornerRadius, enabled: isEnabled)
         }
@@ -181,6 +186,7 @@ struct MineToolKey: View {
                         Text(verbatim: title).fontWeight(.semibold)
                         if let n = count {
                             Text(verbatim: S.mineRemainingShort(n)).monospacedDigit()
+                                .contentTransition(BoardMotion.countTransition(motion, remaining: n))
                         }
                     }
                     .font(.caption)
@@ -229,6 +235,7 @@ struct MineToolKey: View {
             Text(verbatim: S.mineRemainingShort(n))
                 .font(Font.body.monospacedDigit())
                 .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                .contentTransition(BoardMotion.countTransition(motion, remaining: n))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
