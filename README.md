@@ -110,17 +110,19 @@ or `gh workflow run ci.yml --ref <branch>`). GitHub Actions runs these jobs:
 2. **App**, eight jobs in parallel (`macos-26`): two shards for each simulator (iPhone 17, iPhone 17e, iPhone 17
    Pro Max and iPad Pro 13-inch (M5)). Each one generates the project, builds for testing, and runs its shard of the
    UI screenshot tests on its device in light and dark mode (`scripts/run-ui-tests.sh`, 5th argument; step limit
-   30 min, deadline 27 min). Shard 1 is `HomeScreenIconTests`, `test01`–`test15` and `test25_MinefieldHome`; shard 2
-   is every other UI test (the whole `SudokuUITests` target minus shard 1, so a new test always runs). One shard took
-   at most about 19 min (iPad) in the estimate from CI run 47307200644, against about 34 min for a whole device. Only the
-   iPhone 17 shard 1 job also checks that the layered app icon is in the built app (`scripts/verify-icon.sh`), renders it
-   with Apple's `ictool` (artifact `icon-renders`), checks the localizations (`scripts/verify-localizations.sh`), and
-   runs the unit tests (`SudokuCoreTests` and the hosted `SudokuAppTests`). Every UI launch pins the app's language
-   (zh-Hans by default, `-AppleLanguages`), so the simulator's own language does not matter; the extra language
-   launches run on one device each (matrix `langs`): English on the iPhone 17e (`test30_LanguageEnglish`, its second
-   launch under Dutch, a language the app does not ship, which must show English), Traditional Chinese on the
-   iPhone 17 (`test31_LanguageTraditional`); both tests are in shard 2. One failing device or shard does not stop
-   the others.
+   30 min, deadline 27 min). Shard 1 is `HomeScreenIconTests`, `test01`–`test15`, `test25_MinefieldHome` and
+   `test32_LargeText`; shard 2 is every other UI test (the whole `SudokuUITests` target minus shard 1, so a new test
+   always runs). One shard took at most about 19 min (iPad) in the estimate from CI run 47307200644, against about
+   34 min for a whole device. Only the iPhone 17 shard 1 job also checks that the layered app icon is in the built app
+   (`scripts/verify-icon.sh`), renders it with Apple's `ictool` (artifact `icon-renders`), checks the localizations
+   (`scripts/verify-localizations.sh`), and runs the unit tests (`SudokuCoreTests` and the hosted `SudokuAppTests`).
+   Every UI launch pins the app's language (zh-Hans by default, `-AppleLanguages`), so the simulator's own language
+   does not matter; the extra language launches run on one device each (matrix `langs`): English on the iPhone 17e
+   (`test30_LanguageEnglish`, its second launch under Dutch, a language the app does not ship, which must show
+   English), Traditional Chinese on the iPhone 17 (`test31_LanguageTraditional`); both tests are in shard 2. The launch
+   at an accessibility text size (`test32_LargeText`, matrix `large_text`, locally
+   `LARGE_TEXT=true ./scripts/run-ui-tests.sh …`) runs on the iPhone 17e only. One failing device or shard does not
+   stop the others.
 3. **Collect** (`ubuntu-latest`): runs after the eight app jobs, even if one failed, and merges their screenshots
    (both shards of a device into one folder).
 4. **Result** (`ubuntu-latest`): the run is green only if Core, all eight app jobs and Collect succeeded.
@@ -179,6 +181,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `35-idle-hint` | The idle hint (APP-18) on `classic-idle` after 3 s of quiet (`-uitest-idle-hint 3`): the capsule 「试试第 2 行第 2 列」 and the static accent ring on r2c2; iPhone: in the board → keys gap; iPad: inside the board; iPad also `35-idle-hint-landscape` (light only, the capsule above the keys) (`test23_IdleHint`) |
 | `36-explain-goal` | The answer card that 提示 opens on (APP-19): 「下一个数」, 「第 4 行第 7 列填 5。下面 2 步说明为什么。」, r4c7 filled with the accent 5, no counter (`killer-progress`, light and dark; `test16_Explain`) |
 | `40-restart-confirm` | The open 「重新开始这一局？」 dialog over the `classic-progress` fixture (light only; `test13_ErrorsOff`, after `16-errors-off`; iPad: the popover at ⋯) |
+| `ax-01-home`, `ax-03-levels`, `ax-14-infinite`, `ax-19-history`, `ax-24-learn`, `ax-25-lesson` | The screens at an accessibility text size (polish P10; iPhone 17e only, light): rows and the level header stack, the lesson scrolls above ◀ ▶ (`test32_LargeText`, `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL`) |
 | `en-23-explain-killer`, `en-08-killer-board`, `en-01-home`, `en-24-learn`, `en-25-lesson`, `en-13-more` | English (APP-7; iPhone 17e only, light): explain on the killer fixture (a real 提示 tap; step 1 of 2, the 24-cage, cell names spelled out), the board, home, the lesson list, 最后一个数 card 1, 「更多」 (`test30_LanguageEnglish`, `-AppleLanguages (en)`) |
 | `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (nl-NL)` (an unsupported language falls back to English; the hidden probe `uitest_lang_probe` must first report `received=nl-NL shown=en`): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
 | `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain card for the first digit, r2c2 (after the mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |

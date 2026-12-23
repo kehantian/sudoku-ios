@@ -9,6 +9,7 @@ import SudokuCore
 /// the list.
 struct HistoryView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Width of the screen, for the iPad column (`RegularColumnMargins`).
     @State private var width: CGFloat = 0
 
@@ -78,7 +79,7 @@ struct HistoryView: View {
         return VStack(spacing: 0) {
             ForEach(section.items) { (item: HistoryListItem) in
                 HistoryRow(record: item.record, index: item.index)
-                    .sectionRowSeparator(leading: HistoryRow.titleLeading, last: item.id == last)
+                    .sectionRowSeparator(leading: HistoryRow.separatorLeading(dynamicTypeSize), last: item.id == last)
             }
         }
         .glassSectionListRow(width: width)

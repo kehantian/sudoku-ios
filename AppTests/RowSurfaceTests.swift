@@ -247,6 +247,59 @@ final class RowSurfaceTests: XCTestCase {
         XCTAssertEqual(RowSurfaceTests.height(LearnLessonRow(row: lesson, action: {})), 74, accuracy: 0.5)
     }
 
+    /// Size of a view that is offered `width` points, at a text size.
+    @MainActor
+    private static func size<Content: View>(_ view: Content, text: DynamicTypeSize, width: CGFloat) -> CGSize {
+        let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, text))
+        return host.sizeThatFits(in: CGSize(width: width, height: 10_000))
+    }
+
+    /// Polish P10 (A14): at every accessibility text size the rows of 记录, 教学 and 无限 and the level header stack:
+    /// they are at least two lines of body text high and no wider than the 17e gives them. One size below they keep
+    /// their one-line height.
+    @MainActor
+    func testRowsStackAtAccessibilitySizes() throws {
+        let request: GenerationRequest = GenerationRequest(mode: GameMode.minefield,
+                                                           difficulty: Difficulty.preset(Preset.medium),
+                                                           source: SeedSource.level(288))
+        let record: HistoryRecord = HistoryRecord(outcome: HistoryOutcome.completed, request: request,
+                                                  baseSeedHex: "0000000000000001", startedAt: nil, endedAt: 100,
+                                                  seconds: 3_754, mistakes: 12, hints: 10, assisted: true,
+                                                  errorHints: true, newBest: true, streak: nil)
+        let history = HistoryRow(record: record, index: 0)
+        let lesson: LearnListRow = try XCTUnwrap(LearnListView.sections().first?.rows.first)
+        let learn = LearnLessonRow(row: lesson, action: {})
+        let stats: InfiniteStats = InfiniteStats(completed: 888, currentStreak: 88, bestStreak: 88)
+        let infinite = InfiniteRowContent(name: S.presetName(Preset.expert), stats: stats, widest: stats,
+                                          trailing: InfiniteRowContent.Trailing.play, height: 78, large: false)
+        let header = LevelsHeader(done: 288, total: 300, fastest: 3_605, sum: 36_754)
+        XCTAssertEqual(RowSurfaceTests.size(infinite, text: DynamicTypeSize.xxxLarge, width: 350).height, 78,
+                       accuracy: 0.5)
+        XCTAssertEqual(RowSurfaceTests.size(header, text: DynamicTypeSize.xxxLarge, width: 358).height, 72,
+                       accuracy: 0.5)
+        XCTAssertLessThan(RowSurfaceTests.size(history, text: DynamicTypeSize.xxxLarge, width: 326).height, 64)
+
+        let sizes: [DynamicTypeSize] = DynamicTypeSize.allCases.filter { (size: DynamicTypeSize) -> Bool in
+            size.isAccessibilitySize
+        }
+        XCTAssertEqual(sizes.count, 5)
+        for text in sizes {
+            let line: CGFloat = RowSurfaceTests.size(Text(verbatim: "8").font(Font.body), text: text, width: 326).height
+            XCTAssertGreaterThan(line, 30)
+            let rows: [(name: String, size: CGSize, width: CGFloat)] = [
+                (name: "history", size: RowSurfaceTests.size(history, text: text, width: 326), width: 326),
+                (name: "learn", size: RowSurfaceTests.size(learn, text: text, width: 326), width: 326),
+                (name: "infinite", size: RowSurfaceTests.size(infinite, text: text, width: 350), width: 350),
+                (name: "levels header", size: RowSurfaceTests.size(header, text: text, width: 358), width: 358),
+            ]
+            for row in rows {
+                let what: String = row.name + " at \(text): \(row.size)"
+                XCTAssertGreaterThan(row.size.height, 2 * line * 0.95, "not stacked: " + what)
+                XCTAssertLessThanOrEqual(row.size.width, row.width + 0.5, "wider than the row: " + what)
+            }
+        }
+    }
+
     /// Side insets as the system's: 16 pt on the 17e and the 17, 20 pt on the Pro Max and the iPad.
     func testRowSideInsets() {
         XCTAssertEqual(SectionRowMetrics.sideInset(width: 390), 16)

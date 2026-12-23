@@ -67,6 +67,22 @@ enum UITestSupport {
         return String(normalized.prefix(while: { (character: Character) -> Bool in character != "-" }))
     }
 
+    /// Polish P10 (A14): true where the launch at a large text size runs (`test32_LargeText`): `UITEST_LARGE_TEXT` in
+    /// the runner environment (CI matrix `large_text`, exported by scripts/run-ui-tests.sh as
+    /// `TEST_RUNNER_UITEST_LARGE_TEXT`).
+    static var largeText: Bool {
+        let raw: String = ProcessInfo.processInfo.environment["UITEST_LARGE_TEXT"] ?? ""
+        return ["1", "true", "yes", "on"].contains(raw.lowercased())
+    }
+
+    /// The system's own launch argument for the text size: the third of the five accessibility sizes (body text 40 pt
+    /// instead of 17). Unlike a modifier in the app it also reaches the navigation bar and the tab bar.
+    static let largeTextArguments: [String] = ["-UIPreferredContentSizeCategoryName",
+                                               "UICTContentSizeCategoryAccessibilityXL"]
+    /// Height of the level header above which its three figures stand below each other; 72 pt side by side. It shows
+    /// that the text size reached the app.
+    static let stackedHeaderMinHeight: CGFloat = 120
+
     /// `-AppleLanguages (<language>) -AppleLocale <locale>` for one launch.
     static func languageArguments(_ language: String) -> [String] {
         let locale: String

@@ -73,11 +73,18 @@ struct BoardView: View {
                           sumCells: [Bool]) -> some View {
         if index < displays.count {
             let hasSum: Bool = index < sumCells.count && sumCells[index]
-            CellView(display: displays[index], side: side, isKiller: killer, hasCageSum: hasSum, model: model,
-                     motion: motion, wave: model.cascade?.delay(of: index))
+            CellView(display: displays[index], side: side, isKiller: killer, hasCageSum: hasSum,
+                     cageSum: BoardView.cageSum(of: index, cages: model.state.puzzle.cages, cageOf: model.cageOf),
+                     model: model, motion: motion, wave: model.cascade?.delay(of: index))
         } else {
             Color.clear.frame(width: side, height: side)
         }
+    }
+
+    /// The sum of the cage that holds `cell`; nil without one (Classic).
+    nonisolated static func cageSum(of cell: Int, cages: [Cage], cageOf: [Int]) -> Int? {
+        guard cell >= 0, cell < cageOf.count, cages.indices.contains(cageOf[cell]) else { return nil }
+        return cages[cageOf[cell]].sum
     }
 }
 

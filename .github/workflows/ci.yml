@@ -70,11 +70,12 @@ jobs:
       fail-fast: false
       matrix:
         # Every device runs its UI tests in two shards (CI fixes, `scripts/run-ui-tests.sh` 5th argument): shard 1 =
-        # HomeScreenIconTests + test01-test15 + test25_MinefieldHome, shard 2 = every other UI test. Each cell builds
-        # on its own, so one failing or flaky shard never stops another (fail-fast off). The collect job merges both
-        # shards of a device.
+        # HomeScreenIconTests + test01-test15 + test25_MinefieldHome + test32_LargeText, shard 2 = every other UI test.
+        # Each cell builds on its own, so one failing or flaky shard never stops another (fail-fast off). The collect
+        # job merges both shards of a device.
         # langs (APP-7, PLAN-app7 §8.3): the extra language launches of this device (test30_LanguageEnglish: en,
         # test31_LanguageTraditional: zh-Hant, both in shard 2); every other UI test pins zh-Hans in launchApp.
+        # large_text (polish P10): the launch at an accessibility text size (test32_LargeText, in shard 1); 17e only.
         # primary: the one cell with the icon checks, the localization check and the unit tests.
         include:
           - device: "iPhone 17"
@@ -82,54 +83,63 @@ jobs:
             slug: "iPhone-17"
             shard: 1
             langs: "zh-Hant"
+            large_text: false
             primary: true
           - device: "iPhone 17"
             fallbacks: "iPhone 17 Pro|iPhone Air"
             slug: "iPhone-17"
             shard: 2
             langs: "zh-Hant"
+            large_text: false
             primary: false
           - device: "iPhone 17e"
             fallbacks: "iPhone 16e|iPhone 17"
             slug: "iPhone-17e"
             shard: 1
             langs: "en"
+            large_text: true
             primary: false
           - device: "iPhone 17e"
             fallbacks: "iPhone 16e|iPhone 17"
             slug: "iPhone-17e"
             shard: 2
             langs: "en"
+            large_text: true
             primary: false
           - device: "iPhone 17 Pro Max"
             fallbacks: "iPhone 17 Pro"
             slug: "iPhone-17-Pro-Max"
             shard: 1
             langs: ""
+            large_text: false
             primary: false
           - device: "iPhone 17 Pro Max"
             fallbacks: "iPhone 17 Pro"
             slug: "iPhone-17-Pro-Max"
             shard: 2
             langs: ""
+            large_text: false
             primary: false
           - device: "iPad Pro 13-inch (M5)"
             fallbacks: "iPad (A16)|iPad Air 13-inch (M4)"
             slug: "iPad-Pro-13-inch-M5"
             shard: 1
             langs: ""
+            large_text: false
             primary: false
           - device: "iPad Pro 13-inch (M5)"
             fallbacks: "iPad (A16)|iPad Air 13-inch (M4)"
             slug: "iPad-Pro-13-inch-M5"
             shard: 2
             langs: ""
+            large_text: false
             primary: false
     env:
       DEVICE: ${{ matrix.device }}
       FALLBACKS: ${{ matrix.fallbacks }}
       SLUG: ${{ matrix.slug }}
       LANGS: ${{ matrix.langs }}
+      LARGE_TEXT: ${{ matrix.large_text }}
       SHARD: ${{ matrix.shard }}
       # Icon checks and unit tests run only in the iPhone 17 shard 1 cell.
       PRIMARY: ${{ matrix.primary }}

@@ -7,6 +7,7 @@ import SudokuCore
 /// (`learn_lesson_<id>`, label 「区块，3 张卡片」). The list is `learn_list`.
 struct LearnListView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Width of the screen, for the iPad column (`RegularColumnMargins`).
     @State private var width: CGFloat = 0
 
@@ -38,12 +39,13 @@ struct LearnListView: View {
     /// (polish P2, A5).
     private func lessonRows(_ section: LearnListSection) -> some View {
         let last: LessonID? = section.rows.last?.id
+        let leading: CGFloat = LearnLessonRow.titleLeading(dynamicTypeSize)
         return VStack(spacing: 0) {
             ForEach(section.rows) { (row: LearnListRow) in
                 LearnLessonRow(row: row) {
                     open(row.lesson)
                 }
-                .sectionRowSeparator(leading: LearnLessonRow.titleLeading, last: row.id == last)
+                .sectionRowSeparator(leading: leading, last: row.id == last)
             }
         }
         .glassSectionListRow(width: width)
@@ -94,35 +96,44 @@ struct LearnListRow: Identifiable {
     }
 }
 
-/// One lesson row: number badge, title, card count, chevron. One button element (the button combines its label).
+/// One lesson row: number badge, title, card count, chevron. One button element (the button combines its label). At the
+/// accessibility text sizes the card count stands below the title, which takes as many lines as it needs, and the
+/// number stops growing with its badge (polish P10, A14).
 struct LearnLessonRow: View {
     let row: LearnListRow
     let action: () -> Void
 
-    static let badgeSide: CGFloat = 28
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     static let spacing: CGFloat = 12
+
+    /// Side of the number badge: 28 pt, and 40 pt at the accessibility text sizes, for a number at `.xxxLarge`.
+    static func badgeSide(_ size: DynamicTypeSize) -> CGFloat {
+        return size.isAccessibilitySize ? 40 : 28
+    }
+
     /// Leading edge of the title inside the row.
-    static let titleLeading: CGFloat = badgeSide + spacing
+    static func titleLeading(_ size: DynamicTypeSize) -> CGFloat {
+        return badgeSide(size) + spacing
+    }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: LearnLessonRow.spacing) {
-                Text(verbatim: String(row.number))
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(Color.white)
-                    .frame(width: LearnLessonRow.badgeSide, height: LearnLessonRow.badgeSide)
-                    .background {
-                        Circle().fill(Theme.prominentTint)
+                badge
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        title
+                            .fixedSize(horizontal: false, vertical: true)
+                        cardCount
                     }
-                Text(verbatim: row.title)
-                    .font(.body)
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(verbatim: S.lessonCardCount(row.cardCount))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    title
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    cardCount
+                }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.secondary.opacity(0.6))
@@ -134,5 +145,30 @@ struct LearnLessonRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(S.lessonRowLabel(row.title, cards: row.cardCount))
         .accessibilityIdentifier("learn_lesson_" + row.lesson.rawValue)
+    }
+
+    private var badge: some View {
+        let side: CGFloat = LearnLessonRow.badgeSide(dynamicTypeSize)
+        return Text(verbatim: String(row.number))
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .foregroundStyle(Color.white)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(width: side, height: side)
+            .background {
+                Circle().fill(Theme.prominentTint)
+            }
+    }
+
+    private var title: some View {
+        Text(verbatim: row.title)
+            .font(.body)
+            .foregroundStyle(Color.primary)
+    }
+
+    private var cardCount: some View {
+        Text(verbatim: S.lessonCardCount(row.cardCount))
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(Color.secondary)
+            .lineLimit(1)
     }
 }

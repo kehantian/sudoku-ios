@@ -8,6 +8,7 @@ struct InfiniteView: View {
     let mode: GameMode
 
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showsCustom: Bool = false
 
     private static let rowSpacing: CGFloat = 12
@@ -21,7 +22,9 @@ struct InfiniteView: View {
             let contentWidth: CGFloat = regular ? Theme.regularColumnWidth(geo.size.width)
                                                 : max(0, geo.size.width - 40)
             let listHeight: CGFloat = rowHeight * 5 + InfiniteView.rowSpacing * 4
-            let topInset: CGFloat = regular ? max(16, (geo.size.height - listHeight) / 2) : 16
+            // The accessibility text sizes make the rows taller than `rowHeight`: the list then starts at the top.
+            let centred: Bool = regular && !dynamicTypeSize.isAccessibilitySize
+            let topInset: CGFloat = centred ? max(16, (geo.size.height - listHeight) / 2) : 16
             ScrollView {
                 rows(rowHeight: rowHeight, large: regular)
                     .frame(width: contentWidth)
@@ -117,6 +120,7 @@ struct InfiniteView: View {
 
 /// One picker row: name, ✓ completed, flame current streak (orange), trophy best streak (gold), trailing icon; a streak
 /// or best of 0 is grey (`Theme`, polish P3). The figures form columns over the rows (`InfiniteFigures`, polish P4).
+/// At the accessibility text sizes the figures stand below the name and the row is as tall as they need (polish P10).
 struct InfiniteRowContent: View {
     enum Trailing {
         case play
@@ -142,6 +146,8 @@ struct InfiniteRowContent: View {
         self.large = large
     }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private static let cornerRadius: CGFloat = 24
 
     // Sizes shared with `L10nFitTests`.
@@ -161,12 +167,28 @@ struct InfiniteRowContent: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: InfiniteRowContent.cornerRadius, style: .continuous)
+        content
+            .padding(.horizontal, InfiniteRowContent.sidePadding(large: large))
+            .contentShape(shape)
+            .glassCard(cornerRadius: InfiniteRowContent.cornerRadius, interactive: true)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            stacked
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        } else {
+            line
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+        }
+    }
+
+    private var line: some View {
         HStack(spacing: InfiniteRowContent.spacing(large: large)) {
-            Text(name)
-                .font(large ? Font.title2.weight(.semibold) : Font.title3.weight(.semibold))
-                .foregroundStyle(Color.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            title
             Spacer(minLength: InfiniteRowContent.nameGap)
             // The figures take their width before the name does, so a long name cannot push one row's columns aside.
             InfiniteFigures(stats: stats, widest: widest, large: large)
@@ -174,11 +196,29 @@ struct InfiniteRowContent: View {
             trailingIcon
                 .frame(width: InfiniteRowContent.trailingWidth(large: large))
         }
-        .padding(.horizontal, InfiniteRowContent.sidePadding(large: large))
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .contentShape(shape)
-        .glassCard(cornerRadius: InfiniteRowContent.cornerRadius, interactive: true)
+    }
+
+    /// The figures stay in one line while they fit; every row reserves the same widths, so all rows decide alike.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: InfiniteRowContent.spacing(large: large)) {
+                title
+                Spacer(minLength: InfiniteRowContent.nameGap)
+                trailingIcon
+            }
+            ViewThatFits(in: .horizontal) {
+                InfiniteFigures(stats: stats, widest: widest, large: large)
+                InfiniteFigures(stats: stats, widest: widest, large: large, stacked: true)
+            }
+        }
+    }
+
+    private var title: some View {
+        Text(name)
+            .font(large ? Font.title2.weight(.semibold) : Font.title3.weight(.semibold))
+            .foregroundStyle(Color.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 
     @ViewBuilder
@@ -208,13 +248,16 @@ struct InfiniteFigures: View {
     /// The largest count of each column (`widest(_:)`).
     let widest: InfiniteStats
     let large: Bool
+    /// One count per line.
+    let stacked: Bool
 
     @Environment(\.colorScheme) private var colorScheme
 
-    init(stats: InfiniteStats, widest: InfiniteStats, large: Bool) {
+    init(stats: InfiniteStats, widest: InfiniteStats, large: Bool, stacked: Bool = false) {
         self.stats = stats
         self.widest = widest
         self.large = large
+        self.stacked = stacked
     }
 
     /// The largest completed count, current streak and best streak of `rows`.
@@ -230,7 +273,9 @@ struct InfiniteFigures: View {
 
     var body: some View {
         let dark: Bool = colorScheme == ColorScheme.dark
-        HStack(spacing: InfiniteRowContent.spacing(large: large)) {
+        let layout: AnyLayout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                        : AnyLayout(HStackLayout(spacing: InfiniteRowContent.spacing(large: large)))
+        layout {
             figure(icon: "checkmark", value: stats.completed, widest: widest.completed, tint: Color.secondary)
             figure(icon: "flame", value: stats.currentStreak, widest: widest.currentStreak,
                    tint: Theme.streakTint(stats.currentStreak, dark: dark))

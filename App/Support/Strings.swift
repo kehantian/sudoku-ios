@@ -184,6 +184,18 @@ enum S {
         return L10n.list(parts, .label)
     }
 
+    /// A Killer cell: "第3行第5列，7，笼子总和 12"; the sum of its cage comes before the notes.
+    static func killerCellLabel(row: Int, col: Int, value: Int, notes: [Int], isError: Bool = false,
+                                cageSum: Int) -> String {
+        var parts: [String] = [cellLabel(row: row, col: col, value: value, notes: [], isError: isError)]
+        parts.append(L10n.string("a11y.cell.cageSum", "笼子总和 %lld", .int(cageSum)))
+        if !notes.isEmpty {
+            let list: String = notes.map { (n: Int) -> String in String(n) }.joined(separator: " ")
+            parts.append(L10n.string("a11y.cell.notes", "笔记 %@", .str(list)))
+        }
+        return L10n.list(parts, .label)
+    }
+
     /// Short game title: "简单 · 12", "简单 · 随机", "自定义", "简单 · ∞", "自定义 · ∞".
     static func gameTitle(_ request: GenerationRequest) -> String {
         switch request.difficulty {

@@ -25,6 +25,30 @@
         }
       }
     },
+    "a11y.cell.cageSum" : {
+      "comment" : "App/Support/Strings.swift · killerCellLabel · args 1=Int",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "cage sum %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笼子总和 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "籠子總和 %lld"
+          }
+        }
+      }
+    },
     "a11y.cell.empty" : {
       "comment" : "App/Support/Strings.swift · cellEmpty",
       "extractionState" : "manual",

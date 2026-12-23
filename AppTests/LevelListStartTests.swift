@@ -83,6 +83,20 @@ final class LevelListStartTests: XCTestCase {
         XCTAssertNil(LevelListStart.target(next: 8, viewport: viewport, tileHeight: 110))
     }
 
+    /// Polish P10 (A14): at the accessibility text sizes the header stacks its three figures and is taller, so fewer
+    /// rows are on the first screen; at every other size it keeps its 72 pt.
+    @MainActor
+    func testStackedHeaderScrollsEarlier() {
+        XCTAssertEqual(LevelsHeader.height(stacked: false, line: 22), LevelListStart.headerHeight)
+        XCTAssertEqual(LevelsHeader.height(stacked: false, line: 52), LevelListStart.headerHeight)
+        let header: CGFloat = LevelsHeader.height(stacked: true, line: 52)
+        XCTAssertGreaterThan(header, 3 * 52)
+        let viewport: CGSize = LevelListStartTests.phone17e
+        XCTAssertNil(LevelListStart.target(next: 24, viewport: viewport))
+        XCTAssertEqual(LevelListStart.target(next: 24, viewport: viewport, headerHeight: header), 24)
+        XCTAssertNil(LevelListStart.target(next: 8, viewport: viewport, headerHeight: header))
+    }
+
     // MARK: - UI-test seed
 
     /// `-uitest-progress far`: 141 is the next classic 简单 level; `1` keeps its own seed (next level 8).

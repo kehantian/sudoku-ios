@@ -217,6 +217,46 @@ final class L10nTests: XCTestCase {
         XCTAssertEqual(S.historyDayTitle(today, now: sameYear, calendar: calendar), "Today")
     }
 
+    // MARK: - Killer by ear (polish P10, A14)
+
+    /// Every language has its own text for the cage sum, with the number in it.
+    func testCageSumPhraseInEveryLanguage() {
+        let phrases: [String: String] = ["zh-Hans": "笼子总和 17", "zh-Hant": "籠子總和 17", "en": "cage sum 17"]
+        for language in L10n.supported {
+            L10n.use(language: language)
+            let label: String = S.killerCellLabel(row: 1, col: 9, value: 4, notes: [], cageSum: 17)
+            XCTAssertFalse(label.contains("a11y."), "key leaked in " + language + ": " + label)
+            XCTAssertFalse(label.contains("%"), "unfilled in " + language + ": " + label)
+            XCTAssertNil(L10nGoldens.scriptProblem(label, language: language), language + ": " + label)
+            // Position and digit first, unchanged: the UI tests look for that beginning.
+            let plain: String = S.cellLabel(row: 1, col: 9, value: 4, notes: [])
+            XCTAssertTrue(label.hasPrefix(plain), language + ": " + label)
+            XCTAssertTrue(label.dropFirst(plain.count).contains("17"), language + ": " + label)
+            if let phrase = phrases[language] {
+                XCTAssertEqual(label, L10n.list([plain, phrase], L10nListStyle.label), language)
+            }
+        }
+    }
+
+    /// Each cell of a Killer board says the sum of its own cage; the sums of a cage's cells agree. Classic has none.
+    @MainActor
+    func testEveryKillerCellKnowsItsCagesSum() {
+        let killer: Puzzle = SamplePuzzles.killerFixture
+        let cageOf: [Int] = killer.cageIndexByCell()
+        var named: Int = 0
+        for cage in killer.cages {
+            for cell in cage.cells {
+                XCTAssertEqual(BoardView.cageSum(of: cell, cages: killer.cages, cageOf: cageOf), cage.sum, "cell \(cell)")
+                named += 1
+            }
+        }
+        XCTAssertEqual(named, 81)
+        XCTAssertNil(BoardView.cageSum(of: 81, cages: killer.cages, cageOf: cageOf))
+        XCTAssertNil(BoardView.cageSum(of: -1, cages: killer.cages, cageOf: cageOf))
+        XCTAssertNil(BoardView.cageSum(of: 0, cages: [], cageOf: [Int](repeating: -1, count: 81)))
+        XCTAssertNil(BoardView.cageSum(of: 0, cages: [], cageOf: []))
+    }
+
     // MARK: - Scripts and numbers
 
     /// The per-language script check the explain tests rely on (i18n S3), for the shipped languages and the five to come:

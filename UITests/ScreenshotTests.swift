@@ -871,6 +871,9 @@ final class ScreenshotTests: XCTestCase {
         // Polish P1 (A1): on the first card ◀ is disabled and dimmed beside ▶.
         XCTAssertFalse(waitFor(app, "lesson_prev").isEnabled, "lesson_prev is enabled on the first card")
         checkDimmed(app, "lesson_prev", against: "lesson_next", "light lesson ◀ on the first card")
+        // Polish P10 (A12): ◀ ▶ stand at one height on every card, short text or long (and after a rotation).
+        let forward: CGRect = waitFor(app, "lesson_next").frame
+        let back: CGRect = waitFor(app, "lesson_prev").frame
         if isPad {
             snapLandscape(app, "25-lesson-landscape", appearance: "light", waitIdentifier: "lesson_card")
         }
@@ -879,8 +882,10 @@ final class ScreenshotTests: XCTestCase {
         figure.tap()
         waitForValue(app, "lesson_figure", differentFrom: stage)
         tap(app, "lesson_next")
+        checkLessonKeys(app, forward: forward, back: back, UITestSupport.lessonSecondCard)
         tap(app, "lesson_next")
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonThirdCard)
+        checkLessonKeys(app, forward: forward, back: back, UITestSupport.lessonThirdCard)
         let demo: String = waitFor(app, "lesson_demo_counter").label
         tap(app, "lesson_demo_next")
         XCTAssertNotEqual(element(app, "lesson_demo_counter").label, demo, "lesson_demo_next did not step the demo")
@@ -890,6 +895,7 @@ final class ScreenshotTests: XCTestCase {
         // E4c: the demo is no longer the last card; the practice card (4) is.
         tap(app, "lesson_next")
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFourthCard)
+        checkLessonKeys(app, forward: forward, back: back, UITestSupport.lessonFourthCard)
         XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
         app.terminate()
 
@@ -1795,6 +1801,153 @@ final class ScreenshotTests: XCTestCase {
         waitForLabel(app, "lesson_counter", containing: Hant.lessonFirstCard)
         snap("zh-Hant-25-lesson", appearance: "light")
         app.terminate()
+    }
+
+    // MARK: - Polish P10: large text
+
+    /// The screens at an accessibility text size (polish P10, A14; iPhone 17e only: runs when `UITEST_LARGE_TEXT` is
+    /// on), one light launch with seeded levels, streaks and history. Each screen is snapped as it opens (`ax-…`), then its
+    /// main controls are brought into view and must be tappable; most are tapped.
+    /// 1. Home → `ax-01-home`; 简单 → the levels `ax-03-levels`: the header stacks its three figures, 下一关 and ∞ can be
+    ///    tapped, level 1 opens a game with a board and a number pad.
+    /// 2. 无限 → `ax-14-infinite`: every row down to 自定义.
+    /// 3. 「记录」 → `ax-19-history`: the rows are inside the screen and the last one can be reached.
+    /// 4. 「教学」 → `ax-24-learn`; 最后一个数 → `ax-25-lesson`: on all four cards ◀ ▶ stand where they stood on the
+    ///    first, and the demo's ‹ › and the practice card's 「重来」 can be scrolled above them and tapped.
+    @MainActor
+    func test32_LargeText() throws {
+        try XCTSkipUnless(UITestSupport.largeText, "the large text launch runs on the iPhone 17e only")
+        var args: [String] = UITestSupport.largeTextArguments
+        args.append(contentsOf: UITestSupport.progressArguments)
+        args.append(contentsOf: UITestSupport.infiniteArguments)
+        args.append(contentsOf: UITestSupport.historyArguments)
+        let app = launchApp(appearance: "light", extraArguments: args)
+
+        waitForHomeTitle(app)
+        waitFor(app, "difficulty_easy")
+        snap("ax-01-home", appearance: "light")
+        tapRevealed(app, "mode_killer", above: tabBarTop(app))
+        tapRevealed(app, "mode_classic", above: tabBarTop(app))
+        tapRevealed(app, "difficulty_easy", above: tabBarTop(app))
+
+        waitFor(app, "levels_next")
+        let header: CGRect = waitFor(app, "levels_header").frame
+        XCTAssertGreaterThan(header.height, UITestSupport.stackedHeaderMinHeight,
+                             "the level header is not stacked: did the text size reach the app? \(header)")
+        checkInsideScreen(app, "levels_header")
+        snap("ax-03-levels", appearance: "light")
+        XCTAssertTrue(element(app, "levels_next").isHittable, "levels_next is not hittable")
+        XCTAssertTrue(element(app, "levels_random").isHittable, "levels_random is not hittable")
+        tapRevealed(app, "level_1", above: element(app, "levels_next").frame.minY)
+        waitFor(app, "cell_1_1", timeout: 30)
+        XCTAssertTrue(waitFor(app, "pad_9").isHittable, "pad_9 is not hittable")
+        XCTAssertTrue(waitFor(app, "action_hint").isHittable, "action_hint is not hittable")
+        tapBack(app)
+        waitFor(app, "levels_next")
+        tapBack(app)
+        waitForHomeTitle(app)
+
+        tapRevealed(app, "home_infinite", above: tabBarTop(app))
+        waitFor(app, "infinite_easy")
+        snap("ax-14-infinite", appearance: "light")
+        for row in ["infinite_easy", "infinite_medium", "infinite_hard", "infinite_expert", "infinite_custom"] {
+            reveal(app, row, above: app.frame.maxY)
+            checkInsideScreen(app, row)
+        }
+        tapBack(app)
+        waitForHomeTitle(app)
+
+        tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
+        waitFor(app, "history_row_0")
+        snap("ax-19-history", appearance: "light")
+        for row in ["history_row_0", "history_row_7"] {
+            reveal(app, row, above: tabBarTop(app))
+            checkInsideScreen(app, row)
+        }
+
+        tapTab(app, identifier: "tab_learn", title: UITestSupport.tabLearnTitle)
+        waitFor(app, "learn_lesson_rules")
+        snap("ax-24-learn", appearance: "light")
+        reveal(app, "learn_lesson_singles", above: tabBarTop(app))
+        checkInsideScreen(app, "learn_lesson_singles")
+        tap(app, "learn_lesson_singles")
+        checkLargeLesson(app)
+        app.terminate()
+    }
+
+    /// 最后一个数 at a large text size (`test32_LargeText`): ◀ ▶ keep their frames on every card and stay tappable, and
+    /// what lies below them can be scrolled into view.
+    @MainActor
+    private func checkLargeLesson(_ app: XCUIApplication) {
+        waitFor(app, "lesson_card")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        snap("ax-25-lesson", appearance: "light")
+        let forward: CGRect = waitFor(app, "lesson_next").frame
+        let back: CGRect = waitFor(app, "lesson_prev").frame
+        XCTAssertLessThanOrEqual(forward.maxY, app.frame.maxY, "▶ is below the screen: \(forward)")
+        let cards: [String] = [UITestSupport.lessonSecondCard, UITestSupport.lessonThirdCard,
+                               UITestSupport.lessonFourthCard]
+        for card in cards {
+            let next: XCUIElement = element(app, "lesson_next")
+            XCTAssertTrue(next.isHittable, "▶ is not hittable before " + card)
+            next.tap()
+            waitForLabel(app, "lesson_counter", containing: card)
+            checkLessonKeys(app, forward: forward, back: back, card)
+            if card == UITestSupport.lessonThirdCard {
+                let step: String = waitFor(app, "lesson_demo_counter").label
+                tapRevealed(app, "lesson_demo_next", above: forward.minY)
+                XCTAssertNotEqual(waitFor(app, "lesson_demo_counter").label, step, "lesson_demo_next did not step")
+            }
+        }
+        tapRevealed(app, "practice_reset", above: forward.minY)
+        checkLessonKeys(app, forward: forward, back: back, "the scrolled practice card")
+        XCTAssertTrue(element(app, "lesson_prev").isHittable, "◀ is not hittable on the last card")
+    }
+
+    /// ◀ ▶ of a lesson have the frames `forward` and `back` (polish P10, A12: one height on every card).
+    @MainActor
+    private func checkLessonKeys(_ app: XCUIApplication, forward: CGRect, back: CGRect, _ card: String) {
+        for (identifier, old) in [("lesson_next", forward), ("lesson_prev", back)] {
+            let frame: CGRect = waitFor(app, identifier).frame
+            XCTAssertEqual(frame.minX, old.minX, accuracy: 0.5, identifier + " moved on card " + card)
+            XCTAssertEqual(frame.minY, old.minY, accuracy: 0.5, identifier + " moved on card " + card)
+        }
+    }
+
+    /// The element lies between the left and the right edge of the screen: nothing pushed it out.
+    @MainActor
+    private func checkInsideScreen(_ app: XCUIApplication, _ identifier: String) {
+        let frame: CGRect = waitFor(app, identifier).frame
+        XCTAssertGreaterThanOrEqual(frame.minX, app.frame.minX, identifier + " starts left of the screen: \(frame)")
+        XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX, identifier + " ends right of the screen: \(frame)")
+        XCTAssertGreaterThan(frame.width, 0, identifier)
+    }
+
+    /// Scrolls the page up in short slow drags (at most 12) until the element is hittable and ends above `edge`, the top
+    /// of what covers the end of the page (the tab bar, 下一关, ◀ ▶); a row taller than that space only has to show its
+    /// middle.
+    @MainActor
+    private func reveal(_ app: XCUIApplication, _ identifier: String, above edge: CGFloat) {
+        let target: XCUIElement = element(app, identifier)
+        for _ in 0..<12 {
+            if target.exists && target.isHittable && target.frame.maxY <= edge + 1 {
+                return
+            }
+            let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.65))
+            let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
+                        thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(target.waitForExistence(timeout: 5), identifier + " does not exist")
+        XCTAssertTrue(target.isHittable && target.frame.midY <= edge, identifier + " cannot be scrolled into view: "
+                      + "\(target.frame), covered from \(edge)")
+    }
+
+    /// `reveal`, then a tap.
+    @MainActor
+    private func tapRevealed(_ app: XCUIApplication, _ identifier: String, above edge: CGFloat) {
+        reveal(app, identifier, above: edge)
+        element(app, identifier).tap()
     }
 
     /// The hidden language probe (`-uitest-lang-probe on`) reports that `L10n` received `received` as its first preferred

@@ -9,7 +9,7 @@ import SudokuCore
 /// two `explainGoal` rows by hand (one new key; texts = the catalog values with r4c7, 5 filled in; Y3c: KT's copy of
 /// Dec 9 without the step count, the English sentence starts upper-case through `S.sentenceStart`). APP-18 added the
 /// four idle-hint rows by hand (three new keys; `idleHintTry` = the catalog values with r2c2 filled in). i18n S3 added
-/// `scriptProblem` and its helpers by hand.
+/// `scriptProblem` and its helpers by hand. Polish P10 added the two `killerCellLabel` rows by hand (one new key).
 enum L10nGoldens {
     /// (name, zh-Hans, zh-Hant, en); `render(name)` is the `S` call.
     static func texts() -> [(String, String, String, String)] {
@@ -54,6 +54,14 @@ enum L10nGoldens {
              "第3行第5列，空，笔记 1 2 3",
              "第3列第5行，空，筆記 1 2 3",
              "Row 3, column 5, empty, notes 1 2 3"),
+            ("killerCellLabel.notes",
+             "第3行第5列，空，笼子总和 12，笔记 1 2 3",
+             "第3列第5行，空，籠子總和 12，筆記 1 2 3",
+             "Row 3, column 5, empty, cage sum 12, notes 1 2 3"),
+            ("killerCellLabel.error",
+             "第3行第5列，7，错误，笼子总和 24",
+             "第3列第5行，7，錯誤，籠子總和 24",
+             "Row 3, column 5, 7, wrong, cage sum 24"),
             ("explainCellName.37",
              "第 5 行第 2 列",
              "第 5 列第 2 行",
@@ -236,6 +244,10 @@ enum L10nGoldens {
             return S.cellLabel(row: 3, col: 5, value: 7, notes: [], isError: true)
         case "cellLabel.notes":
             return S.cellLabel(row: 3, col: 5, value: 0, notes: [1, 2, 3])
+        case "killerCellLabel.notes":
+            return S.killerCellLabel(row: 3, col: 5, value: 0, notes: [1, 2, 3], cageSum: 12)
+        case "killerCellLabel.error":
+            return S.killerCellLabel(row: 3, col: 5, value: 7, notes: [], isError: true, cageSum: 24)
         case "explainCellName.37":
             return S.explainCellName(37)
         case "explainMistake.one":

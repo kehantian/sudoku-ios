@@ -4,6 +4,7 @@ import SudokuCore
 
 /// Polish P5 (C3): `GameModel.displays` sets `CellDisplay.accentDigit` only on a cell that shows the selected digit as
 /// a note. Every other cell keeps 0, so selecting another digit leaves its display equal and the cell is not redrawn.
+/// Polish P10 (A14): which digits are underlined with 「不以颜色区分」.
 final class CellDisplayTests: XCTestCase {
 
     @MainActor
@@ -85,6 +86,25 @@ final class CellDisplayTests: XCTestCase {
         XCTAssertEqual(shown[pick].accentDigit, 0, "the selected, filled cell itself")
         // The same-digit fill of filled cells is not the accent's job and stays.
         XCTAssertTrue(shown.contains { (d: CellDisplay) -> Bool in d.fill == CellFill.sameDigit })
+    }
+
+    /// 「不以颜色区分」 underlines exactly the digits that are red: none while 错误提示 is off, and none without the
+    /// system setting.
+    @MainActor
+    func testOnlyWrongDigitsAreUnderlinedWithoutColor() throws {
+        let game: GameModel = CellDisplayTests.makeGame(selected: nil)
+        let empty: Int = try XCTUnwrap(game.state.cells.firstIndex { (c: CellState) -> Bool in c.value == 0 })
+        let right: Int = Int(game.state.puzzle.solution[empty])
+        game.select(empty)
+        game.input(digit: right % 9 + 1)
+        for highlight in [true, false] {
+            for display in game.displays(highlightErrors: highlight) {
+                let label: String = "cell " + String(display.index) + ", 错误提示 " + String(highlight)
+                XCTAssertEqual(CellView.underlines(display, differentiate: true), highlight && display.index == empty,
+                               label)
+                XCTAssertFalse(CellView.underlines(display, differentiate: false), label)
+            }
+        }
     }
 
     /// No selection, or an empty selected cell: no digit is selected, so no cell is accented.

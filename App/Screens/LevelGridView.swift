@@ -24,7 +24,8 @@ enum LevelListStart {
     /// The level to bring into view when the list opens, or nil to open at the top: nil while the whole tile of
     /// `next` shows on the first screen above the fade, and when there is no next level (all 300 done).
     /// `viewport`: the list between the navigation bar and the docked button.
-    static func target(next: Int?, viewport: CGSize, tileHeight: CGFloat = tileMinHeight) -> Int? {
+    static func target(next: Int?, viewport: CGSize, tileHeight: CGFloat = tileMinHeight,
+                       headerHeight: CGFloat = LevelListStart.headerHeight) -> Int? {
         guard let next = next, next > 0 else { return nil }
         let row: Int = (next - 1) / columns(viewportWidth: viewport.width)
         let tileTop: CGFloat = topPadding + headerHeight + headerGap + CGFloat(row) * (tileHeight + tileSpacing)
@@ -46,6 +47,8 @@ struct LevelGridView: View {
     /// Number and best time of a completed tile at the current text size; a tile is taller than its 64 pt only when
     /// these are.
     @ScaledMetric(relativeTo: .title3) private var tileTextHeight: CGFloat = 40
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .headline) private var headerLine: CGFloat = LevelsHeader.lineHeight
 
     private let columns: [GridItem] = [GridItem(.adaptive(minimum: LevelListStart.tileMinWidth),
                                                 spacing: LevelListStart.tileSpacing)]
@@ -129,7 +132,9 @@ struct LevelGridView: View {
         if opened { return }
         opened = true
         let tileHeight: CGFloat = max(LevelListStart.tileMinHeight, tileTextHeight)
-        if let level = LevelListStart.target(next: next, viewport: viewport, tileHeight: tileHeight) {
+        let headerHeight: CGFloat = LevelsHeader.height(stacked: dynamicTypeSize.isAccessibilitySize, line: headerLine)
+        if let level = LevelListStart.target(next: next, viewport: viewport, tileHeight: tileHeight,
+                                             headerHeight: headerHeight) {
             proxy.scrollTo(level, anchor: UnitPoint.center)
         }
     }
@@ -207,12 +212,27 @@ struct LevelListFade: View {
 }
 
 /// Level list header (glass card, 72 pt): progress ring + done/total, fastest time, total of the best times.
-/// Icons and numbers only; one accessibility element with a Chinese label.
+/// Icons and numbers only; one accessibility element with a Chinese label. At the accessibility text sizes the three
+/// figures stand one below the other (polish P10, A14).
 struct LevelsHeader: View {
     let done: Int
     let total: Int
     let fastest: Int?
     let sum: Int
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Height of a line and width of the icons' column when the figures are stacked.
+    @ScaledMetric(relativeTo: .headline) private var line: CGFloat = LevelsHeader.lineHeight
+
+    /// Line height of the figures at the default text size.
+    static let lineHeight: CGFloat = 22
+    private static let stackSpacing: CGFloat = 6
+    private static let stackPadding: CGFloat = 16
+
+    /// Height of the header; `line`: the figures' line height at the current text size.
+    static func height(stacked: Bool, line: CGFloat) -> CGFloat {
+        return stacked ? 3 * line + 2 * stackSpacing + 2 * stackPadding : LevelListStart.headerHeight
+    }
 
     init(done: Int, total: Int, fastest: Int?, sum: Int) {
         self.done = done
@@ -235,35 +255,69 @@ struct LevelsHeader: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 10) {
-                ProgressRing(fraction: fraction, lineWidth: 4)
-                    .frame(width: 32, height: 32)
-                Text(verbatim: String(done) + "/" + String(total))
+        let stacked: Bool = dynamicTypeSize.isAccessibilitySize
+        content(stacked: stacked)
+            .font(Font.headline.monospacedDigit())
+            .foregroundStyle(Color.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
+            .frame(height: LevelsHeader.height(stacked: stacked, line: line))
+            .glassCard(cornerRadius: 24)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(S.levelsHeaderLabel(done: done, total: total, fastest: fastest, sum: sum))
+            .accessibilityIdentifier("levels_header")
+    }
+
+    @ViewBuilder
+    private func content(stacked: Bool) -> some View {
+        if stacked {
+            VStack(alignment: .leading, spacing: LevelsHeader.stackSpacing) {
+                HStack(spacing: 10) {
+                    ProgressRing(fraction: fraction, lineWidth: 5)
+                        .padding(3)
+                        .frame(width: line, height: line)
+                    progressText
+                }
+                stackedFigure(icon: "stopwatch", text: fastestText)
+                stackedFigure(icon: "sum", text: TimeFormat.clock(sum))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            figure(icon: "stopwatch", text: fastestText)
-                .frame(maxWidth: .infinity, alignment: .center)
-            figure(icon: "sum", text: TimeFormat.clock(sum))
-                .frame(maxWidth: .infinity, alignment: .trailing)
+        } else {
+            HStack(spacing: 12) {
+                HStack(spacing: 10) {
+                    ProgressRing(fraction: fraction, lineWidth: 4)
+                        .frame(width: 32, height: 32)
+                    progressText
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                figure(icon: "stopwatch", text: fastestText)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                figure(icon: "sum", text: TimeFormat.clock(sum))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
-        .font(Font.headline.monospacedDigit())
-        .foregroundStyle(Color.primary)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity)
-        .frame(height: LevelListStart.headerHeight)
-        .glassCard(cornerRadius: 24)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(S.levelsHeaderLabel(done: done, total: total, fastest: fastest, sum: sum))
-        .accessibilityIdentifier("levels_header")
+    }
+
+    private var progressText: some View {
+        Text(verbatim: String(done) + "/" + String(total))
     }
 
     private func figure(icon: String, text: String) -> some View {
         return HStack(spacing: 6) {
             Image(systemName: icon)
                 .foregroundStyle(Color.secondary)
+            Text(verbatim: text)
+        }
+    }
+
+    /// The icon as wide as the ring above it, so the three numbers start at one edge.
+    private func stackedFigure(icon: String, text: String) -> some View {
+        return HStack(spacing: 10) {
+            Image(systemName: icon)
+                .foregroundStyle(Color.secondary)
+                .frame(width: line, height: line)
             Text(verbatim: text)
         }
     }
@@ -332,7 +386,8 @@ struct LevelCell: View {
                     .foregroundStyle(.secondary)
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            // The largest accessibility text sizes need it: the tile does not get wider.
+            .minimumScaleFactor(0.5)
         } else if isPlayed {
             Circle()
                 .fill(Color.accentColor)
