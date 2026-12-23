@@ -4,8 +4,8 @@ import SudokuCore
 // The transitions of 讲解 (polish P7, B5): opening, stepping and closing.
 //
 // - The board slot is a stage of layers. A new scene fades in over the old one, which stays opaque below it until the
-//   fade has ended (the layering of `BoardAnimationView`), so what both scenes draw never flickers and only the
-//   spotlight seems to move.
+//   fade has ended (the layering of `BoardAnimationView`), and it fades as one picture (`stageFade`), so what both
+//   scenes draw never flickers and only the spotlight seems to move.
 // - The panel and the keys change places in the same 0.22 s: the panel's glass materialises while the keys fade.
 // - The minefield rails are not on the stage: they lie on the page, where two pairs would show through each other. One
 //   pair (`MineRails`) stands beside it, and its beads and its emphasis move to the new card (polish P8).
@@ -139,7 +139,19 @@ struct ExplainStage: Equatable {
     }
 }
 
-/// Draws a stage. `content` draws one layer and applies its `opacity` to the board. Only the current layer can be touched
+extension View {
+    /// Fades the 9 × 9 board of a stage layer in, as one picture. Every board on the stage must use this and not a bare
+    /// `opacity`: SwiftUI hands that on to each part of the board (background, digits, lines) by itself. The new
+    /// background would then cover the old digit before the new digit makes up for it, and a digit both scenes share
+    /// would let p × (1 − p) of the page through, 25 % half way. At opacity 1 the group changes nothing.
+    func stageFade(_ layer: ExplainStage.Layer) -> some View {
+        return self
+            .compositingGroup()
+            .opacity(layer.opacity)
+    }
+}
+
+/// Draws a stage. `content` draws one layer and fades its board with `stageFade`. Only the current layer can be touched
 /// or found by accessibility.
 struct ExplainStageLayers<Content: View>: View {
     private let stage: ExplainStage

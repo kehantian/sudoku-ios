@@ -304,7 +304,7 @@ final class ExplainStageTests: XCTestCase {
         }
     }
 
-    /// One layer, drawn as `GameContent.stageLayer` draws it.
+    /// One layer, drawn and faded (`stageFade`) as `GameContent.stageLayer` does it.
     @MainActor
     @ViewBuilder
     private static func drawn(_ layer: ExplainStage.Layer) -> some View {
@@ -313,10 +313,10 @@ final class ExplainStageTests: XCTestCase {
             Color.clear
         case .explain(let scene):
             ExplainBoardView(scene: scene, cages: [], cageOf: [], isKiller: false, boardSide: cell * 9)
-                .opacity(layer.opacity)
+                .stageFade(layer)
         case .mineExplain(let scene, let hinted):
             MineExplainBoardView(scene: scene, hinted: hinted, boardSide: cell * 9)
-                .opacity(layer.opacity)
+                .stageFade(layer)
                 .padding(BoardSurface.railInsets(rails))
         }
     }
@@ -357,7 +357,8 @@ final class ExplainStageTests: XCTestCase {
     }
 
     /// Half way through a step everything the two cards share is as it was, to the pixel; only the spotlight has moved
-    /// part of the way. (A plain cross-fade would let the page shine through every digit.)
+    /// part of the way. (A bare `opacity` instead of `stageFade` lets the page shine through every digit: black ink on
+    /// white is then off by 255 × p × (1 − p), which is 48 at a quarter and 64 half way.)
     @MainActor
     func testSharedDigitsDoNotFlickerDuringAStep() throws {
         let old: Pixels = try XCTUnwrap(ExplainStageTests.render(ExplainStage(ExplainStageTests.plain)))

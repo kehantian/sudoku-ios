@@ -400,13 +400,13 @@ struct GameContent: View {
             MineBoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
                           flash: flash, flashLevel: level, sweeps: shownSweeps,
                           sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
-                .opacity(layer.opacity)
+                .stageFade(layer)
                 .padding(BoardSurface.railInsets(metrics.rails))
         } else {
             BoardView(model: model, boardSide: metrics.boardSide, highlightErrors: highlight,
                       flash: flash, flashLevel: level, sweeps: shownSweeps,
                       sweepUniform: sweepMode == UnitSweepMode.fade, motion: boardMotion)
-                .opacity(layer.opacity)
+                .stageFade(layer)
         }
     }
 
@@ -629,11 +629,11 @@ struct GameContent: View {
             ExplainBoardView(scene: scene, cages: model.state.puzzle.cages, cageOf: model.cageOf,
                              isKiller: model.isKiller, boardSide: metrics.boardSide, sweeps: shownSweeps,
                              sweepUniform: sweepMode == UnitSweepMode.fade)
-                .opacity(layer.opacity)
+                .stageFade(layer)
         case .mineExplain(let scene, let hinted):
             MineExplainBoardView(scene: scene, hinted: hinted, boardSide: metrics.boardSide, sweeps: shownSweeps,
                                  sweepUniform: sweepMode == UnitSweepMode.fade)
-                .opacity(layer.opacity)
+                .stageFade(layer)
                 .padding(BoardSurface.railInsets(metrics.rails))
         }
     }
