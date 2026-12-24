@@ -1946,7 +1946,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : " hors %1$@, et hors %2$@ (pas de place)"
+            "value" : " sans répéter %1$@ (et aucune case pour %2$@)"
           }
         },
         "zh-Hans" : {
@@ -1982,7 +1982,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : " hors %@"
+            "value" : " sans répéter %@"
           }
         },
         "zh-Hans" : {
@@ -2018,7 +2018,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : " hors %@ (pas de place)"
+            "value" : " (aucune case pour %@)"
           }
         },
         "zh-Hans" : {
@@ -2054,7 +2054,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : " hors %@ (pas de place)"
+            "value" : " (aucune case pour %@)"
           }
         },
         "zh-Hans" : {
@@ -2132,7 +2132,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Avec %#@ways@ de cette cage (%1$lld cases, somme %2$lld), une autre cage de %4$@ (%5$lld cases, somme %6$lld) serait impossible : %#@cands@ à éliminer."
+            "value" : "Cage de %1$lld cases (somme %2$lld) : %#@ways@ une autre cage de %4$@ (%5$lld cases) d’atteindre sa somme de %6$lld. %#@cands@ à éliminer."
           },
           "substitutions" : {
             "cands" : {
@@ -2163,13 +2163,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "needs_review",
-                      "value" : "%arg combinaison"
+                      "value" : "%arg combinaison empêcherait"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "needs_review",
-                      "value" : "%arg combinaisons"
+                      "value" : "%arg combinaisons empêcheraient"
                     }
                   }
                 }
@@ -2232,7 +2232,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Si cette cage (%1$lld cases, somme %2$lld) était %3$@, une autre cage de %4$@ (%5$lld cases, somme %6$lld) serait impossible. Ce n’est donc pas %3$@ : %#@cands@ à éliminer."
+            "value" : "Si cette cage (%1$lld cases, somme %2$lld) était %3$@, une autre cage de %4$@ (%5$lld cases) n’atteindrait plus sa somme de %6$lld. Ce n’est donc pas %3$@ : %#@cands@ à éliminer."
           },
           "substitutions" : {
             "cands" : {
@@ -2740,7 +2740,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cage de %1$lld cases, somme %2$lld : seulement %3$@, toujours avec %4$lld. Ce %4$lld ne va que dans %5$@ : éliminez-y le %4$lld dans %#@cells@."
+            "value" : "Cage de %1$lld cases, somme %2$lld : seulement %3$@, toujours avec %4$lld. Le %4$lld de la cage ne va que dans %5$@ : éliminez-y le %4$lld dans %#@cells@."
           },
           "substitutions" : {
             "cells" : {
@@ -2820,7 +2820,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cage de %1$lld cases, somme %2$lld : seulement les %3$lld combinaisons ci-dessous, toujours avec %4$lld. Ce %4$lld ne va que dans %5$@ : éliminez-y le %4$lld dans %#@cells@."
+            "value" : "Cage de %1$lld cases, somme %2$lld : seulement les %3$lld combinaisons ci-dessous, toujours avec %4$lld. Le %4$lld de la cage ne va que dans %5$@ : éliminez-y le %4$lld dans %#@cells@."
           },
           "substitutions" : {
             "cells" : {
@@ -2920,7 +2920,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cage de %1$lld cases (somme %2$lld) avec déjà %3$@ : reste %5$lld pour %#@left@, seulement %6$@, toujours avec %7$lld. Ce %7$lld ne va que dans %8$@ : éliminez-y le %7$lld dans %#@cells@."
+            "value" : "Cage de %1$lld cases (somme %2$lld) avec déjà %3$@ : reste %5$lld pour %#@left@, soit %6$@, toujours avec %7$lld. Le %7$lld de la cage ne va que dans %8$@ : éliminez-y le %7$lld dans %#@cells@."
           },
           "substitutions" : {
             "cells" : {
@@ -3040,7 +3040,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cage de %1$lld cases (somme %2$lld) avec déjà %3$@ : reste %5$lld pour %#@left@ (les %6$lld combinaisons ci-dessous), toujours avec %7$lld. Ce %7$lld ne va que dans %8$@ : éliminez-y le %7$lld dans %#@cells@."
+            "value" : "Cage de %1$lld cases (somme %2$lld) avec déjà %3$@ : reste %5$lld pour %#@left@ (%6$lld combinaisons ci-dessous), toujours avec %7$lld. Le %7$lld de la cage ne va que dans %8$@ : éliminez-y le %7$lld dans %#@cells@."
           },
           "substitutions" : {
             "cells" : {
@@ -3160,7 +3160,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cage de %1$lld cases (somme %2$lld) avec déjà %3$@ : reste %5$lld pour %#@left@, seulement %6$@, donc avec %7$lld. Ce %7$lld ne va que dans %8$@ : éliminez-y le %7$lld dans %#@cells@."
+            "value" : "Cage de %1$lld cases (somme %2$lld) avec déjà %3$@ : reste %5$lld pour %#@left@, seulement %6$@, donc avec %7$lld. Le %7$lld de la cage ne va que dans %8$@ : éliminez-y le %7$lld dans %#@cells@."
           },
           "substitutions" : {
             "cells" : {
@@ -3260,7 +3260,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cage de %1$lld cases, somme %2$lld : seulement %3$@, donc avec %4$lld. Ce %4$lld ne va que dans %5$@ : éliminez-y le %4$lld dans %#@cells@."
+            "value" : "Cage de %1$lld cases, somme %2$lld : seulement %3$@, donc avec %4$lld. Le %4$lld de la cage ne va que dans %5$@ : éliminez-y le %4$lld dans %#@cells@."
           },
           "substitutions" : {
             "cells" : {
@@ -3924,7 +3924,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@Éliminez le %3$lld en %2$@ : avec ce %3$lld, il resterait %5$lld pour %4$lld autres cases, c’est impossible."
+            "value" : "%1$@Éliminez le %3$lld en %2$@ : avec ce %3$lld, les candidats des %4$lld autres cases ne peuvent pas faire %5$lld."
           }
         },
         "zh-Hans" : {
@@ -3982,7 +3982,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@Éliminez le %3$lld en %2$@ : avec ce %3$lld, il resterait %5$lld pour %4$lld autre case, c’est impossible."
+            "value" : "%1$@Éliminez le %3$lld en %2$@ : avec ce %3$lld, il resterait %5$lld pour %4$lld autre case, qui n’a pas de candidat %5$lld."
           }
         },
         "zh-Hans" : {
@@ -5468,7 +5468,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Prenons les %1$@ : %3$lld cases dans %2$@, une en dehors, soit %4$lld. La case en dehors est égale à la case restante. %#@cands@ sans partenaire à éliminer."
+            "value" : "Les %1$@ : %3$lld cases dans %2$@, une dehors. Total : %4$lld. La case dehors a la même valeur que la case restante. %#@cands@ sans partenaire à éliminer."
           },
           "substitutions" : {
             "cands" : {
@@ -5548,7 +5548,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Prenons les %1$@ : %3$lld cases dans %2$@, une en dehors, soit %4$lld − %5$lld. La case en dehors vaut %5$lld de moins que la case restante. %#@cands@ sans partenaire à éliminer."
+            "value" : "Les %1$@ : %3$lld cases dans %2$@, une dehors. Total : %4$lld − %5$lld. La case dehors vaut %5$lld de moins que la case restante. %#@cands@ sans partenaire à éliminer."
           },
           "substitutions" : {
             "cands" : {
@@ -5628,7 +5628,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Prenons les %1$@ : %3$lld cases dans %2$@, une en dehors, soit %4$lld + %5$lld. La case en dehors vaut %5$lld de plus que la case restante. %#@cands@ sans partenaire à éliminer."
+            "value" : "Les %1$@ : %3$lld cases dans %2$@, une dehors. Total : %4$lld + %5$lld. La case dehors vaut %5$lld de plus que la case restante. %#@cands@ sans partenaire à éliminer."
           },
           "substitutions" : {
             "cands" : {
@@ -6162,7 +6162,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "En tout ou en partie dans %1$@ : %2$@, soit %4$lld de plus que %3$lld. Ce surplus est la case qui dépasse, %5$@ : %6$lld."
+            "value" : "En tout ou en partie dans %1$@ : %2$@, soit %4$lld de plus que %3$lld. Ce surplus est la valeur de la case qui dépasse (%5$@) : %6$lld."
           }
         },
         "zh-Hans" : {
@@ -6198,7 +6198,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "En tout ou en partie dans %1$@ : %2$@, soit %4$lld de plus que %3$lld. En dehors, %5$lld en chiffres placés : il reste %7$lld en %6$@."
+            "value" : "En tout ou en partie dans %1$@ : %2$@, soit %4$lld de plus que %3$lld. De ce surplus, retirez %5$lld en chiffres placés dehors : il reste %7$lld en %6$@."
           }
         },
         "zh-Hans" : {
@@ -6954,7 +6954,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Aucune technique n’explique cette étape, voici donc la réponse en %1$@ : %2$lld."
+            "value" : "Aucune technique à montrer pour cette étape, voici donc la réponse en %1$@ : %2$lld."
           }
         },
         "zh-Hans" : {
@@ -6990,7 +6990,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Aucune technique n’explique cette étape, voici donc la réponse : %lld."
+            "value" : "Aucune technique à montrer pour cette étape, voici donc la réponse : %lld."
           }
         },
         "zh-Hans" : {
@@ -7530,7 +7530,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "cages de %1$@ (total %2$lld)"
+            "value" : "cages de sommes %1$@ (total %2$lld)"
           }
         },
         "zh-Hans" : {
@@ -8456,7 +8456,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Dans %1$@, le %2$lld ne va que dans %3$@. Chaque colonne en occupe une : éliminez le %2$lld dans %#@cells@ de ces deux lignes."
+            "value" : "Dans %1$@, le %2$lld ne va que dans %3$@. Chaque colonne a son %2$lld dans une ligne différente : éliminez le %2$lld dans %#@cells@ de ces deux lignes."
           },
           "substitutions" : {
             "cells" : {
@@ -8558,7 +8558,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Dans %1$@, le %2$lld ne va que dans %3$@. Chaque ligne en occupe une : éliminez le %2$lld dans %#@cells@ de ces deux colonnes."
+            "value" : "Dans %1$@, le %2$lld ne va que dans %3$@. Chaque ligne a son %2$lld dans une colonne différente : éliminez le %2$lld dans %#@cells@ de ces deux colonnes."
           },
           "substitutions" : {
             "cells" : {
@@ -9552,7 +9552,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Essayez %@"
+            "value" : "Regardez en %@"
           }
         },
         "zh-Hans" : {
@@ -9840,7 +9840,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Votre série prendra fin et cette grille comptera comme passée."
+            "value" : "Votre série prendra fin et la grille sera marquée comme ignorée."
           }
         },
         "zh-Hans" : {
@@ -10092,7 +10092,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Passée"
+            "value" : "Ignorée"
           }
         },
         "zh-Hans" : {
@@ -10200,7 +10200,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Deux personnes veulent la même chaise, une seule peut s’asseoir. Deux cages d’une même ligne ne peuvent pas non plus prendre le même chiffre."
+            "value" : "Deux personnes pour une chaise : une seule peut s’asseoir. Deux cages entièrement dans une même ligne ne peuvent pas non plus partager un chiffre."
           }
         },
         "zh-Hans" : {
@@ -10956,7 +10956,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Remplir, c’est comme colorier une carte : 9 chiffres, 9 couleurs, jamais la même pour deux points reliés. Les chiffres donnés sont des points déjà coloriés."
+            "value" : "C’est comme colorier une carte : 9 chiffres, 9 couleurs. Deux points reliés n’ont jamais la même. Les chiffres donnés sont des points déjà coloriés."
           }
         },
         "zh-Hans" : {
@@ -12180,7 +12180,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "On/off et équations"
+            "value" : "Choix et équations"
           }
         },
         "zh-Hans" : {
@@ -12324,7 +12324,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Les 9 chiffres d’une ligne font 45. Si une cage de cette ligne fait 6, les autres cases de la ligne font 39."
+            "value" : "Les 9 chiffres d’une ligne font 45. Si les cases d’une cage situées dans cette ligne font 6, les autres cases de la ligne font 39."
           }
         },
         "zh-Hans" : {
@@ -12396,7 +12396,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Nombres du Killer"
+            "value" : "Le Killer en chiffres"
           }
         },
         "zh-Hans" : {
@@ -12432,7 +12432,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Un carré avec seulement des lignes et des colonnes, sans régions, est un carré latin. Un sudoku est un carré latin avec des régions en plus."
+            "value" : "Dans un carré latin, chaque chiffre apparaît une fois par ligne et par colonne, sans régions. Un sudoku est un carré latin avec des régions en plus."
           }
         },
         "zh-Hans" : {
@@ -13686,7 +13686,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Trop peu de panneaux peuvent mener à deux endroits. Avec trop peu de chiffres donnés, la grille a deux solutions : ces cases sont interchangeables."
+            "value" : "Avec trop peu de panneaux, on peut arriver à deux endroits. Ici, trop peu de chiffres donnés laissent deux solutions : ces cases sont interchangeables."
           }
         },
         "zh-Hans" : {
@@ -13794,7 +13794,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Au moins 17 chiffres"
+            "value" : "Au moins 17 au début"
           }
         },
         "zh-Hans" : {
@@ -14010,7 +14010,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Neuf personnes paient chacune une somme différente, de 1 à 9 euros : toujours 45 en tout. Les paires font quatre fois 10, plus le 5 du milieu."
+            "value" : "Neuf personnes paient chacune une somme différente, de 1 à 9 euros : toujours 45 en tout. Soit quatre paires de 10, plus le 5 du milieu."
           }
         },
         "zh-Hans" : {
@@ -14262,7 +14262,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Échanger deux lignes, c’est multiplier la grille par une matrice : un seul 1 par ligne et par colonne, 0 ailleurs. Le miroir échange lignes et colonnes."
+            "value" : "Échanger deux lignes, c’est multiplier la grille par une matrice carrée : un 1 par ligne et par colonne, 0 ailleurs. Le miroir échange lignes et colonnes."
           }
         },
         "zh-Hans" : {
@@ -14298,7 +14298,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "En 9×9, 1 296 façons de permuter les lignes respectent les règles, et autant pour les colonnes. Fois 2 avec le miroir : 3 359 232 en tout."
+            "value" : "En 9×9, 1 296 façons de permuter les lignes respectent les règles, et autant pour les colonnes. Fois 2, avec ou sans miroir : 3 359 232 en tout."
           }
         },
         "zh-Hans" : {
@@ -15962,7 +15962,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Si l’on ne regarde que %1$@, il y a seulement %#@ways@ de placer les mines ici (%2$@). Toujours une mine : %4$@. Toujours sûr : %5$@."
+            "value" : "Si l’on ne regarde que %1$@, il y a seulement %#@ways@ de placer les mines ici (%2$@). À chaque fois, mines : %4$@ ; cases sûres : %5$@."
           },
           "substitutions" : {
             "ways" : {
@@ -16064,7 +16064,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Si l’on ne regarde que %1$@, il y a seulement %#@ways@ de placer les mines ici (%2$@). Toujours une mine : %4$@."
+            "value" : "Si l’on ne regarde que %1$@, il y a seulement %#@ways@ de placer les mines ici (%2$@). À chaque fois, mines : %4$@."
           },
           "substitutions" : {
             "ways" : {
@@ -16166,7 +16166,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Si l’on ne regarde que %1$@, il y a seulement %#@ways@ de placer les mines ici (%2$@). Toujours sûr : %4$@."
+            "value" : "Si l’on ne regarde que %1$@, il y a seulement %#@ways@ de placer les mines ici (%2$@). À chaque fois, cases sûres : %4$@."
           },
           "substitutions" : {
             "ways" : {
@@ -16694,7 +16694,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "A : %1$@. B : %2$@. En commun (%#@mines@ en tout) : %3$@. A seul (sûr) : %5$@. B seul (mine) : %6$@."
+            "value" : "A : %1$@. B : %2$@. En commun (%#@mines@) : %3$@. Dans A seul (sûres) : %5$@. Dans B seul (mines) : %6$@."
           },
           "substitutions" : {
             "mines" : {
@@ -16832,7 +16832,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ demandent encore %#@mines@ en tout, dont exactement %4$lld dans %3$@. Leurs autres cases indéterminées sont donc des mines : %5$@."
+            "value" : "%1$@ demandent encore %#@mines@ en tout, dont exactement %4$lld dans %3$@ (cases indéterminées). Leurs autres cases indéterminées sont donc des mines : %5$@."
           },
           "substitutions" : {
             "mines" : {
@@ -16992,7 +16992,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Aucune technique n’explique cette étape, voici donc la réponse. Mine : %@."
+            "value" : "Aucune technique à montrer pour cette étape, voici donc la réponse. Mines : %@."
           }
         },
         "zh-Hans" : {
@@ -17028,7 +17028,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Aucune technique n’explique cette étape, voici donc la réponse. Sûr : %@."
+            "value" : "Aucune technique à montrer pour cette étape, voici donc la réponse. Cases sûres : %@."
           }
         },
         "zh-Hans" : {
@@ -17108,7 +17108,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ demande encore %#@mines@, dont exactement %4$lld dans %3$@. Ses autres cases indéterminées sont donc des mines : %5$@."
+            "value" : "%1$@ demande encore %#@mines@, dont exactement %4$lld dans %3$@ (cases indéterminées). Ses autres cases indéterminées sont donc des mines : %5$@."
           },
           "substitutions" : {
             "mines" : {
@@ -17718,7 +17718,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Marquage continu"
+            "value" : "Marquage au toucher"
           }
         },
         "zh-Hans" : {

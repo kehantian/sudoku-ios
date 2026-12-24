@@ -114,11 +114,36 @@ final class L10nFrenchTests: XCTestCase {
     }
 
     /// The parts of a Killer sentence: cage and filled digits, the reason, the combinations, what goes. The cells and
-    /// the sum are named apart, and the digits go 「dans les 3 cases」: 「1 des 3 cases」 reads as a number of cells.
+    /// the sum are named apart, and the digits go 「dans les 3 cases」: 「1 des 3 cases」 reads as a number of cells. The
+    /// reason (`explain.cage.why.*`) says which digits are not repeated and which have no cell, one or several alike.
     func testCageSentence() {
         check(S.explainSentence(L10nGoldens.cageStep, evidence: L10nGoldens.cageEvidence, cages: []),
-              "Cage de 4 cases (somme 26) avec déjà 7 : reste 19 pour 3 cases. Seuls choix hors 7 : 5+6+8, 4+6+9 ou "
-              + "2+8+9. Aucun n’a 1 ni 3 : éliminez 1 et 3 dans les 3 cases.")
+              "Cage de 4 cases (somme 26) avec déjà 7 : reste 19 pour 3 cases. Seuls choix sans répéter 7 : 5+6+8, "
+              + "4+6+9 ou 2+8+9. Aucun n’a 1 ni 3 : éliminez 1 et 3 dans les 3 cases.")
+        let start: String = "Cage de 4 cases (somme 26) avec déjà 7 : reste 19 pour 3 cases. "
+        let end: String = " : 4+6+9. Ne gardez que 4, 6 et 9 dans les 3 cases."
+        check(L10nFrenchTests.combination(filled: [7], reused: true, missing: [2]),
+              start + "Seul choix sans répéter 7 (et aucune case pour 2)" + end)
+        check(L10nFrenchTests.combination(filled: [7], reused: false, missing: [2, 5]),
+              start + "Seul choix (aucune case pour 2 et 5)" + end)
+        check(L10nFrenchTests.combination(filled: [], reused: false, missing: [2]),
+              "Cage de 3 cases, somme 19. Seul choix (aucune case pour 2)" + end)
+    }
+
+    /// A cage with three empty cells that can only be 4+6+9; `missing` digits have no cell in it.
+    private static func combination(filled: [UInt8], reused: Bool, missing: [Int]) -> String {
+        let placed: Int = filled.reduce(0) { (sum: Int, d: UInt8) -> Int in sum + Int(d) }
+        let facts = CageFacts(cage: 0, cellCount: filled.count + 3, total: placed + 19, filled: filled,
+                              emptyCells: [20, 29, 30], remaining: 19,
+                              candidates: 0x1FF & ~L10nGoldens.mask(missing), allowed: [L10nGoldens.mask([4, 6, 9])],
+                              excludedByFilled: reused ? [L10nGoldens.mask([7, 4, 8])] : [],
+                              excludedByCandidates: missing.isEmpty ? [] : [L10nGoldens.mask(missing + [8, 9])])
+        let step = SolveStep(technique: Technique.cageCombination, variant: StepVariant.plain, placements: [],
+                             eliminations: [CellDigit(cell: 20, digit: 1)], cells: [20, 29, 30], digits: 0, houses: [],
+                             cages: [0])
+        let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                    changed: [20], cage: facts, region: nil)
+        return S.explainSentence(step, evidence: evidence, cages: [])
     }
 
     /// 「ni」 in the negative lists (`list.or.*`), which reads right after 「aucun n’a」 for one digit, two and more; 「et」
@@ -163,7 +188,7 @@ final class L10nFrenchTests: XCTestCase {
     /// in the rule of 45, and the article of the region: 「la région 6」, 「les lignes 3 à 4」.
     func testRuleOf45NamesItsRegion() {
         let line: [Int] = [14, 9, 15]
-        let cages: String = "cages de 14, 9 et 15 (total 38). En ligne 4, colonne 7, il reste 45 − 38 = 7."
+        let cages: String = "cages de sommes 14, 9 et 15 (total 38). En ligne 4, colonne 7, il reste 45 − 38 = 7."
         let regions: [([House], [Int], String)] = [
             ([House.row(3)], line, "Dans la ligne 4, les 9 cases font 45. Entièrement dans cette ligne : " + cages),
             ([House.column(6)], line,
@@ -189,7 +214,9 @@ final class L10nFrenchTests: XCTestCase {
     }
 
     /// Units have their article (「la ligne 3」, 「les régions 1 et 2」), a clue is masculine (「le 2」, 「autour de lui」,
-    /// 「qu’il a」), and the subject sets the verb and 「ses」 / 「leurs」. 交叠 names the shared cells and each side's own.
+    /// 「qu’il a」), and the subject sets the verb and 「ses」 / 「leurs」. 交叠 names the shared cells and each side's own:
+    /// 「dans A seul」, not a verdict on all of A. 包含 and 区域计数 count only the undecided cells of the inner group. Cell
+    /// lists follow a plural label (「cases sûres : 」), so one cell and several both fit.
     func testMinefieldSentences() throws {
         let expected: [(String, String)] = [
             ("unit.mines column",
@@ -199,14 +226,31 @@ final class L10nFrenchTests: XCTestCase {
              "Le 2 en ligne 3, colonne 3 demande encore 1 mine autour de lui, exactement autant qu’il a de voisines "
              + "indéterminées (ligne 4, colonne 2). Chacune est donc une mine."),
             ("overlap both",
-             "A : la ligne 3. B : le voisinage de la case ligne 2, colonne 2. En commun (1 mine en tout) : ligne 3, "
-             + "colonnes 1 et 2. A seul (sûr) : colonne 6. B seul (mine) : ligne 1, colonne 2."),
+             "A : la ligne 3. B : le voisinage de la case ligne 2, colonne 2. En commun (1 mine) : ligne 3, "
+             + "colonnes 1 et 2. Dans A seul (sûres) : colonne 6. Dans B seul (mines) : ligne 1, colonne 2."),
+            ("subset unitInUnit mines",
+             "La région 4 demande encore 3 mines, dont exactement 1 dans la ligne 5 (cases indéterminées). Ses autres "
+             + "cases indéterminées sont donc des mines : lignes 4 et 6, colonne 2."),
             ("region band safe",
              "Les lignes 1 et 2 demandent encore 2 mines, forcément dans les régions 1 et 2, qui n’en demandent pas "
              + "plus. Les autres cases indéterminées y sont donc sûres : ligne 3, colonne 1."),
+            ("region stack mines",
+             "Les régions 1 et 4 demandent encore 4 mines en tout, dont exactement 2 dans les colonnes 1 et 2 (cases "
+             + "indéterminées). Leurs autres cases indéterminées sont donc des mines : lignes 3 et 4, colonne 3."),
             ("cases safe, one constraint",
              "Si l’on ne regarde que le 2 en ligne 5, colonne 5, il y a seulement 3 façons de placer les mines ici "
-             + "(ces 4 cases). Toujours sûr : ligne 6, colonne 4."),
+             + "(ces 4 cases). À chaque fois, cases sûres : ligne 6, colonne 4."),
+            ("cases mines, two constraints",
+             "Si l’on ne regarde que la ligne 3 et le 1 en ligne 2, colonne 2, il y a seulement 2 façons de placer "
+             + "les mines ici (ligne 3, colonnes 1, 2 et 3). À chaque fois, mines : ligne 3, colonne 3."),
+            ("cases both, four constraints",
+             "Si l’on ne regarde que les 4 contraintes en surbrillance, il y a seulement 4 façons de placer les mines "
+             + "ici (ces 5 cases). À chaque fois, mines : ligne 3, colonne 3 ; cases sûres : lignes 4 et 5, "
+             + "colonne 3."),
+            ("reveal mine",
+             "Aucune technique à montrer pour cette étape, voici donc la réponse. Mines : ligne 4, colonne 2."),
+            ("reveal safe",
+             "Aucune technique à montrer pour cette étape, voici donc la réponse. Cases sûres : ligne 4, colonne 3."),
         ]
         for (name, text) in expected {
             check(try L10nFrenchTests.mineSentence(name), text, name)
@@ -222,17 +266,17 @@ final class L10nFrenchTests: XCTestCase {
         return S.mineExplainSentence(sample.step)
     }
 
-    // MARK: - Which cell, how many (lessons of the S4 review)
+    // MARK: - Which cell, how many (lessons of the S4 and S5 reviews)
 
-    /// 笼内枚举 of one candidate names the cell that loses it; the filled cage says how many cells are left, one or
-    /// several.
+    /// 笼内枚举 of one candidate names the cell that loses it and why the rest fails (the candidates of the other cells);
+    /// the filled cage says how many cells are left, one or several.
     func testCageEnumerationNamesTheCell() {
         check(L10nFrenchTests.enumeration(filled: [2], empty: [20, 29, 30, 38], left: 21, removed: [8]),
               "Cage de 5 cases (somme 23) avec déjà 2 : reste 21 pour 4 cases. Éliminez le 8 en ligne 3, colonne 3 : "
-              + "avec ce 8, il resterait 13 pour 3 autres cases, c’est impossible.")
+              + "avec ce 8, les candidats des 3 autres cases ne peuvent pas faire 13.")
         check(L10nFrenchTests.enumeration(filled: [], empty: [20, 29], left: 14, removed: [7]),
               "Cage de 2 cases, somme 14. Éliminez le 7 en ligne 3, colonne 3 : "
-              + "avec ce 7, il resterait 7 pour 1 autre case, c’est impossible.")
+              + "avec ce 7, il resterait 7 pour 1 autre case, qui n’a pas de candidat 7.")
         check(L10nFrenchTests.enumeration(filled: [2, 5], empty: [20], left: 9, removed: [7, 8]),
               "Cage de 3 cases (somme 16) avec déjà 2 et 5 : reste 9 pour 1 case. "
               + "Aucune combinaison avec un candidat rouge ne donne 9 : 2 candidats à éliminer.")
@@ -252,36 +296,168 @@ final class L10nFrenchTests: XCTestCase {
         return S.explainSentence(step, evidence: evidence, cages: [])
     }
 
-    /// 笼子必有数 of a partly filled cage: only the digit is tied to the unit, not all the cells that are left.
-    func testCageLockOfAFilledCage() {
+    /// 笼子必有数: the digit is the one of the cage (「le 1 de la cage」), only its cells are tied to the unit, not all the
+    /// cells that are left; the elimination is in the unit's other cells, one or several.
+    func testCageLockNamesTheDigitOfTheCage() {
         let mask: ([Int]) -> UInt16 = L10nGoldens.mask
-        let samples: [([UInt16], String)] = [
-            ([mask([1, 2, 6])], ", seulement 1+2+6, donc avec 1. "),
-            ([mask([1, 3, 5]), mask([1, 2, 6])], ", seulement 1+3+5 ou 1+2+6, toujours avec 1. "),
-            ([mask([1, 3, 5]), mask([1, 2, 6]), mask([1, 8])], " (les 3 combinaisons ci-dessous), toujours avec 1. "),
+        let one: [UInt16] = [mask([1, 2, 6])]
+        let two: [UInt16] = [mask([1, 3, 5]), mask([1, 2, 6])]
+        let three: [UInt16] = [mask([1, 3, 5]), mask([1, 2, 6]), mask([1, 8])]
+        let filled: String = "Cage de 5 cases (somme 22) avec déjà 4 et 9 : reste 9 pour 3 cases"
+        let empty: String = "Cage de 3 cases, somme 9 : seulement "
+        let samples: [([UInt8], [UInt16], String)] = [
+            ([4, 9], one, filled + ", seulement 1+2+6, donc avec 1. "),
+            ([4, 9], two, filled + ", soit 1+3+5 ou 1+2+6, toujours avec 1. "),
+            ([4, 9], three, filled + " (3 combinaisons ci-dessous), toujours avec 1. "),
+            ([], one, empty + "1+2+6, donc avec 1. "),
+            ([], two, empty + "1+3+5 ou 1+2+6, toujours avec 1. "),
+            ([], three, empty + "les 3 combinaisons ci-dessous, toujours avec 1. "),
         ]
-        for (combos, words) in samples {
-            let cage = CageFacts(cage: 0, cellCount: 5, total: 22, filled: [4, 9], emptyCells: [70, 78, 79], remaining: 9,
-                                 candidates: 0x1FF, allowed: combos, excludedByFilled: [], excludedByCandidates: [])
-            let lock = CageLockFacts(cage: cage, digit: 1, holders: [78, 79], unit: House.row(8))
-            let step = SolveStep(technique: Technique.cageLock, variant: StepVariant.plain, placements: [],
-                                 eliminations: [CellDigit(cell: 72, digit: 1), CellDigit(cell: 73, digit: 1)],
-                                 cells: [78, 79], digits: mask([1]), houses: [House.row(8)], cages: [0])
-            let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
-                                        changed: [72, 73], cage: cage, region: nil, cageLock: lock)
-            check(S.explainSentence(step, evidence: evidence, cages: []),
-                  "Cage de 5 cases (somme 22) avec déjà 4 et 9 : reste 9 pour 3 cases" + words
-                  + "Ce 1 ne va que dans la ligne 9 : éliminez-y le 1 dans 2 autres cases.")
+        for (digits, combos, words) in samples {
+            let end: String = "Le 1 de la cage ne va que dans la ligne 9 : éliminez-y le 1 dans "
+            check(L10nFrenchTests.cageLock(filled: digits, combos: combos, removed: [72, 73]),
+                  words + end + "2 autres cases.")
+            check(L10nFrenchTests.cageLock(filled: digits, combos: combos, removed: [72]),
+                  words + end + "1 autre case.")
         }
     }
 
-    /// 45 法则（两格）, difference forms: the cells are counted first, then the sums compared; 「une en dehors」 is written
-    /// out, because 「la ligne 1, 1 en dehors」 would run two numbers together.
+    /// A cage with three empty cells that make 9; its 1 lies in row 9, whose cells `removed` lose the 1.
+    private static func cageLock(filled: [UInt8], combos: [UInt16], removed: [Int]) -> String {
+        let placed: Int = filled.reduce(0) { (sum: Int, d: UInt8) -> Int in sum + Int(d) }
+        let cage = CageFacts(cage: 0, cellCount: filled.count + 3, total: placed + 9, filled: filled,
+                             emptyCells: [70, 78, 79], remaining: 9, candidates: 0x1FF, allowed: combos,
+                             excludedByFilled: [], excludedByCandidates: [])
+        let lock = CageLockFacts(cage: cage, digit: 1, holders: [78, 79], unit: House.row(8))
+        let step = SolveStep(technique: Technique.cageLock, variant: StepVariant.plain, placements: [],
+                             eliminations: removed.map { (cell: Int) -> CellDigit in CellDigit(cell: cell, digit: 1) },
+                             cells: [78, 79], digits: L10nGoldens.mask([1]), houses: [House.row(8)], cages: [0])
+        let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                    changed: removed, cage: cage, region: nil, cageLock: lock)
+        return S.explainSentence(step, evidence: evidence, cages: [])
+    }
+
+    /// 笼间组合 without a shared digit: the other cage would miss its sum. The verb goes with the number of combinations.
+    func testCageClashNamesTheSumThatFails() {
+        let mask: ([Int]) -> UInt16 = L10nGoldens.mask
+        let long: UInt16 = mask([1, 2, 3, 4, 5, 6])
+        let samples: [(Int, [UInt16], [UInt8], String)] = [
+            (3, [mask([1, 3, 5])], [3, 5],
+             "Si cette cage (3 cases, somme 9) était 1+3+5, une autre cage de la région 3 (2 cases) n’atteindrait plus "
+             + "sa somme de 12. Ce n’est donc pas 1+3+5 : 2 candidats rouges à éliminer."),
+            (3, [mask([1, 3, 5]), mask([2, 3, 4])], [3],
+             "Cage de 3 cases (somme 9) : 2 combinaisons empêcheraient une autre cage de la région 3 (2 cases) "
+             + "d’atteindre sa somme de 12. 1 candidat rouge à éliminer."),
+            (6, [long], [3, 5],
+             "Cage de 6 cases (somme 21) : 1 combinaison empêcherait une autre cage de la région 3 (2 cases) "
+             + "d’atteindre sa somme de 12. 2 candidats rouges à éliminer."),
+        ]
+        for (count, dropped, removed, text) in samples {
+            let total: Int = count == 3 ? 9 : 21
+            let cage = CageFacts(cage: 0, cellCount: count, total: total, filled: [], emptyCells: Array(0..<count),
+                                 remaining: total, candidates: 0x1FF, allowed: dropped, excludedByFilled: [],
+                                 excludedByCandidates: [])
+            let other = CageFacts(cage: 1, cellCount: 2, total: 12, filled: [], emptyCells: [7, 8], remaining: 12,
+                                  candidates: 0x1FF, allowed: [mask([3, 9]), mask([5, 7])], excludedByFilled: [],
+                                  excludedByCandidates: [])
+            let clash = CageClashFacts(cage: cage, other: other, unit: House.box(2), required: 0, dropped: dropped,
+                                       kept: [])
+            let step = SolveStep(technique: Technique.cageClash, variant: StepVariant.plain, placements: [],
+                                 eliminations: removed.map { (d: UInt8) -> CellDigit in CellDigit(cell: 0, digit: d) },
+                                 cells: [0], digits: 0, houses: [House.box(2)], cages: [0, 1])
+            let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                        changed: [0], cage: cage, region: nil, cageClash: clash)
+            check(S.explainSentence(step, evidence: evidence, cages: []), text)
+        }
+    }
+
+    /// 45 法则 outie: the surplus is the value of the cell outside, less what is already placed there.
+    func testOutieOfTheRuleOf45() {
+        let samples: [(Int, Int, String)] = [
+            (0, 5, "soit 5 de plus que 45. Ce surplus est la valeur de la case qui dépasse (ligne 4, colonne 7) : 5."),
+            (7, 12, "soit 12 de plus que 45. De ce surplus, retirez 7 en chiffres placés dehors : il reste 5 en "
+             + "ligne 4, colonne 7."),
+        ]
+        for (filled, extra, words) in samples {
+            let sums: [Int] = [14, 21, 10 + extra]
+            let cages: [Cage] = sums.enumerated().map { (k: Int, sum: Int) -> Cage in Cage(cells: [k], sum: sum) }
+            let step = SolveStep(technique: Technique.ruleOf45, variant: StepVariant.outie,
+                                 placements: [CellDigit(cell: 33, digit: 5)], eliminations: [], cells: [33],
+                                 digits: L10nGoldens.mask([5]), houses: [House.row(2)])
+            let region = RegionFacts(houses: [House.row(2)], total: 45, insideCages: [], insideSum: 0,
+                                     touchingCages: [0, 1, 2], touchingSum: 45 + extra, filledInside: 0,
+                                     filledOutside: filled)
+            let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                        changed: [33], cage: nil, region: region)
+            check(S.explainSentence(step, evidence: evidence, cages: cages),
+                  "En tout ou en partie dans la ligne 3 : cages de sommes 14, 21 et \(10 + extra) "
+                  + "(total \(45 + extra)), " + words)
+        }
+    }
+
+    /// X翼: the digit, not the column, takes a line; each of the two lines a different one.
+    func testXWingInBothDirections() {
+        let rows: [House] = [House.row(1), House.row(6)]
+        let columns: [House] = [House.column(2), House.column(7)]
+        check(L10nFrenchTests.xWing(columns + rows),
+              "Dans les colonnes 3 et 8, le 4 ne va que dans les lignes 2 et 7. Chaque colonne a son 4 dans une ligne "
+              + "différente : éliminez le 4 dans 1 autre case de ces deux lignes.")
+        check(L10nFrenchTests.xWing(rows + columns),
+              "Dans les lignes 2 et 7, le 4 ne va que dans les colonnes 3 et 8. Chaque ligne a son 4 dans une colonne "
+              + "différente : éliminez le 4 dans 1 autre case de ces deux colonnes.")
+    }
+
+    private static func xWing(_ houses: [House]) -> String {
+        let step = SolveStep(technique: Technique.xWing, variant: StepVariant.plain, placements: [],
+                             eliminations: [CellDigit(cell: 9, digit: 4)], cells: [11, 16, 56, 61],
+                             digits: L10nGoldens.mask([4]), houses: houses)
+        return S.explainSentence(step, evidence: L10nGoldens.plainEvidence([9]), cages: [])
+    }
+
+    /// 直接给出: no technique to show here, not 「no technique explains this」.
+    func testReveal() {
+        let cell = SolveStep(technique: Technique.reveal, variant: StepVariant.plain,
+                             placements: [CellDigit(cell: 28, digit: 6)], eliminations: [], cells: [28], digits: 0,
+                             houses: [])
+        check(S.explainSentence(cell, evidence: L10nGoldens.plainEvidence([28]), cages: []),
+              "Aucune technique à montrer pour cette étape, voici donc la réponse en ligne 4, colonne 2 : 6.")
+        let noCell = SolveStep(technique: Technique.reveal, variant: StepVariant.plain, placements: [],
+                               eliminations: [], cells: [], digits: L10nGoldens.mask([6]), houses: [])
+        check(S.explainSentence(noCell, evidence: L10nGoldens.plainEvidence([]), cages: []),
+              "Aucune technique à montrer pour cette étape, voici donc la réponse : 6.")
+    }
+
+    /// Texts of the game and the lessons that the S5 review found unclear.
+    func testWordingOfTheReview() {
+        XCTAssertEqual(S.idleHintTry(10), "Regardez en ligne 2, colonne 2")
+        XCTAssertEqual(S.mineKeyLatch, "Marquage au toucher")
+        XCTAssertEqual(S.outcomeSkipped, "Ignorée")
+        XCTAssertTrue(S.skipConfirmMessage.hasSuffix("sera marquée comme ignorée."), S.skipConfirmMessage)
+        XCTAssertEqual(LessonCopy.title(LessonID.seventeen), "Au moins 17 au début")
+        XCTAssertEqual(LessonCopy.title(LessonID.integerProgram), "Choix et équations")
+        XCTAssertEqual(LessonCopy.title(LessonID.killerMath), "Le Killer en chiffres")
+        let facts: [(LessonID, Int, String)] = [
+            (LessonID.cageClash, 0, "entièrement dans une même ligne"),
+            (LessonID.killerMath, 3, "les cases d’une cage situées dans cette ligne font 6"),
+            (LessonID.latin, 0, "chaque chiffre apparaît une fois par ligne et par colonne"),
+            (LessonID.seventeen, 0, "Ici, trop peu de chiffres donnés"),
+            (LessonID.symmetry, 1, "une matrice carrée"),
+            (LessonID.symmetry, 2, "avec ou sans miroir"),
+            (LessonID.sum45, 0, "quatre paires de 10"),
+            (LessonID.coloring, 2, "Deux points reliés n’ont jamais la même."),
+        ]
+        for (lesson, card, words) in facts {
+            XCTAssertTrue(LessonCopy.texts(lesson)[card].contains(words), LessonCopy.texts(lesson)[card])
+        }
+    }
+
+    /// 45 法则（两格）, difference forms: the cells are counted first, then the sum in a sentence of its own, then the
+    /// values compared; 「une dehors」 is written out, because 「la ligne 1, 1 dehors」 would run two numbers together.
     func testPairOf45Difference() {
         let samples: [(Int, String)] = [
-            (2, "soit 45 + 2. La case en dehors vaut 2 de plus que la case restante. "),
-            (-3, "soit 45 − 3. La case en dehors vaut 3 de moins que la case restante. "),
-            (0, "soit 45. La case en dehors est égale à la case restante. "),
+            (2, "Total : 45 + 2. La case dehors vaut 2 de plus que la case restante. "),
+            (-3, "Total : 45 − 3. La case dehors vaut 3 de moins que la case restante. "),
+            (0, "Total : 45. La case dehors a la même valeur que la case restante. "),
         ]
         for (value, words) in samples {
             let sums: [Int] = [14, 9, 22 + value]
@@ -296,8 +472,8 @@ final class L10nFrenchTests: XCTestCase {
             let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
                                         changed: [31], cage: nil, region: nil, pair45: facts)
             check(S.explainSentence(step, evidence: evidence, cages: cages),
-                  "Prenons les cages de 14, 9 et \(22 + value) (total \(45 + value)) : 8 cases dans la ligne 4, une en "
-                  + "dehors, " + words + "1 candidat sans partenaire à éliminer.")
+                  "Les cages de sommes 14, 9 et \(22 + value) (total \(45 + value)) : 8 cases dans la ligne 4, une "
+                  + "dehors. " + words + "1 candidat sans partenaire à éliminer.")
         }
         // The short titles of the rule's variants (20 characters at most).
         XCTAssertEqual(S.techniqueName(Technique.ruleOf45, houses: []), "Règle des 45")

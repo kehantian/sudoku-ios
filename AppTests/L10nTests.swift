@@ -103,7 +103,7 @@ final class L10nTests: XCTestCase {
         let texts: [(String, String)] = [("zh-Hans", "用于保存成绩图片。"), ("zh-Hant", "用於儲存成績圖片。"),
                                          ("en", "Used to save your result image."),
                                          ("de", "Damit du dein Ergebnisbild in „Fotos“ sichern kannst."),
-                                         ("fr", "Sert à enregistrer l’image de votre résultat dans Photos.")]
+                                         ("fr", "Pour enregistrer l’image de votre résultat dans Photos.")]
         for (language, text) in texts {
             guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
                   let bundle = Bundle(path: path) else {

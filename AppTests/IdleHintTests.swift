@@ -986,7 +986,7 @@ final class IdleHintTests: XCTestCase {
         L10n.use(language: "de")
         XCTAssertEqual(IdleHintCopy.text(hint, voice: S.ExplainVoice.spoken), "Versuch mal Zeile 2, Spalte 2")
         L10n.use(language: "fr")
-        XCTAssertEqual(IdleHintCopy.text(hint, voice: S.ExplainVoice.spoken), "Essayez ligne 2, colonne 2")
+        XCTAssertEqual(IdleHintCopy.text(hint, voice: S.ExplainVoice.spoken), "Regardez en ligne 2, colonne 2")
         XCTAssertEqual(IdleHintCopy.text(NextHint.mistakes([37]), voice: S.ExplainVoice.visible), S.stillWrong)
         XCTAssertEqual(IdleHintCopy.text(NextHint.none, voice: S.ExplainVoice.visible), "")
     }

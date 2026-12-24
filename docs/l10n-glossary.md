@@ -85,13 +85,18 @@ several arguments, the sentence comes first and names the part that changes; kee
   `il y a seulement %lld façon`, not `il n’y a que …`.
 - Digits go `dans les 3 cases`, never `des 3 cases`: `éliminez 4 des 3 cases` reads as a number of cells. No number
   after a comma that follows a unit or a number: `Dans la ligne 3, les chiffres 2 et 5`, `8 cases dans la colonne 1,
-  une en dehors`.
+  une dehors`.
+- Cages by their sums: `cages de sommes 14, 9 et 15`, because `cages de 14` reads as a size. A cell never equals a cell
+  or a surplus; its value does: `la case dehors a la même valeur que …`.
+- The digit a cage must hold is `le 1 de la cage`; `éliminez-y le 1` then means the unit named just before.
+- A list of cells after a label takes a plural label, also for one cell: `Mines : …`, `cases sûres : …`.
 - A digit is masculine: `le 7`, `placez-le ici`. A sum of digits is `8 en chiffres placés`, not `8 déjà placés`.
 - `vous` and the imperative (`Éliminez …`, `Touchez …`); buttons are infinitives (`Partager`, `Rejouer`).
 - Words: 提示 (hint) `indice`, 提示数 / 已知数 (givens) `chiffres donnés`, 线索数 (minefield) `cases chiffrées`, 划掉
   `éliminer`, 填 `placer`, 候选 `candidat`, 棋盘 and 题 `grille`, 一局 `partie`, 关卡 `niveau`, 连胜 `série`, 未定
-  `indéterminée`, 安全 `sûre`, 周围 `le voisinage`, 答案 (of a puzzle) `solution`, 存储 (image) `enregistrer`, 45 法则
-  `règle des 45` (`Règle 45 (…)` in the titles of its variants, 20 characters at most).
+  `indéterminée`, 安全 `sûre`, 跳过 `passer` (button) and `ignorée` (result), 周围 `le voisinage`, 答案 (of a puzzle)
+  `solution`, 存储 (image) `enregistrer`, 45 法则 `règle des 45` (`Règle 45 (…)` in the titles of its variants, 20
+  characters at most).
 
 **Spanish**
 - `la fila`, `la columna`, `la caja`: all feminine.

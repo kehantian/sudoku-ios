@@ -137,7 +137,7 @@ final class QuickActionTests: XCTestCase {
                    "Abbrechen"],
             "fr": ["Recommencer cette partie\u{00A0}?",
                    "Les chiffres saisis, les notes et le temps seront effacés. Cette action est irréversible.",
-                   "Passer cette grille\u{00A0}?", "Votre série prendra fin et cette grille comptera comme passée.",
+                   "Passer cette grille\u{00A0}?", "Votre série prendra fin et la grille sera marquée comme ignorée.",
                    "Annuler"],
         ]
         for (language, texts) in expected {
