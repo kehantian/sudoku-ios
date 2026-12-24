@@ -30,6 +30,13 @@ public struct ShareCardFacts: Hashable, Sendable {
     public let cages: [Cage]
     /// `Puzzle.cageIndexByCell()`: 81 cage indices for killer, [] for classic.
     public let cageOf: [Int]
+    /// Minefield (M5b, plan §5.9): 81 flags, true = a mine of the answer (drawn as an ink bead). [] for the sudoku
+    /// modes and for a malformed minefield puzzle.
+    public let mineLayout: [Bool]
+    /// Minefield: 81 entries, the clue (0...8) of every open cell and -1 elsewhere (`MinefieldBoard.clues`); the card
+    /// writes the number on open cells and leaves the other safe cells blank. [] for the sudoku modes and for a
+    /// malformed minefield puzzle. Memory only, like every field here.
+    public let clueNumbers: [Int8]
 
     public init(state: GameState, request: GenerationRequest, facts: VictoryFacts) {
         self.request = request
@@ -54,6 +61,17 @@ public struct ShareCardFacts: Hashable, Sendable {
         self.givens = flags
         self.cages = puzzle.cages
         self.cageOf = puzzle.cageIndexByCell()
+        if puzzle.mode == .minefield, let board = MinefieldBoard(puzzle: puzzle) {
+            var layout: [Bool] = [Bool](repeating: false, count: 81)
+            for i in board.mines.cells {
+                layout[i] = true
+            }
+            self.mineLayout = layout
+            self.clueNumbers = board.clues
+        } else {
+            self.mineLayout = []
+            self.clueNumbers = []
+        }
     }
 
     public var mode: GameMode {

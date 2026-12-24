@@ -9,6 +9,8 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Batch 6: home, level grid, custom sheet
 
+    /// Home without a saved game (the start card), classic and killer. Light also checks where the title and the cards
+    /// stand on the screen, in all three modes (`checkHomeBalance`).
     @MainActor
     func test01_Home() throws {
         for appearance in UITestSupport.appearances {
@@ -22,20 +24,215 @@ final class ScreenshotTests: XCTestCase {
             tap(app, "mode_killer")
             waitFor(app, "difficulty_expert")
             snap("02-home-killer", appearance: appearance)
+            if appearance == "light" {
+                checkHomeBalance(app, hero: "home_start")
+            }
             app.terminate()
         }
     }
 
+    /// The home's cards in portrait are balanced on the screen (KT: 「现在有点偏下」) and stay put when the mode changes.
+    /// Read in each mode from the frames of the hero (`home_start` / `home_resume`), the mode switch and the last tile;
+    /// the numbers go to the log (`HOME-BALANCE …`).
+    /// - The hero starts below the title bar, and the clear height above it is at most `homeMaxSpaceAbove` of the clear
+    ///   height below the tiles.
+    /// - iPhone: the middle of the cards is about the middle of the screen, the tab bar is at least as far from the
+    ///   tiles as the switch is from the hero, and 「数独」 stands where `checkHomeTitle` wants it.
+    @MainActor
+    private func checkHomeBalance(_ app: XCUIApplication, hero: String) {
+        var before: [CGRect] = []
+        for mode in ["mode_classic", "mode_killer", "mode_minefield"] {
+            // Every frame is read after the tap, which waits for the app to be idle (iPad: rotated back to portrait).
+            tap(app, mode)
+            waitForSelected(app, mode, true)
+            let titleBar: CGRect = waitForHomeTitle(app).frame
+            let card: CGRect = waitFor(app, hero).frame
+            let segment: CGRect = waitFor(app, "mode_classic").frame
+            let tile: CGRect = waitFor(app, "difficulty_custom").frame
+            let pageEnd: CGFloat = isPad ? app.frame.maxY : tabBarTop(app)
+
+            let above: CGFloat = card.minY - titleBar.maxY
+            // A segment lies 4 pt inside the switch.
+            let gap: CGFloat = segment.minY - 4 - card.maxY
+            let below: CGFloat = pageEnd - tile.maxY
+            // How far the middle of the cards lies below the middle of the screen.
+            let offset: CGFloat = (card.minY + tile.maxY) / 2 - app.frame.midY
+            let what: String = UITestSupport.deviceSlug + " " + hero + " " + mode
+            var line: String = what
+            line += " cards=" + points(card.minY) + "-" + points(tile.maxY) + " above=" + points(above)
+            line += " gap=" + points(gap) + " below=" + points(below) + " offset=" + points(offset)
+            print("HOME-BALANCE " + line)
+
+            XCTAssertGreaterThanOrEqual(above, 0, "the hero starts under the title bar: " + line)
+            XCTAssertLessThanOrEqual(above, UITestSupport.homeMaxSpaceAbove * below, "the cards sit too low: " + line)
+            if !isPad {
+                XCTAssertLessThanOrEqual(offset, UITestSupport.homeMaxBelowMiddle, "the cards sit too low: " + line)
+                XCTAssertGreaterThanOrEqual(offset, -UITestSupport.homeMaxAboveMiddle,
+                                            "the cards sit too high: " + line)
+                XCTAssertGreaterThanOrEqual(below, gap - 1, "the tab bar crowds the tiles: " + line)
+                checkHomeTitle(app, card: card, what)
+            }
+
+            let now: [CGRect] = [card, segment, tile]
+            for (frame, old) in zip(now, before) {
+                XCTAssertEqual(frame.minY, old.minY, accuracy: 0.5, "the mode switch moved a card: " + line)
+                XCTAssertEqual(frame.maxY, old.maxY, accuracy: 0.5, "the mode switch resized a card: " + line)
+            }
+            before = now
+        }
+    }
+
+    /// One decimal, e.g. `131.4`.
+    private func points(_ value: CGFloat) -> String {
+        return String(format: "%.1f", Double(value))
+    }
+
+    /// iPhone: 「数独」 stands where a root tab's title should (`readRootTitle`), and its glyphs end at least
+    /// `homeTitleMinGap` above the hero. The numbers go to the log (`HOME-TITLE …`).
+    @MainActor
+    private func checkHomeTitle(_ app: XCUIApplication, card: CGRect, _ what: String) {
+        guard let title = readRootTitle(app, UITestSupport.homeTitleIdentifier, name: UITestSupport.homeTitle,
+                                        above: card.minY, what) else { return }
+        let gap: CGFloat = card.minY - title.ink.bottom
+        let line: String = title.line + " gap=" + points(gap)
+        print("HOME-TITLE " + line)
+        XCTAssertGreaterThanOrEqual(gap, UITestSupport.homeTitleMinGap, "the title crowds the hero: " + line)
+    }
+
+    /// iPhone: the title of the root tab on the screen (`RootTabTitle` in the app) stands in the bar row, a little
+    /// lower than the system would put it (KT: 「"数独"需要在略微往下一点」). Its height is read from the pixels between the
+    /// status bar and `content` (the top edge of what stands below the title), so glyphs that are cut off fail too.
+    /// - Lowering the title did not make the bar any higher than on the pushed screens.
+    /// - VoiceOver finds the title (`identifier`) as `name`, with its frame around the glyphs.
+    /// - The glyphs are whole, and their middle is `rootTitleMiddle` below the status bar.
+    @MainActor
+    private func readRootTitle(_ app: XCUIApplication, _ identifier: String, name: String, above content: CGFloat,
+                               _ what: String) -> RootTitle? {
+        let bar: CGRect = waitForHomeTitle(app, title: name).frame
+        let title: XCUIElement = waitFor(app, identifier)
+        let frame: CGRect = title.frame
+        let strip: CGRect = CGRect(x: frame.minX, y: bar.minY, width: frame.width, height: content - 1 - bar.minY)
+        guard let pixels = ScreenPixels(png: XCUIScreen.main.screenshot().pngRepresentation, screen: app.frame),
+              let ink = pixels.inkEdges(in: strip, step: 0.35) else {
+            XCTFail("no title in the bar row: " + what)
+            return nil
+        }
+
+        let middle: CGFloat = (ink.top + ink.bottom) / 2 - bar.minY
+        var line: String = what + " ink=" + points(ink.top) + "-" + points(ink.bottom) + " middle=" + points(middle)
+        line += " element=" + points(frame.minY) + "-" + points(frame.maxY)
+        line += " bar=" + points(bar.minY) + "-" + points(bar.maxY)
+        XCTAssertEqual(Double(bar.height), UITestSupport.compactTitleBarAllowance, accuracy: 1,
+                       "the bar is not as high as on the pushed screens: " + line)
+        XCTAssertEqual(title.label, name, "the title for VoiceOver: " + line)
+        XCTAssertGreaterThanOrEqual(ink.bottom - ink.top, UITestSupport.rootTitleMinHeight,
+                                    "the title is cut off: " + line)
+        XCTAssertTrue(UITestSupport.rootTitleMiddle.contains(middle), "the title stands too high or too low: " + line)
+        XCTAssertTrue(frame.minY <= ink.top && ink.bottom <= frame.maxY, "VoiceOver's frame is off the title: " + line)
+        return RootTitle(bar: bar, frame: frame, ink: ink, middle: middle, line: line, pixels: pixels)
+    }
+
+    /// The title of 记录, 教学 or 更多 with its list at the top (`readRootTitle`), and where the list starts: the top edge
+    /// of its first element `first` is `starts` below the bar. The numbers go to the log (`TAB-TITLE …`). iPad: the
+    /// title is the system's large one, without an identifier (nil).
+    @MainActor
+    private func readListTitle(_ app: XCUIApplication, _ identifier: String, name: String, first: String,
+                               starts: ClosedRange<CGFloat>, _ appearance: String) -> RootTitle? {
+        let top: XCUIElement = waitFor(app, first)
+        if isPad {
+            XCTAssertFalse(element(app, identifier).exists, identifier + " on iPad")
+            return nil
+        }
+        let bar: CGRect = waitForHomeTitle(app, title: name).frame
+        let what: String = UITestSupport.deviceSlug + " " + appearance + " " + identifier
+        // Nothing but the title is drawn above the list's top margin (`RootTabTitle.listTopMargin`, 16 pt).
+        guard let title = readRootTitle(app, identifier, name: name, above: bar.maxY + 14, what) else { return nil }
+        let start: CGFloat = top.frame.minY - bar.maxY
+        let line: String = title.line + " " + first + "=" + points(start)
+        print("TAB-TITLE " + line)
+        XCTAssertTrue(starts.contains(start), "the list starts too close to the title or too far from it: " + line)
+        return title
+    }
+
+    /// The titles of the root tabs, read in one launch, are level (KT: 「首页位置满意，顺手把记录、教学、更多三个 Tab 的标题高度
+    /// 也齐平一下」) and start at the same margin.
+    @MainActor
+    private func checkRootTitles(_ titles: [RootTitle], levelWith home: RootTitle) {
+        for title in titles {
+            let line: String = title.line + ", home: " + home.line
+            XCTAssertEqual(title.frame.minX, home.frame.minX, accuracy: 0.5, "another margin: " + line)
+            XCTAssertEqual(title.frame.minY, home.frame.minY, accuracy: 0.5, "not level: " + line)
+            XCTAssertEqual(title.frame.height, home.frame.height, accuracy: 0.5, "another size: " + line)
+            XCTAssertEqual(title.middle, home.middle, accuracy: 1, "the glyphs are not level: " + line)
+        }
+    }
+
+    /// The bar row of a scrolled list looks as it did at rest: the title has not moved, and nothing that scrolled up
+    /// shows through behind it (`RootTabTitleCover`).
+    @MainActor
+    private func checkNothingShowsBehindTheTitle(_ app: XCUIApplication, _ identifier: String, rest: RootTitle) {
+        XCTAssertEqual(element(app, identifier).frame.minY, rest.frame.minY, accuracy: 0.5, "it moved: " + rest.line)
+        // The scroll indicator is at the trailing edge.
+        let row: CGRect = CGRect(x: rest.bar.minX, y: rest.bar.minY, width: rest.bar.width - 16,
+                                 height: rest.bar.height)
+        guard let pixels = ScreenPixels(png: XCUIScreen.main.screenshot().pngRepresentation, screen: app.frame),
+              let change = pixels.change(from: rest.pixels, in: row) else {
+            XCTFail("no pixels of the bar row: " + rest.line)
+            return
+        }
+        print("TAB-TITLE " + rest.line + " scrolled-change=" + String(format: "%.3f", change))
+        XCTAssertLessThanOrEqual(change, UITestSupport.rootTitleMaxChange, "rows show behind the title: " + rest.line)
+    }
+
+    /// The back button of a pushed screen carries the name of the root tab (for VoiceOver; iOS 26 draws only the
+    /// chevron).
+    @MainActor
+    private func checkBackButton(_ app: XCUIApplication, named title: String) {
+        let back: XCUIElement = app.navigationBars.buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no back button named " + title)
+    }
+
+    /// The level list with the next level near the top (8: the list opens at level 1) and far down
+    /// (`checkFarLevels`). The back button carries the name of the home (`checkBackButton`).
     @MainActor
     func test02_LevelGrid() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance, extraArguments: UITestSupport.progressArguments)
             tap(app, "difficulty_easy")
-            waitFor(app, "level_1")
             waitFor(app, "levels_next")
+            checkBackButton(app, named: UITestSupport.homeTitle)
+            XCTAssertTrue(waitUntilHittable(element(app, "level_1"), timeout: UITestSupport.defaultTimeout),
+                          "level_1 is not on the first screen (next level 8)")
             snap("03-levels", appearance: appearance)
+            if appearance == "dark" {
+                // Polish P1 (A2): the main button is the deep blue in dark too, so its white label stays readable.
+                checkFillContrast(app, "levels_next", minimum: UITestSupport.prominentFillMinContrast,
+                                  "dark levels_next")
+            }
             app.terminate()
+            checkFarLevels(appearance: appearance)
         }
+    }
+
+    /// Polish P4 (A8): with 140 levels done the list opens with level 141 in view, whole and above the docked 下一关
+    /// (on an iPad in portrait it is on the first screen anyway). Shot `57-levels-far`; then a tap on the tile, with no
+    /// scrolling before it, opens the game.
+    @MainActor
+    private func checkFarLevels(appearance: String) {
+        let app = launchApp(appearance: appearance, extraArguments: UITestSupport.farProgressArguments)
+        tap(app, "difficulty_easy")
+        waitForLabel(app, "levels_next", containing: String(UITestSupport.farLevel))
+        let identifier: String = "level_" + String(UITestSupport.farLevel)
+        let level: XCUIElement = element(app, identifier)
+        XCTAssertTrue(waitUntilHittable(level, timeout: UITestSupport.defaultTimeout),
+                      identifier + " is not in view when the list opens")
+        let dock: CGRect = waitFor(app, "levels_next").frame
+        XCTAssertLessThanOrEqual(level.frame.maxY, dock.minY, identifier + " lies behind 下一关")
+        snap("57-levels-far", appearance: appearance)
+        level.tap()
+        waitFor(app, "cell_1_1", timeout: 30)
+        app.terminate()
     }
 
     @MainActor
@@ -146,39 +343,30 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Level 3 with no seeded progress: its first clear is a time record (APP-8, KT Q3), so the victory screen shows
-    /// the trophy and the `completion_time` label says 「新纪录」. Then the share page of that game: `41-share-card`.
+    /// the trophy and the `completion_time` label says 「新纪录」. Then the share page of that game: `41-share-card`
+    /// (iPad, light: also `41-share-card-landscape`).
     @MainActor
     func test07_Completion() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance,
                                 extraArguments: UITestSupport.fixtureArguments("classic-almost"))
+            // Polish P1 (A1): every digit but 9 is used up; a used-up key is dimmed and disabled.
+            XCTAssertTrue(waitFor(app, "pad_9").isEnabled, "pad_9 has one digit left")
+            XCTAssertFalse(waitFor(app, "pad_1").isEnabled, "pad_1 is used up")
+            checkDimmed(app, "pad_1", against: "pad_9", appearance + " used-up pad_1")
             completeFixture(app, cell: "cell_9_1", digit: "pad_9")
             waitFor(app, "completion_next")
             waitForLabel(app, "completion_time", containing: UITestSupport.recordWord)
             // The fixture really is a two-star finish (one hint): the snap shows ★★☆, earned first (Y3c).
             XCTAssertEqual(waitFor(app, "completion_stars").label, UITestSupport.twoStarsLabel)
             snap("09-completion", appearance: appearance)
-            snapShareCard(app, "41-share-card", appearance: appearance)
+            let landscape: String? = isPad && appearance == "light" ? "41-share-card-landscape" : nil
+            snapShareCard(app, "41-share-card", appearance: appearance, landscapeName: landscape)
             // Back to the root: home with the tab bar again.
             tap(app, "completion_back")
             waitForHomeTitle(app)
             app.terminate()
         }
-    }
-
-    /// The share page (improvement plan C, slice S2), from a settled victory screen: 「分享」 (`completion_share`) opens
-    /// the sheet with the rendered card (`share_card`) and its two buttons; snap; ✕ (`share_close`) → the victory
-    /// screen again. The two buttons are only checked to exist: the system share sheet and Photos are never opened.
-    @MainActor
-    private func snapShareCard(_ app: XCUIApplication, _ name: String, appearance: String) {
-        tap(app, "completion_share")
-        waitFor(app, "share_card")
-        waitFor(app, "share_send")
-        waitFor(app, "share_save")
-        snap(name, appearance: appearance)
-        tap(app, "share_close")
-        waitForDisappearance(app, "share_card")
-        waitFor(app, "completion_back")
     }
 
     @MainActor
@@ -192,6 +380,10 @@ final class ScreenshotTests: XCTestCase {
             tap(app, "cell_1_1")
             waitFor(app, "pad_1")
             snap("10-generated-classic-expert", appearance: appearance)
+            // Polish P1 (A1): nothing to undo on a new board, so 撤销 is dimmed beside 擦除.
+            XCTAssertFalse(waitFor(app, "action_undo").isEnabled, "action_undo is enabled on a new board")
+            XCTAssertTrue(waitFor(app, "action_erase").isEnabled, "action_erase is disabled")
+            checkDimmed(app, "action_undo", against: "action_erase", appearance + " 撤销 on a new board")
             app.terminate()
         }
     }
@@ -212,8 +404,8 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - v0.2 B6: home continue card, settings, infinite picker
 
-    /// Home with a level save, seeded progress and infinite stats: continue card with the mini board, 无限 tile,
-    /// stats strip.
+    /// Home with a level save, seeded progress and infinite stats: continue card with the mini board, 无限 tile. Light
+    /// also checks where the title and the cards stand on the screen, in all three modes (`checkHomeBalance`).
     @MainActor
     func test10_HomeContinue() throws {
         for appearance in UITestSupport.appearances {
@@ -228,32 +420,59 @@ final class ScreenshotTests: XCTestCase {
             if isPad {
                 snapLandscape(app, "12-home-continue-landscape", appearance: appearance, waitIdentifier: "home_resume")
             }
+            if appearance == "light" {
+                checkHomeBalance(app, hero: "home_resume")
+            }
             app.terminate()
         }
     }
 
     /// The tabs through real tab-bar taps: 「更多」 (settings rows, 自动提示 on by default since APP-18, version), 「记录」 (empty state), 「教学」
-    /// (the lesson list since teach E4b: first and last row), back to 「游戏」.
+    /// (the lesson list since teach E4b: first and last row), back to 「游戏」. iPhone: the titles of the four tabs are
+    /// level (`checkRootTitles`), each list starts a little below its title, and the lesson list scrolls under its title
+    /// without showing behind it (`24-learn-scrolled`).
     @MainActor
     func test11_Settings() throws {
         for appearance in UITestSupport.appearances {
             let app = launchApp(appearance: appearance)
+            var titles: [RootTitle] = []
             tapTab(app, identifier: "tab_more", title: UITestSupport.tabMoreTitle)
             waitFor(app, "settings_errors")
             waitForSwitchOn(app, "settings_idle_hint", timeout: 5)
             waitFor(app, "settings_timer")
+            // The row's frame starts at the card's top edge, or at its switch, 12 pt lower.
+            if let title = readListTitle(app, "more_title", name: UITestSupport.tabMoreTitle, first: "settings_errors",
+                                         starts: 15...30, appearance) {
+                titles.append(title)
+            }
             revealSettingsLinks(app)
             snap("13-more", appearance: appearance)
             tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
             waitFor(app, "history_empty")
-            waitFor(app, "stats_strip")
+            if let title = readListTitle(app, "history_title", name: UITestSupport.tabHistoryTitle, first: "stats_strip",
+                                         starts: 15...17, appearance) {
+                titles.append(title)
+            }
             snap("18-history-empty", appearance: appearance)
             tapTab(app, identifier: "tab_learn", title: UITestSupport.tabLearnTitle)
-            waitFor(app, "learn_lesson_rules")
             waitFor(app, "learn_lesson_xwing")
+            // The first row stands below its section header (40 pt).
+            let learn: RootTitle? = readListTitle(app, "learn_title", name: UITestSupport.tabLearnTitle,
+                                                  first: "learn_lesson_rules", starts: 48...64, appearance)
             snap("24-learn", appearance: appearance)
+            if let title = learn {
+                titles.append(title)
+                listDrag(app, from: 0.7, to: 0.4)
+                checkNothingShowsBehindTheTitle(app, "learn_title", rest: title)
+                snap("24-learn-scrolled", appearance: appearance)
+            }
             tapTab(app, identifier: "tab_play", title: UITestSupport.tabPlayTitle)
             waitForHomeTitle(app)
+            if !isPad, let home = readRootTitle(app, UITestSupport.homeTitleIdentifier, name: UITestSupport.homeTitle,
+                                                above: waitFor(app, "home_start").frame.minY,
+                                                UITestSupport.deviceSlug + " " + appearance + " home_title") {
+                checkRootTitles(titles, levelWith: home)
+            }
             app.terminate()
         }
     }
@@ -362,21 +581,6 @@ final class ScreenshotTests: XCTestCase {
         return nil
     }
 
-    /// Opens the in-game ⋯ menu and taps one of its items: by identifier (3 s), else the button with `label`.
-    @MainActor
-    private func openMenuItem(_ app: XCUIApplication, identifier: String, label: String) {
-        tap(app, "game_menu")
-        let item: XCUIElement = element(app, identifier)
-        if item.waitForExistence(timeout: 3) && item.isHittable {
-            item.tap()
-            return
-        }
-        let byLabel: XCUIElement = buttonLabelled(app, label)
-        let found: Bool = byLabel.waitForExistence(timeout: UITestSupport.defaultTimeout)
-        XCTAssertTrue(found, "Menu item '\(identifier)' / '\(label)' did not appear")
-        byLabel.tap()
-    }
-
     /// A hittable button of the presented confirmation dialog (call once its title is up): by identifier (5 s;
     /// SwiftUI may not hand it to the system sheet), else the button titled `label` inside an action sheet or a
     /// popover (3 s), else any hittable button with that title other than the ⋯ menu items (15 s; the closing menu
@@ -416,12 +620,6 @@ final class ScreenshotTests: XCTestCase {
         return XCTWaiter().wait(for: [expectation], timeout: remaining) == XCTWaiter.Result.completed
     }
 
-    /// The first button whose label is exactly `label` (no error if the closing menu still lists the same title).
-    @MainActor
-    private func buttonLabelled(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        return app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
-    }
-
     /// Waits (bounded, event-driven) until `el` no longer exists; fails the test otherwise.
     @MainActor
     private func waitUntilGone(_ el: XCUIElement, _ what: String) {
@@ -457,7 +655,8 @@ final class ScreenshotTests: XCTestCase {
 
     /// Light: finishing the `classic-almost` fixture with `-uitest-record` writes a real record (754 s = 12:34), which
     /// becomes `history_row_0` above the 8 seeded ones (rows 0...8), under the stats strip; `19-history` is taken
-    /// unscrolled (iPad also in landscape), then the list end is checked (`checkHistoryEnd`, iPhone `19-history-end`).
+    /// unscrolled (iPad also in landscape), then the list end is checked (`checkHistoryEnd`, iPhone `19-history-end`),
+    /// where rows and headers lie under the bar row but do not show behind the title.
     /// Dark: one short launch straight into the seeded list (no completion). One launch per appearance.
     @MainActor
     func test15_History() throws {
@@ -477,12 +676,16 @@ final class ScreenshotTests: XCTestCase {
             let shown: String = element(app, "history_row_0").label
             XCTFail("history_row_0 label lacks 12:34: '" + shown + "'")
         }
-        waitFor(app, "stats_strip")
+        let title: RootTitle? = readListTitle(app, "history_title", name: UITestSupport.tabHistoryTitle,
+                                              first: "stats_strip", starts: 15...17, "light")
         snap("19-history", appearance: "light")
         if isPad {
             snapLandscape(app, "19-history-landscape", appearance: "light", waitIdentifier: "history_row_0")
         }
         checkHistoryEnd(app)
+        if let rest = title {
+            checkNothingShowsBehindTheTitle(app, "history_title", rest: rest)
+        }
         app.terminate()
 
         var darkArgs: [String] = UITestSupport.historyArguments
@@ -665,6 +868,12 @@ final class ScreenshotTests: XCTestCase {
         waitFor(app, "lesson_caption")
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
         snap("25-lesson", appearance: "light")
+        // Polish P1 (A1): on the first card ◀ is disabled and dimmed beside ▶.
+        XCTAssertFalse(waitFor(app, "lesson_prev").isEnabled, "lesson_prev is enabled on the first card")
+        checkDimmed(app, "lesson_prev", against: "lesson_next", "light lesson ◀ on the first card")
+        // Polish P10 (A12): ◀ ▶ stand at one height on every card, short text or long (and after a rotation).
+        let forward: CGRect = waitFor(app, "lesson_next").frame
+        let back: CGRect = waitFor(app, "lesson_prev").frame
         if isPad {
             snapLandscape(app, "25-lesson-landscape", appearance: "light", waitIdentifier: "lesson_card")
         }
@@ -673,8 +882,10 @@ final class ScreenshotTests: XCTestCase {
         figure.tap()
         waitForValue(app, "lesson_figure", differentFrom: stage)
         tap(app, "lesson_next")
+        checkLessonKeys(app, forward: forward, back: back, UITestSupport.lessonSecondCard)
         tap(app, "lesson_next")
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonThirdCard)
+        checkLessonKeys(app, forward: forward, back: back, UITestSupport.lessonThirdCard)
         let demo: String = waitFor(app, "lesson_demo_counter").label
         tap(app, "lesson_demo_next")
         XCTAssertNotEqual(element(app, "lesson_demo_counter").label, demo, "lesson_demo_next did not step the demo")
@@ -684,6 +895,7 @@ final class ScreenshotTests: XCTestCase {
         // E4c: the demo is no longer the last card; the practice card (4) is.
         tap(app, "lesson_next")
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFourthCard)
+        checkLessonKeys(app, forward: forward, back: back, UITestSupport.lessonFourthCard)
         XCTAssertFalse(element(app, "lesson_next").isEnabled, "lesson_next is enabled on the last card")
         app.terminate()
 
@@ -693,6 +905,8 @@ final class ScreenshotTests: XCTestCase {
         waitFor(darkLearn, "lesson_caption")
         waitForLabel(darkLearn, "lesson_counter", containing: UITestSupport.lessonFirstCard)
         snap("25-lesson", appearance: "dark")
+        XCTAssertFalse(waitFor(darkLearn, "lesson_prev").isEnabled, "lesson_prev is enabled on the first card")
+        checkDimmed(darkLearn, "lesson_prev", against: "lesson_next", "dark lesson ◀ on the first card")
         tap(darkLearn, "lesson_next")
         tap(darkLearn, "lesson_next")
         waitForLabel(darkLearn, "lesson_counter", containing: UITestSupport.lessonThirdCard)
@@ -804,6 +1018,8 @@ final class ScreenshotTests: XCTestCase {
         tap(app, "mini_cell_\(UITestSupport.miniEmptyCell)")
         tap(app, "mini_key_\(UITestSupport.miniConflictDigit)")
         waitForLabel(app, "mini_status", containing: UITestSupport.miniConflictWord)
+        // With the motion on the digit lands (polish P11, B12): the shot is of the board at rest.
+        pauseFor(0.5)
         snap("29-lesson-exercise", appearance: "light")
         tap(app, "mini_key_\(UITestSupport.miniRightDigit)")
         XCTAssertFalse(element(app, "mini_status").label.contains(UITestSupport.miniConflictWord),
@@ -863,6 +1079,8 @@ final class ScreenshotTests: XCTestCase {
     ///    `31-completion-killer-record` (the settled final frame: the confetti layer has ended by 3.3 s, the settled
     ///    beat is at 3.3 s), 返回 → home.
     /// 2. Dark, motion off (still final frame at once): the same labels, snap `31-completion-killer-record`.
+    /// Both launches then snap the share page of that game: `42-share-card-killer`. The second one opens it once more by a
+    /// tap near a corner of 「分享」 (`checkShareCorner`).
     @MainActor
     func test20_VictoryRecordAndMotion() throws {
         var args: [String] = UITestSupport.fixtureArguments("killer-almost")
@@ -898,6 +1116,8 @@ final class ScreenshotTests: XCTestCase {
         waitFor(dark, "completion_next")
         checkVictoryRecord(dark)
         snap("31-completion-killer-record", appearance: "dark")
+        snapShareCard(dark, "42-share-card-killer", appearance: "dark")
+        checkShareCorner(dark)
         dark.terminate()
     }
 
@@ -947,6 +1167,8 @@ final class ScreenshotTests: XCTestCase {
         tap(app, "mini_reset")
         XCTAssertEqual(element(app, cell).label, UITestSupport.miniCellEmptyLabel, "mini_reset did not empty the cell")
         XCTAssertEqual(element(app, "mini_status").label, UITestSupport.miniStartText, "mini_reset")
+        // As in test19: the digit has left.
+        pauseFor(0.5)
         snap("32-lesson-math", appearance: "light")
         for _ in 0..<3 {
             tap(app, "lesson_next")
@@ -983,7 +1205,8 @@ final class ScreenshotTests: XCTestCase {
     /// 总和 − is disabled; ▶ ×2 → card 3, the preset 2 cells / 10: the 4 chips 19, 28, 37, 46 and 「4 组」 (FINAL card 3),
     /// snap `33-lesson-cages`. Same launch: Back, open 为什么总是 45, ▶ ×4 → card 5, the practice board on the killer
     /// fixture's first innie (step 31): start text → r2c5 → 「不是这一格。」 → r2c6 → 「找到了。」 → 「重来」 → start text;
-    /// ▶ disabled. Teach E6, same launch: Back, open 两格的 45, ▶ ×4 → card 5, the practice on the first 45 法则（两格）
+    /// ▶ disabled. Teach E6, same launch: Back, open 两格的 45, ▶ ×2 → card 3 (polish P2: the L-shaped cage's true
+    /// outline), snap `56-lesson-cage-shape`; ▶ ×2 → card 5, the practice on the first 45 法则（两格）
     /// step of killer 专家 84 (step 32): r2c7 → 「不是这一格。」 → r2c8 → 「对了，还有 1 格。」 → r3c8 → 「找到了。」, snap
     /// `34-lesson-killer`.
     @MainActor
@@ -1050,7 +1273,14 @@ final class ScreenshotTests: XCTestCase {
         revealListRow(app, pair45Row)
         tap(app, pair45Row)
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
-        for _ in 0..<4 {
+        // Polish P2 (A3): card 3 (frozen, its final frame) draws the cage r5c6–r5c9 + r6c8 as its true outline, not
+        // as the rectangle r5c6–r6c8 → snap `56-lesson-cage-shape`.
+        tap(app, "lesson_next")
+        tap(app, "lesson_next")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonThirdCard)
+        waitFor(app, "lesson_figure")
+        snap("56-lesson-cage-shape", appearance: "dark")
+        for _ in 0..<2 {
             tap(app, "lesson_next")
         }
         waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFifthCard)
@@ -1339,10 +1569,12 @@ final class ScreenshotTests: XCTestCase {
 
     /// The home's measured layout (Y3c plan §1.4 B, updated Y3d), light, no snaps, with the hidden home probe
     /// (`-uitest-home-probe on`).
-    /// 1. The title-bar allowance: a launch with the system large title (`shown`) and one without the navigation bar
+    /// 1. The title-bar allowance: a launch with the navigation bar and its title (`shown`) and one without the bar
     ///    (`-uitest-home-title hidden`, the pre-F1a chrome). Same width, the hidden one starts higher; compact width
-    ///    (iPhone) checks `hidden.h − shown.h` against `shown.ta` (106 ± 8 pt); regular width (iPad, portrait and
-    ///    landscape) checks `shown.ta == 96` (the KT design choice), `hidden.h − shown.h` against the physically
+    ///    (iPhone) checks `shown.ta == 54` and `hidden.h − shown.h` against it (± 8 pt): the title stands in the bar
+    ///    row, not in a second row below it (106), and lowering it in that row (`RootTabTitle.drop`, 12 pt) did not
+    ///    make the row higher (66); regular width (iPad, portrait and landscape) checks
+    ///    `shown.ta == 96` (the KT design choice), `hidden.h − shown.h` against the physically
     ///    measured iPad delta (`UITestSupport.measuredRegularTitleBarDelta`, 42 ± 8 pt), and on tall launches that
     ///    `shown.hero` matches `clamp((shown.h + 96) * 0.18, 180, 240)`. iPad: also in landscape (both launches), where
     ///    the home is two panes (`wide=1`).
@@ -1424,8 +1656,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Checks the title-bar allowance and measured delta between the bar-shown and bar-hidden launches:
-    /// - Compact width (iPhone): `hidden.h − shown.h` matches `shown.ta` (106) within
-    ///   `UITestSupport.homeAllowanceTolerance` (8 pt).
+    /// - Compact width (iPhone): `shown.ta` is `UITestSupport.compactTitleBarAllowance` (54, the bar row with the title
+    ///   in it) and `hidden.h − shown.h` matches it within `UITestSupport.homeAllowanceTolerance` (8 pt).
     /// - Regular width (iPad, portrait and landscape): `shown.ta` is `UITestSupport.regularTitleBarAllowance` (96, KT
     ///   design choice), `hidden.h − shown.h` matches `UITestSupport.measuredRegularTitleBarDelta` (42 ± 8 pt), and on
     ///   tall launches (`!shown.wide`, no save so `compactHero == true`) `shown.hero` matches the regular tall start
@@ -1451,8 +1683,10 @@ final class ScreenshotTests: XCTestCase {
                                "regular tall start hero does not match 96 allowance: " + line)
             }
         } else {
+            XCTAssertEqual(shown.allowance, UITestSupport.compactTitleBarAllowance,
+                           "compact title-bar allowance is not 54: " + line)
             XCTAssertLessThanOrEqual(abs(measured - shown.allowance), UITestSupport.homeAllowanceTolerance,
-                                     "title-bar allowance off: " + line)
+                                     "title-bar allowance off (is the title in the bar row?): " + line)
         }
     }
 
@@ -1464,9 +1698,9 @@ final class ScreenshotTests: XCTestCase {
     ///   `en-23-explain-killer`; ✕ → the board `en-08-killer-board`; Back →
     ///   home with English tab titles `en-01-home`; 「教学」 → `en-24-learn` (rows say "4 cards"); 最后一个数 card 1
     ///   ("Card 1 of") → `en-25-lesson`; Back, 「更多」 → `en-13-more`.
-    /// B (`-AppleLanguages (fr-FR)`, a language the app does not ship: KT Q5, the app must show English):
+    /// B (`-AppleLanguages (nl-NL)`, a language the app does not ship: KT Q5, the app must show English):
     ///   `classic-almost` + `-uitest-history 1` + `-uitest-lang-probe on`; first the hidden probe must report
-    ///   "received=fr-FR shown=en" (the French preference reached `L10n`), then finished → victory screen titled
+    ///   "received=nl-NL shown=en" (the Dutch preference reached `L10n`), then finished → victory screen titled
     ///   "Solved" → `en-09-completion`; 返回 →
     ///   「记录」 (tab "History") → `en-19-history`; 「游戏」 → custom sheet → `en-04-custom-classic`.
     @MainActor
@@ -1515,8 +1749,8 @@ final class ScreenshotTests: XCTestCase {
         almost.append(contentsOf: UITestSupport.historyArguments)
         almost.append(contentsOf: UITestSupport.languageProbeArguments)
         let other = launchApp(appearance: "light", language: UITestSupport.unsupportedLanguage, extraArguments: almost)
-        // KT Q5 only counts if the French preference reached the app: the CI simulator is English already, so English
-        // text alone would also appear if `-AppleLanguages (fr-FR)` were ignored (APP-7 review fixes).
+        // KT Q5 only counts if the Dutch preference reached the app: the CI simulator is English already, so English
+        // text alone would also appear if `-AppleLanguages (nl-NL)` were ignored (APP-7 review fixes).
         checkLanguageProbe(other, received: UITestSupport.unsupportedLanguage, shown: "en")
         completeFixture(other, cell: "cell_9_1", digit: "pad_9")
         waitFor(other, "completion_next")
@@ -1575,8 +1809,160 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
     }
 
+    // MARK: - Polish P10: large text
+
+    /// The screens at an accessibility text size (polish P10, A14; iPhone 17e only: runs when `UITEST_LARGE_TEXT` is
+    /// on), one light launch with seeded levels, streaks and history. Each screen is snapped as it opens (`ax-…`), then its
+    /// main controls are brought into view and must be tappable; most are tapped.
+    /// 1. Home → `ax-01-home`: the 「继续」 card stacks its texts, so that time and percentage are whole; 简单 → the levels
+    ///    `ax-03-levels`: the header stacks its three figures, 下一关 and ∞ can be tapped, level 1 opens a game with a
+    ///    board and a number pad.
+    /// 2. 无限 → `ax-14-infinite`: every row down to 自定义.
+    /// 3. 「记录」 → `ax-19-history`: the rows are inside the screen and the last one can be reached.
+    /// 4. 「教学」 → `ax-24-learn`; 最后一个数 → `ax-25-lesson`: on all four cards ◀ ▶ stand where they stood on the
+    ///    first, and the demo's ‹ › and the practice card's 「重来」 can be scrolled above them and tapped.
+    @MainActor
+    func test32_LargeText() throws {
+        try XCTSkipUnless(UITestSupport.largeText, "the large text launch runs on the iPhone 17e only")
+        var args: [String] = UITestSupport.largeTextArguments
+        args.append(contentsOf: UITestSupport.progressArguments)
+        args.append(contentsOf: UITestSupport.infiniteArguments)
+        args.append(contentsOf: UITestSupport.historyArguments)
+        let app = launchApp(appearance: "light", extraArguments: args)
+
+        waitForHomeTitle(app)
+        waitFor(app, "difficulty_easy")
+        let card: CGRect = waitFor(app, "home_resume").frame
+        XCTAssertGreaterThan(card.height, UITestSupport.stackedHomeCardMinHeight,
+                             "the texts of the home card do not stand below its board: \(card)")
+        checkInsideScreen(app, "home_resume")
+        snap("ax-01-home", appearance: "light")
+        tapRevealed(app, "mode_killer", above: tabBarTop(app))
+        tapRevealed(app, "mode_classic", above: tabBarTop(app))
+        tapRevealed(app, "difficulty_easy", above: tabBarTop(app))
+
+        waitFor(app, "levels_next")
+        let header: CGRect = waitFor(app, "levels_header").frame
+        XCTAssertGreaterThan(header.height, UITestSupport.stackedHeaderMinHeight,
+                             "the level header is not stacked: did the text size reach the app? \(header)")
+        checkInsideScreen(app, "levels_header")
+        snap("ax-03-levels", appearance: "light")
+        XCTAssertTrue(element(app, "levels_next").isHittable, "levels_next is not hittable")
+        XCTAssertTrue(element(app, "levels_random").isHittable, "levels_random is not hittable")
+        tapRevealed(app, "level_1", above: element(app, "levels_next").frame.minY)
+        waitFor(app, "cell_1_1", timeout: 30)
+        XCTAssertTrue(waitFor(app, "pad_9").isHittable, "pad_9 is not hittable")
+        XCTAssertTrue(waitFor(app, "action_hint").isHittable, "action_hint is not hittable")
+        tapBack(app)
+        waitFor(app, "levels_next")
+        tapBack(app)
+        waitForHomeTitle(app)
+
+        tapRevealed(app, "home_infinite", above: tabBarTop(app))
+        waitFor(app, "infinite_easy")
+        snap("ax-14-infinite", appearance: "light")
+        for row in ["infinite_easy", "infinite_medium", "infinite_hard", "infinite_expert", "infinite_custom"] {
+            reveal(app, row, above: app.frame.maxY)
+            checkInsideScreen(app, row)
+        }
+        tapBack(app)
+        waitForHomeTitle(app)
+
+        tapTab(app, identifier: "tab_history", title: UITestSupport.tabHistoryTitle)
+        waitFor(app, "history_row_0")
+        snap("ax-19-history", appearance: "light")
+        for row in ["history_row_0", "history_row_7"] {
+            reveal(app, row, above: tabBarTop(app))
+            checkInsideScreen(app, row)
+        }
+
+        tapTab(app, identifier: "tab_learn", title: UITestSupport.tabLearnTitle)
+        waitFor(app, "learn_lesson_rules")
+        snap("ax-24-learn", appearance: "light")
+        reveal(app, "learn_lesson_singles", above: tabBarTop(app))
+        checkInsideScreen(app, "learn_lesson_singles")
+        tap(app, "learn_lesson_singles")
+        checkLargeLesson(app)
+        app.terminate()
+    }
+
+    /// 最后一个数 at a large text size (`test32_LargeText`): ◀ ▶ keep their frames on every card and stay tappable, and
+    /// what lies below them can be scrolled into view.
+    @MainActor
+    private func checkLargeLesson(_ app: XCUIApplication) {
+        waitFor(app, "lesson_card")
+        waitForLabel(app, "lesson_counter", containing: UITestSupport.lessonFirstCard)
+        snap("ax-25-lesson", appearance: "light")
+        let forward: CGRect = waitFor(app, "lesson_next").frame
+        let back: CGRect = waitFor(app, "lesson_prev").frame
+        XCTAssertLessThanOrEqual(forward.maxY, app.frame.maxY, "▶ is below the screen: \(forward)")
+        let cards: [String] = [UITestSupport.lessonSecondCard, UITestSupport.lessonThirdCard,
+                               UITestSupport.lessonFourthCard]
+        for card in cards {
+            let next: XCUIElement = element(app, "lesson_next")
+            XCTAssertTrue(next.isHittable, "▶ is not hittable before " + card)
+            next.tap()
+            waitForLabel(app, "lesson_counter", containing: card)
+            checkLessonKeys(app, forward: forward, back: back, card)
+            if card == UITestSupport.lessonThirdCard {
+                let step: String = waitFor(app, "lesson_demo_counter").label
+                tapRevealed(app, "lesson_demo_next", above: forward.minY)
+                XCTAssertNotEqual(waitFor(app, "lesson_demo_counter").label, step, "lesson_demo_next did not step")
+            }
+        }
+        tapRevealed(app, "practice_reset", above: forward.minY)
+        checkLessonKeys(app, forward: forward, back: back, "the scrolled practice card")
+        XCTAssertTrue(element(app, "lesson_prev").isHittable, "◀ is not hittable on the last card")
+    }
+
+    /// ◀ ▶ of a lesson have the frames `forward` and `back` (polish P10, A12: one height on every card).
+    @MainActor
+    private func checkLessonKeys(_ app: XCUIApplication, forward: CGRect, back: CGRect, _ card: String) {
+        for (identifier, old) in [("lesson_next", forward), ("lesson_prev", back)] {
+            let frame: CGRect = waitFor(app, identifier).frame
+            XCTAssertEqual(frame.minX, old.minX, accuracy: 0.5, identifier + " moved on card " + card)
+            XCTAssertEqual(frame.minY, old.minY, accuracy: 0.5, identifier + " moved on card " + card)
+        }
+    }
+
+    /// The element lies between the left and the right edge of the screen: nothing pushed it out.
+    @MainActor
+    private func checkInsideScreen(_ app: XCUIApplication, _ identifier: String) {
+        let frame: CGRect = waitFor(app, identifier).frame
+        XCTAssertGreaterThanOrEqual(frame.minX, app.frame.minX, identifier + " starts left of the screen: \(frame)")
+        XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX, identifier + " ends right of the screen: \(frame)")
+        XCTAssertGreaterThan(frame.width, 0, identifier)
+    }
+
+    /// Scrolls the page up in short slow drags (at most 12) until the element is hittable and ends above `edge`, the top
+    /// of what covers the end of the page (the tab bar, 下一关, ◀ ▶); a row taller than that space only has to show its
+    /// middle.
+    @MainActor
+    private func reveal(_ app: XCUIApplication, _ identifier: String, above edge: CGFloat) {
+        let target: XCUIElement = element(app, identifier)
+        for _ in 0..<12 {
+            if target.exists && target.isHittable && target.frame.maxY <= edge + 1 {
+                return
+            }
+            let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.65))
+            let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
+                        thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(target.waitForExistence(timeout: 5), identifier + " does not exist")
+        XCTAssertTrue(target.isHittable && target.frame.midY <= edge, identifier + " cannot be scrolled into view: "
+                      + "\(target.frame), covered from \(edge)")
+    }
+
+    /// `reveal`, then a tap.
+    @MainActor
+    private func tapRevealed(_ app: XCUIApplication, _ identifier: String, above edge: CGFloat) {
+        reveal(app, identifier, above: edge)
+        element(app, identifier).tap()
+    }
+
     /// The hidden language probe (`-uitest-lang-probe on`) reports that `L10n` received `received` as its first preferred
-    /// language (French: `UITestSupport.isUnsupportedLanguage`) and shows `shown`. A missing or malformed label fails.
+    /// language (Dutch: `UITestSupport.isUnsupportedLanguage`) and shows `shown`. A missing or malformed label fails.
     @MainActor
     private func checkLanguageProbe(_ app: XCUIApplication, received: String, shown: String) {
         let label: String = waitFor(app, UITestSupport.languageProbeIdentifier, timeout: 30).label
@@ -1664,6 +2050,7 @@ final class ScreenshotTests: XCTestCase {
         let learnBar: String = navProbeHeight(app, UITestSupport.navProbeLearnIdentifier)
         tap(app, "learn_lesson_singles")
         waitFor(app, "lesson_card")
+        checkBackButton(app, named: UITestSupport.tabLearnTitle)
         XCTAssertFalse(tabBarShown(app), "tab bar shown on a lesson")
         let learnTap: Int = UITestSupport.nowMilliseconds()
         tapBack(app)
@@ -1672,16 +2059,107 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
     }
 
-    /// Test18 after the pop to home (Y3c plan §1.4 A): waits until the home probe's hold ended, then checks A1 (the
-    /// page laid out at the rest height from the push at `pushAt` to the end; final viewport and latch = the rest
-    /// frame), A2 (the last frame change within `UITestSupport.homeSettleBudgetMs` of the commit; the delay is logged)
-    /// and A3 (no frame inside the rest frame with less height after the commit).
+    /// The home card's zoom and the home behind it (polish P11, B10; KT's decision D4 = B), light, ONE launch with
+    /// animations on and the probes of `test18_TabBarPop`, on a seeded save. No screenshot.
+    /// 1. 「继续」 opens the game (it zooms out of the card, the tab bar goes). A swipe from the edge that is let go early
+    ///    and a drag down over the board, which would close a zoomed page, both leave the game where it is.
+    /// 2. Back zooms into the card: `checkPop` and `checkHomeLayoutThroughThePop` as for a slide, so the zoom changes
+    ///    nothing about the tab bar and the home's layout latch.
+    /// 3. A whole swipe from the edge goes back too.
+    /// Each time the card is on the screen again, to be seen (its small board has its digits) and to be tapped: on iOS
+    /// 26 the system can lose the view a zoom came from, which is why it is a stand-in here (`View.zoomSource`).
     @MainActor
-    private func checkHomeLayoutThroughThePop(_ app: XCUIApplication, rest: HomeProbeRecord, pushAt: Int) {
-        guard let after = waitForHomeProbeSettled(app, "test18-after-pop") else { return }
+    func test33_HomeCardZoom() throws {
+        var args: [String] = UITestSupport.animationsOnArguments
+        args.append(contentsOf: UITestSupport.navProbeArguments)
+        args.append(contentsOf: UITestSupport.homeProbeArguments)
+        args.append(contentsOf: UITestSupport.saveArguments)
+        let app = launchApp(appearance: "light", extraArguments: args)
+        waitForHomeTitle(app)
+        waitFor(app, "home_resume")
+        let playBar: String = navProbeHeight(app, UITestSupport.navProbePlayIdentifier)
+        let homeRest: HomeProbeRecord? = waitForHomeProbeSettled(app, "test33-rest")
+        let ink: Double = homeCardInk(app)
+        XCTAssertGreaterThan(ink, 0.3, "the card's small board has no digits before the zoom")
+        let pushAt: Int = UITestSupport.nowMilliseconds()
+
+        tap(app, "home_resume")
+        waitFor(app, "cell_5_5", timeout: 30)
+        XCTAssertFalse(tabBarShown(app), "tab bar shown on the game")
+        let before: NavProbeRecord? = navProbeRecord(app, UITestSupport.navProbePlayIdentifier)
+        cancelledEdgeSwipe(app)
+        XCTAssertTrue(waitUntilHittable(element(app, "cell_5_5"), timeout: 5), "a cancelled swipe-back left the game")
+        dragDownOverTheBoard(app)
+        XCTAssertTrue(waitUntilHittable(element(app, "cell_5_5"), timeout: 5), "a drag down closed the game")
+        XCTAssertFalse(tabBarShown(app), "tab bar shown after a cancelled swipe-back")
+        if let first = before, let now = navProbeRecord(app, UITestSupport.navProbePlayIdentifier) {
+            XCTAssertEqual(now.pops, first.pops, "a cancelled swipe-back or a drag down committed a pop")
+        }
+
+        let tapped: Int = UITestSupport.nowMilliseconds()
+        tapBack(app)
+        checkPop(app, UITestSupport.navProbePlayIdentifier, barHeight: playBar, tappedAt: tapped)
+        if let rest = homeRest {
+            checkHomeLayoutThroughThePop(app, rest: rest, pushAt: pushAt, "test33")
+        }
+        checkHomeCardIsBack(app, ink: ink, "after Back")
+
+        tap(app, "home_resume")
+        waitFor(app, "cell_5_5", timeout: 30)
+        let middle: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        middle.withOffset(CGVector(dx: 2, dy: 0))
+            .press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: app.frame.width * 0.85, dy: 0)))
+        waitForHomeTitle(app)
+        checkHomeCardIsBack(app, ink: ink, "after a swipe from the edge")
+        app.terminate()
+    }
+
+    /// The card can be tapped, and its small board is drawn: at least half the ink it had at launch (`homeCardInk`).
+    @MainActor
+    private func checkHomeCardIsBack(_ app: XCUIApplication, ink: Double, _ moment: String) {
+        XCTAssertTrue(waitUntilHittable(element(app, "home_resume"), timeout: 5), "no home card " + moment)
+        XCTAssertTrue(tabBarShown(app), "no tab bar " + moment)
+        // The end of the zoom.
+        pauseFor(1)
+        let now: Double = homeCardInk(app)
+        XCTAssertGreaterThanOrEqual(now, ink / 2, "the home card is not drawn \(moment): ink \(now), before \(ink)")
+    }
+
+    /// `ScreenPixels.ink` of the middle of the small board, at the leading edge of the 「继续」 card (portrait).
+    @MainActor
+    private func homeCardInk(_ app: XCUIApplication) -> Double {
+        let card: CGRect = waitFor(app, "home_resume").frame
+        let inset: CGFloat = 40
+        let side: CGFloat = card.height - 2 * inset
+        let area: CGRect = CGRect(x: card.minX + inset, y: card.minY + inset, width: side, height: side)
+        let png: Data = XCUIScreen.main.screenshot().pngRepresentation
+        guard let ink = ScreenPixels(png: png, screen: app.frame)?.ink(in: area) else {
+            XCTFail("the home card \(card) is not in the screenshot")
+            return 0
+        }
+        return ink
+    }
+
+    /// A drag of a third of the screen down from the top row of the board, let go in motion.
+    @MainActor
+    private func dragDownOverTheBoard(_ app: XCUIApplication) {
+        let start: XCUICoordinate = waitFor(app, "cell_1_5")
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end: XCUICoordinate = start.withOffset(CGVector(dx: 0, dy: app.frame.height / 3))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    /// Test18 and test33 after the pop to home (Y3c plan §1.4 A): waits until the home probe's hold ended, then checks
+    /// A1 (the page laid out at the rest height from the push at `pushAt` to the end; final viewport and latch = the rest
+    /// frame), A2 (the last frame change within `UITestSupport.homeSettleBudgetMs` of the commit; the delay is
+    /// logged) and A3 (no frame inside the rest frame with less height after the commit).
+    @MainActor
+    private func checkHomeLayoutThroughThePop(_ app: XCUIApplication, rest: HomeProbeRecord, pushAt: Int,
+                                              _ test: String = "test18") {
+        guard let after = waitForHomeProbeSettled(app, test + "-after-pop") else { return }
         let slack: Double = UITestSupport.homeLayoutSlack
         let delay: String = after.settleDelay.map { (ms: Int) -> String in String(ms) } ?? "none"
-        print("HOME-PROBE " + UITestSupport.deviceSlug + " test18-settle-delay-ms " + delay)
+        print("HOME-PROBE " + UITestSupport.deviceSlug + " " + test + "-settle-delay-ms " + delay)
         if let problem = after.layoutProblem(restHeight: rest.height, fromPush: pushAt, slack: slack) {
             XCTFail("A1 (home relaid out through push / pop): " + problem)
         }
@@ -1818,19 +2296,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(last.pops, before.pops, identifier + ": the cancelled swipe-back committed a pop")
         XCTAssertEqual(last.emptyAt, before.emptyAt, identifier + ": the path became empty during the swipe")
         XCTAssertEqual(last.pushAt, before.pushAt, identifier + ": the path changed during the swipe")
-    }
-
-    /// Taps the system back button of the top navigation bar (identifier `BackButton`, else the bar's first button).
-    @MainActor
-    private func tapBack(_ app: XCUIApplication) {
-        let first: XCUIElement = app.navigationBars.buttons.firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: UITestSupport.defaultTimeout), "no navigation bar button")
-        let back: XCUIElement = app.navigationBars.buttons["BackButton"]
-        if back.exists && back.isHittable {
-            back.tap()
-        } else {
-            first.tap()
-        }
     }
 
     /// A short, slow drag from the left edge, held still before release: the interactive swipe-back starts and is
@@ -2030,28 +2495,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(row.isHittable, identifier + " is not hittable")
     }
 
-    /// 「更多」: the 「隐私政策」 and 「技术支持」 rows (`settings_privacy`, `settings_support`) must exist and be
-    /// in view for the `13-more` shots. The form is lazy, so a row below the screen may not exist yet: while
-    /// 技术支持 is missing, not hittable or (iPhone) under the floating tab bar, at most 2 slow drags near the left
-    /// edge (clear of the segmented 外观 picker) scroll the form up. Nothing is tapped: the rows open the browser.
-    @MainActor
-    private func revealSettingsLinks(_ app: XCUIApplication) {
-        let support: XCUIElement = element(app, "settings_support")
-        for _ in 0..<2 {
-            if support.waitForExistence(timeout: 3) && support.isHittable
-                && (isPad || support.frame.maxY <= tabBarTop(app) + 1) {
-                break
-            }
-            let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.7))
-            let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.4))
-            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
-                        thenHoldForDuration: 0.1)
-        }
-        waitFor(app, "settings_privacy")
-        waitFor(app, "settings_support")
-        XCTAssertTrue(support.isHittable, "settings_support is not hittable")
-    }
-
     /// Scrolls the 「教学」 list back to its top (the first row hittable; at most 8 drags).
     @MainActor
     private func scrollListToTop(_ app: XCUIApplication) {
@@ -2072,14 +2515,18 @@ final class ScreenshotTests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
                     thenHoldForDuration: 0.1)
     }
+}
 
-    /// Top edge of the tab bar: the tab bar element, else the 「记录」 tab button (see `tapTab`).
-    @MainActor
-    private func tabBarTop(_ app: XCUIApplication) -> CGFloat {
-        let bar: XCUIElement = app.tabBars.firstMatch
-        if bar.exists {
-            return bar.frame.minY
-        }
-        return element(app, "tab_history").frame.minY
-    }
+/// The title of a root tab on iPhone as it was on the screen (`readRootTitle`).
+private struct RootTitle {
+    /// The navigation bar and VoiceOver's frame of the title.
+    let bar: CGRect
+    let frame: CGRect
+    /// The upper and the lower edge of the glyphs, and how far their middle lies below the status bar.
+    let ink: (top: CGFloat, bottom: CGFloat)
+    let middle: CGFloat
+    /// The numbers, for the log and the failure messages.
+    let line: String
+    /// The screen they were read from.
+    let pixels: ScreenPixels
 }

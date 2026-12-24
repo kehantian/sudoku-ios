@@ -136,6 +136,35 @@ final class VictoryScriptTests: XCTestCase {
         XCTAssertNil(script.skipHaptic(firedUpTo: script.settleMs))
     }
 
+    /// A tap belongs to the skip or to the buttons, never to both and never to neither, and it changes hands once, at
+    /// the beat that shows the buttons. By then a skip could no longer change anything: every confetti piece is in the
+    /// air and no haptic is left. The buttons have the taps for themselves well before the screen settles, which is when
+    /// VoiceOver and the UI tests first find them; without motion from the start.
+    func testTapGoesToTheSkipOrToTheButtons() {
+        XCTAssertEqual(VictoryStage.allCases.filter { (s: VictoryStage) -> Bool in !s.tapSkips },
+                       [VictoryStage.buttons, VictoryStage.settled])
+        for f in allFacts() {
+            let script: VictoryScript = VictoryScript.make(f, motion: true)
+            let owners: [Bool] = script.beats.map { (b: VictoryBeat) -> Bool in b.stage.tapSkips }
+            let changes: Int = zip(owners, owners.dropFirst()).filter { (a: Bool, b: Bool) -> Bool in a != b }.count
+            XCTAssertEqual(owners.first, true)
+            XCTAssertEqual(owners.last, false)
+            XCTAssertEqual(changes, 1)
+            guard let handover = script.beats.first(where: { (b: VictoryBeat) -> Bool in !b.stage.tapSkips }) else {
+                return XCTFail("no beat gives the taps to the buttons")
+            }
+            XCTAssertEqual(handover.stage, VictoryStage.buttons)
+            XCTAssertGreaterThanOrEqual(script.settleMs - handover.ms, VictoryScript.settleAfterButtonsMs)
+            XCTAssertFalse(script.beats.contains { (b: VictoryBeat) -> Bool in b.ms >= handover.ms && b.haptic != nil })
+            for piece in Confetti.pieces(f, skippedAtMs: nil) {
+                XCTAssertLessThan(piece.delay * 1000, Double(handover.ms))
+            }
+            XCTAssertFalse(VictoryScript.make(f, motion: false).beats.contains { (b: VictoryBeat) -> Bool in
+                b.stage.tapSkips
+            })
+        }
+    }
+
     func testConfettiNeverExceedsCap() {
         for f in allFacts() {
             let pieces: [ConfettiPiece] = Confetti.plan(f, seed: Confetti.seed(f))

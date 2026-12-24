@@ -5,9 +5,11 @@ import SudokuCore
 /// then 「隐私政策」 and 「技术支持」, which open the website in the system browser (`SupportLinks`), and a
 /// centred version caption read from the bundle under them. Every control writes through `app.settings`
 /// immediately. Easter egg: seven taps on the version caption, each within `eggTapWindow` of the previous one,
-/// show a small glass card (`more_egg`) until it is tapped. Nothing is persisted.
+/// show a small glass card (`more_egg`) until it is tapped. Nothing is persisted. Each section is one glass surface
+/// (`glassSectionListRow`, polish P3).
 struct MoreView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Width of the screen, for the iPad column (`RegularColumnMargins`).
     @State private var width: CGFloat = 0
     @State private var versionTaps: Int = 0
@@ -22,7 +24,7 @@ struct MoreView: View {
         form
             .modifier(RegularColumnMargins(width: width))
             .scrollContentBackground(.hidden)
-            .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.list) }
+            .rootTabListPage(mode: app.selectedMode)
             .onGeometryChange(for: CGFloat.self, of: { (proxy: GeometryProxy) -> CGFloat in
                 return proxy.size.width
             }, action: { (newValue: CGFloat) in
@@ -31,29 +33,19 @@ struct MoreView: View {
             .overlay {
                 if showsEgg {
                     eggCard
-                        .transition(AnyTransition.scale(scale: 0.8).combined(with: AnyTransition.opacity))
+                        .transition(eggTransition)
                 }
             }
-            .navigationTitle(S.more)
-            .navigationBarTitleDisplayMode(.large)
+            .rootTabTitle(AppTab.more)
     }
 
     private var form: some View {
         Form {
             Section {
-                toggleRow(icon: "exclamationmark.triangle", title: S.errorHighlight, isOn: errorsBinding,
-                          identifier: "settings_errors")
-                toggleRow(icon: "lightbulb", title: S.idleHintSetting, isOn: idleHintBinding,
-                          identifier: "settings_idle_hint")
-                toggleRow(icon: "timer", title: S.showTimer, isOn: timerBinding, identifier: "settings_timer")
-                toggleRow(icon: "hand.tap", title: S.haptics, isOn: hapticsBinding, identifier: "settings_haptics")
-                appearanceRow
+                settingsRows
             }
             Section {
-                linkRow(icon: "hand.raised", title: S.privacyPolicy,
-                        destination: SupportLinks.privacyURL(language: L10n.language), identifier: "settings_privacy")
-                linkRow(icon: "questionmark.circle", title: S.support,
-                        destination: SupportLinks.supportURL(language: L10n.language), identifier: "settings_support")
+                linkRows
             } footer: {
                 versionLine
             }
@@ -62,42 +54,81 @@ struct MoreView: View {
 
     // MARK: - Rows
 
+    private static let iconWidth: CGFloat = 28
+    private static let rowSpacing: CGFloat = 12
+    /// Leading edge of the titles inside the rows (where the row separators start).
+    private static let titleLeading: CGFloat = iconWidth + rowSpacing
+
+    private var settingsRows: some View {
+        VStack(spacing: 0) {
+            toggleRow(icon: "exclamationmark.triangle", title: S.errorHighlight, isOn: errorsBinding,
+                      identifier: "settings_errors")
+                .sectionRowSeparator(leading: MoreView.titleLeading)
+            toggleRow(icon: "lightbulb", title: S.idleHintSetting, isOn: idleHintBinding,
+                      identifier: "settings_idle_hint")
+                .sectionRowSeparator(leading: MoreView.titleLeading)
+            toggleRow(icon: "timer", title: S.showTimer, isOn: timerBinding, identifier: "settings_timer")
+                .sectionRowSeparator(leading: MoreView.titleLeading)
+            toggleRow(icon: "hand.tap", title: S.haptics, isOn: hapticsBinding, identifier: "settings_haptics")
+                .sectionRowSeparator(leading: MoreView.titleLeading)
+            appearanceRow
+        }
+        .glassSectionListRow(width: width)
+    }
+
+    private var linkRows: some View {
+        VStack(spacing: 0) {
+            linkRow(icon: "hand.raised", title: S.privacyPolicy,
+                    destination: SupportLinks.privacyURL(language: L10n.language), identifier: "settings_privacy")
+                .sectionRowSeparator(leading: MoreView.titleLeading)
+            linkRow(icon: "questionmark.circle", title: S.support,
+                    destination: SupportLinks.supportURL(language: L10n.language), identifier: "settings_support")
+        }
+        .glassSectionListRow(width: width)
+    }
+
     private func rowIcon(_ name: String) -> some View {
         return Image(systemName: name)
             .font(.body)
             .foregroundStyle(Color.accentColor)
-            .frame(width: 28)
+            .frame(width: MoreView.iconWidth)
             .accessibilityHidden(true)
     }
 
     private func toggleRow(icon: String, title: String, isOn: Binding<Bool>, identifier: String) -> some View {
         return Toggle(isOn: isOn) {
-            HStack(spacing: 12) {
+            HStack(spacing: MoreView.rowSpacing) {
                 rowIcon(icon)
                 Text(title)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .padding(.vertical, SectionRowMetrics.textInset)
             }
         }
         .accessibilityIdentifier(identifier)
     }
 
-    /// Title-only row that opens `destination` in the system browser (SwiftUI `Link`; no in-app web view).
+    /// Title-only row that opens `destination` in the system browser (SwiftUI `Link`; no in-app web view). The plain
+    /// style keeps the two links apart: with the default one a list row acts as a single button.
     private func linkRow(icon: String, title: String, destination: URL, identifier: String) -> some View {
         return Link(destination: destination) {
-            HStack(spacing: 12) {
+            HStack(spacing: MoreView.rowSpacing) {
                 rowIcon(icon)
                 Text(title)
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .padding(.vertical, SectionRowMetrics.textInset)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
     }
 
     private var appearanceRow: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: MoreView.rowSpacing) {
             rowIcon("circle.lefthalf.filled")
             Text(S.appearance)
                 .lineLimit(1)
@@ -113,6 +144,7 @@ struct MoreView: View {
             .fixedSize()
             .accessibilityIdentifier("settings_appearance")
         }
+        .padding(.vertical, SectionRowMetrics.controlInset)
     }
 
     // MARK: - Version caption and easter egg
@@ -150,18 +182,32 @@ struct MoreView: View {
         if versionTaps >= MoreView.eggTapCount {
             versionTaps = 0
             lastVersionTap = nil
-            withAnimation {
-                showsEgg = true
-            }
+            setEgg(shown: true)
         }
+    }
+
+    /// Shows or hides the card; at once with Reduce Motion (polish P6, B3; the rule of `BoardMotion.isOn`).
+    private func setEgg(shown: Bool) {
+        withAnimation(eggMotion ? Animation.default : nil) {
+            showsEgg = shown
+        }
+    }
+
+    private var eggMotion: Bool {
+        return BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config)
+    }
+
+    private var eggTransition: AnyTransition {
+        if !eggMotion {
+            return AnyTransition.identity
+        }
+        return AnyTransition.scale(scale: 0.8).combined(with: AnyTransition.opacity)
     }
 
     /// Small glass card in the middle of the screen; a tap hides it again.
     private var eggCard: some View {
         Button {
-            withAnimation {
-                showsEgg = false
-            }
+            setEgg(shown: false)
         } label: {
             Text(S.moreEgg)
                 .font(.title2.weight(.semibold))

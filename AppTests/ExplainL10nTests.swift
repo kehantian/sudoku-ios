@@ -4,9 +4,9 @@ import SudokuCore
 
 /// Every explain sentence form in every language (APP-7, PLAN-app7 §4.5 step 2, §8.1): the traces of the shipped
 /// sample puzzles (classic g1 and g3 on `SamplePuzzles.s1` (APP-7 review fixes; g2 is `classicFixture`), g4-g6, wiki,
-/// inkala with trial / reveal steps, the killer fixture) are rendered visible and spoken in zh-Hans, zh-Hant and en.
-/// Each text must be non-empty with no leftover placeholder or key, and the English one must have no CJK (a missing
-/// or uncompiled English table would fall back to the zh-Hans source).
+/// inkala with trial / reveal steps, the killer fixture) are rendered visible and spoken in every shipped language.
+/// Each text must be non-empty with no leftover placeholder or key, and written in the script of its language
+/// (`L10nGoldens.scriptProblem`: a missing or uncompiled table would fall back to the zh-Hans source).
 /// zh-Hans byte identity itself is proven by the orchestrator's port and by `L10nTests.testZhHansGoldens`.
 final class ExplainL10nTests: XCTestCase {
 
@@ -15,8 +15,8 @@ final class ExplainL10nTests: XCTestCase {
         super.tearDown()
     }
 
-    /// (name, puzzle) of the corpus.
-    private static func corpus() -> [(String, Puzzle)] {
+    /// (name, puzzle) of the corpus (also measured by `L10nFitTests`).
+    static func corpus() -> [(String, Puzzle)] {
         return [
             ("g1", SamplePuzzles.classic(puzzle: SamplePuzzles.g1Puzzle, solution: SamplePuzzles.s1)),
             ("g3", SamplePuzzles.classic(puzzle: SamplePuzzles.g3Puzzle, solution: SamplePuzzles.s1)),
@@ -91,12 +91,6 @@ final class ExplainL10nTests: XCTestCase {
         if text.contains("explain.") || text.contains("list.") {
             return "key left"
         }
-        if language == "en" && L10nGoldens.hasCJK(text) {
-            return "CJK in English"
-        }
-        if language != "en" && !L10nGoldens.hasCJK(text) {
-            return "no CJK in Chinese"
-        }
-        return nil
+        return L10nGoldens.scriptProblem(text, language: language)
     }
 }

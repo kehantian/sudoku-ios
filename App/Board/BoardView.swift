@@ -1,7 +1,7 @@
 import SwiftUI
 import SudokuCore
 
-/// 81 cell buttons plus the Canvas overlay (grid lines, killer cages).
+/// 81 cell buttons plus the Canvas overlay (grid lines, killer cages) and the outline of the selected cage.
 struct BoardView: View {
     let model: GameModel
     /// Side of the whole board.
@@ -41,8 +41,13 @@ struct BoardView: View {
                     }
                 }
             }
-            BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, dark: dark)
+            BoardOverlay(cages: cages, cageOf: model.cageOf, side: side, dark: dark, finished: model.finishedCages,
+                         motion: motion)
                 .frame(width: total, height: total)
+            if killer {
+                CageFocusLayer(cages: cages, focus: model.selectedCage, side: side, motion: motion)
+                    .frame(width: total, height: total)
+            }
             if !sweeps.isEmpty {
                 UnitSweepLayer(sweeps: sweeps, uniform: sweepUniform)
                     .frame(width: total, height: total)
@@ -68,11 +73,18 @@ struct BoardView: View {
                           sumCells: [Bool]) -> some View {
         if index < displays.count {
             let hasSum: Bool = index < sumCells.count && sumCells[index]
-            CellView(display: displays[index], side: side, isKiller: killer, hasCageSum: hasSum, model: model,
-                     motion: motion)
+            CellView(display: displays[index], side: side, isKiller: killer, hasCageSum: hasSum,
+                     cageSum: BoardView.cageSum(of: index, cages: model.state.puzzle.cages, cageOf: model.cageOf),
+                     model: model, motion: motion, wave: model.cascade?.delay(of: index))
         } else {
             Color.clear.frame(width: side, height: side)
         }
+    }
+
+    /// The sum of the cage that holds `cell`; nil without one (Classic).
+    nonisolated static func cageSum(of cell: Int, cages: [Cage], cageOf: [Int]) -> Int? {
+        guard cell >= 0, cell < cageOf.count, cages.indices.contains(cageOf[cell]) else { return nil }
+        return cages[cageOf[cell]].sum
     }
 }
 

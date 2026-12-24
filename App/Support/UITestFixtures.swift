@@ -3,13 +3,14 @@ import SudokuCore
 
 /// Deterministic game states for UI tests (`-uitest-fixture <name>`, PLAN 4.2).
 /// Labelled as classic 简单 level 3 / killer 简单 level 2 (`infinite-almost`: classic 简单 infinite index 13;
-/// `killer-almost`: killer 简单 level 2);
+/// `killer-almost`: killer 简单 level 2; the `mine-*` fixtures: minefield 中等 level 1, minefield M6);
 /// frozen clock (running with `-uitest-clock run`, teach E4b); never saved, unless `-uitest-record 1` builds them with
 /// `persists: true` (PLAN-tabbar §6.1).
 @MainActor
 enum UITestFixtures {
     static let names: [String] = ["classic-progress", "classic-notes", "killer-progress", "classic-almost",
-                                  "infinite-almost", "killer-almost", "classic-idle"]
+                                  "infinite-almost", "killer-almost", "classic-idle", "mine-progress", "mine-errors",
+                                  "mine-almost"]
 
     static func model(named name: String, app: AppModel) -> GameModel? {
         switch name {
@@ -27,6 +28,12 @@ enum UITestFixtures {
             return killerAlmost(app: app)
         case "classic-idle":
             return classicIdle(app: app)
+        case "mine-progress":
+            return mineProgress(app: app)
+        case "mine-errors":
+            return mineErrors(app: app)
+        case "mine-almost":
+            return mineAlmost(app: app)
         default:
             return nil
         }
@@ -147,6 +154,54 @@ enum UITestFixtures {
         return GameModel(state: classicAlmostState(), request: request, baseSeed: 0, startedAt: nil,
                          elapsedSeconds: 754, noteMode: false, selected: nil, frozenClock: !app.config.runClock,
                          persists: app.config.recordFixtures, assisted: false, app: app)
+    }
+
+    // MARK: - Minefield (M6, plan §7.4): `MineSamplePuzzles.fixture`, N = 2
+
+    /// Minefield fixtures are labelled minefield 中等 level 1 (the N = 2 preset).
+    private static func makeMine(_ state: GameState, elapsed: Int, selected: Int?, app: AppModel) -> GameModel {
+        let request = AppModel.levelRequest(mode: GameMode.minefield, preset: Preset.medium, level: 1)
+        return GameModel(state: state, request: request, baseSeed: 0, startedAt: nil, elapsedSeconds: elapsed,
+                         noteMode: false, selected: selected, frozenClock: !app.config.runClock,
+                         persists: app.config.recordFixtures, assisted: false, app: app)
+    }
+
+    /// Correct marks only: the mines of rows 1-3 (r1c2, r1c9, r2c3, r2c6, r3c5, r3c9) and the closed safe cells of
+    /// rows 1-2 (rows 1 and 2 are resolved). No mistake.
+    static func mineProgressState() -> GameState {
+        var state = GameState(puzzle: MineSamplePuzzles.fixturePuzzle)
+        for i in [1, 8, 11, 14, 22, 26] {
+            state.setMark(MineMark.mine, at: i, countMistake: true)
+        }
+        for i in [2, 3, 4, 7, 12, 15, 17] {
+            state.setMark(MineMark.safe, at: i, countMistake: true)
+        }
+        return state
+    }
+
+    /// `mineProgressState`; r5c2 (closed, unmarked) selected; 186 s.
+    static func mineProgress(app: AppModel) -> GameModel {
+        return makeMine(mineProgressState(), elapsed: 186, selected: cell(5, 2), app: app)
+    }
+
+    /// `mineProgressState` plus one wrong mine mark on r3c2 (a safe cell; mistakes 1): row 3 and box 1 then hold 3
+    /// mine marks for N = 2, so their counts are over. Nothing selected; 233 s.
+    static func mineErrors(app: AppModel) -> GameModel {
+        var state = mineProgressState()
+        state.setMark(MineMark.mine, at: cell(3, 2), countMistake: true)
+        return makeMine(state, elapsed: 233, selected: nil, app: app)
+    }
+
+    /// Every mine marked except r9c7 (`MineSamplePuzzles.fixtureMines` without 78), the safe marks of
+    /// `mineProgressState`; no hint, no mistake; 598 s. Marking r9c7 as a mine completes the puzzle.
+    static func mineAlmost(app: AppModel) -> GameModel {
+        var state = mineProgressState()
+        for i in MineSamplePuzzles.fixtureMines where i != cell(9, 7) {
+            if state.cells[i].value != MineRules.mineValue {
+                state.setMark(MineMark.mine, at: i, countMistake: true)
+            }
+        }
+        return makeMine(state, elapsed: 598, selected: nil, app: app)
     }
 
     /// Killer fixture with every cell correct except r9c9 (its solution digit is 9: the last digit of

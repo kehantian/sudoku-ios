@@ -7,6 +7,9 @@ enum UITestSupport {
     static let defaultTimeout: TimeInterval = 15
     /// Pre-seeded progress (classic/easy 1-7 completed, killer/easy 1-2).
     static let progressArguments: [String] = ["-uitest-progress", "1"]
+    /// Polish P4 (A8): classic/easy 1-140 completed, so the next level is `farLevel`, far down a phone's list.
+    static let farProgressArguments: [String] = ["-uitest-progress", "far"]
+    static let farLevel: Int = 141
 
     /// Seeded infinite stats/cursors plus an in-progress classic 中等 slot (PLAN-v2 §9.2).
     static let infiniteArguments: [String] = ["-uitest-infinite", "1"]
@@ -34,13 +37,13 @@ enum UITestSupport {
     static let defaultLanguage: String = "zh-Hans"
     /// A language the app does not ship (KT Q5): the app must show English. `test30_LanguageEnglish` runs its second
     /// launch under it.
-    static let unsupportedLanguage: String = "fr-FR"
+    static let unsupportedLanguage: String = "nl-NL"
     /// `-uitest-lang-probe on` (APP-7 review fixes): the hidden language probe `uitest_lang_probe` on the 「游戏」 stack
     /// (`UITestLanguageProbe` in the app). Label: 「received=<first preferred language L10n got> shown=<language>」.
     static let languageProbeArguments: [String] = ["-uitest-lang-probe", "on"]
     static let languageProbeIdentifier: String = "uitest_lang_probe"
 
-    /// The two fields of a language probe label (`"received=fr-FR shown=en"`), or nil for any other shape.
+    /// The two fields of a language probe label (`"received=nl-NL shown=en"`), or nil for any other shape.
     static func languageProbeFields(_ label: String) -> (received: String, shown: String)? {
         let tokens: [String] = label.split(separator: " ").map { (token: Substring) -> String in String(token) }
         guard tokens.count == 2, tokens[0].hasPrefix("received="), tokens[1].hasPrefix("shown=") else {
@@ -51,13 +54,37 @@ enum UITestSupport {
         return (received: received, shown: shown)
     }
 
-    /// True when `identifier` is the French of `unsupportedLanguage` as the app reports it ("fr-FR", also "fr_FR" or
-    /// a bare "fr"): the language subtag must be `fr`. An English simulator that ignored the launch argument reports
+    /// True when `identifier` is the language of `unsupportedLanguage` as the app reports it ("nl-NL", also "nl_NL" or
+    /// a bare "nl"): the language subtags must be equal. An English simulator that ignored the launch argument reports
     /// "en-US" / "en" and fails.
     static func isUnsupportedLanguage(_ identifier: String) -> Bool {
-        let normalized: String = identifier.replacingOccurrences(of: "_", with: "-").lowercased()
-        return normalized == "fr" || normalized.hasPrefix("fr-")
+        return languageSubtag(identifier) == languageSubtag(unsupportedLanguage)
     }
+
+    /// The lowercased language subtag of an identifier: "nl" for "nl-NL", "nl_NL" and "nl"; "" for "".
+    private static func languageSubtag(_ identifier: String) -> String {
+        let normalized: String = identifier.replacingOccurrences(of: "_", with: "-").lowercased()
+        return String(normalized.prefix(while: { (character: Character) -> Bool in character != "-" }))
+    }
+
+    /// Polish P10 (A14): true where the launch at a large text size runs (`test32_LargeText`): `UITEST_LARGE_TEXT` in
+    /// the runner environment (CI matrix `large_text`, exported by scripts/run-ui-tests.sh as
+    /// `TEST_RUNNER_UITEST_LARGE_TEXT`).
+    static var largeText: Bool {
+        let raw: String = ProcessInfo.processInfo.environment["UITEST_LARGE_TEXT"] ?? ""
+        return ["1", "true", "yes", "on"].contains(raw.lowercased())
+    }
+
+    /// The system's own launch argument for the text size: the third of the five accessibility sizes (body text 40 pt
+    /// instead of 17). Unlike a modifier in the app it also reaches the navigation bar and the tab bar.
+    static let largeTextArguments: [String] = ["-UIPreferredContentSizeCategoryName",
+                                               "UICTContentSizeCategoryAccessibilityXL"]
+    /// Height of the level header above which its three figures stand below each other; 72 pt side by side. It shows
+    /// that the text size reached the app.
+    static let stackedHeaderMinHeight: CGFloat = 120
+    /// Height of the 「继续」 card above which the game line and the figures stand below its board; at most 200 pt with
+    /// everything side by side (`HomeMetrics.heroHeight` on iPhone).
+    static let stackedHomeCardMinHeight: CGFloat = 220
 
     /// `-AppleLanguages (<language>) -AppleLocale <locale>` for one launch.
     static func languageArguments(_ language: String) -> [String] {
@@ -69,6 +96,10 @@ enum UITestSupport {
             locale = "zh_TW"
         case "en":
             locale = "en_US"
+        case "de":
+            locale = "de_DE"
+        case "fr":
+            locale = "fr_FR"
         default:
             locale = language.replacingOccurrences(of: "-", with: "_")
         }
@@ -77,6 +108,7 @@ enum UITestSupport {
 
     /// Languages whose extra launches run on this device: `UITEST_LANGS` in the runner environment (CI matrix
     /// `langs`, exported by scripts/run-ui-tests.sh as `TEST_RUNNER_UITEST_LANGS`), separated by spaces or commas.
+    /// `en` and `zh-Hant`: test30, test31; the languages added since (`de`, `fr`): `LanguageScreenshotTests`.
     static var extraLanguages: [String] {
         let raw: String = ProcessInfo.processInfo.environment["UITEST_LANGS"] ?? ""
         let separators: CharacterSet = CharacterSet(charactersIn: " ,")
@@ -130,9 +162,11 @@ enum UITestSupport {
         static let lessonFirstCard: String = "第 1 張，"
     }
 
-    /// `S.appTitle` (zh-Hans): the home's system large title (APP-21 F1a). It replaced the custom header whose
-    /// `home_title` identifier the tests waited on; the system title carries no identifier, only its text.
+    /// `S.appTitle` (zh-Hans): the home's title. It names the home's navigation bar, which the tests wait on (APP-21
+    /// F1a), and the back button of a screen pushed from the home.
     static let homeTitle: String = "数独"
+    /// The title itself on iPhone (`RootTabTitleLabel` in the app); on iPad the system draws it, without an identifier.
+    static let homeTitleIdentifier: String = "home_title"
 
     /// Tab titles, equal to `S.tabPlay`, `S.tabHistory`, `S.more` in the app (UI tests cannot import `S`).
     static let tabPlayTitle: String = "游戏"
@@ -257,6 +291,9 @@ enum UITestSupport {
     static let lessonFourthCard: String = "第 4 张，"
     static let lessonFifthCard: String = "第 5 张，"
 
+    /// Where in the frame of 「分享」 the lost taps of `test20` went: (342.0, 130.7) in (337.0, 125.8, 49, 49). Outside
+    /// the circle (`checkShareCorner`).
+    static let shareCorner: CGVector = CGVector(dx: 0.1, dy: 0.1)
     /// `-uitest-motion 1` (teach E4c): lesson figures animate (time path) in UI-test mode.
     static let motionArguments: [String] = ["-uitest-motion", "1"]
     /// Victory screen (APP-8): the `completion_time` label of a time record (first clear, or an earlier best
@@ -271,10 +308,48 @@ enum UITestSupport {
     static let killerAlmostDigit: String = "pad_9"
     /// The UI-test victory probe (`-uitest-motion 1` only, `VictoryProbeLabel` in the app; `VictoryProbeRecord`).
     static let victoryProbe: String = "uitest_victory_probe"
+    /// Beside it: how many taps on 「分享」 reached the victory screen, how many had a card, and how many taps the skip
+    /// layer took (`waitForSharePage`).
+    static let shareProbe: String = "uitest_share_probe"
+    /// And the touches the app's window got since the victory screen came, however little they did (`TouchRecord` in the
+    /// app): `screens=1 touches=1 last=ended after 62ms at 361.5,150.3 on _UIHostingView`.
+    static let touchProbe: String = "uitest_touch_probe"
     /// Part of the probe label once the settled stage (15) follows an earlier one: `stages=…,15 skip=…`.
     static let victoryProbeSettledMarker: String = ",15 skip="
     /// The board must not move when the victory overlay appears (APP-8 review fixes): frame tolerance in points.
     static let victoryBoardSlack: Double = 0.5
+    /// Share page seam check (`checkShareSeam`): limits on colour differences, the largest difference of one sRGB
+    /// channel (0...1). They are estimated from the nine mesh colours of each mode, not measured: they may need tuning
+    /// after the first macOS run. A failure prints the measured value next to its limit.
+    /// Across a corner of the preview (1.5 pt inside, 2 pt outside): at most this, or the card's own frame shows.
+    static let shareCornerMaxStep: Double = 0.03
+    /// Largest minus smallest channel of the page beside the panel: at least this, or the page has no mode tint.
+    static let sharePageMinTint: Double = 0.06
+    /// Between 2 pt and 20 pt left of the panel: at most this, or the panel casts a shadow. Only the light page can
+    /// tell: on the dark mesh a black shadow stays below the limit.
+    static let shareShadowMaxStep: Double = 0.04
+    /// Between 3 pt inside and 3 pt outside the panel's left edge: at least this, or the `share_card` frame is not the
+    /// panel's (and the other checks looked at the wrong points).
+    static let sharePanelMinStep: Double = 0.03
+
+    /// `checkDimmed` (polish P1, A1). A disabled key draws its content at 35 % (`Theme.disabledKeyContentOpacity`),
+    /// so its ink is about 0.35 of an enabled key's. At most this share of the enabled ink:
+    static let dimmedMaxInkRatio: Double = 0.6
+    /// The enabled key must show its content at least this strongly (otherwise the reading is not of a key).
+    static let enabledMinInk: Double = 0.25
+    /// The dimmed content is still there.
+    static let dimmedMinInk: Double = 0.04
+    /// Smallest contrast of white against the fill of a prominent button, measured on the screen (A2). The colour
+    /// itself is 4.55:1 (`ControlStyleTests`); the glass lightens it a little.
+    static let prominentFillMinContrast: Double = 4.0
+
+    /// The part of a key's frame that `checkDimmed` reads: inset by 18 % of the shorter side, clear of the glass rim
+    /// and the rounded corners.
+    static func keyInterior(_ frame: CGRect) -> CGRect {
+        let inset: CGFloat = min(frame.width, frame.height) * 0.18
+        return frame.insetBy(dx: inset, dy: inset)
+    }
+
     /// Final key frame of the 数独是什么 card 1 figure (two stages: givens → solved), `S.lessonFigureStage`.
     static let rulesFigureFinal: String = "2/2"
     /// With `-uitest-motion 1` the figure's value also counts the plays that ran to the end (`FigurePlayer` probe,
@@ -314,7 +389,9 @@ enum UITestSupport {
     static let probePaused: String = "paused "
 
     /// `-uitest-animations on` (APP-11, PLAN-app11 §2.6): UIView animations stay on in UI-test mode, so the push and
-    /// pop transitions really run. Only `test18_TabBarPop` uses it; every other test keeps animations off.
+    /// pop transitions really run, and with them the zooms of polish P11 (`ZoomMotion` in the app). `test18_TabBarPop`,
+    /// `test33_HomeCardZoom` and the pushed launch of `test24_HomeLayoutProbe` use it; every other test keeps
+    /// animations off, so its screenshots see no transition.
     static let animationsOnArguments: [String] = ["-uitest-animations", "on"]
     /// `-uitest-nav-probe on` (APP-11): hidden pop probes on the 「游戏」 and 「教学」 stack roots (`NavPopProbe` in the
     /// app). Label: 「n=<pops> h=<usable root height> empty=<ms> ev=<ms>:<h>,…」, times in ms since 1970.
@@ -335,9 +412,12 @@ enum UITestSupport {
     /// `-uitest-home-title hidden` (Y3c): the home without its navigation bar (pre-F1a chrome), so the title-bar
     /// allowance is measured directly. The home then has no title to wait on: wait for `difficulty_easy`.
     static let homeTitleHiddenArguments: [String] = ["-uitest-home-title", "hidden"]
-    /// How far a measured title-bar delta (`hidden.h − shown.h`) may be from the expected value (`shown.ta` = 106 on
+    /// How far a measured title-bar delta (`hidden.h − shown.h`) may be from the expected value (`shown.ta` = 54 on
     /// compact width; `measuredRegularTitleBarDelta` = 42 on regular width), in points.
     static let homeAllowanceTolerance: Double = 8
+    /// Compact-width allowance in use (`HomeMetrics.compactTitleBarAllowance`): the bar row, with the large title in
+    /// it. A title in a row of its own (106) would push the whole home down by 52 pt again.
+    static let compactTitleBarAllowance: Double = 54
     /// Regular-width allowance in use (`HomeMetrics.regularTitleBarAllowance`): KT design choice (Dec 9 15:46, Y3d)
     /// that restores the pre-Y3c iPad portrait hero, not the measured bar delta.
     static let regularTitleBarAllowance: Double = 96
@@ -349,6 +429,25 @@ enum UITestSupport {
     static let homeSettleBudgetMs: Int = 1500
     /// Slack (points) when comparing home probe heights and edges (printed with one decimal).
     static let homeLayoutSlack: Double = 0.5
+    /// Vertical balance of the home in portrait (`checkHomeBalance`): the clear height between the title bar and the
+    /// cards is at most this share of the clear height between the cards and the tab bar (iPad: the screen's edge).
+    /// The layout gives 0.24 to 0.48 on the CI devices; it gave 1 on the iPhone 17 and 17e and 0.87 on iPad.
+    static let homeMaxSpaceAbove: CGFloat = 0.6
+    /// iPhone: how far the middle of the cards may lie below and above the middle of the screen, in points. The layout
+    /// gives 2 pt below (iPhone 17) to 19 pt above (Pro Max); it gave up to 43 pt below.
+    static let homeMaxBelowMiddle: CGFloat = 8
+    static let homeMaxAboveMiddle: CGFloat = 24
+    /// iPhone: how far the middle of the glyphs of a root tab's title lies below the status bar (`readRootTitle`), in
+    /// points. The system puts a title in the bar row at 22.7; KT wanted it "a little lower" (「"数独"需要在略微往下一点」),
+    /// taken as 10 to 18 pt. `RootTabTitle.drop` (12) gives 34.7.
+    static let rootTitleMiddle: ClosedRange<CGFloat> = 32.7...40.7
+    /// The glyphs of those titles are 30 pt high at the default text size; less means that they are cut off.
+    static let rootTitleMinHeight: CGFloat = 28
+    /// The largest change of the bar row between a list at its top and the scrolled list (`ScreenPixels.change`). With
+    /// only the system's edge effect it was 0.18 in 「记录」 on the iPhone 17.
+    static let rootTitleMaxChange: Double = 0.05
+    /// The least clear height between the glyphs of 「数独」 and the hero. The layout gives 17.7 pt (17e) to 27.3 pt (Pro Max).
+    static let homeTitleMinGap: CGFloat = 16
 
     /// A short device name for log lines ("iPhone-17e"): the simulator's name without spaces.
     @MainActor
@@ -804,10 +903,9 @@ extension XCTestCase {
         return el
     }
 
-    /// The home screen is showing: waits for its system large title (APP-21 F1a), the navigation bar titled `title`
-    /// (the app title in the launch language; `UITestSupport.homeTitle` is the zh-Hans one) or, failing that, a static
-    /// text of that title inside a navigation bar. A pushed screen has a bar of its own title, so this is only found
-    /// on the home.
+    /// The home screen is showing: waits for the navigation bar titled `title` (APP-21 F1a; the app title in the launch
+    /// language, `UITestSupport.homeTitle` is the zh-Hans one) or, failing that, a static text of that title inside a
+    /// navigation bar. A pushed screen has a bar of its own title, so this is only found on the home.
     @MainActor
     @discardableResult
     func waitForHomeTitle(_ app: XCUIApplication, title: String = UITestSupport.homeTitle,
@@ -869,6 +967,40 @@ extension XCTestCase {
         el.tap()
     }
 
+    /// Taps the system back button of the top navigation bar (identifier `BackButton`, else the bar's first button).
+    @MainActor
+    func tapBack(_ app: XCUIApplication) {
+        let first: XCUIElement = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: UITestSupport.defaultTimeout), "no navigation bar button")
+        let back: XCUIElement = app.navigationBars.buttons["BackButton"]
+        if back.exists && back.isHittable {
+            back.tap()
+        } else {
+            first.tap()
+        }
+    }
+
+    /// Opens the in-game ⋯ menu and taps one of its items: by identifier (3 s), else the button with `label`.
+    @MainActor
+    func openMenuItem(_ app: XCUIApplication, identifier: String, label: String) {
+        tap(app, "game_menu")
+        let item: XCUIElement = element(app, identifier)
+        if item.waitForExistence(timeout: 3) && item.isHittable {
+            item.tap()
+            return
+        }
+        let byLabel: XCUIElement = buttonLabelled(app, label)
+        let found: Bool = byLabel.waitForExistence(timeout: UITestSupport.defaultTimeout)
+        XCTAssertTrue(found, "Menu item '\(identifier)' / '\(label)' did not appear")
+        byLabel.tap()
+    }
+
+    /// The first button whose label is exactly `label` (no error if the closing menu still lists the same title).
+    @MainActor
+    func buttonLabelled(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        return app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
     /// Taps a root tab (PLAN-tabbar §6.1): the tab's identifier first (3 s), then the tab bar button with the
     /// title, then any button with the title. Only for root screens (the in-game ⋯ menu is also labelled 「更多」).
     @MainActor
@@ -922,6 +1054,225 @@ extension XCTestCase {
         }
     }
 
+    /// The share page (improvement plan C, slice S2), from a settled victory screen: 「分享」 (`completion_share`) opens
+    /// the sheet with the rendered card's panel (`share_card`) and its two buttons; snap; no seam around the panel
+    /// (`checkShareSeam`); with `landscapeName` (iPad only) also a landscape snap of the open sheet; ✕ (`share_close`)
+    /// → the victory screen again. The two buttons are only checked to exist: the system share sheet and Photos are
+    /// never opened.
+    @MainActor
+    func snapShareCard(_ app: XCUIApplication, _ name: String, appearance: String, landscapeName: String? = nil) {
+        tap(app, "completion_share")
+        waitForSharePage(app)
+        waitFor(app, "share_send")
+        waitFor(app, "share_save")
+        snap(name, appearance: appearance)
+        checkShareSeam(app, appearance + "-" + name)
+        if let landscape = landscapeName {
+            snapLandscape(app, landscape, appearance: appearance, waitIdentifier: "share_card")
+        }
+        tap(app, "share_close")
+        waitForDisappearance(app, "share_card")
+        waitFor(app, "completion_back")
+    }
+
+    /// 「分享」 is a circle, but its element is a square, and all of it must take a tap: near a corner, where XCUITest put
+    /// its own taps in the runs that `test20` lost (`UITestSupport.shareCorner`), the share page opens as well. Leaves
+    /// the victory screen as it was.
+    @MainActor
+    func checkShareCorner(_ app: XCUIApplication) {
+        waitFor(app, "completion_share").coordinate(withNormalizedOffset: UITestSupport.shareCorner).tap()
+        waitForSharePage(app)
+        tap(app, "share_close")
+        waitForDisappearance(app, "share_card")
+    }
+
+    /// `waitFor(app, "share_card")` after a tap on 「分享」. A failure also tells how far the tap got: with the probes
+    /// (`-uitest-motion 1`) `taps=0` = it never reached the button (`caught=1`: the skip layer took it), `pages=0` =
+    /// there was no card, `pages=1` = the system did not show the sheet; `share_close` alone = the page is open without
+    /// its card. With `taps=0` the touch probe says where it went: `touches=0` = it never came to the app's window; else
+    /// where it landed, on which view, and whether the system `cancelled` it. `screens=2` = the victory screen was made
+    /// anew, its counts with it, and has played all its stages again meanwhile (`stages=` cannot tell). Then it taps once
+    /// more, only for the message: does the button answer to a second tap, or to none? The test fails either way.
+    @MainActor
+    func waitForSharePage(_ app: XCUIApplication, timeout: TimeInterval = UITestSupport.defaultTimeout) {
+        if element(app, "share_card").waitForExistence(timeout: timeout) { return }
+        let button: XCUIElement = element(app, "completion_share")
+        let seen: String = probeText(app, UITestSupport.shareProbe) + " " + probeText(app, UITestSupport.touchProbe)
+        let sequence: String = probeText(app, UITestSupport.victoryProbe)
+        let place: String = button.exists ? "\(button.frame), hittable \(button.isHittable)" : "gone"
+        let closeExists: Bool = element(app, "share_close").exists
+        let picture: XCTAttachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "share-page-missing"
+        picture.lifetime = .keepAlways
+        add(picture)
+        var second: String = "not possible"
+        if button.exists && button.isHittable {
+            button.tap()
+            let opened: Bool = element(app, "share_card").waitForExistence(timeout: 5)
+            second = "share_card \(opened), " + probeText(app, UITestSupport.shareProbe) + " "
+                + probeText(app, UITestSupport.touchProbe)
+        }
+        XCTFail("Element 'share_card' did not appear within \(timeout) s after the tap on 'completion_share': " + seen
+                + "; completion_share " + place + "; share_close exists: \(closeExists); " + sequence
+                + "; a second tap: " + second)
+    }
+
+    /// The label of a UI-test probe, for a failure message.
+    @MainActor
+    private func probeText(_ app: XCUIApplication, _ identifier: String) -> String {
+        let probe: XCUIElement = element(app, identifier)
+        return probe.exists ? probe.label : "no " + identifier
+    }
+
+    /// The open share page (portrait) shows the card's panel directly on the page's own mesh. Read from a screenshot
+    /// around the frame of `share_card`; the limits are `UITestSupport.shareCornerMaxStep` and the three after it.
+    /// 1. No rectangular frame: at each corner, just inside the frame (outside the panel's rounded corner) and just
+    ///    outside it are the same background.
+    /// 2. The page is tinted: 12 pt left of the panel, a quarter of its height down, is not a grey.
+    /// 3. No shadow: 2 pt and 20 pt left of the panel, at half its height, look alike.
+    /// 4. The frame is the panel's: there is an edge between 3 pt inside and 3 pt outside its left side.
+    @MainActor
+    func checkShareSeam(_ app: XCUIApplication, _ what: String) {
+        let card: CGRect = waitFor(app, "share_card").frame
+        let png: Data = XCUIScreen.main.screenshot().pngRepresentation
+        guard let pixels = ScreenPixels(png: png, screen: app.frame) else {
+            XCTFail(what + ": the screenshot has no pixels")
+            return
+        }
+
+        let corners: [(name: String, x: CGFloat, y: CGFloat, outX: CGFloat, outY: CGFloat)] = [
+            (name: "top-left", x: card.minX, y: card.minY, outX: -1, outY: -1),
+            (name: "top-right", x: card.maxX, y: card.minY, outX: 1, outY: -1),
+            (name: "bottom-left", x: card.minX, y: card.maxY, outX: -1, outY: 1),
+            (name: "bottom-right", x: card.maxX, y: card.maxY, outX: 1, outY: 1),
+        ]
+        for corner in corners {
+            guard let inside = pixels.color(x: corner.x - 1.5 * corner.outX, y: corner.y - 1.5 * corner.outY),
+                  let outside = pixels.color(x: corner.x + 2 * corner.outX, y: corner.y + 2 * corner.outY) else {
+                XCTFail(what + ": the " + corner.name + " corner of share_card \(card) is not on the screen")
+                return
+            }
+            XCTAssertLessThanOrEqual(inside.step(to: outside), UITestSupport.shareCornerMaxStep,
+                                     what + ": a frame at the " + corner.name + " corner: \(inside) | \(outside)")
+        }
+
+        guard let page = pixels.color(x: card.minX - 12, y: card.minY + card.height / 4),
+              let near = pixels.color(x: card.minX - 2, y: card.midY),
+              let far = pixels.color(x: card.minX - 20, y: card.midY),
+              let panel = pixels.color(x: card.minX + 3, y: card.midY),
+              let beside = pixels.color(x: card.minX - 3, y: card.midY) else {
+            XCTFail(what + ": the left side of share_card \(card) is not on the screen")
+            return
+        }
+        XCTAssertGreaterThanOrEqual(page.tint, UITestSupport.sharePageMinTint,
+                                    what + ": the page has no mode tint: \(page)")
+        XCTAssertLessThanOrEqual(near.step(to: far), UITestSupport.shareShadowMaxStep,
+                                 what + ": a shadow beside the panel: \(near) | \(far)")
+        XCTAssertGreaterThanOrEqual(panel.step(to: beside), UITestSupport.sharePanelMinStep,
+                                    what + ": the share_card frame \(card) is not the panel's: \(panel) | \(beside)")
+    }
+
+    /// Polish P1 (A1): the content of the disabled (or used-up) key `dimmed` is clearly fainter than that of the
+    /// enabled key `peer` of the same row, and still visible. Both are read from one portrait screenshot
+    /// (`keyInk`); the limits are `UITestSupport.dimmedMaxInkRatio` and the two after it.
+    @MainActor
+    func checkDimmed(_ app: XCUIApplication, _ dimmed: String, against peer: String, _ what: String) {
+        var problem: String? = nil
+        // A key may still be fading when its trait has already changed: look again a few times before failing.
+        for attempt in 0..<4 {
+            if attempt > 0 { pause(0.4) }
+            guard let pixels = screenPixels(app) else {
+                problem = "the screenshot has no pixels"
+                continue
+            }
+            guard let reference = pixels.ink(in: UITestSupport.keyInterior(waitFor(app, peer).frame)) else {
+                problem = peer + " is not on the screen"
+                continue
+            }
+            problem = dimProblem(app, pixels, dimmed, enabledInk: reference, peer: peer)
+            if problem == nil { return }
+        }
+        XCTFail(what + ": " + (problem ?? "not dimmed"))
+    }
+
+    /// `checkDimmed` against the ink the same key had while it was enabled (`keyInk`), for a key with no enabled
+    /// peer on the screen (「雷」 and 「安全」 dim together).
+    @MainActor
+    func checkDimmed(_ app: XCUIApplication, _ dimmed: String, enabledInk: Double, _ what: String) {
+        var problem: String? = nil
+        for attempt in 0..<4 {
+            if attempt > 0 { pause(0.4) }
+            guard let pixels = screenPixels(app) else {
+                problem = "the screenshot has no pixels"
+                continue
+            }
+            problem = dimProblem(app, pixels, dimmed, enabledInk: enabledInk, peer: "itself when enabled")
+            if problem == nil { return }
+        }
+        XCTFail(what + ": " + (problem ?? "not dimmed"))
+    }
+
+    /// How strongly the content (symbol, digit, label) of the key `identifier` stands out from its own surface in a
+    /// fresh portrait screenshot: 0 = nothing drawn, about 1 = black on white (`ScreenPixels.ink`). Fails and returns
+    /// 0 when it cannot be read.
+    @MainActor
+    func keyInk(_ app: XCUIApplication, _ identifier: String) -> Double {
+        let frame: CGRect = waitFor(app, identifier).frame
+        guard let pixels = screenPixels(app), let ink = pixels.ink(in: UITestSupport.keyInterior(frame)) else {
+            XCTFail(identifier + " \(frame): no pixels to read")
+            return 0
+        }
+        return ink
+    }
+
+    /// Polish P1 (A2): the fill of the prominent button `identifier` (the median colour of its interior, so its
+    /// label does not count) has a WCAG contrast of at least `minimum` against white, the colour of its label.
+    @MainActor
+    func checkFillContrast(_ app: XCUIApplication, _ identifier: String, minimum: Double, _ what: String) {
+        let frame: CGRect = waitFor(app, identifier).frame
+        guard let pixels = screenPixels(app),
+              let fill = pixels.median(in: UITestSupport.keyInterior(frame)) else {
+            XCTFail(what + ": " + identifier + " \(frame): no pixels to read")
+            return
+        }
+        let ratio: Double = fill.contrastWithWhite
+        XCTAssertGreaterThanOrEqual(ratio, minimum, what + ": white on the fill \(fill) of " + identifier
+                                    + " is only " + String(format: "%.2f", ratio) + ":1")
+    }
+
+    /// A fresh screenshot of the app's window, read at screen points (portrait only).
+    @MainActor
+    private func screenPixels(_ app: XCUIApplication) -> ScreenPixels? {
+        return ScreenPixels(png: XCUIScreen.main.screenshot().pngRepresentation, screen: app.frame)
+    }
+
+    /// nil when `dimmed` is drawn fainter than `enabledInk` but still visible.
+    @MainActor
+    private func dimProblem(_ app: XCUIApplication, _ pixels: ScreenPixels, _ dimmed: String, enabledInk: Double,
+                            peer: String) -> String? {
+        let frame: CGRect = waitFor(app, dimmed).frame
+        guard let ink = pixels.ink(in: UITestSupport.keyInterior(frame)) else {
+            return dimmed + " \(frame) is not on the screen"
+        }
+        let numbers: String = String(format: "%.3f against %.3f", ink, enabledInk)
+        if enabledInk < UITestSupport.enabledMinInk {
+            return "the enabled key (" + peer + ") shows no content: " + numbers
+        }
+        if ink > enabledInk * UITestSupport.dimmedMaxInkRatio {
+            return dimmed + " is as strong as " + peer + ": " + numbers
+        }
+        if ink < UITestSupport.dimmedMinInk {
+            return dimmed + " shows no content at all: " + numbers
+        }
+        return nil
+    }
+
+    /// Lets the run loop turn for `seconds` (a fade that is still running).
+    @MainActor
+    private func pause(_ seconds: TimeInterval) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
+    }
+
     /// True when the tests run on an iPad simulator.
     @MainActor
     var isPad: Bool {
@@ -949,6 +1300,213 @@ extension XCTestCase {
         snap(name, appearance: appearance, landscape: .landscapeLeft)
         XCUIDevice.shared.orientation = .portrait
         _ = waitForHomeTitle(app).frame
+    }
+
+    /// 「更多」: the 「隐私政策」 and 「技术支持」 rows (`settings_privacy`, `settings_support`) must exist and be
+    /// in view for the `13-more` shots. The form is lazy, so a row below the screen may not exist yet: while
+    /// 技术支持 is missing, not hittable or (iPhone) under the floating tab bar, at most 2 slow drags near the left
+    /// edge (clear of the segmented 外观 picker) scroll the form up. Nothing is tapped: the rows open the browser.
+    @MainActor
+    func revealSettingsLinks(_ app: XCUIApplication) {
+        let support: XCUIElement = element(app, "settings_support")
+        for _ in 0..<2 {
+            if support.waitForExistence(timeout: 3) && support.isHittable
+                && (isPad || support.frame.maxY <= tabBarTop(app) + 1) {
+                break
+            }
+            let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.7))
+            let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
+                        thenHoldForDuration: 0.1)
+        }
+        waitFor(app, "settings_privacy")
+        waitFor(app, "settings_support")
+        XCTAssertTrue(support.isHittable, "settings_support is not hittable")
+    }
+
+    /// Top edge of the tab bar: the tab bar element, else the 「记录」 tab button (see `tapTab`).
+    @MainActor
+    func tabBarTop(_ app: XCUIApplication) -> CGFloat {
+        let bar: XCUIElement = app.tabBars.firstMatch
+        if bar.exists {
+            return bar.frame.minY
+        }
+        return element(app, "tab_history").frame.minY
+    }
+}
+
+/// One sRGB colour of a screenshot, channels 0...1 (`ScreenPixels`).
+struct ScreenColor: CustomStringConvertible {
+    let red: Double
+    let green: Double
+    let blue: Double
+
+    /// The largest difference of one channel.
+    func step(to other: ScreenColor) -> Double {
+        return max(abs(red - other.red), max(abs(green - other.green), abs(blue - other.blue)))
+    }
+
+    /// Largest minus smallest channel: 0 for a grey.
+    var tint: Double {
+        return max(red, max(green, blue)) - min(red, min(green, blue))
+    }
+
+    /// WCAG 2.x relative luminance.
+    var luminance: Double {
+        return 0.2126 * ScreenColor.linear(red) + 0.7152 * ScreenColor.linear(green)
+            + 0.0722 * ScreenColor.linear(blue)
+    }
+
+    /// WCAG 2.x contrast ratio of white text on this colour (1...21).
+    var contrastWithWhite: Double {
+        return 1.05 / (luminance + 0.05)
+    }
+
+    private static func linear(_ channel: Double) -> Double {
+        return channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+    }
+
+    var description: String {
+        return String(format: "(%.3f, %.3f, %.3f)", red, green, blue)
+    }
+}
+
+/// A portrait screenshot redrawn as sRGB RGBA8 (row 0 = top), read at screen points (the coordinates of element
+/// frames).
+struct ScreenPixels {
+    private let width: Int
+    private let height: Int
+    private let bytes: [UInt8]
+    private let origin: CGPoint
+    /// Pixels per point.
+    private let scale: CGFloat
+
+    /// `screen`: the frame, in points, that the screenshot covers. nil if the PNG cannot be decoded or drawn.
+    init?(png: Data, screen: CGRect) {
+        guard screen.width > 0, let image = UIImage(data: png)?.cgImage,
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let columns: Int = image.width
+        let rows: Int = image.height
+        var buffer: [UInt8] = [UInt8](repeating: 0, count: columns * rows * 4)
+        let drawn: Bool = buffer.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let context = CGContext(data: raw.baseAddress, width: columns, height: rows, bitsPerComponent: 8,
+                                          bytesPerRow: columns * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                return false
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: columns, height: rows))
+            return true
+        }
+        if !drawn { return nil }
+        width = columns
+        height = rows
+        bytes = buffer
+        origin = screen.origin
+        scale = CGFloat(columns) / screen.width
+    }
+
+    /// The pixel at a screen point; nil outside the screenshot.
+    func color(x: CGFloat, y: CGFloat) -> ScreenColor? {
+        let column: Int = Int(((x - origin.x) * scale).rounded(.down))
+        let row: Int = Int(((y - origin.y) * scale).rounded(.down))
+        guard column >= 0, column < width, row >= 0, row < height else { return nil }
+        let o: Int = (row * width + column) * 4
+        return ScreenColor(red: Double(bytes[o]) / 255, green: Double(bytes[o + 1]) / 255,
+                           blue: Double(bytes[o + 2]) / 255)
+    }
+
+    /// The pixel columns and rows of a rectangle given in screen points; nil if no pixel of it is in the screenshot.
+    private func pixelArea(of rect: CGRect) -> (columns: Range<Int>, rows: Range<Int>)? {
+        let left: Int = max(0, Int(((rect.minX - origin.x) * scale).rounded(.up)))
+        let right: Int = min(width, Int(((rect.maxX - origin.x) * scale).rounded(.down)))
+        let top: Int = max(0, Int(((rect.minY - origin.y) * scale).rounded(.up)))
+        let bottom: Int = min(height, Int(((rect.maxY - origin.y) * scale).rounded(.down)))
+        guard left < right, top < bottom else { return nil }
+        return (columns: left..<right, rows: top..<bottom)
+    }
+
+    /// Every pixel of a rectangle given in screen points, as RGB bytes; nil if no pixel of it is in the screenshot.
+    private func samples(in rect: CGRect) -> [(r: UInt8, g: UInt8, b: UInt8)]? {
+        guard let area = pixelArea(of: rect) else { return nil }
+        var list: [(r: UInt8, g: UInt8, b: UInt8)] = []
+        list.reserveCapacity(area.columns.count * area.rows.count)
+        for row in area.rows {
+            for column in area.columns {
+                let o: Int = (row * width + column) * 4
+                list.append((r: bytes[o], g: bytes[o + 1], b: bytes[o + 2]))
+            }
+        }
+        return list
+    }
+
+    private static func median(_ values: [UInt8]) -> Double {
+        let sorted: [UInt8] = values.sorted()
+        return Double(sorted[sorted.count / 2]) / 255
+    }
+
+    /// The median colour (channel by channel) of a rectangle: the surface of a control whose content covers less
+    /// than half of it.
+    func median(in rect: CGRect) -> ScreenColor? {
+        guard let list = samples(in: rect), !list.isEmpty else { return nil }
+        return ScreenColor(red: ScreenPixels.median(list.map { $0.r }), green: ScreenPixels.median(list.map { $0.g }),
+                           blue: ScreenPixels.median(list.map { $0.b }))
+    }
+
+    /// How strongly the content of a rectangle stands out from its surface: the step (largest channel difference,
+    /// 0...1, in display values, so it is proportional to the content's opacity) from the median colour to the
+    /// 99.5th-percentile pixel. The percentile ignores a few stray pixels (a glass highlight) but keeps a thin glyph.
+    func ink(in rect: CGRect) -> Double? {
+        guard let list = samples(in: rect), !list.isEmpty, let surface = median(in: rect) else { return nil }
+        var steps: [Double] = []
+        steps.reserveCapacity(list.count)
+        for sample in list {
+            let color: ScreenColor = ScreenColor(red: Double(sample.r) / 255, green: Double(sample.g) / 255,
+                                                 blue: Double(sample.b) / 255)
+            steps.append(surface.step(to: color))
+        }
+        return ScreenPixels.strongest(steps)
+    }
+
+    /// The 99.5th percentile of the steps of a rectangle's pixels.
+    private static func strongest(_ steps: [Double]) -> Double {
+        let sorted: [Double] = steps.sorted()
+        return sorted[min(sorted.count - 1, Int((Double(sorted.count) * 0.995).rounded(.down)))]
+    }
+
+    /// How much a rectangle has changed since an `earlier` screenshot of the same screen: the step (as in `ink`) from
+    /// each pixel to the same pixel there, at the 99.5th percentile. nil if the rectangle is not in both.
+    func change(from earlier: ScreenPixels, in rect: CGRect) -> Double? {
+        guard let now = samples(in: rect), let before = earlier.samples(in: rect), !now.isEmpty,
+              now.count == before.count else { return nil }
+        var steps: [Double] = []
+        steps.reserveCapacity(now.count)
+        for (a, b) in zip(now, before) {
+            let step: Int = max(abs(Int(a.r) - Int(b.r)), max(abs(Int(a.g) - Int(b.g)), abs(Int(a.b) - Int(b.b))))
+            steps.append(Double(step) / 255)
+        }
+        return ScreenPixels.strongest(steps)
+    }
+
+    /// The upper and the lower edge, in screen points, of what is drawn on the surface of a rectangle: its first and
+    /// its last pixel row with a pixel more than `step` (largest channel difference, 0...1) from the median colour. nil
+    /// if nothing is drawn there.
+    func inkEdges(in rect: CGRect, step: Double) -> (top: CGFloat, bottom: CGFloat)? {
+        guard let area = pixelArea(of: rect), let list = samples(in: rect), let surface = median(in: rect) else {
+            return nil
+        }
+        var first: Int? = nil
+        var last: Int = 0
+        for (index, sample) in list.enumerated() {
+            let color: ScreenColor = ScreenColor(red: Double(sample.r) / 255, green: Double(sample.g) / 255,
+                                                 blue: Double(sample.b) / 255)
+            guard surface.step(to: color) > step else { continue }
+            // `samples` lists the pixels row by row.
+            let row: Int = area.rows.lowerBound + index / area.columns.count
+            first = first ?? row
+            last = row
+        }
+        guard let start = first else { return nil }
+        return (top: origin.y + CGFloat(start) / scale, bottom: origin.y + CGFloat(last + 1) / scale)
     }
 }
 

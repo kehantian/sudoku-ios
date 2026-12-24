@@ -3,7 +3,7 @@ options:
   bundleIdPrefix: com.kehantian
   deploymentTarget:
     iOS: "26.0"
-  # APP-7 (KT Q5): the bundle's development region is English, so a language the app does not ship (fr, ja, de, ...)
+  # APP-7 (KT Q5): the bundle's development region is English, so a language the app does not ship (e.g. nl)
   # falls back to English for system text and the home-screen name. The String Catalogs keep zh-Hans as their
   # source language (App/Localization/*.xcstrings "sourceLanguage"); zh-Hans users match zh-Hans.lproj directly.
   # App text follows L10n's own resolution (App/Support/L10n.swift), which makes the same choice.
@@ -51,6 +51,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kehantian.sudoku
         GENERATE_INFOPLIST_FILE: "YES"
+        # Polish P5 (C2): keys that have no INFOPLIST_KEY_ build setting live in this partial plist; Xcode merges it
+        # with the generated one (GENERATE_INFOPLIST_FILE stays YES, every INFOPLIST_KEY_ below still applies). It
+        # holds CADisableMinimumFrameDurationOnPhone (120 Hz on ProMotion iPhones; AppTests ComplianceTests). The
+        # file is outside App/, so it is not a source or a bundle resource of the target.
+        INFOPLIST_FILE: Config/Sudoku-Info.plist
         # Base value; App/Localization/InfoPlist.xcstrings localizes it (数独 / 數獨 / Sudoku, KT Q1).
         INFOPLIST_KEY_CFBundleDisplayName: "数独"
         # APP-7 (PLAN-app7 D4, §7.1): the catalogs are maintained by scripts/l10n.py, not extracted by Xcode, and no

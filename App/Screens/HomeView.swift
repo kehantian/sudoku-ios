@@ -1,34 +1,51 @@
 import SwiftUI
 import SudokuCore
 
-/// Home layout numbers from the viewport (safe-area) size (PLAN-v2 §2.2). The viewport lies below the system
-/// large-title navigation bar (APP-21 F1a); the title is no longer part of the page, so there is no header block.
+/// Home layout numbers from the viewport (safe-area) size (PLAN-v2 §2.2). The viewport lies below the system title bar
+/// and, on iPhone, above the tab bar; the title is not part of the page (APP-21 F1a), so there is no header block.
 /// Tall variant (iPhone, iPad portrait, narrow windows): one column; `regular` when `W >= 700`.
 /// Wide variant (iPad landscape): two panes of equal height. Accessibility type sizes: tall, one tile per row.
 /// `compactHero` (no game to continue, tall variants only): a shorter hero; the tiles take most of the height it
 /// frees (B7 polish, see IMPL v2-b7 and `scratch/v2/b7/home_metrics_b7.py`).
-/// No stats strip (it lives in 「记录」 since tab T5). Tall: the leftover height goes to the tiles first (up to their
-/// clamp), the rest is centred (regular) or left below the tiles (compact). The hero factors were scaled by the
-/// measured viewport ratio with the tab bar (IMPL tab-t5, `scratch/tab-t5/home_metrics_t5.py`).
+/// No stats strip (it lives in 「记录」 since tab T5). The hero factors were scaled by the measured viewport ratio with
+/// the tab bar (IMPL tab-t5, `scratch/tab-t5/home_metrics_t5.py`).
+///
+/// **Vertical balance** (KT: 「现在有点偏下」; the cards lay 11 to 43 pt below the middle of an iPhone's screen, 59 pt
+/// below that of an iPad):
+/// - iPhone: the title stands in the bar row, a little below the middle of it (`RootTabTitle`, the same on all root
+///   tabs). In a row of its own it left the bar row empty above it, and the page began 52 pt lower.
+/// - iPhone: the tab bar floats right below the page, so it gets a section gap like every block, before the tiles
+///   grow. With 12 pt, the gap between two rows of tiles, it read as a fourth row.
+/// - Everywhere: the leftover height goes to the tiles first (up to their clamp); a third of the rest goes above the
+///   grid (or the two panes) and two thirds below (`upperShare`).
+///
 /// APP-21 F1a retune (review blocker 3): the size factors were measured on a viewport without a navigation bar. They
 /// are kept frozen to that **reference viewport** `ref = h + titleBarAllowance`, where `h` is the viewport now left
-/// below the large-title bar and the allowance bridges back to the reference height. Two kinds of numbers must not be
+/// below the title bar and the allowance bridges back to the reference height. Two kinds of numbers must not be
 /// mixed up: the factors (pre-F1a, measured, applied to `ref` only) and the post-title layout (gaps, margins, pane
-/// heights, all from the real `h`). The allowance follows the horizontal size class (`titleBarAllowance(regularWidth:)`):
-/// compact (106 pt) is the CI-measured title-bar delta verified on iPhones by `test24_HomeLayoutProbe` (hidden-title
-/// `h` − shown `h`, ±8 pt); regular (96 pt) is a KT design choice (Dec 9 15:46, Y3d) that restores the pre-Y3c iPad
-/// portrait hero (Y3b `provisionalTitleBarAllowance`), NOT the measured height of the iPad title bar (CI run 48239935711
-/// measured ~42 pt on iPad: hidden-title `h` 1260@96 vs shown `h` 1218@138).
+/// heights, all from the real `h`). `test24_HomeLayoutProbe` pins the allowance in use and measures the title bar on
+/// the screen (hidden-title `h` − shown `h`, ±8 pt).
 struct HomeMetrics {
-    /// Compact width (iPhone, iPad compact windows: bottom tab bar, the full title bar is new; CI-measured): 106 pt.
-    static let compactTitleBarAllowance: CGFloat = 106
-    /// Regular width (iPad: KT design choice Dec 9 15:46 reproducing the pre-Y3c iPad portrait hero, not the ~42 pt
-    /// CI-measured title-bar delta): 96 pt.
+    /// Compact width (iPhone, iPad compact windows: bottom tab bar), the title in the bar row: 54 pt, the height of
+    /// that row, the same as on the pushed screens.
+    static let compactTitleBarAllowance: CGFloat = 54
+    /// Compact width at accessibility type sizes, the title in a row of its own below the bar row: 106 pt (54 + 52,
+    /// CI-measured in Y3c at the default type size).
+    static let compactLargeTitleBarAllowance: CGFloat = 106
+    /// Regular width (iPad): 96 pt, a KT design choice (Dec 9 15:46, Y3d) that restores the pre-Y3c iPad portrait hero
+    /// (Y3b `provisionalTitleBarAllowance`), NOT the measured height of the iPad title bar (CI run 48239935711 measured
+    /// ~42 pt: hidden-title `h` 1260@96 vs shown `h` 1218@138).
     static let regularTitleBarAllowance: CGFloat = 96
 
-    /// The allowance for a width class (`HomeView` passes `horizontalSizeClass == .regular`).
-    static func titleBarAllowance(regularWidth: Bool) -> CGFloat {
-        return regularWidth ? HomeMetrics.regularTitleBarAllowance : HomeMetrics.compactTitleBarAllowance
+    /// Share of the spare height that goes above the grid, so the cards rest a little higher than centred.
+    static let upperShare: CGFloat = 1.0 / 3.0
+
+    /// The allowance for a width class (`HomeView` passes `horizontalSizeClass == .regular`) and type size.
+    static func titleBarAllowance(regularWidth: Bool, accessibilitySize: Bool) -> CGFloat {
+        if RootTabTitle.inBarRow(regularWidth: regularWidth, accessibilitySize: accessibilitySize) {
+            return HomeMetrics.compactTitleBarAllowance
+        }
+        return regularWidth ? HomeMetrics.regularTitleBarAllowance : HomeMetrics.compactLargeTitleBarAllowance
     }
 
     let width: CGFloat
@@ -42,6 +59,8 @@ struct HomeMetrics {
 
     /// Width of the single column (tall) or of both panes plus their spacing (wide).
     let contentWidth: CGFloat
+    /// The height of the hero card; at the accessibility type sizes the least it has (`HomeHero` stacks its texts there
+    /// and grows with them, and the page scrolls).
     let heroHeight: CGFloat
     let miniBoardSide: CGFloat
     let switchHeight: CGFloat
@@ -50,8 +69,7 @@ struct HomeMetrics {
     let rowGap: CGFloat
     /// Gap between the blocks (hero, mode switch, tiles).
     let sectionGap: CGFloat
-    /// Space above the first block / below the last one (regular: half the remainder each, i.e. centred;
-    /// compact: the remainder below the tiles).
+    /// Space above the first block / below the last one (see "Vertical balance" above).
     let topInset: CGFloat
     let bottomInset: CGFloat
 
@@ -66,7 +84,8 @@ struct HomeMetrics {
     init(size: CGSize, accessibilitySize: Bool, compactHero: Bool, titleBarAllowance: CGFloat? = nil) {
         let w: CGFloat = max(0, size.width)
         let h: CGFloat = max(0, size.height)
-        let allowance: CGFloat = titleBarAllowance ?? HomeMetrics.titleBarAllowance(regularWidth: w >= 700)
+        let allowance: CGFloat = titleBarAllowance
+            ?? HomeMetrics.titleBarAllowance(regularWidth: w >= 700, accessibilitySize: accessibilitySize)
         // The pre-F1a viewport: all pre-F1a decisions (wide variant, size factors) are taken on it.
         let ref: CGFloat = h + allowance
         width = w
@@ -77,7 +96,7 @@ struct HomeMetrics {
         wide = isWide
 
         if isWide {
-            // 24 pt above and below the panes (48 before F1a, when the custom header sat in the page).
+            // At least 24 pt above and below the panes (48 before F1a, when the custom header sat in the page).
             let p: CGFloat = min(h - 48, 760)
             let total: CGFloat = min(w - 96, 1240)
             let spacing: CGFloat = 32
@@ -105,9 +124,9 @@ struct HomeMetrics {
             leftPaneWidth = left
             rightPaneWidth = total - spacing - left
             paneSpacing = spacing
-            let inset: CGFloat = max(12, (h - p) / 2)
-            topInset = inset
-            bottomInset = inset
+            let spare: CGFloat = h - 48 - p
+            topInset = 24 + spare * HomeMetrics.upperShare
+            bottomInset = 24 + spare * (1 - HomeMetrics.upperShare)
             return
         }
 
@@ -132,25 +151,34 @@ struct HomeMetrics {
         let rows: CGFloat = accessibilitySize ? 6 : 3
         let grid: CGFloat = rows * tile + (rows - 1) * gapBetweenRows
         let fixed: CGFloat = hero + modeSwitch + grid
-        // Two gaps between three blocks (three between four before F1a); the slack is split three ways (four before).
-        let gap: CGFloat = HomeMetrics.clamp((h - fixed - 24) / 3, 12, 28)
-        let used: CGFloat = fixed + 2 * gap + 24
+        // Two gaps between the three blocks and 12 pt above the hero; below the grid a third gap on iPhone (the tab bar
+        // floats there), 12 pt on iPad. The slack is split three ways.
+        let gaps: CGFloat = isRegular ? 2 : 3
+        let margins: CGFloat = isRegular ? 24 : 12
+        let gap: CGFloat = HomeMetrics.clamp((h - fixed - margins) / 3, 12, 28)
+        let used: CGFloat = fixed + gaps * gap + margins
         let leftover: CGFloat = max(0, h - used)
-        // The leftover goes to the tiles first (up to their clamp); the rest is placed by the insets.
+        // The leftover goes to the tiles first (up to their clamp); the rest lies above and below the grid.
         let grow: CGFloat = max(0, min(leftover / rows, tileMax - tile))
         let remainder: CGFloat = max(0, leftover - rows * grow)
+        let above: CGFloat = remainder * HomeMetrics.upperShare
+        let below: CGFloat = remainder - above
         heroHeight = hero
         miniBoardSide = hero - (isRegular ? 48 : 32)
         switchHeight = modeSwitch
         tileHeight = tile + grow
         rowGap = gapBetweenRows
-        sectionGap = gap
         if isRegular {
-            topInset = 12 + remainder / 2
-            bottomInset = 12 + remainder / 2
+            // The title is off in the corner: the three blocks keep their gaps and move as one.
+            sectionGap = gap
+            topInset = 12 + above
+            bottomInset = 12 + below
         } else {
-            topInset = 12
-            bottomInset = 12 + remainder
+            // The title stands right above the hero: the space between them grows with the two section gaps, so title,
+            // hero, switch and grid stay evenly spaced.
+            sectionGap = gap + above / 3
+            topInset = 12 + above / 3
+            bottomInset = gap + below
         }
         paneHeight = 0
         leftPaneWidth = 0
@@ -163,16 +191,21 @@ struct HomeMetrics {
     }
 }
 
-/// Home (PLAN-v2 §2), the root of the 「游戏」 tab: the system large title 「数独」 (APP-21 F1a, like the other tab
-/// roots), hero card, mode switch, 2×3 tiles.
+/// Home (PLAN-v2 §2), the root of the 「游戏」 tab: the title 「数独」 in the navigation bar (APP-21 F1a; the system's large
+/// title, on iPhone `RootTabTitleLabel` in the bar row), hero card, mode switch, 2×3 tiles.
 /// Settings live in the 「更多」 tab (PLAN-tabbar §2.4); the stats strip in 「记录」 (§2.1, §2.3).
 /// Plain stacks inside one ScrollView (no lazy containers), so every identifier exists for UI tests.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// Decides where the tab bar is (bottom: compact, in the bar row: regular), so which title-bar allowance applies.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Decides where the tab bar is (bottom: compact, in the bar row: regular), so where the title stands and which
+    /// title-bar allowance applies.
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showsCustom: Bool = false
+    /// +1 per mode switch by hand (polish P11, B13: selection haptic). `app.selectedMode` is no trigger: a quick action
+    /// sets it too.
+    @State private var modeTick: Int = 0
     /// The latched bar-visible frame and its release rules (APP-21 F2a, `HomeLatchState`).
     @State private var latch: HomeLatchState = HomeLatchState()
     /// UI-test-only event trace of the latch (`-uitest-home-probe on`, `HomeProbeTrace`); never appended otherwise.
@@ -187,8 +220,10 @@ struct HomeView: View {
             // and must not be mixed into the layout (it would pad the top with a stale edge).
             let live = HomeFrame(size: geo.size, minY: geo.frame(in: .global).minY)
             let viewport = latch.viewport(live: live, pathIsEmpty: app.path.isEmpty)
-            let allowance: CGFloat = HomeMetrics.titleBarAllowance(regularWidth: sizeClass == .regular)
-            let metrics = HomeMetrics(size: viewport.size, accessibilitySize: dynamicTypeSize.isAccessibilitySize,
+            let accessibilitySize: Bool = dynamicTypeSize.isAccessibilitySize
+            let allowance: CGFloat = HomeMetrics.titleBarAllowance(regularWidth: sizeClass == .regular,
+                                                                   accessibilitySize: accessibilitySize)
+            let metrics = HomeMetrics(size: viewport.size, accessibilitySize: accessibilitySize,
                                       compactHero: app.recent == nil, titleBarAllowance: allowance)
             ScrollView {
                 page(metrics)
@@ -257,8 +292,12 @@ struct HomeView: View {
             noteHoldEnded(kind: "X", wasHolding: wasHolding)
         }
         .background { PageBackground(mode: app.selectedMode, style: BackgroundStyle.home) }
-        .navigationTitle(S.appTitle)
-        .navigationBarTitleDisplayMode(.large)
+        .background {
+            if app.settings.haptics {
+                SelectionHaptic(tick: modeTick)
+            }
+        }
+        .rootTabTitle(AppTab.play)
         // UI tests only (`-uitest-home-title hidden`): no navigation bar, the pre-F1a chrome, to measure the allowance.
         .homeTitleProbe(hidden: app.config.homeTitleHidden)
         .sheet(isPresented: $showsCustom) {
@@ -267,6 +306,11 @@ struct HomeView: View {
         .onChange(of: app.quickActionToken) { _, _ in
             // A home-screen quick action (APP-14) closes the 自定义 sheet before it navigates.
             showsCustom = false
+        }
+        .onAppear {
+            // Polish P6 (B4): an interactive swipe-back brings the home on screen while the game is still there and
+            // unpaused; the 「继续」 card shows its board from the start instead of changing once the game has gone.
+            app.refreshRecentFromMemory()
         }
     }
 
@@ -337,9 +381,10 @@ struct HomeView: View {
     private var customSheet: some View {
         CustomDifficultySheet(mode: app.selectedMode,
                               classic: app.settings.classicCustom,
-                              killer: app.settings.killerCustom)
+                              killer: app.settings.killerCustom,
+                              minefield: app.settings.minefieldCustom)
             .environment(app)
-            .presentationDetents([.medium, .large])
+            .zoomDestination(ZoomSource.homeCustom)
     }
 
     // MARK: - Hero
@@ -354,21 +399,43 @@ struct HomeView: View {
         }
         let line: String = S.heroLine(request)
         return HomeHero(summary: summary, line: line, height: m.heroHeight, boardSide: m.miniBoardSide,
-                        vertical: m.wide, large: m.regular, action: { app.startHero() })
+                        vertical: m.wide, large: m.regular, mode: app.selectedMode, motion: modeMotion,
+                        action: { app.startHero() })
+            .zoomSource(ZoomSource.homeCard, cornerRadius: HomeHero.cornerRadius)
     }
 
     // MARK: - Mode switch
 
-    /// Classic / killer: the Liquid Glass switch `GlassModeSwitch` (APP-11, all glass calls in `GlassStyles.swift`):
-    /// a glass capsule track and a tinted interactive glass thumb that morphs between the two segments, the labels
-    /// drawn above the glass. Same 48 / 60 pt height as before (`HomeMetrics.switchHeight`). The segments keep their
-    /// identifiers `mode_classic` / `mode_killer`; a tap goes through `app.selectMode` (persists the mode).
+    /// The mode switch animates (polish P6, B3); off (Reduce Motion, still UI tests) the new mode is there at once.
+    private var modeMotion: Bool {
+        return BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config)
+    }
+
+    /// One transaction moves the thumb, the counts, their rings and the start card in the time of the mesh cross-fade
+    /// (`MeshMotion`, 0.35 s), which `MeshBackground` runs itself.
+    private func switchMode(to mode: GameMode) {
+        if mode != app.selectedMode {
+            modeTick &+= 1
+        }
+        withAnimation(MeshMotion.animation(modeMotion)) {
+            app.selectMode(mode)
+        }
+    }
+
+    /// Classic / killer / minefield (K-M18, minefield M6): the Liquid Glass switch `GlassModeSwitch` (APP-11, all glass
+    /// calls in `GlassStyles.swift`): a glass capsule track and a tinted interactive glass thumb that morphs between
+    /// the three segments, the labels drawn above the glass. Same 48 / 60 pt height as before
+    /// (`HomeMetrics.switchHeight`). The segments' identifiers are `mode_classic` / `mode_killer` / `mode_minefield`; a
+    /// tap goes through `app.selectMode` (persists the mode). The label size stops at `.xxxLarge` (as the game's timer
+    /// capsule), so four characters still fit a third of the switch at the accessibility sizes.
     private func modeSwitch(_ m: HomeMetrics) -> some View {
         let segments: [GlassSwitchSegment<GameMode>] = [
             GlassSwitchSegment<GameMode>(value: GameMode.classic, title: S.modeName(GameMode.classic),
                                          identifier: "mode_" + GameMode.classic.rawValue),
             GlassSwitchSegment<GameMode>(value: GameMode.killer, title: S.modeName(GameMode.killer),
-                                         identifier: "mode_" + GameMode.killer.rawValue)
+                                         identifier: "mode_" + GameMode.killer.rawValue),
+            GlassSwitchSegment<GameMode>(value: GameMode.minefield, title: S.modeName(GameMode.minefield),
+                                         identifier: "mode_" + GameMode.minefield.rawValue)
         ]
         return GlassModeSwitch<GameMode>(segments: segments,
                                          selection: app.selectedMode,
@@ -376,16 +443,23 @@ struct HomeView: View {
                                          font: m.regular ? Font.title3.weight(.semibold) : Font.headline,
                                          tint: Theme.prominentTint,
                                          select: { (mode: GameMode) in
-                                             withAnimation {
-                                                 app.selectMode(mode)
-                                             }
+                                             switchMode(to: mode)
                                          })
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     // MARK: - Tiles
 
-    @ViewBuilder
+    /// The six tiles in one `GlassGroup(spacing: 0)` (polish P5, C5): their glass renders together; spacing 0 keeps
+    /// the shapes from merging.
     private func tileGrid(_ m: HomeMetrics) -> some View {
+        return GlassGroup(spacing: 0) {
+            tileStack(m)
+        }
+    }
+
+    @ViewBuilder
+    private func tileStack(_ m: HomeMetrics) -> some View {
         if m.singleColumn {
             VStack(spacing: m.rowGap) {
                 presetTile(Preset.easy, m)
@@ -417,6 +491,8 @@ struct HomeView: View {
         let done: Int = app.progress.completedCount(mode: app.selectedMode, preset: preset)
         return PresetTile(preset: preset, done: done, total: LevelCatalog.levelCount, height: m.tileHeight,
                           large: m.regular, action: { app.openLevels(preset) })
+            // The count rolls with the switch, as the 无限 tile's figures do.
+            .contentTransition(BoardMotion.countTransition(modeMotion, remaining: done))
     }
 
     private func infiniteTile(_ m: HomeMetrics) -> some View {
@@ -428,5 +504,6 @@ struct HomeView: View {
 
     private func customTile(_ m: HomeMetrics) -> some View {
         return CustomTile(height: m.tileHeight, large: m.regular, action: { showsCustom = true })
+            .zoomSource(ZoomSource.homeCustom, cornerRadius: HomeTileStyle.cornerRadius)
     }
 }

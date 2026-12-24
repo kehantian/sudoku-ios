@@ -105,8 +105,8 @@ struct CageExplorerView: View {
                        accent: true) {
             change(action)
         }
+        // `MiniKey` dims its own label inside the glass when disabled.
         .disabled(!spec.enabled)
-        .opacity(spec.enabled ? 1 : 0.35)
     }
 }
 

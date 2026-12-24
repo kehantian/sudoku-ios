@@ -448,7 +448,8 @@ final class SyncDocumentsTests: XCTestCase {
         XCTAssertLessThanOrEqual(SyncDocuments.maxPayloadBytes, 700_000)
 
         var progress = LevelProgress()
-        for mode in GameMode.allCases {
+        // Sudoku modes here; the three-mode worst case (minefield included) is in MineSyncTests (plan §6.4).
+        for mode in GameMode.sudokuModes {
             for preset in Preset.allCases {
                 for level in 1...LevelCatalog.levelCount {
                     progress.markCompleted(mode: mode, preset: preset, level: level, seconds: 35_999, hints: 99)
@@ -485,7 +486,8 @@ final class SyncDocumentsTests: XCTestCase {
         }
         let full = InfiniteStats(completed: int32Max, currentStreak: int32Max, bestStreak: int32Max,
                                  bestSeconds: int32Max, totalSeconds: int32Max, streakAt: SyncedSave.maxStamp)
-        for mode in GameMode.allCases {
+        // Sudoku modes here; the three-mode worst case (minefield included) is in MineSyncTests (plan §6.4).
+        for mode in GameMode.sudokuModes {
             for difficulty in difficulties {
                 infinite.cursors[InfiniteProgress.streamKey(mode: mode, difficulty: difficulty)] = int32Max
                 infinite.stats[InfiniteProgress.bucketKey(mode: mode, difficulty: difficulty)] = full

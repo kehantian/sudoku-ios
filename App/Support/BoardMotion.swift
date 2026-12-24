@@ -14,8 +14,10 @@ enum BoardMotion {
     static let fillDuration: Double = 0.12
     /// Generating placeholder → board cross-fade (A1-4).
     static let arriveDuration: Double = 0.25
-    /// Remaining count roll and the dimming of an exhausted key (A1-5).
+    /// Remaining count roll and the dimming of an exhausted key (A1-5); the beads of the minefield rails and dial.
     static let keyDuration: Double = 0.2
+    /// The error slash of a wrong mark, and the change to and from its red (polish P8, B8).
+    static let errorDuration: Double = 0.15
 
     /// True when the board may animate.
     static func isOn(reduceMotion: Bool, config: UITestConfig) -> Bool {
@@ -28,8 +30,14 @@ enum BoardMotion {
         return true
     }
 
-    static func digitAnimation(_ on: Bool) -> Animation? {
-        return on ? Animation.easeOut(duration: digitDuration) : nil
+    /// `delay`: the cell's place in a wave (`BoardCascade`); 0 = at once.
+    static func digitAnimation(_ on: Bool, delay: Double = 0) -> Animation? {
+        return on ? Animation.easeOut(duration: digitDuration).delay(delay) : nil
+    }
+
+    /// `delay` as in `digitAnimation`, so the slash of a wrong mark comes with its mark.
+    static func errorAnimation(_ on: Bool, delay: Double = 0) -> Animation? {
+        return on ? Animation.easeOut(duration: errorDuration).delay(delay) : nil
     }
 
     /// Pencil marks that come back where a digit leaves (erase, undo) wait for the digit's fade, then fade in
@@ -38,6 +46,13 @@ enum BoardMotion {
 
     static func notesAnimation(_ on: Bool) -> Animation? {
         return on ? Animation.easeOut(duration: notesDuration).delay(digitDuration) : nil
+    }
+
+    /// Notes that 「自动笔记」 changes (polish P8, B7). `delay` nil: the cell is not in a wave, and its notes change at
+    /// once, as they do for a manual note and an undo.
+    static func waveNotesAnimation(_ on: Bool, delay: Double?) -> Animation? {
+        guard on, let wait = delay else { return nil }
+        return Animation.easeOut(duration: notesDuration).delay(wait)
     }
 
     static func fillAnimation(_ on: Bool) -> Animation? {

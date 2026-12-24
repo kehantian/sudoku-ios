@@ -15,13 +15,43 @@ enum ShareCardRenderer {
     @MainActor
     static func image(facts: ShareCardFacts, dark: Bool,
                       backdrop: ShareCardBackdrop = ShareCardBackdrop.mesh) -> UIImage? {
+        return renderer(facts: facts, dark: dark, backdrop: backdrop).uiImage
+            ?? drawnImage(facts: facts, dark: dark, backdrop: backdrop)
+    }
+
+    /// The second way to the same picture, drawn into a bitmap of our own: `ImageRenderer.uiImage` may be nil, and a tap
+    /// on 「分享」 must not end in nothing.
+    @MainActor
+    static func drawnImage(facts: ShareCardFacts, dark: Bool,
+                           backdrop: ShareCardBackdrop = ShareCardBackdrop.mesh) -> UIImage? {
+        var picture: CGImage? = nil
+        renderer(facts: facts, dark: dark, backdrop: backdrop).render(rasterizationScale: scale) {
+            (_: CGSize, draw: (CGContext) -> Void) in
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: nil, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8,
+                                          bytesPerRow: 0, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+            // Font smoothing is not meant for bitmaps.
+            context.setShouldSmoothFonts(false)
+            // `draw` has its origin at the bottom left, as the context has.
+            context.scaleBy(x: scale, y: scale)
+            draw(context)
+            picture = context.makeImage()
+        }
+        guard let image = picture else { return nil }
+        return UIImage(cgImage: image, scale: scale, orientation: UIImage.Orientation.up)
+    }
+
+    @MainActor
+    private static func renderer(facts: ShareCardFacts, dark: Bool,
+                                 backdrop: ShareCardBackdrop) -> ImageRenderer<ShareCardView> {
         let card: ShareCardView = ShareCardView(facts: facts, dark: dark, backdrop: backdrop)
         let renderer: ImageRenderer<ShareCardView> = ImageRenderer(content: card)
         renderer.scale = scale
         renderer.isOpaque = true
         renderer.proposedSize = ProposedViewSize(width: ShareCardMetrics.size.width,
                                                  height: ShareCardMetrics.size.height)
-        return renderer.uiImage
+        return renderer
     }
 
     /// The card as PNG data (what is shared), or nil if it could not be rendered or encoded.

@@ -8,6 +8,8 @@ enum S {
     static var appTitle: String { L10n.string("app.title", "数独") }
     static var modeClassic: String { L10n.string("mode.classic", "经典") }
     static var modeKiller: String { L10n.string("mode.killer", "杀手数独") }
+    /// Minefield mode name (K-M3); the third segment of the home mode switch (K-M18, M6).
+    static var modeMinefield: String { L10n.string("mode.minefield", "雷区数独") }
     static var easy: String { L10n.string("preset.easy", "简单") }
     static var medium: String { L10n.string("preset.medium", "中等") }
     static var hard: String { L10n.string("preset.hard", "困难") }
@@ -87,6 +89,7 @@ enum S {
     static var shortcutContinue: String { L10n.string("shortcut.continue", "继续游戏") }
     static var shortcutClassic: String { L10n.string("shortcut.classic", "经典数独") }
     static var shortcutKiller: String { L10n.string("shortcut.killer", "杀手数独") }
+    static var shortcutMinefield: String { L10n.string("shortcut.minefield", "雷区数独") }
     /// Confirmation dialogs of the game menu (APP-14): 「重新开始」 and 「跳过」 ask first; the buttons reuse
     /// `restart` / `skip`.
     static var restartConfirmTitle: String { L10n.string("game.restart.confirmTitle", "重新开始这一局？") }
@@ -139,6 +142,8 @@ enum S {
             return modeClassic
         case .killer:
             return modeKiller
+        case .minefield:
+            return modeMinefield
         }
     }
 
@@ -179,6 +184,18 @@ enum S {
         return L10n.list(parts, .label)
     }
 
+    /// A Killer cell: "第3行第5列，7，笼子总和 12"; the sum of its cage comes before the notes.
+    static func killerCellLabel(row: Int, col: Int, value: Int, notes: [Int], isError: Bool = false,
+                                cageSum: Int) -> String {
+        var parts: [String] = [cellLabel(row: row, col: col, value: value, notes: [], isError: isError)]
+        parts.append(L10n.string("a11y.cell.cageSum", "笼子总和 %lld", .int(cageSum)))
+        if !notes.isEmpty {
+            let list: String = notes.map { (n: Int) -> String in String(n) }.joined(separator: " ")
+            parts.append(L10n.string("a11y.cell.notes", "笔记 %@", .str(list)))
+        }
+        return L10n.list(parts, .label)
+    }
+
     /// Short game title: "简单 · 12", "简单 · 随机", "自定义", "简单 · ∞", "自定义 · ∞".
     static func gameTitle(_ request: GenerationRequest) -> String {
         switch request.difficulty {
@@ -191,7 +208,7 @@ enum S {
             case .infinite:
                 return dot(presetName(preset), infinitySymbol)
             }
-        case .customClassic, .customKiller:
+        case .customClassic, .customKiller, .customMinefield:
             switch request.source {
             case .level, .random:
                 return custom
@@ -416,7 +433,7 @@ enum S {
         switch difficulty {
         case .preset(let preset):
             return presetName(preset)
-        case .customClassic, .customKiller:
+        case .customClassic, .customKiller, .customMinefield:
             return custom
         }
     }
@@ -708,7 +725,7 @@ extension S {
     }
 
     /// "3、5、6" (numbers, not digits: cage sums, columns).
-    private static func explainNumberList(_ numbers: [Int]) -> String {
+    static func explainNumberList(_ numbers: [Int]) -> String {
         return L10n.list(numbers.map { (n: Int) -> String in String(n) }, .plain)
     }
 
@@ -777,7 +794,7 @@ extension S {
     /// Cells inside `unit` by their varying coordinate: row unit "第 3 列" / "第 3、5、6 列", column unit "第 2 行" /
     /// "第 2、4 行" (one key for one cell, one for a list, so a language can tell "column 3" from "columns 3 and 5");
     /// nil in a box.
-    private static func explainCellsInUnit(_ cells: [Int], unit: House) -> String? {
+    static func explainCellsInUnit(_ cells: [Int], unit: House) -> String? {
         let list: [Int] = cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }.sorted()
         if list.isEmpty { return nil }
         switch unit {

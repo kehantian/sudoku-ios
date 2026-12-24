@@ -9,11 +9,16 @@ struct CellView: View {
     let isKiller: Bool
     /// Killer: this cell carries its cage's sum in the top-left corner.
     let hasCageSum: Bool
+    /// Killer: the sum of this cell's cage, for VoiceOver (every cell of the cage says it); nil in Classic.
+    let cageSum: Int?
     let model: GameModel
     /// Board micro-motion (`BoardMotion.isOn`); false = every change shows at once, as before.
     var motion: Bool = false
+    /// 「自动笔记」 changed this cell with the last move: seconds it waits (`BoardCascade.delay`); nil = it did not.
+    var wave: Double? = nil
 
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         Button {
@@ -48,6 +53,8 @@ struct CellView: View {
             // digit leaves (erase, undo) fade in after the digit's fade, so the glyphs never overlap (follow-up
             // F1). A note toggle does not change the digit, so it carries no animation and shows at once; notes
             // leave at once. Motion off: no animation, identity transition, as before.
+            // The notes of 「自动笔记」 fade in when the wave reaches the cell. The next move ends the wave (`wave` is
+            // nil again), so its undo and the notes the player adds by hand show at once.
             ZStack {
                 if display.value == 0 && display.notes != 0 {
                     NotesView(notes: display.notes, accentDigit: display.accentDigit, side: side,
@@ -57,6 +64,7 @@ struct CellView: View {
                 }
             }
             .frame(width: side, height: side)
+            .animation(BoardMotion.waveNotesAnimation(motion, delay: wave), value: wave)
             .animation(BoardMotion.notesAnimation(motion), value: display.value)
         }
         .frame(width: side, height: side)
@@ -70,8 +78,15 @@ struct CellView: View {
         let weight: Font.Weight = isBold ? Font.Weight.bold : (display.style == DigitStyle.given ? Font.Weight.semibold : Font.Weight.medium)
         return Text(verbatim: String(display.value))
             .font(.system(size: size, weight: weight, design: .rounded))
+            .underline(CellView.underlines(display, differentiate: differentiateWithoutColor))
             .foregroundStyle(digitColor)
             .offset(y: offsetY)
+    }
+
+    /// 「不以颜色区分」 in the system settings (`differentiate`): a wrong digit is underlined as well as red (polish
+    /// P10, A14). It follows the red, so 错误提示 switches both off.
+    nonisolated static func underlines(_ display: CellDisplay, differentiate: Bool) -> Bool {
+        return differentiate && display.isError
     }
 
     private var fillColor: Color {
@@ -102,6 +117,10 @@ struct CellView: View {
     }
 
     private var accessibilityText: String {
+        if let sum = cageSum {
+            return S.killerCellLabel(row: display.row, col: display.col, value: Int(display.value),
+                                     notes: display.noteDigits, isError: display.isError, cageSum: sum)
+        }
         return S.cellLabel(row: display.row, col: display.col, value: Int(display.value), notes: display.noteDigits,
                            isError: display.isError)
     }

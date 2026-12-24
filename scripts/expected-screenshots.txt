@@ -16,7 +16,28 @@
 # light-35-idle-hint-landscape on iPad: iPhone 17 71, iPhone 17e 77, Pro Max 68, iPad 79. Improvement slice S2 adds light- and
 # dark-41-share-card (test07_Completion, the share page) and light-42-share-card-killer (test20_VictoryRecordAndMotion) on every
 # device and light-en-41-share-card (test30_LanguageEnglish) on iPhone-17e: iPhone 17 74, iPhone 17e 81, Pro Max 71, iPad 82. Improvement slice I3 adds
-# light-43-note-mode (test05_Notes, note mode on the number-pad keys) on every device: iPhone 17 75, iPhone 17e 82, Pro Max 72, iPad 83. A new snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
+# light-43-note-mode (test05_Notes, note mode on the number-pad keys) on every device: iPhone 17 75, iPhone 17e 82, Pro Max 72, iPad 83.
+# Minefield M6 adds light- and dark-44-home-minefield, light-45-levels-minefield and light-52-custom-minefield
+# (test25_MinefieldHome), light- and dark-46-mine-board and light-47-mine-errors (test26_MinefieldBoard) on every device,
+# and light- and dark-46-mine-board-landscape on iPad: iPhone 17 82, iPhone 17e 89, Pro Max 79, iPad 92. Minefield M7d adds light- and
+# dark-48-mine-explain and light-49-mine-completion (test27_MinefieldHintVictory) on every device: iPhone 17 85,
+# iPhone 17e 92, Pro Max 82, iPad 95. Minefield M8a adds light- and dark-53-share-card-mine
+# (test27_MinefieldHintVictory) on every device: iPhone 17 87, iPhone 17e 94, Pro Max 84, iPad 97. Minefield M8e adds
+# light-50-generated-mine-expert (test28_MinefieldGeneratedExpert) and light-54-home-continue-mine (test26_MinefieldBoard)
+# on every device: iPhone 17 89, iPhone 17e 96, Pro Max 86, iPad 99. The share page background fix adds
+# dark-42-share-card-killer (test20_VictoryRecordAndMotion) on every device and light-41-share-card-landscape
+# (test07_Completion) on iPad: iPhone 17 90, iPhone 17e 97, Pro Max 87, iPad 101. Polish P1 adds light- and
+# dark-55-mine-clue-selected (test26_MinefieldBoard, a clue cell selected: 「雷」 and 「安全」 dimmed) on every device:
+# iPhone 17 92, iPhone 17e 99, Pro Max 89, iPad 103. Polish P2 adds dark-56-lesson-cage-shape (test22_KillerLessons,
+# 「两格的 45」 card 3: the true outline of a non-rectangular cage) on every device: iPhone 17 93, iPhone 17e 100,
+# Pro Max 90, iPad 104. Polish P4 adds light- and dark-57-levels-far (test02_LevelGrid, the level list opened at level
+# 141) on every device: iPhone 17 95, iPhone 17e 102, Pro Max 92, iPad 106. The tab titles add light- and
+# dark-24-learn-scrolled (test11_Settings) on the iPhones: iPhone 17 97, iPhone 17e 104, Pro Max 94. Polish P7 adds
+# light-48-mine-explain-landscape (test27_MinefieldHintVictory, the panel beside the board) on iPad: iPad 107. Polish
+# P10 adds the six light-ax-* shots at an accessibility text size (test32_LargeText) on iPhone-17e: iPhone 17e 110. i18n
+# S4 adds the ten light-de-* shots (LanguageScreenshotTests test34_LanguageGerman, shard 3) on iPhone-17e: iPhone 17e
+# 120. i18n S5 adds the ten light-fr-* shots (test35_LanguageFrench, shard 3) on iPhone-17e: iPhone 17e 130. A new
+# snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
 light-01-home all
@@ -75,6 +96,8 @@ dark-23-explain-killer all
 light-23-explain-killer all
 dark-24-learn all
 light-24-learn all
+dark-24-learn-scrolled iphone
+light-24-learn-scrolled iphone
 dark-25-lesson all
 light-25-lesson all
 light-25-lesson-landscape ipad
@@ -100,8 +123,48 @@ light-36-explain-goal all
 light-40-restart-confirm all
 dark-41-share-card all
 light-41-share-card all
+light-41-share-card-landscape ipad
+dark-42-share-card-killer all
 light-42-share-card-killer all
 light-43-note-mode all
+dark-44-home-minefield all
+light-44-home-minefield all
+light-45-levels-minefield all
+dark-46-mine-board all
+light-46-mine-board all
+dark-46-mine-board-landscape ipad
+light-46-mine-board-landscape ipad
+light-47-mine-errors all
+dark-48-mine-explain all
+light-48-mine-explain all
+light-48-mine-explain-landscape ipad
+light-49-mine-completion all
+light-50-generated-mine-expert all
+light-52-custom-minefield all
+dark-53-share-card-mine all
+light-53-share-card-mine all
+light-54-home-continue-mine all
+dark-55-mine-clue-selected all
+light-55-mine-clue-selected all
+dark-56-lesson-cage-shape all
+dark-57-levels-far all
+light-57-levels-far all
+light-ax-01-home iPhone-17e
+light-ax-03-levels iPhone-17e
+light-ax-14-infinite iPhone-17e
+light-ax-19-history iPhone-17e
+light-ax-24-learn iPhone-17e
+light-ax-25-lesson iPhone-17e
+light-de-01-home iPhone-17e
+light-de-04-custom-classic iPhone-17e
+light-de-09-completion iPhone-17e
+light-de-13-more iPhone-17e
+light-de-23-explain-killer iPhone-17e
+light-de-24-learn iPhone-17e
+light-de-25-lesson iPhone-17e
+light-de-41-share-card iPhone-17e
+light-de-46-mine-board iPhone-17e
+light-de-48-mine-explain iPhone-17e
 light-en-01-home iPhone-17e
 light-en-04-custom-classic iPhone-17e
 light-en-08-killer-board iPhone-17e
@@ -112,6 +175,16 @@ light-en-23-explain-killer iPhone-17e
 light-en-24-learn iPhone-17e
 light-en-25-lesson iPhone-17e
 light-en-41-share-card iPhone-17e
+light-fr-01-home iPhone-17e
+light-fr-04-custom-classic iPhone-17e
+light-fr-09-completion iPhone-17e
+light-fr-13-more iPhone-17e
+light-fr-23-explain-killer iPhone-17e
+light-fr-24-learn iPhone-17e
+light-fr-25-lesson iPhone-17e
+light-fr-41-share-card iPhone-17e
+light-fr-46-mine-board iPhone-17e
+light-fr-48-mine-explain iPhone-17e
 light-zh-Hant-01-home iPhone-17
 light-zh-Hant-22-explain iPhone-17
 light-zh-Hant-25-lesson iPhone-17

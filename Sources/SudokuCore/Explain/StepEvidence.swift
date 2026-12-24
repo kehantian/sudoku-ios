@@ -487,7 +487,8 @@ public struct StepEvidence: Hashable, Sendable {
     }
 
     private static func cageFacts(_ k: Int, values: [UInt8], cands: [UInt16], cages: [Cage]) -> CageFacts? {
-        guard k >= 0 && k < cages.count else { return nil }
+        guard k >= 0 && k < cages.count,
+              CageCombinations.isFeasible(count: cages[k].cells.count, sum: cages[k].sum) else { return nil }
         let cells: [Int] = cages[k].cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }.sorted()
         var filled: [UInt8] = []
         var empty: [Int] = []
@@ -539,6 +540,8 @@ public struct StepEvidence: Hashable, Sendable {
         var filledOutside: Int = 0
         var insideCell: [Bool] = [Bool](repeating: false, count: 81)
         for (k, cage) in cages.enumerated() {
+            // Direct callers can bypass CageLayout. Pair outies can also reference cages outside this region.
+            guard CageCombinations.isFeasible(count: cage.cells.count, sum: cage.sum) else { return nil }
             let cells: [Int] = cage.cells.filter { (c: Int) -> Bool in c >= 0 && c < 81 }
             var touches: Bool = false
             var whole: Bool = !cells.isEmpty

@@ -47,6 +47,15 @@ struct ShareCardPalette {
     var boxLine: Color {
         return primary.opacity(0.85)
     }
+
+    /// Minefield beads and their highlight dot: the game board's fixed ink colours of the appearance.
+    var bead: Color {
+        return MineGlyph.ink(dark: dark)
+    }
+
+    var beadHighlight: Color {
+        return MineGlyph.highlight(dark: dark)
+    }
 }
 
 /// How the card's background is drawn. `.mesh` is the app's `MeshGradient` look; `.linear` is the fallback of
@@ -86,9 +95,9 @@ enum ShareCardMetrics {
 }
 
 /// The share card (improvement plan C, slice S1): a fixed 360 × 450 pt opaque picture of one finished game.
-/// Title, the solved board (givens primary, the player's digits accent, killer cages and sums), the time (gold with
-/// a trophy for a record), the three stars, hints / mistakes / streak, and the wordmark. No date, no URL, nothing
-/// about the person or the device.
+/// Title, the solved board (givens primary, the player's digits accent, killer cages and sums; minefield: the clues
+/// and the mines as ink beads), the time (gold with a trophy for a record), the three stars, hints / mistakes /
+/// streak, and the wordmark. No date, no URL, nothing about the person or the device.
 ///
 /// Made for `ImageRenderer` (`ShareCardRenderer`): no glass, no material, explicit colours and colour scheme, fixed
 /// font sizes (Dynamic Type does not reach into the image), no accessibility of its own (the rendered image
@@ -175,12 +184,17 @@ struct ShareCardView: View {
             colors.board
             Canvas { context, _ in
                 BoardOverlay.drawGrid(in: &context, side: cell, thin: colors.thinLine, thick: colors.boxLine)
-                if card.hasCages {
-                    BoardOverlay.drawCages(in: &context, cages: card.cages, cageOf: card.cageOf, side: cell,
-                                           dark: isDark)
+                if card.mode == GameMode.minefield {
+                    // Never `drawDigits`: a minefield solution holds the codes 1 (mine) and 2 (safe), not digits.
+                    ShareCardView.drawMinefield(in: &context, facts: card, cell: cell, colors: colors)
+                } else {
+                    if card.hasCages {
+                        BoardOverlay.drawCages(in: &context, cages: card.cages, cageOf: card.cageOf, side: cell,
+                                               dark: isDark)
+                    }
+                    ShareCardView.drawDigits(in: &context, facts: card, cell: cell, given: colors.primary,
+                                             player: colors.accent)
                 }
-                ShareCardView.drawDigits(in: &context, facts: card, cell: cell, given: colors.primary,
-                                         player: colors.accent)
             }
             .frame(width: side, height: side)
         }
@@ -189,6 +203,18 @@ struct ShareCardView: View {
         .overlay {
             shape.strokeBorder(colors.boxLine, lineWidth: 1.5)
         }
+    }
+
+    /// The solved minefield, sized like the game board (`MineCellView`): the clue of every open cell in one colour (0 in
+    /// the secondary colour) and an ink bead on every mine, a hint's mines included (the card never tells hints apart).
+    /// The other safe cells stay blank, without rings. Missing or malformed data draws nothing: just the grid.
+    nonisolated static func drawMinefield(in context: inout GraphicsContext, facts: ShareCardFacts, cell: CGFloat,
+                                          colors: ShareCardPalette) {
+        if facts.mineLayout.count != 81 || facts.clueNumbers.count != 81 { return }
+        let mines: [UInt8] = facts.mineLayout.map { (mine: Bool) -> UInt8 in mine ? MineRules.mineValue : 0 }
+        MiniBoardView.drawMinefield(in: &context, values: mines, clues: facts.clueNumbers, cell: cell, muted: false,
+                                    ink: colors.bead, digitRatio: MineGlyph.digitRatio, digit: colors.primary,
+                                    zero: colors.secondary, highlight: colors.beadHighlight)
     }
 
     /// The solved grid, sized and placed like the game board's digits (`CellView.digit`: smaller and a little lower

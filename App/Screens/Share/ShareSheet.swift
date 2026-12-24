@@ -1,75 +1,19 @@
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
-import SudokuCore
-
-/// What is shared: the card's PNG and nothing else (no text, no link). The file name is like 「数独-简单-3.png」.
-struct SharePNG: Transferable {
-    let data: Data
-    let fileName: String
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: UTType.png) { (item: SharePNG) -> Data in
-            return item.data
-        }
-        .suggestedFileName { (item: SharePNG) -> String? in
-            return item.fileName
-        }
-    }
-}
-
-/// The share card's file name, from `S` texts only: the app name and the game title, joined by hyphens.
-enum ShareFile {
-    static func name(_ request: GenerationRequest) -> String {
-        return name(parts: [S.appTitle, S.gameTitle(request)])
-    }
-
-    /// Letters and digits of every part (anything else separates words), joined by "-", plus ".png":
-    /// ["数独", "简单 · 3"] → 「数独-简单-3.png」. "sudoku.png" if nothing is left.
-    static func name(parts: [String]) -> String {
-        var words: [String] = []
-        for part in parts {
-            let pieces: [String] = part.components(separatedBy: CharacterSet.alphanumerics.inverted)
-            for piece in pieces where !piece.isEmpty {
-                words.append(piece)
-            }
-        }
-        if words.isEmpty {
-            return "sudoku.png"
-        }
-        return words.joined(separator: "-") + ".png"
-    }
-}
-
-/// One rendered share card: the image shown in the sheet is the image that is shared and stored.
-struct ShareCardItem: Identifiable {
-    let id: UUID = UUID()
-    let image: UIImage
-    let png: Data
-    /// `ShareCardRenderer.spokenSummary`: the preview's accessibility label and the `SharePreview` title.
-    let summary: String
-    let fileName: String
-
-    /// Renders the card of a finished game once; nil if the system could not render or encode it.
-    @MainActor
-    static func make(facts: ShareCardFacts, dark: Bool) -> ShareCardItem? {
-        guard let image = ShareCardRenderer.image(facts: facts, dark: dark), let png = image.pngData() else {
-            return nil
-        }
-        return ShareCardItem(image: image, png: png, summary: ShareCardRenderer.spokenSummary(facts),
-                             fileName: ShareFile.name(facts.request))
-    }
-}
 
 extension EnvironmentValues {
     /// The Dynamic Type size captured by GameView before applying its cap.
     @Entry var shareSheetDynamicTypeSize: DynamicTypeSize? = nil
 }
 
-/// The share page (improvement plan C, slice S2; KT's K8 decision): the rendered card, scaled to fit, and two
+/// The share page (improvement plan C, slice S2; KT's K8 decision): the rendered card's panel, scaled to fit, and two
 /// buttons: 「分享」 (the system share sheet, the PNG only) and 「存储图像」 (adds the PNG to Photos with
 /// add-only access). No caption, no options. The result of 「存储图像」 shows on that button for a moment
 /// (「已存储」 / 「无法存储图像」). A ✕ closes the sheet, as on the lesson sheet.
+///
+/// The mode's mesh fills the whole sheet and the panel lies directly on it, so there is no seam around the preview;
+/// the shared and stored image keeps its own mesh frame. When the sheet zooms out of 「分享」 (polish P11, B10) the page
+/// draws that mesh itself as well: `presentationBackground` has been reported not to follow a zoom.
 struct ShareSheet: View {
     let item: ShareCardItem
     /// False in UI tests without `-uitest-motion 1` and with VoiceOver (the victory screen's switch); Reduce Motion
@@ -80,6 +24,7 @@ struct ShareSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.shareSheetDynamicTypeSize) private var shareSheetDynamicTypeSize
+    @Environment(\.zoomNamespace) private var zoomNamespace
     @State private var saving: ShareSaveModel
 
     init(item: ShareCardItem, saver: PhotoSaver, motion: Bool, close: @escaping () -> Void) {
@@ -104,9 +49,34 @@ struct ShareSheet: View {
             }
         }
         .dynamicTypeSize(size)
+        .background {
+            if zooms {
+                page
+            }
+        }
         .onChange(of: saving.state) { _, state in
             announce(state)
         }
+        .environment(\.colorScheme, scheme)
+        .presentationBackground {
+            page
+        }
+    }
+
+    private var zooms: Bool {
+        return zoomNamespace != nil && ZoomSource.share.isEnabled
+    }
+
+    private var page: some View {
+        PageBackground(mode: item.mode, style: BackgroundStyle.home)
+            .environment(\.colorScheme, scheme)
+            .accessibilityHidden(true)
+    }
+
+    /// The appearance the card was rendered in. The page keeps it even if the system switches while the sheet is
+    /// open: the image cannot change with it.
+    private var scheme: ColorScheme {
+        return item.dark ? ColorScheme.dark : ColorScheme.light
     }
 
     private var content: some View {
@@ -130,22 +100,22 @@ struct ShareSheet: View {
             Image(systemName: "xmark")
                 .font(.body.weight(.semibold))
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .glassCircleButton(GlassCircleSize.small)
         .accessibilityLabel(S.explainClose)
         .accessibilityIdentifier("share_close")
     }
 
-    /// The rendered image itself (not a live view): one element whose label reads the card.
+    /// The panel of the rendered image (not a live view): one element, as large as the panel, whose label reads the
+    /// card. No shadow and no border: either would draw a frame on the mesh.
     private var card: some View {
-        Image(uiImage: item.image)
+        Image(uiImage: item.preview)
             .resizable()
             .aspectRatio(contentMode: ContentMode.fit)
-            .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 4)
-            .frame(maxWidth: 420, maxHeight: .infinity)
+            .clipShape(ShareCardPanelShape())
             .accessibilityLabel(Text(verbatim: item.summary))
             .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier("share_card")
+            .frame(maxWidth: 420, maxHeight: .infinity)
     }
 
     private var buttons: some View {

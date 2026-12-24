@@ -78,6 +78,11 @@ struct VictoryCard: View {
         return VictoryPalette.gold(dark: dark)
     }
 
+    /// Gold of the chips: the award colour of 记录 and 无限 (polish P3, A9).
+    private var award: Color {
+        return Theme.awardColor(dark: dark)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             seal
@@ -268,17 +273,18 @@ struct VictoryCard: View {
         HStack(spacing: 12) {
             firstChip
                 .modifier(VictoryReveal(shown: stage >= VictoryStage.chip1, scale: 0.8, offset: 0))
-            chip(icon: "lightbulb", tint: facts.hints == 0 ? gold : Color.secondary, text: String(facts.hints),
+            chip(icon: "lightbulb", tint: facts.hints == 0 ? award : Color.secondary, text: String(facts.hints),
                  accessibility: S.hintsLabel(facts.hints), rim: false)
                 .modifier(VictoryReveal(shown: stage >= VictoryStage.chip2, scale: 0.8, offset: 0))
-            chip(icon: "xmark", tint: facts.mistakes == 0 ? gold : Color.secondary, text: String(facts.mistakes),
+            chip(icon: "xmark", tint: facts.mistakes == 0 ? award : Color.secondary, text: String(facts.mistakes),
                  accessibility: S.mistakesLabel(facts.mistakes), rim: false)
                 .modifier(VictoryReveal(shown: stage >= VictoryStage.chip3, scale: 0.8, offset: 0))
         }
     }
 
     /// Infinite: the streak (`completion_streak`), rolling from n − 1 to n at its beat; a new best streak (≥ 2) has
-    /// a gold filled flame and a gold rim. Otherwise difficulty · level.
+    /// a gold filled flame and a gold rim, any other streak an orange flame, 0 a grey one. Otherwise difficulty ·
+    /// level.
     @ViewBuilder
     private var firstChip: some View {
         if let streak = facts.streak {
@@ -286,7 +292,7 @@ struct VictoryCard: View {
             let rolling: Bool = motion && streak > 0 && stage < VictoryStage.chip1
             let shown: Int = rolling ? streak - 1 : streak
             let spoken: String = S.victoryStreakLabel(streak, best: best)
-            let tint: Color = best ? gold : (streak > 0 ? Color.accentColor : Color.secondary)
+            let tint: Color = best ? award : Theme.streakTint(streak, dark: dark)
             chip(icon: best ? "flame.fill" : "flame", tint: tint, text: String(shown), accessibility: spoken,
                  rim: best)
                 .accessibilityIdentifier("completion_streak")
@@ -295,12 +301,17 @@ struct VictoryCard: View {
         }
     }
 
+    /// Height of the icon slot of a chip: the same for every symbol, so the three values share one baseline
+    /// (the flame, grid, lightbulb and xmark symbols differ in height; polish P2, A5).
+    static let chipIconSlot: CGFloat = 24
+
     /// Chip: icon over value on a tinted fill (not glass: no glass on the card's glass), one accessibility element.
     private func chip(icon: String, tint: Color, text: String, accessibility: String, rim: Bool) -> some View {
         VStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.title3)
                 .foregroundStyle(tint)
+                .frame(height: VictoryCard.chipIconSlot)
             Text(verbatim: text)
                 .font(.headline.monospacedDigit())
                 .foregroundStyle(Color.primary)
@@ -317,7 +328,7 @@ struct VictoryCard: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(gold.opacity(rim ? 0.8 : 0), lineWidth: 1.5)
+                .stroke(award.opacity(rim ? 0.8 : 0), lineWidth: 1.5)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibility)

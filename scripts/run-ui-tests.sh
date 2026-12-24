@@ -13,10 +13,11 @@
 # - with a deadline (4th argument, minutes; 0 or empty = none), a one-shot watchdog stops xcodebuild when the
 #   deadline is reached, so the export and the shutdown below still run inside the CI step's own timeout.
 #
-# Shards (5th argument, CI fixes): 1 = the tests in SHARD1 below; 2 = every other UI test (the whole SudokuUITests
-# target minus SHARD1, so a new test or test class always runs somewhere); omitted, empty or 0 = all UI tests;
-# any other value fails (exit 2). Each device runs both shards in separate CI jobs; the collect job merges their
-# screenshots into one folder per device.
+# Shards (5th argument, CI fixes): 1 = the tests in SHARD1 below; 3 = the language screenshots in SHARD3 below (i18n
+# S4; only the iPhone 17e has this shard, with the languages in LANGS); 2 = every other UI test (the whole
+# SudokuUITests target minus SHARD1 and SHARD3, so a new test or test class always runs somewhere); omitted, empty or
+# 0 = all UI tests; any other value fails (exit 2). Each device runs its shards in separate CI jobs; the collect job
+# merges their screenshots into one folder per device.
 set -uo pipefail
 DEVICE="$1"
 FALLBACKS="${2:-}"
@@ -32,6 +33,8 @@ EXTRA_OPTIONS=(-retry-tests-on-failure -test-iterations 2
   -test-timeouts-enabled YES -default-test-execution-time-allowance 360 -maximum-test-execution-time-allowance 360)
 
 # Shard 1: about half of the UI time on every device (CI run 47307200644: iPad ~17 of ~32 min); shard 2 is the rest.
+# test25_MinefieldHome is here to balance the shards (M8e); the other minefield tests run in shard 2. So is
+# test32_LargeText (polish P10): it runs on the iPhone 17e only, whose shard 2 is the longest one.
 SHARD1=(SudokuUITests/HomeScreenIconTests
   SudokuUITests/ScreenshotTests/test01_Home SudokuUITests/ScreenshotTests/test02_LevelGrid
   SudokuUITests/ScreenshotTests/test03_CustomSheet SudokuUITests/ScreenshotTests/test04_ClassicBoard
@@ -40,7 +43,11 @@ SHARD1=(SudokuUITests/HomeScreenIconTests
   SudokuUITests/ScreenshotTests/test09_GenerateKiller SudokuUITests/ScreenshotTests/test10_HomeContinue
   SudokuUITests/ScreenshotTests/test11_Settings SudokuUITests/ScreenshotTests/test12_InfinitePicker
   SudokuUITests/ScreenshotTests/test13_ErrorsOff SudokuUITests/ScreenshotTests/test14_InfiniteCompletion
-  SudokuUITests/ScreenshotTests/test15_History)
+  SudokuUITests/ScreenshotTests/test15_History SudokuUITests/ScreenshotTests/test32_LargeText
+  SudokuUITests/MinefieldScreenshotTests/test25_MinefieldHome)
+# Shard 3 (i18n plan, "CI shards"): the languages added after English and Traditional Chinese, three launches each.
+# Shard 2 of the iPhone 17e has no room for them before its deadline.
+SHARD3=(SudokuUITests/LanguageScreenshotTests)
 case "$SHARD" in
   1)
     SELECTION=()
@@ -49,7 +56,16 @@ case "$SHARD" in
   2)
     # -skip-testing takes precedence over -only-testing (xcodebuild -help).
     SELECTION=(-only-testing:SudokuUITests)
-    for t in "${SHARD1[@]}"; do SELECTION+=("-skip-testing:$t"); done
+    for t in "${SHARD1[@]}" "${SHARD3[@]}"; do SELECTION+=("-skip-testing:$t"); done
+    ;;
+  3)
+    if [ -z "${LANGS:-}" ]; then
+      # Every test of this shard would skip itself, and the run would pass without a screenshot.
+      echo "run-ui-tests: shard 3 needs LANGS, e.g. LANGS=\"de,fr\"" >&2
+      exit 2
+    fi
+    SELECTION=()
+    for t in "${SHARD3[@]}"; do SELECTION+=("-only-testing:$t"); done
     ;;
   ''|0)
     SHARD=0
@@ -57,7 +73,7 @@ case "$SHARD" in
     ;;
   *)
     # Review fixes: an unknown shard must not silently run the whole suite (that breaks the CI deadline).
-    echo "run-ui-tests: invalid shard '$SHARD' (expected 1, 2, or 0 / empty / omitted for all UI tests)" >&2
+    echo "run-ui-tests: invalid shard '$SHARD' (expected 1, 2, 3, or 0 / empty / omitted for all UI tests)" >&2
     exit 2
     ;;
 esac
@@ -145,10 +161,15 @@ snapshot_attempt() {
 }
 
 export TEST_RUNNER_SCREENSHOT_DIR="$ROOT/$SHOTS/direct"
-# Extra language launches of this device (APP-7): the CI matrix `langs` ("en", "zh-Hant" or empty) as LANGS; the
-# runner sees it as UITEST_LANGS (XCTest strips the TEST_RUNNER_ prefix). Empty: test30/test31 skip themselves.
+# Extra language launches of this device (APP-7): the CI matrix `langs` ("en", "zh-Hant", in shard 3 "de,fr", or
+# empty) as LANGS, separated by commas or spaces; the runner sees it as UITEST_LANGS (XCTest strips the TEST_RUNNER_
+# prefix). A test whose language is not listed (test30, test31, LanguageScreenshotTests) skips itself.
 export TEST_RUNNER_UITEST_LANGS="${LANGS:-}"
 echo "run-ui-tests: extra languages: ${LANGS:-none}" | tee -a "$LOG"
+# The launch at an accessibility text size (polish P10): the CI matrix `large_text` ("true" / "false") as LARGE_TEXT;
+# the runner sees it as UITEST_LARGE_TEXT. Empty or "false": test32_LargeText skips itself.
+export TEST_RUNNER_UITEST_LARGE_TEXT="${LARGE_TEXT:-}"
+echo "run-ui-tests: large text: ${LARGE_TEXT:-false}" | tee -a "$LOG"
 boot_simulator
 run_tests 1
 snapshot_attempt
@@ -172,13 +193,13 @@ rm -f "$ATTEMPT_FILE"
 
 ./scripts/export-screenshots.sh "$RESULT" "$SHOTS" >>"$LOG" 2>&1 || true
 if [ "$SHARD" != "0" ] && [ -f "$SHOTS/raw/manifest.json" ]; then
-  # The two shards of a device are merged into one folder by the collect job: keep both raw manifests.
+  # The shards of a device are merged into one folder by the collect job: keep every raw manifest.
   mv "$SHOTS/raw/manifest.json" "$SHOTS/raw/manifest-shard$SHARD.json"
 fi
 COUNT=$(find "$SHOTS" -maxdepth 1 -name "*.png" | wc -l | tr -d ' ')
 echo "run-ui-tests: $SLUG exported $COUNT named screenshot(s)"
 # Informational here (fix-review M5): the collect job enforces the manifest for every device. A shard holds only
-# part of its device's set, so the other shard's names are listed as missing here.
+# part of its device's set, so the names of the other shards are listed as missing here.
 python3 scripts/check-screenshots.py scripts/expected-screenshots.txt shots "$SLUG" || true
 
 xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true

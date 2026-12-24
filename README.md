@@ -92,7 +92,7 @@ swift test -c release
 |---|---|
 | `Sources/SudokuCore` | Pure Swift: seeded PRNG, solvers, graders, classic and killer generators, level catalog, game state, save codec |
 | `Tests/SudokuCoreTests` | XCTest unit tests (run by SwiftPM and by the Xcode scheme) |
-| `AppTests` | Hosted app unit tests (`SudokuAppTests`): String Catalog tables, language resolution, zh-Hans / zh-Hant / English goldens and plurals |
+| `AppTests` | Hosted app unit tests (`SudokuAppTests`): String Catalog tables, language resolution, zh-Hans / zh-Hant / English goldens and plurals, German and French grammar samples |
 | `App` | SwiftUI app; all Liquid Glass calls live in `App/Support/GlassStyles.swift` |
 | `App/AppIcon.icon` | The app icon: a layered Icon Composer document (`icon.json` + layer SVGs), compiled by Xcode 26 |
 | `design/icon` | Icon source of truth: layer SVGs and the colour table; see [design/icon/README.md](design/icon/README.md) |
@@ -103,29 +103,35 @@ Generation is deterministic. Budgets are counted in solver work units, never in 
 
 ## CI
 
-GitHub Actions runs these jobs:
+CI runs automatically only on pushes to `main`; on any other branch, start it manually (Actions → CI → Run workflow,
+or `gh workflow run ci.yml --ref <branch>`). GitHub Actions runs these jobs:
 
 1. **Core** (`macos-26`): `swift build` and `swift test -c release` for the core package (artifact `logs-core`).
-2. **App**, eight jobs in parallel (`macos-26`): two shards for each simulator (iPhone 17, iPhone 17e, iPhone 17
-   Pro Max and iPad Pro 13-inch (M5)). Each one generates the project, builds for testing, and runs its shard of the
-   UI screenshot tests on its device in light and dark mode (`scripts/run-ui-tests.sh`, 5th argument; step limit
-   30 min, deadline 27 min). Shard 1 is `HomeScreenIconTests` and `test01`–`test15`; shard 2 is every other UI test
-   (the whole `SudokuUITests` target minus shard 1, so a new test always runs). One shard took at most about 19 min
-   (iPad) in the estimate from CI run 47307200644, against about 34 min for a whole device. Only the
-   iPhone 17 shard 1 job also checks that the layered app icon is in the built app (`scripts/verify-icon.sh`), renders it
-   with Apple's `ictool` (artifact `icon-renders`), checks the localizations (`scripts/verify-localizations.sh`), and
-   runs the unit tests (`SudokuCoreTests` and the hosted `SudokuAppTests`). Every UI launch pins the app's language
-   (zh-Hans by default, `-AppleLanguages`), so the simulator's own language does not matter; the extra language
-   launches run on one device each (matrix `langs`): English on the iPhone 17e (`test30_LanguageEnglish`, its second
-   launch under French, a language the app does not ship, which must show English), Traditional Chinese on the
-   iPhone 17 (`test31_LanguageTraditional`); both tests are in shard 2. One failing device or shard does not stop
-   the others.
-3. **Collect** (`ubuntu-latest`): runs after the eight app jobs, even if one failed, and merges their screenshots
-   (both shards of a device into one folder).
-4. **Result** (`ubuntu-latest`): the run is green only if Core, all eight app jobs and Collect succeeded.
+2. **App**, nine jobs in parallel (`macos-26`): two shards for each simulator (iPhone 17, iPhone 17e, iPhone 17 Pro
+   Max and iPad Pro 13-inch (M5)) and a third one for the iPhone 17e. Each one generates the project, builds for
+   testing, and runs its shard of the UI screenshot tests on its device in light and dark mode
+   (`scripts/run-ui-tests.sh`, 5th argument; step limit 30 min, deadline 27 min). Shard 1 is `HomeScreenIconTests`,
+   `test01`–`test15`, `test25_MinefieldHome` and `test32_LargeText`; shard 3 is `LanguageScreenshotTests`; shard 2 is
+   every other UI test (the whole `SudokuUITests` target minus shards 1 and 3, so a new test always runs). One shard
+   took at most about 19 min (iPad) in the estimate from CI run 47307200644, against about 34 min for a whole device.
+   Only the iPhone 17 shard 1 job also checks that the layered app icon is in the built app
+   (`scripts/verify-icon.sh`), renders it with Apple's `ictool` (artifact `icon-renders`), checks the localizations
+   (`scripts/verify-localizations.sh`), and runs the unit tests (`SudokuCoreTests` and the hosted `SudokuAppTests`).
+   Every UI launch pins the app's language (zh-Hans by default, `-AppleLanguages`), so the simulator's own language
+   does not matter; the extra language launches run on one device each (matrix `langs`): English on the iPhone 17e
+   (`test30_LanguageEnglish`, its second launch under Dutch, a language the app does not ship, which must show
+   English), Traditional Chinese on the iPhone 17 (`test31_LanguageTraditional`), both in shard 2; German and
+   French on the iPhone 17e in shard 3 (`test34_LanguageGerman`, `test35_LanguageFrench`, locally
+   `LANGS="de,fr" ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e" iPhone-17e 27 3`). The launch at an
+   accessibility text size (`test32_LargeText`, matrix `large_text`, locally
+   `LARGE_TEXT=true ./scripts/run-ui-tests.sh …`) runs on the iPhone 17e only. One failing device or shard does not
+   stop the others.
+3. **Collect** (`ubuntu-latest`): runs after the nine app jobs, even if one failed, and merges their screenshots
+   (the shards of a device into one folder).
+4. **Result** (`ubuntu-latest`): the run is green only if Core, all nine app jobs and Collect succeeded.
 
 Commit messages: if the message of the pushed head commit contains `[core-only]` (case-insensitive), only Core
-runs; the app jobs and Collect are skipped and Result checks Core alone. Pull requests and manual runs always
+runs; the app jobs and Collect are skipped and Result checks Core alone. Manual runs always
 run everything. The last push of a change should run everything. The check is a plain substring match, so a
 commit that merely mentions the token in square brackets (for example while describing it) is treated as Core-only
 too.
@@ -163,6 +169,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `22-explain` | Explain mode (提示): light = the first digit of the `classic-progress` fixture after its mistake card (r2c2 = 7, one card, no counter), dark = a hidden single from the givens; iPad also `22-explain-landscape` (light only) |
 | `23-explain-killer` | Explain mode on the `killer-progress` fixture (a real 提示 tap, APP-19): step 1 of 2 for r4c7, the 24-cage with one cell left (「24 − 19 = 5」), counter 「1/2」 |
 | `24-learn` | 「教学」 tab: the lesson list |
+| `24-learn-scrolled` | iPhone only: the lesson list scrolled up; its rows fade out below the title |
 | `25-lesson` | A lesson card (最后一个数, card 1: the figure, the explain sentence, the card text; light and dark); iPad also `25-lesson-landscape` (light only) |
 | `26-lesson-demo` | The demo card of 最后一个数: a real puzzle stepped with ‹ › (light and dark) |
 | `27-lesson-sheet` | Explain mode → 「教学 ›」: the lesson as a sheet over the game, clock paused (light and dark) |
@@ -177,22 +184,28 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `35-idle-hint` | The idle hint (APP-18) on `classic-idle` after 3 s of quiet (`-uitest-idle-hint 3`): the capsule 「试试第 2 行第 2 列」 and the static accent ring on r2c2; iPhone: in the board → keys gap; iPad: inside the board; iPad also `35-idle-hint-landscape` (light only, the capsule above the keys) (`test23_IdleHint`) |
 | `36-explain-goal` | The answer card that 提示 opens on (APP-19): 「下一个数」, 「第 4 行第 7 列填 5。下面 2 步说明为什么。」, r4c7 filled with the accent 5, no counter (`killer-progress`, light and dark; `test16_Explain`) |
 | `40-restart-confirm` | The open 「重新开始这一局？」 dialog over the `classic-progress` fixture (light only; `test13_ErrorsOff`, after `16-errors-off`; iPad: the popover at ⋯) |
+| `ax-01-home`, `ax-03-levels`, `ax-14-infinite`, `ax-19-history`, `ax-24-learn`, `ax-25-lesson` | The screens at an accessibility text size (polish P10; iPhone 17e only, light): the 「继续」 card, rows and the level header stack, the lesson scrolls above ◀ ▶ (`test32_LargeText`, `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL`) |
 | `en-23-explain-killer`, `en-08-killer-board`, `en-01-home`, `en-24-learn`, `en-25-lesson`, `en-13-more` | English (APP-7; iPhone 17e only, light): explain on the killer fixture (a real 提示 tap; step 1 of 2, the 24-cage, cell names spelled out), the board, home, the lesson list, 最后一个数 card 1, 「更多」 (`test30_LanguageEnglish`, `-AppleLanguages (en)`) |
-| `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (fr-FR)` (an unsupported language falls back to English; the hidden probe `uitest_lang_probe` must first report `received=fr-FR shown=en`): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
+| `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (nl-NL)` (an unsupported language falls back to English; the hidden probe `uitest_lang_probe` must first report `received=nl-NL shown=en`): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
 | `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain card for the first digit, r2c2 (after the mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |
+| `de-01-home`, `de-04-custom-classic`, `de-09-completion`, `de-13-more`, `de-23-explain-killer`, `de-24-learn`, `de-25-lesson`, `de-41-share-card`, `de-46-mine-board`, `de-48-mine-explain` | German (i18n S4; iPhone 17e only, light): the screens of the same numbers (`test34_LanguageGerman`, `-AppleLanguages (de)`) |
+| `fr-01-home`, `fr-04-custom-classic`, `fr-09-completion`, `fr-13-more`, `fr-23-explain-killer`, `fr-24-learn`, `fr-25-lesson`, `fr-41-share-card`, `fr-46-mine-board`, `fr-48-mine-explain` | French (i18n S5; iPhone 17e only, light): the screens of the same numbers (`test35_LanguageFrench`, `-AppleLanguages (fr)`) |
 
 Logs are per device and shard in `logs-app-<device>-s<shard>` (the unit-test log is in `logs-app-iPhone-17-s1`). The
 result bundle of any failing device and shard is uploaded too (`xcresult-<device>-s<shard>`, and `xcresult-unit` for
 the unit tests).
 
-UI tests run with animations off, and lesson figures show their final frame. The idle hint is off in UI tests unless a launch passes `-uitest-idle-hint <seconds>` (`test23_IdleHint` uses 3), so no other screenshot can show it; its flash is the static frame there. `test19_LessonFigures` passes `-uitest-motion 1` in its first launch so one figure really plays (time path) and replays on a tap. Only `test18_TabBarPop` passes `-uitest-animations on` (animations stay on) and
-`-uitest-nav-probe on`: hidden probes on the 「游戏」 and 「教学」 stack roots record, in the app, when the path became
+UI tests run with animations off, and lesson figures show their final frame. The idle hint is off in UI tests unless a launch passes `-uitest-idle-hint <seconds>` (`test23_IdleHint` uses 3), so no other screenshot can show it; its flash is the static frame there. `test19_LessonFigures` passes `-uitest-motion 1` in its first launch so one figure really plays (time path) and replays on a tap. Only `test18_TabBarPop`, `test33_HomeCardZoom` and the pushed launch of `test24_HomeLayoutProbe` pass
+`-uitest-animations on` (animations stay on, and with them the zoom transitions; every other launch shows a screen at
+once). `test18_TabBarPop` also passes `-uitest-nav-probe on`: hidden probes on the 「游戏」 and 「教学」 stack roots record, in the app, when the path became
 empty and when the root's height settled at its tab-bar value. The test asserts that this takes at most 0.4 s and that
 the root never grows to a no-bar height and shrinks back, covers a pop from the game to the level list and a cancelled
 edge swipe (the bar stays hidden), and runs in one launch. Probe labels are parsed strictly (`NavProbeRecord`; a missing
 or malformed field fails the test, `NavProbeParserTests` checks the parser without a launch); the pop must be in the
 probe's own record (after the Back tap, ending at the bar height), and the cancelled swipe must show that the
-interactive pop started (the root appeared and left again, or moved) without a committed pop.
+interactive pop started (the root appeared and left again, or moved) without a committed pop. `test33_HomeCardZoom`
+checks the same for a game that zooms out of the 「继续」 card, that a drag down does not close the game, and that the
+card is drawn again after each way back.
 
 ## License
 

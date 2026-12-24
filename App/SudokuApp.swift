@@ -33,6 +33,8 @@ struct RootView: View {
     @Bindable var app: AppModel
 
     @Environment(\.scenePhase) private var scenePhase
+    /// The zoom transitions of the 「游戏」 stack and its sheets (`ZoomSource`).
+    @Namespace private var zoomSpace
 
     var body: some View {
         tabs
@@ -108,6 +110,7 @@ struct RootView: View {
                     RouteView(route: route)
                 }
         }
+        .environment(\.zoomNamespace, ZoomMotion.isOn(app.config) ? zoomSpace : nil)
         .navPopProbeLabel(enabled: app.config.navProbe, identifier: "uitest_nav_probe_play")
         .languageProbe(enabled: app.config.languageProbe)
         .toolbarVisibility(app.path.isEmpty ? Visibility.visible : Visibility.hidden, for: .tabBar)
@@ -134,6 +137,9 @@ struct RootView: View {
 struct RouteView: View {
     let route: Route
 
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         destination
     }
@@ -146,9 +152,48 @@ struct RouteView: View {
         case .infinite(let mode):
             InfiniteView(mode: mode)
         case .game(let launch):
-            // A replaced game route always gets a fresh GameView (and model), never the finished one's state.
+            GameScreen(launch: launch, opener: reduceMotion ? nil : app.gameOpener)
+        }
+    }
+}
+
+/// The game screen of a route: it grows out of the card or tile it was opened from (`ZoomSource`), else it slides.
+///
+/// A replaced game route (下一关, 跳过) always gets a fresh `GameView` (and model), never the finished one's state.
+/// Whether the stack then pushes a new screen or exchanges the game inside this one is up to the system. For the second
+/// case the two games cross-fade when the victory screen asks for it (`VictoryExit`); any other exchange is at once, as
+/// before.
+struct GameScreen: View {
+    let launch: GameLaunch
+    /// How the game was opened, read once: the transition must not change while the screen is there.
+    @State private var opener: GameOpener?
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(launch: GameLaunch, opener: GameOpener?) {
+        self.launch = launch
+        _opener = State(initialValue: opener)
+    }
+
+    var body: some View {
+        let source: ZoomSource? = ZoomSource.game(launch, openedFrom: opener)
+        let motion: Bool = BoardMotion.isOn(reduceMotion: reduceMotion, config: app.config)
+        ZStack {
             GameView(launch: launch)
                 .id(launch)
+                .transition(VictoryExit.transition(motion))
         }
+        .background {
+            // The ground colour of the page, so the window does not show through two half-transparent games.
+            MeshPalette.color(MeshPalette.base(dark: colorScheme == ColorScheme.dark))
+                .ignoresSafeArea()
+            if source != nil {
+                ZoomGestureGuard()
+                    .allowsHitTesting(false)
+            }
+        }
+        .zoomDestination(source)
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import SudokuCore
 
 /// What the home screen needs of the most recently written save slot (no full `GameState`).
@@ -13,6 +14,14 @@ struct SaveSummary: Equatable {
     let givens: [Bool]
     /// Number of non-empty cells.
     let filled: Int
+    /// Minefield (M6): the 81 clues of the puzzle (0...8 on open cells, -1 elsewhere), so the home mini board draws
+    /// numbers, beads and rings; [] in the sudoku modes.
+    let clues: [Int8]
+    /// Killer: the cells of every cage, so the home mini board shows a new killer save as killer (polish P4, A7); []
+    /// in the other modes, whose puzzles have no cages.
+    let cages: [[Int]]
+    /// The hero's fill ring: filled cells / 81; minefield: mine marks / 9N (at most 1).
+    let progress: Double
 
     init(slot: String, save: SaveGame) {
         let cells: [CellState] = save.state.cells
@@ -34,6 +43,19 @@ struct SaveSummary: Equatable {
         self.values = values
         self.givens = givens
         self.filled = filled
+        self.cages = save.state.puzzle.cages.map { (cage: Cage) -> [Int] in cage.cells }
+        if save.request.mode == GameMode.minefield, let board = MinefieldBoard(puzzle: save.state.puzzle) {
+            self.clues = board.clues
+            var marked: Int = 0
+            for cell in cells where cell.value == MineRules.mineValue {
+                marked += 1
+            }
+            let total: Int = max(1, 9 * board.n)
+            self.progress = min(1.0, Double(marked) / Double(total))
+        } else {
+            self.clues = []
+            self.progress = Double(filled) / 81.0
+        }
     }
 }
 
@@ -73,17 +95,22 @@ final class AppModel {
     var selectedTab: AppTab = AppTab.play
     /// Navigation path of the 「游戏」 tab.
     var path: [Route] = []
+    /// How the game on top of `path` was opened (polish P11, B10); nil = no zoom. Every push sets it, and 下一关 / 下一题
+    /// keep it. Not observed: it changes together with `path`, and the game screen reads it once, when it is made.
+    @ObservationIgnored private(set) var gameOpener: GameOpener? = nil
     /// Navigation path of the 「教学」 tab; in memory only, like `path` (PLAN-e4 §3.1).
     var learnPath: [LessonLink] = []
     private(set) var selectedMode: GameMode
 
     /// Keys of the slot files on disk ("main", "inf-<mode>-<difficulty>"). Observable.
     private(set) var slotKeys: Set<String> = []
-    /// The most recently written slot (home's continue button). Refreshed when the slot or request changes and on
-    /// pause/leave, not after every move.
+    /// The most recently written slot (home's continue button). Refreshed when the slot or request changes, on
+    /// pause/leave and when the home comes on screen (`refreshRecentFromMemory`), not after every move.
     private(set) var recent: SaveSummary? = nil
     /// Request of the game in the main slot (level grid ring). Observable.
     private(set) var mainRequest: GenerationRequest? = nil
+    /// Request of the game in the minefield level slot `mine` (M6, K-M8: the minefield level grid ring). Observable.
+    private(set) var mineRequest: GenerationRequest? = nil
     /// Raised by every home-screen quick action (APP-14, `perform`): screens close their own presentations (自定义
     /// sheet, lesson sheet, the game menu's confirmation dialogs) when it changes.
     private(set) var quickActionToken: Int = 0
@@ -139,6 +166,8 @@ final class AppModel {
 
         if config.seedProgress {
             progress.seedForUITests()
+        } else if config.seedFarProgress {
+            progress.seedFarForUITests()
         }
         if config.errorsOff {
             settings.setErrorsForUITests(false)
@@ -189,15 +218,25 @@ final class AppModel {
         pushGame(GameLaunch.generate(AppModel.levelRequest(mode: mode, preset: preset, level: level)))
     }
 
+    /// A tap on a tile of the level list: `startLevel`, opened from that tile (`gameOpener`).
+    func openLevelTile(mode: GameMode, preset: Preset, level: Int) {
+        startLevel(mode: mode, preset: preset, level: level)
+        gameOpener = GameOpener.levelTile
+    }
+
     /// Resumes the stream's in-progress puzzle, or generates the puzzle at its cursor.
     func startInfinite(mode: GameMode, difficulty: Difficulty) {
         pushGame(infiniteLaunch(mode: mode, difficulty: difficulty))
     }
 
     /// Custom sheet: remembers the values, then starts (or resumes) the stream of exactly these parameters.
-    func startCustomInfinite(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) {
-        settings.setCustom(classic: classic, killer: killer)
-        startInfinite(mode: mode, difficulty: AppModel.customDifficulty(mode: mode, classic: classic, killer: killer))
+    /// `minefield` nil keeps (and uses) the stored minefield values.
+    func startCustomInfinite(mode: GameMode, classic: ClassicCustom, killer: KillerCustom,
+                             minefield: MinefieldCustom? = nil) {
+        settings.setCustom(classic: classic, killer: killer, minefield: minefield)
+        let mine: MinefieldCustom = minefield ?? settings.minefieldCustom
+        startInfinite(mode: mode, difficulty: AppModel.customDifficulty(mode: mode, classic: classic, killer: killer,
+                                                                        minefield: mine))
     }
 
     /// Home's continue button: the most recently written slot. The slot is read first (fix-review H2): a stale
@@ -227,8 +266,13 @@ final class AppModel {
         return GenerationRequest(mode: mode, difficulty: easy, source: SeedSource.infinite(index))
     }
 
-    /// Home hero: resume the most recent slot, else start `heroStartRequest()`.
+    /// Home hero: resume the most recent slot, else start `heroStartRequest()`, opened from the card (`gameOpener`).
     func startHero() {
+        launchHero()
+        gameOpener = GameOpener.homeCard
+    }
+
+    private func launchHero() {
         if recent != nil && resumeRecent() {
             return
         }
@@ -262,6 +306,8 @@ final class AppModel {
             playMode(GameMode.classic)
         case .killer:
             playMode(GameMode.killer)
+        case .minefield:
+            playMode(GameMode.minefield)
         case .learn:
             selectedTab = AppTab.learn
             learnPath = []
@@ -283,12 +329,14 @@ final class AppModel {
         resumeRecent()
     }
 
-    /// 「经典数独」 / 「杀手数独」 (KT: resume that mode's unfinished game, else start a new one, no confirmation):
+    /// 「经典数独」 / 「杀手数独」 / 「雷区数独」 (KT: resume that mode's unfinished game, else start a new one, no
+    /// confirmation):
     /// 1. the open game is of `mode` and unfinished: it stays;
     /// 2. else the newest save of `mode` is resumed;
     /// 3. else the home hero's next game of `mode` (`heroStartRequest`). A level game whose slot (the shared main
     ///    slot) still holds an unfinished game of the other mode would replace that save silently, so the mode's level
     ///    grid opens instead (the player chooses there, as today); infinite starts resume their own slot anyway.
+    ///    Minefield levels have their own slot (`mine`), so they never meet a sudoku save.
     func playMode(_ mode: GameMode) {
         selectMode(mode)
         selectedTab = AppTab.play
@@ -297,6 +345,7 @@ final class AppModel {
         }
         if let slot = newestSlot(mode: mode) {
             path = [Route.game(GameLaunch.resume(slot))]
+            gameOpener = nil
             return
         }
         let request: GenerationRequest = heroStartRequest()
@@ -372,18 +421,22 @@ final class AppModel {
         }
     }
 
-    /// Replaces the game screen on top of the stack (`RouteView` gives it a fresh identity per launch).
+    /// Replaces the game screen on top of the stack (`GameScreen` gives it a fresh identity per launch). The new game
+    /// goes back to where the old one was opened from.
     func replaceTop(with launch: GameLaunch) {
+        let opener: GameOpener? = gameOpener
         if !path.isEmpty {
             path.removeLast()
         }
         pushGame(launch)
+        gameOpener = opener
     }
 
     /// The single place where a game screen is pushed onto tab 1's stack (PLAN-tabbar §1.3; fallback F2 of §3
     /// would present the game here instead).
     private func pushGame(_ launch: GameLaunch) {
         path.append(Route.game(launch))
+        gameOpener = nil
     }
 
     /// Completion sheet's primary button: the next level; for infinite and legacy random games the stream's
@@ -455,13 +508,17 @@ final class AppModel {
         return GenerationRequest(mode: mode, difficulty: Difficulty.preset(preset), source: SeedSource.level(level))
     }
 
-    /// The (clamped) custom difficulty of `mode` for the given sheet values.
-    static func customDifficulty(mode: GameMode, classic: ClassicCustom, killer: KillerCustom) -> Difficulty {
+    /// The (clamped) custom difficulty of `mode` for the given sheet values (`minefield` defaults to
+    /// `MinefieldCustom()` for callers that have no minefield values).
+    static func customDifficulty(mode: GameMode, classic: ClassicCustom, killer: KillerCustom,
+                                 minefield: MinefieldCustom = MinefieldCustom()) -> Difficulty {
         switch mode {
         case .classic:
             return Difficulty.customClassic(classic.clamped)
         case .killer:
             return Difficulty.customKiller(killer.clamped)
+        case .minefield:
+            return Difficulty.customMinefield(minefield.clamped)
         }
     }
 
@@ -492,6 +549,9 @@ final class AppModel {
     /// replaces in this slot, and within `0...SyncedSave.maxStamp`. A failed write stops sync for the session
     /// (`FileStore.sessionWriteFailed`, S8).
     func storeSave(_ save: SaveGame, refreshRecent: Bool, now: Int = AppModel.nowSeconds()) {
+        // Polish P5 (C6): measure only. Instruments shows how long one save (encode + write) takes.
+        let signpost: OSSignpostIntervalState = AppModel.saveSignposter.beginInterval("storeSave")
+        defer { AppModel.saveSignposter.endInterval("storeSave", signpost) }
         let slot: String = SaveSlot.key(for: save.request)
         var stamped: SaveGame = save
         stamped.updatedAt = AppModel.nextSaveStamp(previous: previousSaveStamp(slot: slot, incoming: save), now: now)
@@ -499,9 +559,7 @@ final class AppModel {
         if !slotKeys.contains(slot) {
             slotKeys.insert(slot)
         }
-        if slot == SaveSlot.main && mainRequest != stamped.request {
-            mainRequest = stamped.request
-        }
+        noteLevelSlot(slot, request: stamped.request)
         if let data = try? SaveCodec.encode(stamped) {
             files.write(data, to: SaveSlot.fileName(slot))
         } else {
@@ -512,6 +570,10 @@ final class AppModel {
             setRecent(SaveSummary(slot: slot, save: stamped))
         }
     }
+
+    /// Signposts of `storeSave` (polish P5, C6; Instruments > os_signpost, category "Save"). Measuring only.
+    nonisolated static let saveSignposter: OSSignposter = OSSignposter(subsystem: "com.kehantian.sudoku",
+                                                                       category: "Save")
 
     /// The stamp a save written at `now` gets (Y2 redesign §6): `min(maxStamp, max(now, previous + 1))`, never
     /// negative. So continuing a game that came from a device with a fast clock still wins afterwards.
@@ -601,13 +663,30 @@ final class AppModel {
         if slot == SaveSlot.main, let request = mainRequest {
             return request
         }
+        if slot == SaveSlot.mine, let request = mineRequest {
+            return request
+        }
         return slotCache[slot]?.request
     }
 
-    /// True if the main slot holds level `level` of (mode, preset).
+    /// True if the level slot of `mode` (main for classic and killer, mine for minefield) holds level `level` of
+    /// (mode, preset).
     func isSavedLevel(mode: GameMode, preset: Preset, level: Int) -> Bool {
-        guard let request = mainRequest else { return false }
-        return request == AppModel.levelRequest(mode: mode, preset: preset, level: level)
+        let wanted: GenerationRequest = AppModel.levelRequest(mode: mode, preset: preset, level: level)
+        let slot: String = SaveSlot.key(for: wanted)
+        let stored: GenerationRequest? = slot == SaveSlot.mine ? mineRequest : mainRequest
+        guard let request = stored else { return false }
+        return request == wanted
+    }
+
+    /// Keeps `mainRequest` / `mineRequest` in step with what a level slot now holds (no-op for other slots).
+    private func noteLevelSlot(_ slot: String, request: GenerationRequest?) {
+        if slot == SaveSlot.main && mainRequest != request {
+            mainRequest = request
+        }
+        if slot == SaveSlot.mine && mineRequest != request {
+            mineRequest = request
+        }
     }
 
     /// Launch scan (F5): slot files newest first, decoded until one is valid (unreadable ones are quarantined);
@@ -624,6 +703,9 @@ final class AppModel {
         setRecent(newestValidSummary())
         if slotKeys.contains(SaveSlot.main) {
             _ = readSlot(SaveSlot.main)
+        }
+        if slotKeys.contains(SaveSlot.mine) {
+            _ = readSlot(SaveSlot.mine)
         }
     }
 
@@ -658,9 +740,7 @@ final class AppModel {
             if !slotKeys.contains(slot) {
                 slotKeys.insert(slot)
             }
-            if slot == SaveSlot.main && mainRequest != save.request {
-                mainRequest = save.request
-            }
+            noteLevelSlot(slot, request: save.request)
             return save
         }
         if !files.quarantine(name) {
@@ -691,9 +771,7 @@ final class AppModel {
         if slotKeys.contains(slot) {
             slotKeys.remove(slot)
         }
-        if slot == SaveSlot.main && mainRequest != nil {
-            mainRequest = nil
-        }
+        noteLevelSlot(slot, request: nil)
     }
 
     /// Newest slot file (modification date, ties by key) whose save is valid; invalid ones are dropped on the way.
@@ -724,6 +802,19 @@ final class AppModel {
             }
         }
         return nil
+    }
+
+    /// The home comes on screen (polish P6, B4): its 「继续」 card catches up with the save in memory, so an interactive
+    /// swipe-back shows the board as it is now while the game is still on screen, before its pause saves it. `storeSave`
+    /// caches every move, so nothing is read, written or retired here. The save is that of the game being left (still
+    /// on top of the stack during a swipe), else the card's own. Without a card nothing happens: a card never appears
+    /// here, so the page keeps its size. A cancelled swipe leaves a card that is only newer. The clock is that of the
+    /// last move; the pause may still add the seconds since.
+    func refreshRecentFromMemory() {
+        guard let shown = recent else { return }
+        let slot: String = openGameSlot() ?? shown.slot
+        guard let save = slotCache[slot], !infinite.isStale(save.request) else { return }
+        setRecent(SaveSummary(slot: slot, save: save))
     }
 
     private func setRecent(_ summary: SaveSummary?) {
@@ -816,9 +907,7 @@ final class AppModel {
                 if !slotKeys.contains(slot) {
                     slotKeys.insert(slot)
                 }
-                if slot == SaveSlot.main && mainRequest != save.request {
-                    mainRequest = save.request
-                }
+                noteLevelSlot(slot, request: save.request)
             }
         }
 

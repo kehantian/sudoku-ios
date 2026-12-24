@@ -8,7 +8,8 @@ import SudokuCore
 /// the Swift side feeds the very same facts. After a catalog edit, regenerate rather than hand-edit. APP-19 added the
 /// two `explainGoal` rows by hand (one new key; texts = the catalog values with r4c7, 5 filled in; Y3c: KT's copy of
 /// Dec 9 without the step count, the English sentence starts upper-case through `S.sentenceStart`). APP-18 added the
-/// four idle-hint rows by hand (three new keys; `idleHintTry` = the catalog values with r2c2 filled in).
+/// four idle-hint rows by hand (three new keys; `idleHintTry` = the catalog values with r2c2 filled in). i18n S3 added
+/// `scriptProblem` and its helpers by hand. Polish P10 added the two `killerCellLabel` rows by hand (one new key).
 enum L10nGoldens {
     /// (name, zh-Hans, zh-Hant, en); `render(name)` is the `S` call.
     static func texts() -> [(String, String, String, String)] {
@@ -53,6 +54,14 @@ enum L10nGoldens {
              "第3行第5列，空，笔记 1 2 3",
              "第3列第5行，空，筆記 1 2 3",
              "Row 3, column 5, empty, notes 1 2 3"),
+            ("killerCellLabel.notes",
+             "第3行第5列，空，笼子总和 12，笔记 1 2 3",
+             "第3列第5行，空，籠子總和 12，筆記 1 2 3",
+             "Row 3, column 5, empty, cage sum 12, notes 1 2 3"),
+            ("killerCellLabel.error",
+             "第3行第5列，7，错误，笼子总和 24",
+             "第3列第5行，7，錯誤，籠子總和 24",
+             "Row 3, column 5, 7, wrong, cage sum 24"),
             ("explainCellName.37",
              "第 5 行第 2 列",
              "第 5 列第 2 行",
@@ -235,6 +244,10 @@ enum L10nGoldens {
             return S.cellLabel(row: 3, col: 5, value: 7, notes: [], isError: true)
         case "cellLabel.notes":
             return S.cellLabel(row: 3, col: 5, value: 0, notes: [1, 2, 3])
+        case "killerCellLabel.notes":
+            return S.killerCellLabel(row: 3, col: 5, value: 0, notes: [1, 2, 3], cageSum: 12)
+        case "killerCellLabel.error":
+            return S.killerCellLabel(row: 3, col: 5, value: 7, notes: [], isError: true, cageSum: 24)
         case "explainCellName.37":
             return S.explainCellName(37)
         case "explainMistake.one":
@@ -395,5 +408,49 @@ enum L10nGoldens {
             }
         }
         return false
+    }
+
+    /// Why `text` cannot be a finished text in `language`, judged by its characters alone, or nil. A key without a
+    /// translation shows its zh-Hans source, so every language but Chinese must reject that. The forbidden characters
+    /// follow `wrong_script` in scripts/l10n.py. Chinese shows Han characters; Japanese shows kana (a short name may
+    /// be kanji only, a sentence with 「。」 may not); Korean shows Hangul and no Han; the others (en, de, es, fr) show
+    /// no East Asian characters at all.
+    static func scriptProblem(_ text: String, language: String) -> String? {
+        let base: Substring = language.prefix(while: { (ch: Character) -> Bool in ch != "-" })
+        switch String(base) {
+        case "zh":
+            return hasHan(text) ? nil : "no Han characters in Chinese"
+        case "ja":
+            if hasKana(text) {
+                return nil
+            }
+            return hasHan(text) && !text.contains("。") ? nil : "no kana in Japanese"
+        case "ko":
+            if hasHan(text) {
+                return "Han characters in Korean"
+            }
+            return hasHangul(text) ? nil : "no Hangul in Korean"
+        default:
+            let eastAsian: Bool = hasCJK(text) || hasHan(text) || hasKana(text) || hasHangul(text)
+            return eastAsian ? "East Asian characters in " + language : nil
+        }
+    }
+
+    private static func hasHan(_ text: String) -> Bool {
+        return hasScalar(text, in: [0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0x20000...0x3FFFF])
+    }
+
+    private static func hasKana(_ text: String) -> Bool {
+        return hasScalar(text, in: [0x3041...0x309F, 0x30A1...0x30FA, 0x30FC...0x30FF])
+    }
+
+    private static func hasHangul(_ text: String) -> Bool {
+        return hasScalar(text, in: [0x1100...0x11FF, 0x3130...0x318F, 0xA960...0xA97F, 0xAC00...0xD7FF])
+    }
+
+    private static func hasScalar(_ text: String, in ranges: [ClosedRange<UInt32>]) -> Bool {
+        return text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
+            ranges.contains { (range: ClosedRange<UInt32>) -> Bool in range.contains(scalar.value) }
+        }
     }
 }

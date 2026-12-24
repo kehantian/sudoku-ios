@@ -391,7 +391,8 @@ public enum SyncPlanner {
         }
 
         // Prerequisite rule: "ended" is only as good as the merged data behind it.
-        let prerequisites: [String] = slot == SaveSlot.main
+        // Level slots (`main`, minefield's `mine`) depend on progress and history; infinite slots on infinite.
+        let prerequisites: [String] = SaveSlot.isLevelSlot(slot)
             ? [SyncDocuments.progressKey, SyncDocuments.historyKey]
             : [SyncDocuments.infiniteKey]
         if prerequisites.contains(where: { plan.skipped[$0] != nil }) {

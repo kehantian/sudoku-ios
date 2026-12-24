@@ -137,6 +137,10 @@ public struct LessonPractice: Hashable, Sendable {
     public static func make(goal: LessonPracticeGoal, step: SolveStep, board: BoardSnapshot,
                             cages: [Cage] = []) -> LessonPractice? {
         guard board.values.count == 81, board.candidates.count == 81 else { return nil }
+        // Direct calls bypass the solver's layout check. Validate before subtracting placed digits.
+        for cage in cages {
+            guard CageCombinations.isFeasible(count: cage.cells.count, sum: cage.sum) else { return nil }
+        }
         switch goal {
         case .nakedSingle:
             guard step.placements.count == 1 else { return nil }

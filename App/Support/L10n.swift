@@ -54,15 +54,16 @@ enum L10n {
         return state.resolved().locale
     }
 
-    /// The first preferred-language identifier the resolution received (e.g. "fr-FR" under `-AppleLanguages
-    /// (fr-FR)`; the forced code under `use(language:)`; "" for an empty list). Read by the UI-test language probe
+    /// The first preferred-language identifier the resolution received (e.g. "nl-NL" under `-AppleLanguages
+    /// (nl-NL)`; the forced code under `use(language:)`; "" for an empty list). Read by the UI-test language probe
     /// (`UITestLanguageProbe`), so a UI test can prove the launch language reached the app.
     static var receivedLanguage: String {
         return state.resolved().received
     }
 
-    /// True for languages written in CJK characters (the layout keeps its Chinese measures).
-    static var isCJK: Bool {
+    /// True for zh-Hans and zh-Hant, whose short texts keep the tighter Chinese measures. Every other language,
+    /// Japanese and Korean included, gets the taller text reserves.
+    static var isChinese: Bool {
         return language.hasPrefix("zh")
     }
 

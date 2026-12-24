@@ -53,7 +53,8 @@ final class LevelCatalogTests: XCTestCase {
     // MARK: - Distinctness
 
     func testFirst30SolutionFingerprintsDistinctForEveryModeAndPreset() {
-        for mode in GameMode.allCases {
+        // Sudoku fingerprints: sudoku modes only; minefield is checked in MineCatalogTests (plan §6.4).
+        for mode in GameMode.sudokuModes {
             for preset in Preset.allCases {
                 var fps = Set<UInt64>()
                 for level in 1...30 {
@@ -110,7 +111,8 @@ final class LevelCatalogTests: XCTestCase {
     }
 
     func testSubSeedsThrough300() {
-        for mode in GameMode.allCases {
+        // Sudoku fingerprints: sudoku modes only; minefield is checked in MineCatalogTests (plan §6.4).
+        for mode in GameMode.sudokuModes {
             for preset in Preset.allCases {
                 let ks = LevelCatalog.subSeeds(mode: mode, preset: preset, through: 300)
                 XCTAssertEqual(ks.count, 300)

@@ -42,23 +42,83 @@ final class SyncAppTests: XCTestCase {
         }
     }
 
-    /// A store wrapper whose fetch runs a hook on the main actor before it returns (toggle off mid-pass).
+    /// Where a `HookedStore` runs its hook: 1-based numbers of the store instance's own calls.
+    fileprivate enum HookPoint: Equatable {
+        /// After the n-th `fetchAll` returned its documents, before they reach the engine (toggle off, account switch).
+        case afterFetch(Int)
+        /// Before the n-th `availability()` answers (in a first pass, the 2nd one is the engine's re-check after the
+        /// account-binding checkpoint and before step C).
+        case beforeAvailability(Int)
+    }
+
+    /// The app a hook acts on, held weakly (M-36 / TEST-12): the coordinator retains the store factory, which retains
+    /// the hooked store and its hook, so a hook that held the app strongly would keep the whole device alive.
+    @MainActor
+    private final class WeakApp {
+        weak var app: AppModel?
+    }
+
+    /// A store wrapper that runs one hook, once, on the main actor at a fixed point of its calls. The point and the hook
+    /// are fixed at init (nothing to mutate from a test while a pass runs), the counters are behind a lock, and the
+    /// hook is dropped once it ran, so nothing it captured outlives its use (M-36 / TEST-12).
     private final class HookedStore: SyncStore, @unchecked Sendable {
         let base: InMemorySyncStore
-        var afterFetch: (@MainActor () -> Void)? = nil
+        private let point: HookPoint
+        private let lock: NSLock = NSLock()
+        private var hook: (@MainActor () -> Void)?
+        private var fetches: Int = 0
+        private var availabilities: Int = 0
+        private var didFire: Bool = false
 
-        init(base: InMemorySyncStore) {
+        init(base: InMemorySyncStore, at point: HookPoint, hook: @escaping @MainActor () -> Void) {
             self.base = base
+            self.point = point
+            self.hook = hook
+        }
+
+        /// True once the hook ran.
+        var fired: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return didFire
+        }
+
+        /// The hook when `call` is its point (and drops it), else nil.
+        private func take(_ call: HookPoint) -> (@MainActor () -> Void)? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard call == point, let due = hook else { return nil }
+            hook = nil
+            didFire = true
+            return due
+        }
+
+        private func nextFetch() -> HookPoint {
+            lock.lock()
+            defer { lock.unlock() }
+            fetches += 1
+            return HookPoint.afterFetch(fetches)
+        }
+
+        private func nextAvailability() -> HookPoint {
+            lock.lock()
+            defer { lock.unlock() }
+            availabilities += 1
+            return HookPoint.beforeAvailability(availabilities)
         }
 
         func availability() async -> SyncAvailability {
+            if let due = take(nextAvailability()) {
+                await due()
+            }
             return await base.availability()
         }
 
         func fetchAll(createZone: Bool) async throws -> [SyncDocument] {
+            let call: HookPoint = nextFetch()
             let documents: [SyncDocument] = try await base.fetchAll(createZone: createZone)
-            if let hook = afterFetch {
-                await hook()
+            if let due = take(call) {
+                await due()
             }
             return documents
         }
@@ -670,27 +730,41 @@ final class SyncAppTests: XCTestCase {
         await pass(a)
         let serverKeys: [String] = cloud.server.keys
 
-        let hooked = HookedStore(base: InMemorySyncStore(sharingServerWith: cloud.server))
-        let b: Device = makeDevice({ () -> any SyncStore in hooked })
-        b.app.progress.markCompleted(mode: GameMode.classic, preset: Preset.easy, level: 7, seconds: 700, hints: 0)
-        let bFiles: [String: Data] = SyncAppTests.files(b.files)
-        hooked.afterFetch = { () -> Void in
-            b.app.setSyncEnabled(false)
-        }
-        XCTAssertEqual(b.app.sync.trigger(SyncTrigger.launch), SyncTriggerResult.started)
-        await b.app.sync.waitUntilIdle()
+        weak var releasedApp: AppModel? = nil
+        weak var releasedStore: HookedStore? = nil
+        do {
+            let target: WeakApp = WeakApp()
+            let hooked = HookedStore(base: InMemorySyncStore(sharingServerWith: cloud.server),
+                                     at: HookPoint.afterFetch(1)) { () -> Void in
+                target.app?.setSyncEnabled(false)
+            }
+            let b: Device = makeDevice({ () -> any SyncStore in hooked })
+            target.app = b.app
+            releasedApp = b.app
+            releasedStore = hooked
+            b.app.progress.markCompleted(mode: GameMode.classic, preset: Preset.easy, level: 7, seconds: 700,
+                                         hints: 0)
+            let bFiles: [String: Data] = SyncAppTests.files(b.files)
+            XCTAssertEqual(b.app.sync.trigger(SyncTrigger.launch), SyncTriggerResult.started)
+            await b.app.sync.waitUntilIdle()
 
-        XCTAssertFalse(b.app.settings.iCloudSync)
-        XCTAssertNil(b.app.sync.lastResult, "the cancelled pass's result is dropped")
-        XCTAssertNil(SyncAppTests.record(b.app, level: 1), "nothing was applied after the toggle")
-        XCTAssertFalse(b.app.slotKeys.contains(SaveSlot.main))
-        XCTAssertTrue(b.app.history.log.records.isEmpty)
-        var after: [String: Data] = SyncAppTests.files(b.files)
-        after["settings.json"] = bFiles["settings.json"]
-        XCTAssertEqual(after, bFiles, "only the switch itself was written")
-        XCTAssertEqual(hooked.base.savedKeys, [], "nothing was uploaded after the toggle")
-        XCTAssertEqual(cloud.server.keys, serverKeys)
-        XCTAssertFalse(b.files.exists(SyncCoordinator.stateFileName))
+            XCTAssertTrue(hooked.fired)
+            XCTAssertFalse(b.app.settings.iCloudSync)
+            XCTAssertNil(b.app.sync.lastResult, "the cancelled pass's result is dropped")
+            XCTAssertNil(SyncAppTests.record(b.app, level: 1), "nothing was applied after the toggle")
+            XCTAssertFalse(b.app.slotKeys.contains(SaveSlot.main))
+            XCTAssertTrue(b.app.history.log.records.isEmpty)
+            var after: [String: Data] = SyncAppTests.files(b.files)
+            after["settings.json"] = bFiles["settings.json"]
+            XCTAssertEqual(after, bFiles, "only the switch itself was written")
+            XCTAssertEqual(hooked.base.savedKeys, [], "nothing was uploaded after the toggle")
+            XCTAssertEqual(cloud.server.keys, serverKeys)
+            XCTAssertFalse(b.files.exists(SyncCoordinator.stateFileName))
+        }
+        // M-36 / TEST-12: once the pass is idle and the test lets go of the device, nothing keeps it alive (no cycle
+        // through store factory -> hooked store -> hook -> app -> coordinator -> factory).
+        XCTAssertNil(releasedApp, "the device's AppModel was not released")
+        XCTAssertNil(releasedStore, "the hooked store was not released")
     }
 
     // MARK: - Triggers: one pass at a time, 30 s throttle, game-end exemption, retry-after
@@ -839,5 +913,176 @@ final class SyncAppTests: XCTestCase {
         await pass(b)
         NSLog("SyncAppTests: a quiet pass on worst-case data took %.3f s", Date().timeIntervalSince(quietStart))
         await assertQuiet([a, b])
+    }
+
+    // MARK: - M-01 / DATA-01, DATA-12: the account binding is on disk before anything is applied
+
+    /// A copy of `store`'s whole directory as it is now (what a process killed at this moment leaves on disk).
+    private func diskImage(of store: FileStore) -> FileStore? {
+        let name: String = "uitest-" + UUID().uuidString
+        let target: URL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: target)
+        }
+        do {
+            try FileManager.default.copyItem(at: store.directory, to: target)
+        } catch {
+            return nil
+        }
+        return FileStore(directory: target)
+    }
+
+    /// What a hook saw on disk, mid-pass.
+    @MainActor
+    private final class DiskProbe {
+        var image: FileStore? = nil
+        var state: SyncState? = nil
+        var files: [String: Data]? = nil
+        var levelOneApplied: Bool? = nil
+    }
+
+    @MainActor
+    func testBindingIsOnDiskBeforeTheFirstDownloadIsAppliedAndSurvivesARestart() async throws {
+        let cloud = Cloud()
+        let a: Device = makeDevice(cloud)
+        SyncAppTests.finishLevel(a.app, 1, seconds: 300)
+        await pass(a)
+
+        // B's first pass: right after the checkpoint (the engine's account re-check before step C), copy B's disk.
+        let bStore: FileStore = makeStore()
+        let target: WeakApp = WeakApp()
+        let probe: DiskProbe = DiskProbe()
+        let hooked = HookedStore(base: InMemorySyncStore(sharingServerWith: cloud.server),
+                                 at: HookPoint.beforeAvailability(2)) { () -> Void in
+            probe.state = bStore.read(SyncCoordinator.stateFileName).flatMap { (data: Data) -> SyncState? in
+                SyncState.decode(data)
+            }
+            probe.files = SyncAppTests.files(bStore)
+            if let app = target.app {
+                probe.levelOneApplied = SyncAppTests.record(app, level: 1) != nil
+            }
+            probe.image = self.diskImage(of: bStore)
+        }
+        let b: Device = makeDevice({ () -> any SyncStore in hooked }, files: bStore)
+        target.app = b.app
+        b.app.progress.markCompleted(mode: GameMode.classic, preset: Preset.easy, level: 7, seconds: 700, hints: 0)
+        let bFiles: [String: Data] = SyncAppTests.files(b.files)
+
+        let result: SyncPassResult? = await pass(b)
+        XCTAssertEqual(result?.outcome, SyncOutcome.synced)
+        XCTAssertTrue(hooked.fired)
+        XCTAssertEqual(probe.state, SyncState(userHash: "user-1", hasSynced: true, halt: nil),
+                       "the binding was on disk before step C")
+        XCTAssertEqual(probe.levelOneApplied, false, "nothing of the account was applied before the binding")
+        XCTAssertEqual(probe.files ?? [:], bFiles, "no store or slot file was written before the binding")
+        XCTAssertEqual(SyncAppTests.record(b.app, level: 1)?.completed, true, "the pass then applied the download")
+
+        // The process is killed at that moment; the next launch is on another account. The binding survived, so the
+        // pass halts: nothing of user-1 reaches user-2 and nothing of user-2 is merged in.
+        let image: FileStore = try XCTUnwrap(probe.image)
+        let other = Cloud()
+        other.server.setAccount(SyncAvailability.available(userHash: "user-2"))
+        let relaunched: Device = makeDevice(other, files: image)
+        XCTAssertEqual(relaunched.app.sync.state.userHash, "user-1")
+        let halted: SyncPassResult? = await pass(relaunched)
+        XCTAssertEqual(halted?.outcome, SyncOutcome.halted(SyncHalt.accountChanged))
+        XCTAssertFalse(relaunched.app.settings.iCloudSync)
+        XCTAssertEqual(other.server.keys, [], "nothing reached user-2")
+        XCTAssertEqual(other.made.last?.callCount(.fetchAll) ?? -1, 0)
+        XCTAssertNil(SyncAppTests.record(relaunched.app, level: 1))
+
+        // The original devices (still on user-1) converge: A takes B's level 7, then both are quiet.
+        await pass(a)
+        XCTAssertEqual(SyncAppTests.record(a.app, level: 7)?.completed, true)
+        await assertQuiet([a, b])
+    }
+
+    @MainActor
+    func testFailedBindingWriteAppliesAndUploadsNothingAndAnotherAccountInheritsNothing() async {
+        let cloud = Cloud()
+        let a: Device = makeDevice(cloud)
+        SyncAppTests.finishLevel(a.app, 1, seconds: 300)
+        a.app.storeSave(SyncAppTests.save(SyncAppTests.levelRequest(5)), refreshRecent: true, now: SyncAppTests.t0)
+        await pass(a)
+        let serverKeys: [String] = cloud.server.keys
+        let serverProgress: SyncDocument? = cloud.server.document("progress")
+
+        let b: Device = makeDevice(cloud)
+        b.app.progress.markCompleted(mode: GameMode.classic, preset: Preset.easy, level: 7, seconds: 700, hints: 0)
+        let bFiles: [String: Data] = SyncAppTests.files(b.files)
+        b.files.protectedNames = [SyncCoordinator.stateFileName]
+        let result: SyncPassResult? = await pass(b)
+        b.files.protectedNames = []
+
+        XCTAssertEqual(result?.outcome, SyncOutcome.checkpointFailed)
+        XCTAssertEqual(result?.uploaded ?? ["missing result"], [])
+        XCTAssertNil(SyncAppTests.record(b.app, level: 1), "the download was not applied")
+        XCTAssertFalse(b.app.slotKeys.contains(SaveSlot.main))
+        XCTAssertTrue(b.app.history.log.records.isEmpty)
+        XCTAssertEqual(SyncAppTests.files(b.files), bFiles, "no store or slot file was written")
+        XCTAssertFalse(b.files.exists(SyncCoordinator.stateFileName))
+        XCTAssertEqual(cloud.made.last?.savedKeys ?? ["missing store"], [], "nothing was uploaded")
+        XCTAssertEqual(cloud.server.keys, serverKeys)
+        XCTAssertEqual(cloud.server.document("progress"), serverProgress)
+        // This session: the binding holds in memory and the failed write stops every further pass.
+        XCTAssertEqual(b.app.sync.state, SyncState(userHash: "user-1", hasSynced: true, halt: nil))
+        XCTAssertTrue(b.files.sessionWriteFailed)
+        XCTAssertEqual(b.app.sync.trigger(SyncTrigger.gameEnded), SyncTriggerResult.idle(SyncIdleReason.writeFailed))
+        XCTAssertTrue(b.app.settings.iCloudSync, "a failed write is not a halt")
+
+        // The next launch is on another account: no binding on disk, and none of user-1's data either.
+        let other = Cloud()
+        other.server.setAccount(SyncAvailability.available(userHash: "user-2"))
+        let relaunched: Device = makeDevice(other, files: FileStore(directory: b.files.directory))
+        XCTAssertEqual(relaunched.app.sync.state, SyncState())
+        let next: SyncPassResult? = await pass(relaunched)
+        XCTAssertEqual(next?.outcome, SyncOutcome.synced)
+        XCTAssertEqual(relaunched.app.sync.state.userHash, "user-2")
+        XCTAssertNil(SyncAppTests.record(relaunched.app, level: 1))
+        XCTAssertEqual(SyncAppTests.record(relaunched.app, level: 7)?.completed, true)
+        XCTAssertFalse(relaunched.app.slotKeys.contains(SaveSlot.main))
+        XCTAssertEqual(other.server.keys, ["progress"], "none of user-1's documents reached user-2")
+        await assertQuiet([relaunched])
+    }
+
+    @MainActor
+    func testAccountSwitchAfterADownloadOnlyFetchAppliesNothing() async {
+        let cloud = Cloud()
+        let a: Device = makeDevice(cloud)
+        SyncAppTests.finishLevel(a.app, 1, seconds: 300)
+        await pass(a)
+
+        // B's second fetch is followed by a switch to another account, before B's step C.
+        let server: InMemorySyncStore = cloud.server
+        let hooked = HookedStore(base: InMemorySyncStore(sharingServerWith: cloud.server),
+                                 at: HookPoint.afterFetch(2)) { () -> Void in
+            server.setAccount(SyncAvailability.available(userHash: "user-2"))
+        }
+        let b: Device = makeDevice({ () -> any SyncStore in hooked })
+        let first: SyncPassResult? = await pass(b)
+        XCTAssertEqual(first?.outcome, SyncOutcome.synced)
+        XCTAssertEqual(SyncAppTests.record(b.app, level: 1)?.completed, true)
+
+        SyncAppTests.finishLevel(a.app, 2, seconds: 222)
+        await pass(a)
+        let bFiles: [String: Data] = SyncAppTests.files(b.files)
+        let saved: [String] = hooked.base.savedKeys
+        // B has nothing to upload: this pass would only download level 2.
+        let halted: SyncPassResult? = await pass(b)
+        XCTAssertTrue(hooked.fired)
+        XCTAssertEqual(halted?.outcome, SyncOutcome.halted(SyncHalt.accountChanged), "not reported as synced")
+        XCTAssertNil(SyncAppTests.record(b.app, level: 2), "the previous account's download was not applied")
+        XCTAssertEqual(b.app.history.log.records.count, 1)
+        var after: [String: Data] = SyncAppTests.files(b.files)
+        after["settings.json"] = bFiles["settings.json"]
+        XCTAssertEqual(after, bFiles, "only the switch itself was written")
+        XCTAssertEqual(hooked.base.savedKeys, saved)
+        XCTAssertFalse(b.app.settings.iCloudSync)
+        XCTAssertEqual(b.app.sync.state, SyncState(userHash: "user-1", hasSynced: true, halt: SyncHalt.accountChanged))
+
+        // A (its store instance never saw user-2) is still quiet on user-1.
+        server.setAccount(SyncAvailability.available(userHash: "user-1"))
+        await assertQuiet([a])
     }
 }

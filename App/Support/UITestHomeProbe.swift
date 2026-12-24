@@ -4,11 +4,11 @@ import SwiftUI
 /// never in normal use: `HomeView` appends to its trace and shows the label only under that flag.
 ///
 /// Label shape, e.g.
-/// `"w=402.0 h=609.0 y=153.0 ta=106.0 wide=0 hero=172.2 tile=114.4 mini=140.2 hold=0 lat=609.0@153.0 ev=N1:1765000000000:0.0@0.0>0.0,F1:1765000000012:609.0@153.0>609.0"`
+/// `"w=402.0 h=675.0 y=116.0 ta=54.0 wide=0 hero=171.3 tile=104.0 mini=139.3 hold=0 lat=675.0@116.0 ev=N1:1765000000000:0.0@0.0>0.0,F1:1765000000012:675.0@116.0>675.0"`
 /// (every field always present, in this order; `HomeProbeRecord` in the UI tests rejects any other shape):
 /// - `w`, `h`: the viewport size `HomeMetrics` is computed from (the latched size while a hold lays the page out in
 ///   the latch); `y`: the live frame's top edge in the window;
-/// - `ta`: the title-bar allowance in use (`HomeMetrics.titleBarAllowance(regularWidth:)`);
+/// - `ta`: the title-bar allowance in use (`HomeMetrics.titleBarAllowance(regularWidth:accessibilitySize:)`);
 /// - `wide`: 1 for the two-pane variant; `hero`, `tile`, `mini`: hero height, tile height, mini board side;
 /// - `hold`: 1 while the latch holds; `lat`: the latched frame `<height>@<minY>` (`0.0@0.0` without one);
 /// - `ev`: the newest `HomeProbeTrace.capacity` latch events, oldest first, `<kind><empty>:<ms>:<h>@<y>><vh>`: kind `F`

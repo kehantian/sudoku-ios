@@ -83,8 +83,10 @@ enum UnitSweepMotion {
     }
 }
 
-/// Active sweeps drawn inside the board's clip using one `Canvas` in a 60 Hz `TimelineView`. The layer is translucent,
-/// never hit-tested and hidden from VoiceOver. The board removes it once all sweeps have ended.
+/// Active sweeps drawn inside the board's clip using one `Canvas` in a display-paced `TimelineView(.animation)`
+/// (polish P5, C2: the display's own frame clock, up to 120 Hz; every level still comes from the sweep's start
+/// time). The layer is translucent, never hit-tested and hidden from VoiceOver. The board removes it once all sweeps
+/// have ended.
 struct UnitSweepLayer: View {
     let sweeps: [UnitSweep]
     /// Reduce Motion: one uniform fade, no travel.
@@ -92,9 +94,8 @@ struct UnitSweepLayer: View {
 
     var body: some View {
         let active: [UnitSweep] = sweeps
-        let origin: Date = active.first?.start ?? Date()
         let flat: Bool = uniform
-        TimelineView(.periodic(from: origin, by: 1.0 / 60.0)) { context in
+        TimelineView(.animation) { context in
             Canvas { gc, size in
                 for sweep in active {
                     UnitSweepLayer.draw(in: &gc, size: size, time: context.date.timeIntervalSince(sweep.start),

@@ -248,12 +248,14 @@ final class SyncEngineTests: XCTestCase {
         let server = InMemorySyncStore()
         let a = richDevice("a", on: server)
         let instance: InMemorySyncStore = a.server
-        a.store.setHooks(afterFetch: {
+        // Switch after the pre-exchange account check so the store must reject the upload itself.
+        a.store.setHooks(beforeSave: { _, _ in
             instance.setAccount(.available(userHash: "user-2"))
         })
 
         let result = await a.sync()
         XCTAssertEqual(result.outcome, SyncOutcome.halted(.accountChanged))
+        XCTAssertFalse(instance.savedKeys.isEmpty, "the pass must reach the store's save guard")
         XCTAssertEqual(result.uploaded, [])
         XCTAssertEqual(a.state.halt, SyncHalt.accountChanged)
         XCTAssertEqual(server.keys, [], "nothing reached the other account")
@@ -487,6 +489,7 @@ final class SyncEngineTests: XCTestCase {
 
         let result = await a.syncResolvingConflict()
         XCTAssertEqual(result.outcome, SyncOutcome.synced)
+        XCTAssertEqual(a.checkpointCount, 1, "the retry reuses the first pass's durable binding")
         XCTAssertEqual(result.uploaded, ["progress"])
         XCTAssertEqual(levels(server), [1, 2])
         XCTAssertEqual(levels(a), [1, 2])
@@ -653,5 +656,186 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(a.files.saves[main]?.request, newer.request)
         XCTAssertEqual(a.replaced[main], onScreen)
         assertConverged(server, [a, b])
+    }
+
+    // MARK: - M-01 / DATA-01, DATA-12: account binding is durable before anything is applied
+
+    /// Another account's server holding only level `levels`, as another device of that account left it.
+    private func otherAccount(_ userHash: String, levels numbers: [Int]) async -> InMemorySyncStore {
+        let server = InMemorySyncStore()
+        server.setAccount(.available(userHash: userHash))
+        if !numbers.isEmpty {
+            let other = SyncTestDevice("other", on: server)
+            other.files.progress = SyncFixtures.levels(numbers)
+            await other.sync()
+        }
+        return server
+    }
+
+    func testFirstSyncMakesTheBindingDurableBeforeApplyingAnything() async {
+        let server = InMemorySyncStore()
+        let b = SyncTestDevice("b", on: server)
+        b.files.progress = SyncFixtures.levels([2])
+        await b.sync()
+        let a = SyncTestDevice("a", on: server)
+        a.files.progress = SyncFixtures.levels([1])
+        a.onNextCheckpoint = { () -> Void in
+            // Inside the checkpoint: the binding is on disk, nothing of the account is applied yet.
+            XCTAssertEqual(a.state, SyncState(userHash: "user-1", hasSynced: true, halt: nil))
+            XCTAssertEqual(a.exchangeCount, 0)
+            XCTAssertEqual(SyncFixtures.completedLevels(a.files.progress), [1])
+            XCTAssertEqual(a.server.callCount(.save), 0)
+        }
+
+        let result = await a.sync()
+        XCTAssertEqual(result.outcome, SyncOutcome.synced)
+        XCTAssertEqual(a.checkpointCount, 1)
+        XCTAssertEqual(a.checkpointed, [SyncState(userHash: "user-1", hasSynced: true, halt: nil)])
+        XCTAssertEqual(levels(a), [1, 2])
+        XCTAssertEqual(levels(server), [1, 2])
+
+        // Bound already: later passes through either entry point need no checkpoint.
+        await assertQuiet(a)
+        _ = await a.syncResolvingConflict()
+        XCTAssertEqual(a.checkpointCount, 1)
+    }
+
+    func testAFailedCheckpointAppliesAndUploadsNothingAndAnotherAccountInheritsNothing() async {
+        let server = InMemorySyncStore()
+        let b = SyncTestDevice("b", on: server)
+        b.files.progress = SyncFixtures.levels([2])
+        await b.sync()
+        let a = SyncTestDevice("a", on: server)
+        a.files.progress = SyncFixtures.levels([1])
+        let before: SyncTestFiles = a.files
+        a.stateWritesFail = true
+
+        let result = await a.sync()
+        XCTAssertEqual(result.outcome, SyncOutcome.checkpointFailed)
+        XCTAssertEqual(result.uploaded, [])
+        XCTAssertEqual(result.state, SyncState(userHash: "user-1", hasSynced: true, halt: nil),
+                       "the binding is kept in memory for this session")
+        XCTAssertEqual(a.checkpointCount, 1)
+        XCTAssertEqual(a.exchangeCount, 0, "nothing downloaded was applied")
+        XCTAssertEqual(a.files, before)
+        XCTAssertEqual(a.server.callCount(.save), 0, "nothing uploaded")
+        XCTAssertEqual(levels(server), [2])
+        XCTAssertEqual(a.state, SyncState(), "nothing reached the disk")
+
+        // The process ends; the next launch is on another account. It finds no binding and none of user-1's data.
+        let other: InMemorySyncStore = await otherAccount("user-2", levels: [])
+        a.restart(on: other)
+        let next = await a.sync()
+        XCTAssertEqual(next.outcome, SyncOutcome.synced)
+        XCTAssertEqual(a.state.userHash, "user-2")
+        XCTAssertEqual(levels(a), [1])
+        XCTAssertEqual(levels(other), [1], "user-1's level 2 did not reach user-2")
+        XCTAssertEqual(levels(server), [2])
+    }
+
+    func testAPassStoppedRightAfterTheCheckpointHaltsOnAnotherAccountAfterARestart() async {
+        let server = InMemorySyncStore()
+        let b = SyncTestDevice("b", on: server)
+        b.files.progress = SyncFixtures.levels([2])
+        await b.sync()
+        let a = SyncTestDevice("a", on: server)
+        a.files.progress = SyncFixtures.levels([1])
+        // The pass stops inside the checkpoint (toggle off; for the disk, the same as the process being killed
+        // there): the binding was written, nothing after it ran.
+        a.onNextCheckpoint = { () -> Void in
+            cancelCurrentSyncTask()
+        }
+
+        let result: SyncPassResult = await Task { () async -> SyncPassResult in
+            return await a.sync()
+        }.value
+        XCTAssertEqual(result.outcome, SyncOutcome.disabled)
+        XCTAssertEqual(a.exchangeCount, 0)
+        XCTAssertEqual(levels(a), [1])
+        XCTAssertEqual(a.server.callCount(.save), 0)
+        XCTAssertEqual(a.checkpointed, [SyncState(userHash: "user-1", hasSynced: true, halt: nil)])
+
+        // Relaunch on another account: the durable binding halts the pass before any fetch.
+        let other: InMemorySyncStore = await otherAccount("user-2", levels: [5])
+        a.restart(on: other)
+        let next = await a.sync()
+        XCTAssertEqual(next.outcome, SyncOutcome.halted(.accountChanged))
+        XCTAssertEqual(a.server.callCount(.fetchAll), 0)
+        XCTAssertEqual(a.server.callCount(.save), 0)
+        XCTAssertEqual(levels(a), [1], "no data of user-2 either")
+        XCTAssertEqual(levels(other), [5], "nothing of this device reached user-2")
+    }
+
+    func testAccountSwitchedAfterTheFirstFetchAppliesNothing() async {
+        let server = InMemorySyncStore()
+        let b = SyncTestDevice("b", on: server)
+        b.files.progress = SyncFixtures.levels([2])
+        await b.sync()
+        let a = SyncTestDevice("a", on: server)
+        a.files.progress = SyncFixtures.levels([1])
+        let instance: InMemorySyncStore = a.server
+        a.store.setHooks(afterFetch: {
+            instance.setAccount(.available(userHash: "user-2"))
+        })
+
+        let result = await a.sync()
+        XCTAssertEqual(result.outcome, SyncOutcome.halted(.accountChanged))
+        XCTAssertEqual(a.exchangeCount, 0, "user-1's documents were not applied")
+        XCTAssertEqual(levels(a), [1])
+        XCTAssertEqual(a.server.callCount(.save), 0)
+        XCTAssertEqual(levels(server), [2])
+        XCTAssertEqual(a.state, SyncState(userHash: "user-1", hasSynced: true, halt: .accountChanged))
+    }
+
+    func testAccountSwitchedDuringADownloadOnlyPassAppliesNothing() async {
+        let server = InMemorySyncStore()
+        let a = SyncTestDevice("a", on: server)
+        a.files.progress = SyncFixtures.levels([1])
+        await a.sync()
+        let b = SyncTestDevice("b", on: server)
+        b.files.progress = SyncFixtures.levels([2])
+        await b.sync()
+        XCTAssertEqual(levels(server), [1, 2])
+
+        // a has nothing to upload: the next pass would only download level 2.
+        let exchanges: Int = a.exchangeCount
+        let saves: Int = a.server.callCount(.save)
+        let instance: InMemorySyncStore = a.server
+        a.store.setHooks(afterFetch: {
+            instance.setAccount(.available(userHash: "user-2"))
+        })
+        let result = await a.sync()
+        XCTAssertEqual(result.outcome, SyncOutcome.halted(.accountChanged), "not reported as synced")
+        XCTAssertEqual(a.exchangeCount, exchanges)
+        XCTAssertEqual(levels(a), [1], "the previous account's download was not applied")
+        XCTAssertEqual(a.server.callCount(.save), saves)
+        XCTAssertEqual(a.state.halt, SyncHalt.accountChanged)
+        XCTAssertEqual(a.checkpointCount, 1, "bound already: only the first pass checkpointed")
+    }
+
+    func testSignOutAfterTheFetchAppliesNothing() async {
+        let server = InMemorySyncStore()
+        let b = SyncTestDevice("b", on: server)
+        b.files.progress = SyncFixtures.levels([2])
+        await b.sync()
+        let a = SyncTestDevice("a", on: server)
+        a.files.progress = SyncFixtures.levels([1])
+        let instance: InMemorySyncStore = a.server
+        a.store.setHooks(afterFetch: {
+            instance.setAccount(.unavailable)
+        })
+
+        let result = await a.sync()
+        XCTAssertEqual(result.outcome, SyncOutcome.unavailable)
+        XCTAssertEqual(a.exchangeCount, 0)
+        XCTAssertEqual(levels(a), [1])
+        XCTAssertEqual(a.server.callCount(.save), 0)
+        XCTAssertEqual(a.state, SyncState(userHash: "user-1", hasSynced: true, halt: nil), "bound, not halted")
+
+        server.setAccount(.available(userHash: "user-1"))
+        let next = await a.sync()
+        XCTAssertEqual(next.outcome, SyncOutcome.synced)
+        XCTAssertEqual(levels(a), [1, 2])
+        XCTAssertEqual(levels(server), [1, 2])
     }
 }

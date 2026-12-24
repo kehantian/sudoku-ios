@@ -358,6 +358,19 @@ final class ProgressStore {
         save()
     }
 
+    /// `-uitest-progress far` (polish P4, A8): classic/easy 1-140 completed, so the next level, 141, lies far down the
+    /// list.
+    func seedFarForUITests() {
+        var seeded: [String: LevelRecord] = [:]
+        for level in 1...140 {
+            let seconds: Int = 185 + (level * 37) % 300
+            seeded[ProgressStore.key(mode: .classic, preset: .easy, level: level)] =
+                LevelRecord(completed: true, bestSeconds: seconds, hints: 0)
+        }
+        progress = LevelProgress(records: seeded)
+        save()
+    }
+
     private func save() {
         guard let data = progress.encoded() else {
             lastWriteSucceeded = false
@@ -394,6 +407,7 @@ final class SettingsStore {
         // Decoded custom values are not clamped automatically.
         loaded.classicCustom = loaded.classicCustom.clamped
         loaded.killerCustom = loaded.killerCustom.clamped
+        loaded.minefieldCustom = loaded.minefieldCustom.clamped
         loaded.schemaVersion = SettingsData.currentVersion
         return loaded
     }
@@ -402,6 +416,8 @@ final class SettingsStore {
     var lastMode: GameMode { return data.lastMode }
     var classicCustom: ClassicCustom { return data.classicCustom }
     var killerCustom: KillerCustom { return data.killerCustom }
+    /// Minefield custom values (M5b: stored and clamped; M6: the custom sheet reads and writes them).
+    var minefieldCustom: MinefieldCustom { return data.minefieldCustom }
     var showTimer: Bool { return data.showTimer }
     var haptics: Bool { return data.haptics }
     var appearance: AppearanceSetting { return data.appearance }
@@ -435,9 +451,13 @@ final class SettingsStore {
         save()
     }
 
-    func setCustom(classic: ClassicCustom, killer: KillerCustom) {
+    /// `minefield` nil keeps the stored minefield values (callers from before M6).
+    func setCustom(classic: ClassicCustom, killer: KillerCustom, minefield: MinefieldCustom? = nil) {
         data.classicCustom = classic.clamped
         data.killerCustom = killer.clamped
+        if let mine = minefield {
+            data.minefieldCustom = mine.clamped
+        }
         save()
     }
 

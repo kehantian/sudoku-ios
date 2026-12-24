@@ -75,7 +75,8 @@ final class InfiniteCatalogTests: XCTestCase {
     // MARK: - Dedupe
 
     func testFirst300InfiniteFingerprintsDistinctForEveryModeAndPreset() {
-        for mode in GameMode.allCases {
+        // Sudoku fingerprints: sudoku modes only; minefield is checked in MineCatalogTests (plan §6.4).
+        for mode in GameMode.sudokuModes {
             for preset in Preset.allCases {
                 let ks = InfiniteCatalog.subSeeds(mode: mode, difficulty: .preset(preset), through: 300)
                 XCTAssertEqual(ks.count, 300)
@@ -91,7 +92,8 @@ final class InfiniteCatalogTests: XCTestCase {
     }
 
     func testInfiniteNeverCollidesWithFixedLevels() {
-        for mode in GameMode.allCases {
+        // Sudoku fingerprints: sudoku modes only; minefield is checked in MineCatalogTests (plan §6.4).
+        for mode in GameMode.sudokuModes {
             let fixed = LevelCatalog.allFingerprints(mode: mode)
             for preset in Preset.allCases {
                 var fps = Set<UInt64>()
@@ -105,7 +107,8 @@ final class InfiniteCatalogTests: XCTestCase {
     }
 
     func testAllFingerprintsHas1200PerMode() {
-        for mode in GameMode.allCases {
+        // Sudoku fingerprints: sudoku modes only; minefield is checked in MineCatalogTests (plan §6.4).
+        for mode in GameMode.sudokuModes {
             var union = Set<UInt64>()
             for preset in Preset.allCases {
                 let fps = LevelCatalog.fingerprints(mode: mode, preset: preset)

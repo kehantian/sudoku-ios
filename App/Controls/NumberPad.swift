@@ -65,8 +65,9 @@ struct PadButton: View {
                 .lineLimit(1)
                 .frame(width: width, height: height)
                 .contentShape(Rectangle())
-                .glassKey(selected: look == PadKeyLook.noted, cornerRadius: cornerRadius)
-                .opacity(exhausted ? 0.3 : 1)
+                // A used-up digit dims its content inside the glass; in note mode it can still be tapped.
+                .glassKey(selected: look == PadKeyLook.noted, cornerRadius: cornerRadius, dimmed: exhausted,
+                          interactive: !disabled)
                 .animation(BoardMotion.keyAnimation(motion), value: remaining)
         }
         .buttonStyle(.plain)

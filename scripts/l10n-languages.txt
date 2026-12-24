@@ -4,3 +4,5 @@
 zh-Hans
 zh-Hant
 en
+de
+fr

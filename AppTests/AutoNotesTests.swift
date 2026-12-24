@@ -184,10 +184,11 @@ final class AutoNotesTests: XCTestCase {
         XCTAssertEqual(PadKeyLook.noted.digitScale, PadKeyLook.pencil.digitScale)
     }
 
-    /// The menu item in the three languages (catalog values).
+    /// The menu item in every language (catalog values).
     @MainActor
     func testMenuTitle() {
-        let rows: [(String, String)] = [("zh-Hans", "自动笔记"), ("zh-Hant", "自動筆記"), ("en", "Auto Notes")]
+        let rows: [(String, String)] = [("zh-Hans", "自动笔记"), ("zh-Hant", "自動筆記"), ("en", "Auto Notes"),
+                                        ("de", "Automatische Notizen"), ("fr", "Notes automatiques")]
         for (language, title) in rows {
             L10n.use(language: language)
             XCTAssertEqual(S.autoNotes, title, language)

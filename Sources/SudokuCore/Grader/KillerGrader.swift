@@ -40,12 +40,17 @@ struct Region45 {
 }
 
 /// Killer difficulty grader (PLAN 2.8.6). Works from cage sums and givens only.
+/// Malformed cages (not a partition, or a sum no distinct digits can reach) and inconsistent givens grade as 6,
+/// `solved == false` (M-13).
 public enum KillerGrader {
     /// `maxLevel < 5` restricts the technique set; stuck = level 6, `solved == false`.
     public static func grade(cages: [Cage], givens: [UInt8], maxLevel: Int = 5) -> Grade {
         var counts = [Int](repeating: 0, count: 7)
         let beyond = KillerTechnique.beyond
-        guard givens.count == 81, CageLayout.isPartition(cages) else {
+        // M-13: the layout check rejects infeasible sums (e.g. `Int.min`) before any remainder arithmetic; the start
+        // check rejects repeated digits and cage remainders no distinct digits can reach (wrong-sum full cages).
+        guard givens.count == 81, CageLayout.isPartition(cages),
+              CandidateGrid.startIsConsistent(givens, cages: cages) else {
             return Grade(level: beyond, solved: false, techniqueCounts: counts)
         }
         var grid = CandidateGrid(cages: cages, givens: givens)
@@ -61,6 +66,11 @@ public enum KillerGrader {
             }
             counts[used] += 1
             if used > highest { highest = used }
+        }
+        // A single naked-single pass can fill several cells of one cage: only a full grid whose cages all hit their
+        // sums is solved. Never fails for consistent input with a solution (every technique is sound).
+        guard grid.isCompleteAndValid() else {
+            return Grade(level: beyond, solved: false, techniqueCounts: counts)
         }
         return Grade(level: highest, solved: true, techniqueCounts: counts)
     }

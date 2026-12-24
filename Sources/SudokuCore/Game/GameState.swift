@@ -65,9 +65,14 @@ public struct GameState: Codable, Hashable, Sendable {
 
     // MARK: - Queries
 
-    /// Every cell shows its solution digit.
+    /// Every cell shows its solution digit. Minefield (plan D7, §1.6): the mine marks are exactly the mines (safe
+    /// marks are optional), see `MineRules.isComplete`.
     public var isComplete: Bool {
         guard cells.count == 81, puzzle.solution.count == 81 else { return false }
+        if puzzle.mode == .minefield {
+            guard let board = minefieldBoard else { return false }
+            return MineRules.isComplete(mineMarks, board: board)
+        }
         for i in 0..<81 where cells[i].value != puzzle.solution[i] {
             return false
         }
@@ -95,10 +100,10 @@ public struct GameState: Codable, Hashable, Sendable {
         return v != 0 && v != puzzle.solution[i]
     }
 
-    /// Non-given cells whose digit repeats in their row, column or box (or cage in killer).
+    /// Non-given cells whose digit repeats in their row, column or box (or cage in killer). All false in minefield.
     public func conflictMask() -> [Bool] {
         var result = [Bool](repeating: false, count: 81)
-        guard cells.count == 81 else { return result }
+        guard cells.count == 81, puzzle.mode != .minefield else { return result }
         let owners = puzzle.cageIndexByCell()
         for i in 0..<81 {
             let v = cells[i].value
@@ -135,8 +140,9 @@ public struct GameState: Codable, Hashable, Sendable {
     /// in `i`; [] when `i` is no cell or shows no digit. The rule is "nine distinct digits" on what the board shows
     /// and never reads the solution, so a row finished with wrong digits counts like any other and paper mode
     /// (错误提示 off) reveals nothing; a full unit with a repeated digit does not count.
+    /// [] in minefield (its sweep is `resolvedUnits(afterMarking:)`).
     public func completedUnits(afterPlacing i: Int) -> [Int] {
-        guard cells.count == 81, isIndex(i), cells[i].value != 0 else { return [] }
+        guard cells.count == 81, puzzle.mode != .minefield, isIndex(i), cells[i].value != 0 else { return [] }
         let own: [Int] = [Board.rowOf[i], 9 + Board.colOf[i], 18 + Board.boxOf[i]]
         var result: [Int] = []
         for u in own {
@@ -155,10 +161,10 @@ public struct GameState: Codable, Hashable, Sendable {
 
     /// Sets digit `d` in an editable cell (toggles it off if already shown). Clears the cell's
     /// notes and removes `d` from the notes of related cells, all in one undo entry.
-    /// A wrong digit increments `mistakes` when `countMistake` is true.
+    /// A wrong digit increments `mistakes` when `countMistake` is true. Always false in minefield (`setMark`).
     @discardableResult
     public mutating func setValue(_ d: UInt8, at i: Int, countMistake: Bool) -> Bool {
-        guard d >= 1 && d <= 9, isEditable(i) else { return false }
+        guard puzzle.mode != .minefield, d >= 1 && d <= 9, isEditable(i) else { return false }
         var changes: [CellChange] = [CellChange(index: i, oldValue: cells[i].value, oldNotes: cells[i].notes)]
         if cells[i].value == d {
             cells[i].value = 0
@@ -180,16 +186,16 @@ public struct GameState: Codable, Hashable, Sendable {
         return true
     }
 
-    /// Toggles pencil mark `d` on an editable, empty cell.
+    /// Toggles pencil mark `d` on an editable, empty cell. Always false in minefield (no notes there).
     @discardableResult
     public mutating func toggleNote(_ d: UInt8, at i: Int) -> Bool {
-        guard d >= 1 && d <= 9, isEditable(i), cells[i].value == 0 else { return false }
+        guard puzzle.mode != .minefield, d >= 1 && d <= 9, isEditable(i), cells[i].value == 0 else { return false }
         pushUndo(UndoEntry(changes: [CellChange(index: i, oldValue: cells[i].value, oldNotes: cells[i].notes)]))
         cells[i].notes ^= Board.bit(d)
         return true
     }
 
-    /// Clears value and notes of an editable cell; no-op if it is already empty.
+    /// Clears value and notes of an editable cell; no-op if it is already empty. Minefield: clears the mark.
     @discardableResult
     public mutating func erase(at i: Int) -> Bool {
         guard isEditable(i) else { return false }
@@ -204,10 +210,10 @@ public struct GameState: Codable, Hashable, Sendable {
     /// (`candidates(at:)`: the digits not shown in its row, column and box, and cage in killer), replacing the notes
     /// that were there. Only the cells whose notes change are recorded, all in ONE undo entry, `primary` first if it
     /// is one of them (so undo selects it), the rest in index order. Values, hints and counters are untouched.
-    /// Returns false, with no undo entry, when no cell changes.
+    /// Returns false, with no undo entry, when no cell changes. Always false in minefield (`fillAutoSafe`).
     @discardableResult
     public mutating func fillAllNotes(primary: Int? = nil) -> Bool {
-        guard cells.count == 81 else { return false }
+        guard cells.count == 81, puzzle.mode != .minefield else { return false }
         let owners = puzzle.cageIndexByCell()
         var order: [Int] = []
         order.reserveCapacity(81)
@@ -259,8 +265,9 @@ public struct GameState: Codable, Hashable, Sendable {
     /// The hint removes its digit from the notes of the related cells; the same digit is also removed from those
     /// cells' notes in every undo snapshot (fix-review M4), so an undo can never bring back a pencil mark the
     /// permanent hint made impossible. Nothing else in the undo stack changes.
+    /// Always nil in minefield (`applyMineHint`).
     public mutating func hint(preferred: Int?) -> Int? {
-        guard puzzle.solution.count == 81, cells.count == 81 else { return nil }
+        guard puzzle.mode != .minefield, puzzle.solution.count == 81, cells.count == 81 else { return nil }
         var target = -1
         if let p = preferred, needsHint(p) {
             target = p
@@ -315,10 +322,121 @@ public struct GameState: Codable, Hashable, Sendable {
         }
     }
 
-    /// Replaces the notes of an editable, empty cell (no undo entry).
+    /// Replaces the notes of an editable, empty cell (no undo entry). No-op in minefield.
     public mutating func setNotes(_ mask: UInt16, at i: Int) {
-        guard isEditable(i), cells[i].value == 0 else { return }
+        guard puzzle.mode != .minefield, isEditable(i), cells[i].value == 0 else { return }
         cells[i].notes = mask & Board.allDigits
+    }
+
+    // MARK: - Minefield
+
+    // Plan §1.4–§1.6, §6.3, D25: a minefield cell's `value` is its mark (0 undecided, 1 mine, 2 safe; open cells are
+    // givens with value 2) and `notes` stays 0. Marks are answers, not notes: a wrong mine or safe mark counts as a
+    // mistake (D8). Marking a cell safe reveals nothing (K-M1). The rules are the pure functions of `MineRules`; the
+    // mutators live in this file because the stored properties are `private(set)`.
+
+    /// The typed minefield view of the puzzle; nil in the sudoku modes or for a puzzle that fails
+    /// `MineRules.isValidPuzzle`.
+    public var minefieldBoard: MinefieldBoard? {
+        guard puzzle.mode == .minefield else { return nil }
+        return MinefieldBoard(puzzle: puzzle)
+    }
+
+    /// The 81 cells as marks (open cells `.safe`, any value other than 1 or 2 `.unknown`); [] in the sudoku modes.
+    public var mineMarks: [MineMark] {
+        guard puzzle.mode == .minefield, cells.count == 81 else { return [] }
+        return cells.map { (cell: CellState) -> MineMark in MineMark(rawValue: cell.value) ?? MineMark.unknown }
+    }
+
+    /// Cells whose mark contradicts the answer (`MineRules.wrongMarks`), ascending; [] in the sudoku modes.
+    public var wrongMarks: [Int] {
+        guard let board = minefieldBoard, cells.count == 81 else { return [] }
+        return MineRules.wrongMarks(mineMarks, board: board)
+    }
+
+    /// Mine marks in each of the 27 units (`Board.units` order; reads only the marks); [] in the sudoku modes.
+    public var unitMineCounts: [Int] {
+        guard puzzle.mode == .minefield, cells.count == 81 else { return [] }
+        return MineRules.unitMarkCounts(mineMarks)
+    }
+
+    /// Units containing `i` that are resolved after `i` was marked (D35, the minefield sweep): exactly `n` mine
+    /// marks and every other cell open or marked safe. Indices into `Board.units`, ascending. Never reads the answer,
+    /// so paper mode reveals nothing. [] when `i` is no cell or undecided, and in the sudoku modes.
+    public func resolvedUnits(afterMarking i: Int) -> [Int] {
+        guard let board = minefieldBoard, cells.count == 81, isIndex(i) else { return [] }
+        return MineRules.resolvedUnits(containing: i, marks: mineMarks, n: board.n)
+    }
+
+    /// Marks an editable minefield cell (plan §1.4): `.mine` or `.safe` set that mark, or clear it when the cell
+    /// already carries it (toggle); `.unknown` clears the mark (as `erase`). One undo entry. A placed mark that
+    /// contradicts the answer increments `mistakes` when `countMistake` is true (every time, like `setValue`).
+    /// False, with no change, in the sudoku modes, on open or hinted cells, and when nothing changes.
+    @discardableResult
+    public mutating func setMark(_ mark: MineMark, at i: Int, countMistake: Bool) -> Bool {
+        guard puzzle.mode == .minefield, puzzle.solution.count == 81, isEditable(i) else { return false }
+        if mark == .unknown {
+            return erase(at: i)
+        }
+        let newValue: UInt8 = cells[i].value == mark.rawValue ? 0 : mark.rawValue
+        pushUndo(UndoEntry(changes: [CellChange(index: i, oldValue: cells[i].value, oldNotes: cells[i].notes)]))
+        cells[i].value = newValue
+        cells[i].notes = 0
+        if countMistake && newValue != 0 && newValue != puzzle.solution[i] {
+            mistakes += 1
+        }
+        return true
+    }
+
+    /// 「自动标安全」 (D11, K-M5): marks safe every cell of `MineRules.autoSafeCells` (undecided cells of units with
+    /// `n` mine marks and of clues whose mine-marked neighbours equal the clue) in ONE undo entry, `primary` first if
+    /// it is one of them (so undo selects it), the rest ascending. Reads only the marks; each safe mark placed on a
+    /// mine increments `mistakes` when `countMistake` is true (as a manual mark). Not a hint. False, with no undo
+    /// entry, when no cell changes, and in the sudoku modes.
+    @discardableResult
+    public mutating func fillAutoSafe(primary: Int? = nil, countMistake: Bool = true) -> Bool {
+        guard let board = minefieldBoard, cells.count == 81 else { return false }
+        let targets: MineBits = MineRules.autoSafeCells(mineMarks, spec: board.spec)
+        var order: [Int] = []
+        if let p = primary, isIndex(p), targets.contains(p), isEditable(p) {
+            order.append(p)
+        }
+        for i in targets.cells where i != primary && isEditable(i) {
+            order.append(i)
+        }
+        if order.isEmpty { return false }
+        var changes: [CellChange] = []
+        for i in order {
+            changes.append(CellChange(index: i, oldValue: cells[i].value, oldNotes: cells[i].notes))
+            cells[i].value = MineRules.safeValue
+            cells[i].notes = 0
+            if countMistake && puzzle.solution[i] != MineRules.safeValue {
+                mistakes += 1
+            }
+        }
+        pushUndo(UndoEntry(changes: changes))
+        return true
+    }
+
+    /// Applies a minefield hint (the 「填入」 of an explain step, plan §1.6): every listed editable cell whose mark is
+    /// not yet its answer gets the answer (`solution[i]`: 1 mine, 2 safe) and is flagged hinted. Hints cannot be
+    /// undone (`undo` skips hinted cells) and count once per call in `hintsUsed`. Returns the changed cells in the
+    /// order given (duplicates and ineligible cells skipped); [] with no change in the sudoku modes or when no cell
+    /// needs it.
+    @discardableResult
+    public mutating func applyMineHint(cells targets: [Int]) -> [Int] {
+        guard puzzle.mode == .minefield, puzzle.solution.count == 81, cells.count == 81 else { return [] }
+        var changed: [Int] = []
+        for i in targets where isEditable(i) && !changed.contains(i) && cells[i].value != puzzle.solution[i] {
+            cells[i].value = puzzle.solution[i]
+            cells[i].notes = 0
+            cells[i].isHinted = true
+            changed.append(i)
+        }
+        if !changed.isEmpty {
+            hintsUsed += 1
+        }
+        return changed
     }
 
     // MARK: - Private

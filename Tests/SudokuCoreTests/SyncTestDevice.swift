@@ -10,6 +10,7 @@ import SudokuCore
 
 enum SyncTestError: Error {
     case exchangeFailed
+    case stateWriteFailed
 }
 
 /// Hooks a test can put around one device's store calls (one pass at a time; `SyncTestDevice.sync` clears them).
@@ -227,6 +228,16 @@ final class SyncTestDevice: @unchecked Sendable {
     var failNextExchange: Bool = false
     /// The next exchange finds sync turned off and throws `CancellationError` before reading anything.
     var cancelNextExchange: Bool = false
+    /// `sync/state.json` cannot be written (M-01): the checkpoint step throws and the end-of-pass write changes
+    /// nothing, so `state` (the disk) keeps what it held. Also models a process killed before any state write landed.
+    var stateWritesFail: Bool = false
+    /// Runs inside the next checkpoint step, after the binding was written (or not), before the engine goes on
+    /// (cleared by `sync`).
+    var onNextCheckpoint: (@Sendable () -> Void)? = nil
+
+    /// Checkpoint steps so far, and the states they made durable (in order).
+    private(set) var checkpointCount: Int = 0
+    private(set) var checkpointed: [SyncState] = []
     /// The next exchange plans against these documents instead of the fetched ones (a caller that breaks the
     /// exchange contract).
     var planNextExchangeAgainst: [SyncDocument]? = nil
@@ -253,6 +264,17 @@ final class SyncTestDevice: @unchecked Sendable {
         engine = SyncEngine(store: store)
     }
 
+    /// The process ended and the app launched again on `server`'s account (possibly another account than before):
+    /// new store instance and engine; `state` and `files` are what was on disk; in-memory flags are reset.
+    func restart(on other: InMemorySyncStore) {
+        let instance = InMemorySyncStore(sharingServerWith: other)
+        server = instance
+        store = SyncTestStore(instance)
+        engine = SyncEngine(store: store)
+        stateWritesFail = false
+        onNextCheckpoint = nil
+    }
+
     /// The user turned sync on again: the state is reset and the store and engine are recreated (§11 Y3b).
     func reenable() {
         state.resetForEnable()
@@ -266,10 +288,14 @@ final class SyncTestDevice: @unchecked Sendable {
     @discardableResult
     func sync() async -> SyncPassResult {
         lastPlan = nil
-        let result: SyncPassResult = await engine.run(state: state) { [self] documents in
-            try self.exchange(documents)
-        }
+        let result: SyncPassResult = await engine.run(
+            state: state,
+            checkpoint: { [self] (bound: SyncState) async throws -> Void in try self.checkpoint(bound) },
+            exchange: { [self] (documents: [SyncDocument]) async throws -> SyncExchangeResult in
+                try self.exchange(documents)
+            })
         store.clearHooks()
+        onNextCheckpoint = nil
         persist(result.state)
         return result
     }
@@ -278,21 +304,39 @@ final class SyncTestDevice: @unchecked Sendable {
     @discardableResult
     func syncResolvingConflict() async -> SyncPassResult {
         lastPlan = nil
-        let result: SyncPassResult = await engine.runResolvingConflict(state: state) { [self] documents in
-            try self.exchange(documents)
-        }
+        let result: SyncPassResult = await engine.runResolvingConflict(
+            state: state,
+            checkpoint: { [self] (bound: SyncState) async throws -> Void in try self.checkpoint(bound) },
+            exchange: { [self] (documents: [SyncDocument]) async throws -> SyncExchangeResult in
+                try self.exchange(documents)
+            })
         store.clearHooks()
+        onNextCheckpoint = nil
         persist(result.state)
         return result
     }
 
     private func persist(_ newState: SyncState) {
+        if stateWritesFail { return }
         if let data = newState.encoded(), let back = SyncState.decode(data), back == newState {
             state = back
         } else {
             stateCodingHeld = false
             state = newState
         }
+    }
+
+    /// Step B1 (M-01): the binding goes to disk (`state`) before the engine may exchange.
+    func checkpoint(_ bound: SyncState) throws {
+        checkpointCount += 1
+        let hook: (@Sendable () -> Void)? = onNextCheckpoint
+        onNextCheckpoint = nil
+        defer { hook?() }
+        if stateWritesFail {
+            throw SyncTestError.stateWriteFailed
+        }
+        persist(bound)
+        checkpointed.append(state)
     }
 
     /// Step C.

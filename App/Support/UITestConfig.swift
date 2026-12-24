@@ -2,7 +2,7 @@ import SwiftUI
 import SudokuCore
 
 /// Launch arguments understood by the app (PLAN 4.2):
-/// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1`, `-uitest-fixture <name>`,
+/// `-uitest 1`, `-uitest-appearance light|dark`, `-uitest-seed <UInt64>`, `-uitest-progress 1|far`, `-uitest-fixture <name>`,
 /// since v0.2 (PLAN-v2 §9.2) `-uitest-save 1`, `-uitest-infinite 1`, `-uitest-errors off`,
 /// since the tab bar (PLAN-tabbar §6.1) `-uitest-tab play|history|learn|more`, `-uitest-history 1`, `-uitest-record 1`,
 /// since teach E3 (PLAN-teach §6.2) `-uitest-explain open|<Technique raw value>`, since teach E4b (PLAN-e4 §8.3)
@@ -16,6 +16,8 @@ struct UITestConfig {
     var colorScheme: ColorScheme? = nil
     var seed: UInt64? = nil
     var seedProgress: Bool = false
+    /// `-uitest-progress far` (polish P4, A8): the next classic 简单 level is 141 (`ProgressStore.seedFarForUITests`).
+    var seedFarProgress: Bool = false
     var fixture: String? = nil
     /// `-uitest-save 1`: a main-slot save (classic 简单 level 12, `classic-progress` state, 312 s).
     var seedSave: Bool = false
@@ -52,7 +54,7 @@ struct UITestConfig {
     /// (`BoardMotion.isOn`: digits land, fills glide, the pad's counts roll, a generated board fades in).
     var motion: Bool = false
     /// `-uitest-lang-probe on`: the 「游戏」 stack carries the hidden language probe `uitest_lang_probe`
-    /// (`UITestLanguageProbe`: the first preferred language `L10n` received and the language shown). Only the fr-FR
+    /// (`UITestLanguageProbe`: the first preferred language `L10n` received and the language shown). Only the nl-NL
     /// launch of `test30_LanguageEnglish` uses it (APP-7 review fixes). Never built otherwise.
     var languageProbe: Bool = false
     /// `-uitest-idle-hint <seconds>` (APP-18): the idle hint's delay in UI tests (they use 3). Without it the idle hint
@@ -89,6 +91,7 @@ struct UITestConfig {
         }
         if let value = UITestConfig.value(after: "-uitest-progress", in: args) {
             seedProgress = value == "1" || value == "YES" || value == "true"
+            seedFarProgress = value == "far"
         }
         if let value = UITestConfig.value(after: "-uitest-fixture", in: args), !value.isEmpty {
             fixture = value
