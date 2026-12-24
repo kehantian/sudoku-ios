@@ -5,6 +5,12 @@
       "comment" : "App name under the home-screen icon (KT Q1). zh-Hant and en reviewed by KT (final).",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sudoku"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29,6 +35,12 @@
       "comment" : "System prompt when the player taps 「存储图像」 on the share page (improvement plan C, K8): add-only Photos access. zh-Hant and en pending KT review.",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wird zum Sichern deines Ergebnisbilds verwendet."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",

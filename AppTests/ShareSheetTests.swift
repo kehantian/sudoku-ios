@@ -144,20 +144,21 @@ final class ShareSheetTests: XCTestCase {
                                                          difficulty: Difficulty.preset(Preset.easy),
                                                          source: SeedSource.level(3))
         let names: [(String, String)] = [("zh-Hans", "数独-简单-3.png"), ("zh-Hant", "數獨-簡單-3.png"),
-                                         ("en", "Sudoku-Easy-3.png")]
+                                         ("en", "Sudoku-Easy-3.png"), ("de", "Sudoku-Einfach-3.png")]
         for (language, expected) in names {
             L10n.use(language: language)
             XCTAssertEqual(ShareFile.name(level), expected, language)
         }
     }
 
-    /// The button texts in the three languages (catalog values).
+    /// The button texts in every language (catalog values).
     @MainActor
     func testButtonTexts() {
         let rows: [(String, String, String, String, String)] = [
             ("zh-Hans", "分享", "存储图像", "已存储", "无法存储图像"),
             ("zh-Hant", "分享", "儲存影像", "已儲存", "無法儲存影像"),
             ("en", "Share", "Save Image", "Saved", "Can't Save Image"),
+            ("de", "Teilen", "Bild sichern", "Gesichert", "Sichern nicht möglich"),
         ]
         for (language, share, save, done, failed) in rows {
             L10n.use(language: language)

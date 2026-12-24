@@ -3,7 +3,7 @@ import UIKit
 import SudokuCore
 @testable import Sudoku
 
-/// Home-screen quick actions (APP-14, PLAN-shortcuts §5): the published items in the three languages, the type
+/// Home-screen quick actions (APP-14, PLAN-shortcuts §5): the published items in every language, the type
 /// round trip, and `AppModel.perform` over save / open-game states on a hermetic model (`isUITest`: a fresh temporary
 /// `FileStore`, nothing of the host app's own storage is touched). Routes are only set, never shown, so no game is
 /// generated or loaded here.
@@ -100,8 +100,9 @@ final class QuickActionTests: XCTestCase {
             "zh-Hans": ["继续游戏", "经典数独", "杀手数独", "雷区数独"],
             "zh-Hant": ["繼續遊戲", "經典數獨", "殺手數獨", "雷區數獨"],
             "en": ["Continue Game", "Classic Sudoku", "Killer Sudoku", "Minefield Sudoku"],
+            "de": ["Spiel fortsetzen", "Klassisches Sudoku", "Killer-Sudoku", "Minen-Sudoku"],
         ]
-        let learn: [String: String] = ["zh-Hans": "教学", "zh-Hant": "教學", "en": "Learn"]
+        let learn: [String: String] = ["zh-Hans": "教学", "zh-Hant": "教學", "en": "Learn", "de": "Lernen"]
         let app: AppModel = QuickActionTests.makeModel()
         app.storeSave(QuickActionTests.levelSave(mode: GameMode.killer, level: 3), refreshRecent: true)
         for (language, titles) in expected {
@@ -128,6 +129,10 @@ final class QuickActionTests: XCTestCase {
                         "連勝會中斷，這一題記為略過。", "取消"],
             "en": ["Restart this game?", "Filled digits, notes and time will be cleared. This can't be undone.",
                    "Skip this puzzle?", "Your streak will end and this puzzle counts as skipped.", "Cancel"],
+            "de": ["Dieses Spiel neu starten?",
+                   "Eingetragene Zahlen, Notizen und Zeit werden gelöscht. Das lässt sich nicht rückgängig machen.",
+                   "Dieses Rätsel überspringen?", "Deine Serie endet, und dieses Rätsel zählt als übersprungen.",
+                   "Abbrechen"],
         ]
         for (language, texts) in expected {
             L10n.use(language: language)

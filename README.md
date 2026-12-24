@@ -92,7 +92,7 @@ swift test -c release
 |---|---|
 | `Sources/SudokuCore` | Pure Swift: seeded PRNG, solvers, graders, classic and killer generators, level catalog, game state, save codec |
 | `Tests/SudokuCoreTests` | XCTest unit tests (run by SwiftPM and by the Xcode scheme) |
-| `AppTests` | Hosted app unit tests (`SudokuAppTests`): String Catalog tables, language resolution, zh-Hans / zh-Hant / English goldens and plurals |
+| `AppTests` | Hosted app unit tests (`SudokuAppTests`): String Catalog tables, language resolution, zh-Hans / zh-Hant / English goldens and plurals, German grammar samples |
 | `App` | SwiftUI app; all Liquid Glass calls live in `App/Support/GlassStyles.swift` |
 | `App/AppIcon.icon` | The app icon: a layered Icon Composer document (`icon.json` + layer SVGs), compiled by Xcode 26 |
 | `design/icon` | Icon source of truth: layer SVGs and the colour table; see [design/icon/README.md](design/icon/README.md) |
@@ -107,25 +107,27 @@ CI runs automatically only on pushes to `main`; on any other branch, start it ma
 or `gh workflow run ci.yml --ref <branch>`). GitHub Actions runs these jobs:
 
 1. **Core** (`macos-26`): `swift build` and `swift test -c release` for the core package (artifact `logs-core`).
-2. **App**, eight jobs in parallel (`macos-26`): two shards for each simulator (iPhone 17, iPhone 17e, iPhone 17
-   Pro Max and iPad Pro 13-inch (M5)). Each one generates the project, builds for testing, and runs its shard of the
-   UI screenshot tests on its device in light and dark mode (`scripts/run-ui-tests.sh`, 5th argument; step limit
-   30 min, deadline 27 min). Shard 1 is `HomeScreenIconTests`, `test01`–`test15`, `test25_MinefieldHome` and
-   `test32_LargeText`; shard 2 is every other UI test (the whole `SudokuUITests` target minus shard 1, so a new test
-   always runs). One shard took at most about 19 min (iPad) in the estimate from CI run 47307200644, against about
-   34 min for a whole device. Only the iPhone 17 shard 1 job also checks that the layered app icon is in the built app
+2. **App**, nine jobs in parallel (`macos-26`): two shards for each simulator (iPhone 17, iPhone 17e, iPhone 17 Pro
+   Max and iPad Pro 13-inch (M5)) and a third one for the iPhone 17e. Each one generates the project, builds for
+   testing, and runs its shard of the UI screenshot tests on its device in light and dark mode
+   (`scripts/run-ui-tests.sh`, 5th argument; step limit 30 min, deadline 27 min). Shard 1 is `HomeScreenIconTests`,
+   `test01`–`test15`, `test25_MinefieldHome` and `test32_LargeText`; shard 3 is `LanguageScreenshotTests`; shard 2 is
+   every other UI test (the whole `SudokuUITests` target minus shards 1 and 3, so a new test always runs). One shard
+   took at most about 19 min (iPad) in the estimate from CI run 47307200644, against about 34 min for a whole device.
+   Only the iPhone 17 shard 1 job also checks that the layered app icon is in the built app
    (`scripts/verify-icon.sh`), renders it with Apple's `ictool` (artifact `icon-renders`), checks the localizations
    (`scripts/verify-localizations.sh`), and runs the unit tests (`SudokuCoreTests` and the hosted `SudokuAppTests`).
    Every UI launch pins the app's language (zh-Hans by default, `-AppleLanguages`), so the simulator's own language
    does not matter; the extra language launches run on one device each (matrix `langs`): English on the iPhone 17e
    (`test30_LanguageEnglish`, its second launch under Dutch, a language the app does not ship, which must show
-   English), Traditional Chinese on the iPhone 17 (`test31_LanguageTraditional`); both tests are in shard 2. The launch
-   at an accessibility text size (`test32_LargeText`, matrix `large_text`, locally
-   `LARGE_TEXT=true ./scripts/run-ui-tests.sh …`) runs on the iPhone 17e only. One failing device or shard does not
-   stop the others.
-3. **Collect** (`ubuntu-latest`): runs after the eight app jobs, even if one failed, and merges their screenshots
-   (both shards of a device into one folder).
-4. **Result** (`ubuntu-latest`): the run is green only if Core, all eight app jobs and Collect succeeded.
+   English), Traditional Chinese on the iPhone 17 (`test31_LanguageTraditional`), both in shard 2; German on the
+   iPhone 17e in shard 3 (`test34_LanguageGerman`, locally
+   `LANGS="de" ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e" iPhone-17e 27 3`). The launch at an accessibility
+   text size (`test32_LargeText`, matrix `large_text`, locally `LARGE_TEXT=true ./scripts/run-ui-tests.sh …`) runs on
+   the iPhone 17e only. One failing device or shard does not stop the others.
+3. **Collect** (`ubuntu-latest`): runs after the nine app jobs, even if one failed, and merges their screenshots
+   (the shards of a device into one folder).
+4. **Result** (`ubuntu-latest`): the run is green only if Core, all nine app jobs and Collect succeeded.
 
 Commit messages: if the message of the pushed head commit contains `[core-only]` (case-insensitive), only Core
 runs; the app jobs and Collect are skipped and Result checks Core alone. Manual runs always
@@ -185,6 +187,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `en-23-explain-killer`, `en-08-killer-board`, `en-01-home`, `en-24-learn`, `en-25-lesson`, `en-13-more` | English (APP-7; iPhone 17e only, light): explain on the killer fixture (a real 提示 tap; step 1 of 2, the 24-cage, cell names spelled out), the board, home, the lesson list, 最后一个数 card 1, 「更多」 (`test30_LanguageEnglish`, `-AppleLanguages (en)`) |
 | `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (nl-NL)` (an unsupported language falls back to English; the hidden probe `uitest_lang_probe` must first report `received=nl-NL shown=en`): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
 | `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain card for the first digit, r2c2 (after the mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |
+| `de-01-home`, `de-04-custom-classic`, `de-09-completion`, `de-13-more`, `de-23-explain-killer`, `de-24-learn`, `de-25-lesson`, `de-41-share-card`, `de-46-mine-board`, `de-48-mine-explain` | German (i18n S4; iPhone 17e only, light): the screens of the same numbers (`test34_LanguageGerman`, `-AppleLanguages (de)`) |
 
 Logs are per device and shard in `logs-app-<device>-s<shard>` (the unit-test log is in `logs-app-iPhone-17-s1`). The
 result bundle of any failing device and shard is uploaded too (`xcresult-<device>-s<shard>`, and `xcresult-unit` for

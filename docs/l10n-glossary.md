@@ -83,7 +83,14 @@ several arguments, the sentence comes first and names the part that changes; kee
 - `list.or.*` uses `ni`, which avoids the change of `o` to `u` (`7 u 8`).
 
 **German**
-- `Zeile 3`, `Spalte 7`, `Block 5`, without an article.
+- `Zeile 3`, `Spalte 7`, `Block 5`, without an article; several: `Zeilen 3 und 5`, `Spalten 2 und 7`, `Blöcke 1 und 4`.
+- A fragment that can hold `Blöcke …`, `diese 4 Zellen` or `die Umgebung von …` only fits the nominative or the
+  accusative: never put it after a preposition with the dative (`in`, `von`), rebuild the sentence.
+- A digit is feminine: `die 7`, `sie steht schon in …`. A cage of 4 cells is a `4er-Käfig` (`%1$llder-Käfig`).
+- No number after a comma that follows a number: `Summe 26, darin schon 7`, not `Summe 26, 7 gesetzt` (it reads 26,7).
+- `du` and the imperative (`Streiche …`, `Tippe auf …`).
+- Words: 提示 (hint) `Tipp`, 提示数 / 已知数 (givens) `Vorgaben`, 线索数 (minefield) `Hinweise`, 划掉 `streichen` /
+  `entfallen`, 候选 `Kandidat`, 棋盘 `Gitter`, 未定 `ungeklärt`, 连胜 `Serie`, 关卡 `Level`.
 
 **Korean**
 - 행, 열, 블록 and 칸 all end in a consonant, so the particle after them is fixed (이, 을, 은, 과). The exception is

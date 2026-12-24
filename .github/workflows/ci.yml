@@ -53,7 +53,7 @@ jobs:
           if-no-files-found: warn
 
   app:
-    name: App (${{ matrix.slug }} ${{ matrix.shard }}/2)
+    name: App (${{ matrix.slug }} shard ${{ matrix.shard }})
     # Skipped when the head commit message contains [core-only] (case-insensitive; manual runs have no
     # head commit message, so they always run everything).
     if: ${{ !contains(github.event.head_commit.message, '[core-only]') }}
@@ -61,7 +61,7 @@ jobs:
     # Worst case on iPhone-17 shard 1 (the only cell with icon, localization and unit steps): build 20 + icon 4 +
     # localizations 2 + render 6 + unit 8 + UI 30 = 70 minutes of step timeouts; the other cells need at most 50 + setup.
     timeout-minutes: 72
-    # One group per device and shard: the eight cells of one run never cancel each other; a newer full push cancels
+    # One group per device and shard: the nine cells of one run never cancel each other; a newer full push cancels
     # the previous run's job for the same device and shard.
     concurrency:
       group: ci-app-${{ github.workflow }}-${{ github.ref }}-${{ matrix.slug }}-${{ matrix.shard }}-${{ contains(github.event.head_commit.message, '[core-only]') && github.run_id || 'full' }}
@@ -71,10 +71,12 @@ jobs:
       matrix:
         # Every device runs its UI tests in two shards (CI fixes, `scripts/run-ui-tests.sh` 5th argument): shard 1 =
         # HomeScreenIconTests + test01-test15 + test25_MinefieldHome + test32_LargeText, shard 2 = every other UI test.
+        # The iPhone 17e has a shard 3 (i18n S4): LanguageScreenshotTests, ten shots per language of its langs.
         # Each cell builds on its own, so one failing or flaky shard never stops another (fail-fast off). The collect
-        # job merges both shards of a device.
+        # job merges the shards of a device.
         # langs (APP-7, PLAN-app7 §8.3): the extra language launches of this device (test30_LanguageEnglish: en,
-        # test31_LanguageTraditional: zh-Hant, both in shard 2); every other UI test pins zh-Hans in launchApp.
+        # test31_LanguageTraditional: zh-Hant, both in shard 2; the languages added since in shard 3); every other UI
+        # test pins zh-Hans in launchApp.
         # large_text (polish P10): the launch at an accessibility text size (test32_LargeText, in shard 1); 17e only.
         # primary: the one cell with the icon checks, the localization check and the unit tests.
         include:
@@ -105,6 +107,13 @@ jobs:
             shard: 2
             langs: "en"
             large_text: true
+            primary: false
+          - device: "iPhone 17e"
+            fallbacks: "iPhone 16e|iPhone 17"
+            slug: "iPhone-17e"
+            shard: 3
+            langs: "de"
+            large_text: false
             primary: false
           - device: "iPhone 17 Pro Max"
             fallbacks: "iPhone 17 Pro"
@@ -314,7 +323,7 @@ jobs:
       cancel-in-progress: true
     env:
       APP_RESULT: ${{ needs.app.result }}
-      # Must match matrix.include[*].slug of the app job (each slug's two shards merge into one folder).
+      # Must match matrix.include[*].slug of the app job (the shards of a slug merge into one folder).
       SLUGS: "iPhone-17 iPhone-17e iPhone-17-Pro-Max iPad-Pro-13-inch-M5"
     steps:
       - uses: actions/checkout@v4

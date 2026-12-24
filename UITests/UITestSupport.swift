@@ -96,6 +96,8 @@ enum UITestSupport {
             locale = "zh_TW"
         case "en":
             locale = "en_US"
+        case "de":
+            locale = "de_DE"
         default:
             locale = language.replacingOccurrences(of: "-", with: "_")
         }
@@ -104,6 +106,7 @@ enum UITestSupport {
 
     /// Languages whose extra launches run on this device: `UITEST_LANGS` in the runner environment (CI matrix
     /// `langs`, exported by scripts/run-ui-tests.sh as `TEST_RUNNER_UITEST_LANGS`), separated by spaces or commas.
+    /// `en` and `zh-Hant`: test30, test31; the languages added since (`de`): `LanguageScreenshotTests`.
     static var extraLanguages: [String] {
         let raw: String = ProcessInfo.processInfo.environment["UITEST_LANGS"] ?? ""
         let separators: CharacterSet = CharacterSet(charactersIn: " ,")
@@ -1295,6 +1298,38 @@ extension XCTestCase {
         snap(name, appearance: appearance, landscape: .landscapeLeft)
         XCUIDevice.shared.orientation = .portrait
         _ = waitForHomeTitle(app).frame
+    }
+
+    /// 「更多」: the 「隐私政策」 and 「技术支持」 rows (`settings_privacy`, `settings_support`) must exist and be
+    /// in view for the `13-more` shots. The form is lazy, so a row below the screen may not exist yet: while
+    /// 技术支持 is missing, not hittable or (iPhone) under the floating tab bar, at most 2 slow drags near the left
+    /// edge (clear of the segmented 外观 picker) scroll the form up. Nothing is tapped: the rows open the browser.
+    @MainActor
+    func revealSettingsLinks(_ app: XCUIApplication) {
+        let support: XCUIElement = element(app, "settings_support")
+        for _ in 0..<2 {
+            if support.waitForExistence(timeout: 3) && support.isHittable
+                && (isPad || support.frame.maxY <= tabBarTop(app) + 1) {
+                break
+            }
+            let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.7))
+            let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity.slow,
+                        thenHoldForDuration: 0.1)
+        }
+        waitFor(app, "settings_privacy")
+        waitFor(app, "settings_support")
+        XCTAssertTrue(support.isHittable, "settings_support is not hittable")
+    }
+
+    /// Top edge of the tab bar: the tab bar element, else the 「记录」 tab button (see `tapTab`).
+    @MainActor
+    func tabBarTop(_ app: XCUIApplication) -> CGFloat {
+        let bar: XCUIElement = app.tabBars.firstMatch
+        if bar.exists {
+            return bar.frame.minY
+        }
+        return element(app, "tab_history").frame.minY
     }
 }
 

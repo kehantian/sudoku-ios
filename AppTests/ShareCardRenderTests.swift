@@ -8,8 +8,8 @@ import SudokuCore
 /// say about `ImageRenderer` without a screenshot: a PNG of 1080 × 1350 px, not blank, light and dark different and
 /// the right way round, the mode's mesh colours in the corners (so a `MeshGradient` that failed to draw, or drew a
 /// placeholder, is caught), the opaque panel, the player's accent digits on the board, and the minefield's beads,
-/// clues and blank safe cells (M8a). The sentences are the catalog values of the existing `S` keys in the three
-/// languages (read from `Localizable.xcstrings`).
+/// clues and blank safe cells (M8a). The sentences are the catalog values of the existing `S` keys in every
+/// language (read from `Localizable.xcstrings`).
 final class ShareCardRenderTests: XCTestCase {
 
     override func tearDown() {
@@ -552,6 +552,15 @@ final class ShareCardRenderTests: XCTestCase {
         XCTAssertEqual(got.killer,
                        "Killer · Expert · ∞, Time 12:34, New Record, 3 of 3 stars, Hints 0, Mistakes 0, Streak 4, Best Streak")
         XCTAssertEqual(got.mine, "Minefield · Medium · 1, Time 12:34, 3 of 3 stars, Hints 0, Mistakes 0")
+    }
+
+    func testSpokenSummaryGerman() {
+        L10n.use(language: "de")
+        let got = sentences()
+        XCTAssertEqual(got.classic, "Klassisch · Einfach · 3, Zeit: 12:34, 2 von 3 Sternen, Tipps: 1, Fehler: 0")
+        XCTAssertEqual(got.killer, "Killer · Experte · ∞, Zeit: 12:34, Neuer Rekord, 3 von 3 Sternen, Tipps: 0, "
+                       + "Fehler: 0, Serie: 4, Beste Serie")
+        XCTAssertEqual(got.mine, "Minen · Mittel · 1, Zeit: 12:34, 3 von 3 Sternen, Tipps: 0, Fehler: 0")
     }
 
     /// A streak that is not a new best has no 「最佳连胜」; a level game has no streak part at all.

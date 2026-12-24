@@ -402,7 +402,8 @@ final class MineKeysTests: XCTestCase {
     func testActionTitles() {
         let rows: [(String, [String])] = [("zh-Hans", ["标为雷", "标为安全", "清除标记"]),
                                           ("zh-Hant", ["標為雷", "標為安全", "清除標記"]),
-                                          ("en", ["Mark as Mine", "Mark as Safe", "Clear Mark"])]
+                                          ("en", ["Mark as Mine", "Mark as Safe", "Clear Mark"]),
+                                          ("de", ["Als Mine markieren", "Als sicher markieren", "Markierung löschen"])]
         let actions: [MineCellAction] = [MineCellAction.mine, MineCellAction.safe, MineCellAction.clear]
         for (language, titles) in rows {
             L10n.use(language: language)
