@@ -112,7 +112,7 @@ jobs:
             fallbacks: "iPhone 16e|iPhone 17"
             slug: "iPhone-17e"
             shard: 3
-            langs: "de"
+            langs: "de,fr"
             large_text: false
             primary: false
           - device: "iPhone 17 Pro Max"

@@ -101,8 +101,10 @@ final class QuickActionTests: XCTestCase {
             "zh-Hant": ["繼續遊戲", "經典數獨", "殺手數獨", "雷區數獨"],
             "en": ["Continue Game", "Classic Sudoku", "Killer Sudoku", "Minefield Sudoku"],
             "de": ["Spiel fortsetzen", "Klassisches Sudoku", "Killer-Sudoku", "Minen-Sudoku"],
+            "fr": ["Continuer la partie", "Sudoku classique", "Sudoku Killer", "Sudoku Mines"],
         ]
-        let learn: [String: String] = ["zh-Hans": "教学", "zh-Hant": "教學", "en": "Learn", "de": "Lernen"]
+        let learn: [String: String] = ["zh-Hans": "教学", "zh-Hant": "教學", "en": "Learn", "de": "Lernen",
+                                       "fr": "Apprendre"]
         let app: AppModel = QuickActionTests.makeModel()
         app.storeSave(QuickActionTests.levelSave(mode: GameMode.killer, level: 3), refreshRecent: true)
         for (language, titles) in expected {
@@ -133,6 +135,10 @@ final class QuickActionTests: XCTestCase {
                    "Eingetragene Zahlen, Notizen und Zeit werden gelöscht. Das lässt sich nicht rückgängig machen.",
                    "Dieses Rätsel überspringen?", "Deine Serie endet, und dieses Rätsel zählt als übersprungen.",
                    "Abbrechen"],
+            "fr": ["Recommencer cette partie\u{00A0}?",
+                   "Les chiffres saisis, les notes et le temps seront effacés. Cette action est irréversible.",
+                   "Passer cette grille\u{00A0}?", "Votre série prendra fin et cette grille comptera comme passée.",
+                   "Annuler"],
         ]
         for (language, texts) in expected {
             L10n.use(language: language)

@@ -61,7 +61,7 @@ case "$SHARD" in
   3)
     if [ -z "${LANGS:-}" ]; then
       # Every test of this shard would skip itself, and the run would pass without a screenshot.
-      echo "run-ui-tests: shard 3 needs LANGS, e.g. LANGS=\"de\"" >&2
+      echo "run-ui-tests: shard 3 needs LANGS, e.g. LANGS=\"de,fr\"" >&2
       exit 2
     fi
     SELECTION=()
@@ -161,9 +161,9 @@ snapshot_attempt() {
 }
 
 export TEST_RUNNER_SCREENSHOT_DIR="$ROOT/$SHOTS/direct"
-# Extra language launches of this device (APP-7): the CI matrix `langs` ("en", "zh-Hant", in shard 3 "de", or empty)
-# as LANGS; the runner sees it as UITEST_LANGS (XCTest strips the TEST_RUNNER_ prefix). A test whose language is not
-# listed (test30, test31, LanguageScreenshotTests) skips itself.
+# Extra language launches of this device (APP-7): the CI matrix `langs` ("en", "zh-Hant", in shard 3 "de,fr", or
+# empty) as LANGS, separated by commas or spaces; the runner sees it as UITEST_LANGS (XCTest strips the TEST_RUNNER_
+# prefix). A test whose language is not listed (test30, test31, LanguageScreenshotTests) skips itself.
 export TEST_RUNNER_UITEST_LANGS="${LANGS:-}"
 echo "run-ui-tests: extra languages: ${LANGS:-none}" | tee -a "$LOG"
 # The launch at an accessibility text size (polish P10): the CI matrix `large_text` ("true" / "false") as LARGE_TEXT;

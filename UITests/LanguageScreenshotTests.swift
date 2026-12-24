@@ -4,7 +4,7 @@ import XCTest
 /// light shots per language, named `light-<language>-<shot>`, on the iPhone 17e only, the narrowest phone of the CI
 /// matrix. A test runs when `UITEST_LANGS` lists its language. This class is shard 3 of `run-ui-tests.sh`; locally:
 ///
-///     LANGS="de" ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e" iPhone-17e 27 3
+///     LANGS="de,fr" ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e" iPhone-17e 27 3
 ///
 /// A new language needs a `ScreenTexts` row and a test here, its locale in `UITestSupport.languageArguments`, its code
 /// in `langs` of shard 3 (ci.yml) and ten lines in `scripts/expected-screenshots.txt`.
@@ -48,10 +48,22 @@ final class LanguageScreenshotTests: XCTestCase {
         firstCard: "Karte 1 von ", completed: "Geschafft!", starsSuffix: " von 3 Sternen", mineSafeKey: "Sicher",
         mineTechnique: "Sättigung", mineCell: "Zeile 4, Spalte 2")
 
+    private static let french: ScreenTexts = ScreenTexts(
+        language: "fr", homeTitle: "Sudoku", tabHistory: "Historique", tabLearn: "Apprendre", tabMore: "Plus",
+        killerGoal: "En ligne 4, colonne 7, il faut placer le 5", killerCounter: "Étape 1 sur 2",
+        fourCards: "4 cartes", firstCard: "Carte 1 sur ", completed: "Grille réussie", starsSuffix: " sur 3",
+        mineSafeKey: "Sûre", mineTechnique: "Saturation", mineCell: "ligne 4, colonne 2")
+
     /// German (S4).
     @MainActor
     func test34_LanguageGerman() throws {
         try checkScreens(LanguageScreenshotTests.german)
+    }
+
+    /// French (S5).
+    @MainActor
+    func test35_LanguageFrench() throws {
+        try checkScreens(LanguageScreenshotTests.french)
     }
 
     // MARK: - The ten shots

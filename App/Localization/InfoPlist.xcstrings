@@ -17,6 +17,12 @@
             "value" : "Sudoku"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sudoku"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45,6 +51,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Used to save your result image."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sert à enregistrer l’image de votre résultat dans Photos."
           }
         },
         "zh-Hans" : {

@@ -16,10 +16,10 @@ final class L10nTests: XCTestCase {
 
     // MARK: - Resolution and bundle
 
-    /// KT Q5: zh-HK / zh-TW / zh-MO → zh-Hant, other zh → zh-Hans, en-* → en, de-* → de (S4), anything else → en (when
-    /// the app has an English table), the first supported entry of the list winning.
+    /// KT Q5: zh-HK / zh-TW / zh-MO → zh-Hant, other zh → zh-Hans, en-* → en, de-* → de (S4), fr-* → fr (S5), anything
+    /// else → en (when the app has an English table), the first supported entry of the list winning.
     func testLanguageResolution() {
-        let all: [String] = ["zh-Hans", "zh-Hant", "en", "de"]
+        let all: [String] = ["zh-Hans", "zh-Hant", "en", "de", "fr"]
         let cases: [([String], String)] = [
             (["zh-HK"], "zh-Hant"), (["zh-TW"], "zh-Hant"), (["zh-MO"], "zh-Hant"), (["zh-Hant-TW"], "zh-Hant"),
             (["zh-Hant"], "zh-Hant"), (["zh_TW"], "zh-Hant"),
@@ -27,6 +27,7 @@ final class L10nTests: XCTestCase {
             (["zh-Hans"], "zh-Hans"),
             (["en-GB"], "en"), (["en-US"], "en"), (["en"], "en"),
             (["de-DE"], "de"), (["de-AT"], "de"), (["de-CH"], "de"), (["de"], "de"), (["nl-NL", "de-DE"], "de"),
+            (["fr-FR"], "fr"), (["fr-CA"], "fr"), (["fr-CH"], "fr"), (["fr"], "fr"), (["fr-BE", "de-DE"], "fr"),
             (["nl-NL"], "en"), (["ja-JP"], "en"), (["sv-SE"], "en"), (["ja-JP", "en-US"], "en"),
             (["nl-NL", "zh-Hant-TW"], "zh-Hant"), (["sv-SE", "zh-Hans"], "zh-Hans"), ([], "en"),
         ]
@@ -41,6 +42,7 @@ final class L10nTests: XCTestCase {
         XCTAssertEqual(L10n.supportedLanguage(for: "zh-Hant-HK"), "zh-Hant")
         XCTAssertEqual(L10n.supportedLanguage(for: "en-GB"), "en")
         XCTAssertEqual(L10n.supportedLanguage(for: "de-AT"), "de")
+        XCTAssertEqual(L10n.supportedLanguage(for: "fr-CA"), "fr")
         XCTAssertEqual(L10n.supportedLanguage(for: "zh-SG"), "zh-Hans")
     }
 
@@ -73,8 +75,8 @@ final class L10nTests: XCTestCase {
     /// The built app has a compiled table for every shipped language and English as its development region.
     func testCompiledTables() {
         // Discovered from the bundle: the source language first, the others sorted.
-        XCTAssertEqual(L10n.availableLanguages(in: Bundle.main), ["zh-Hans", "de", "en", "zh-Hant"])
-        XCTAssertEqual(L10n.supported, ["zh-Hans", "de", "en", "zh-Hant"])
+        XCTAssertEqual(L10n.availableLanguages(in: Bundle.main), ["zh-Hans", "de", "en", "fr", "zh-Hant"])
+        XCTAssertEqual(L10n.supported, ["zh-Hans", "de", "en", "fr", "zh-Hant"])
         XCTAssertEqual(Bundle.main.developmentLocalization, "en")
         for language in L10n.supported {
             XCTAssertNotNil(Bundle.main.path(forResource: language, ofType: "lproj"), language + ".lproj missing")
@@ -83,7 +85,8 @@ final class L10nTests: XCTestCase {
 
     /// KT Q1: 数独 / 數獨 / Sudoku under the icon.
     func testDisplayNames() {
-        let names: [(String, String)] = [("zh-Hans", "数独"), ("zh-Hant", "數獨"), ("en", "Sudoku"), ("de", "Sudoku")]
+        let names: [(String, String)] = [("zh-Hans", "数独"), ("zh-Hant", "數獨"), ("en", "Sudoku"), ("de", "Sudoku"),
+                                         ("fr", "Sudoku")]
         for (language, name) in names {
             guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
                   let bundle = Bundle(path: path) else {
@@ -99,7 +102,8 @@ final class L10nTests: XCTestCase {
     func testPhotoUsageTexts() {
         let texts: [(String, String)] = [("zh-Hans", "用于保存成绩图片。"), ("zh-Hant", "用於儲存成績圖片。"),
                                          ("en", "Used to save your result image."),
-                                         ("de", "Damit du dein Ergebnisbild in „Fotos“ sichern kannst.")]
+                                         ("de", "Damit du dein Ergebnisbild in „Fotos“ sichern kannst."),
+                                         ("fr", "Sert à enregistrer l’image de votre résultat dans Photos.")]
         for (language, text) in texts {
             guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
                   let bundle = Bundle(path: path) else {
@@ -130,6 +134,10 @@ final class L10nTests: XCTestCase {
         XCTAssertEqual(L10n.language, "de")
         XCTAssertFalse(L10n.isChinese)
         XCTAssertEqual(S.tabPlay, "Spielen")
+        L10n.use(language: "fr")
+        XCTAssertEqual(L10n.language, "fr")
+        XCTAssertFalse(L10n.isChinese)
+        XCTAssertEqual(S.tabPlay, "Jouer")
         // An unsupported language goes to English (KT Q5).
         L10n.use(language: "nl-NL")
         XCTAssertEqual(L10n.language, "en")
@@ -229,7 +237,7 @@ final class L10nTests: XCTestCase {
     /// Every language has its own text for the cage sum, with the number in it.
     func testCageSumPhraseInEveryLanguage() {
         let phrases: [String: String] = ["zh-Hans": "笼子总和 17", "zh-Hant": "籠子總和 17", "en": "cage sum 17",
-                                         "de": "Käfigsumme 17"]
+                                         "de": "Käfigsumme 17", "fr": "somme de la cage\u{00A0}: 17"]
         for language in L10n.supported {
             L10n.use(language: language)
             let label: String = S.killerCellLabel(row: 1, col: 9, value: 4, notes: [], cageSum: 17)

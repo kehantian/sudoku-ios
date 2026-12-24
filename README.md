@@ -92,7 +92,7 @@ swift test -c release
 |---|---|
 | `Sources/SudokuCore` | Pure Swift: seeded PRNG, solvers, graders, classic and killer generators, level catalog, game state, save codec |
 | `Tests/SudokuCoreTests` | XCTest unit tests (run by SwiftPM and by the Xcode scheme) |
-| `AppTests` | Hosted app unit tests (`SudokuAppTests`): String Catalog tables, language resolution, zh-Hans / zh-Hant / English goldens and plurals, German grammar samples |
+| `AppTests` | Hosted app unit tests (`SudokuAppTests`): String Catalog tables, language resolution, zh-Hans / zh-Hant / English goldens and plurals, German and French grammar samples |
 | `App` | SwiftUI app; all Liquid Glass calls live in `App/Support/GlassStyles.swift` |
 | `App/AppIcon.icon` | The app icon: a layered Icon Composer document (`icon.json` + layer SVGs), compiled by Xcode 26 |
 | `design/icon` | Icon source of truth: layer SVGs and the colour table; see [design/icon/README.md](design/icon/README.md) |
@@ -120,11 +120,12 @@ or `gh workflow run ci.yml --ref <branch>`). GitHub Actions runs these jobs:
    Every UI launch pins the app's language (zh-Hans by default, `-AppleLanguages`), so the simulator's own language
    does not matter; the extra language launches run on one device each (matrix `langs`): English on the iPhone 17e
    (`test30_LanguageEnglish`, its second launch under Dutch, a language the app does not ship, which must show
-   English), Traditional Chinese on the iPhone 17 (`test31_LanguageTraditional`), both in shard 2; German on the
-   iPhone 17e in shard 3 (`test34_LanguageGerman`, locally
-   `LANGS="de" ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e" iPhone-17e 27 3`). The launch at an accessibility
-   text size (`test32_LargeText`, matrix `large_text`, locally `LARGE_TEXT=true ./scripts/run-ui-tests.sh …`) runs on
-   the iPhone 17e only. One failing device or shard does not stop the others.
+   English), Traditional Chinese on the iPhone 17 (`test31_LanguageTraditional`), both in shard 2; German and
+   French on the iPhone 17e in shard 3 (`test34_LanguageGerman`, `test35_LanguageFrench`, locally
+   `LANGS="de,fr" ./scripts/run-ui-tests.sh "iPhone 17e" "iPhone 16e" iPhone-17e 27 3`). The launch at an
+   accessibility text size (`test32_LargeText`, matrix `large_text`, locally
+   `LARGE_TEXT=true ./scripts/run-ui-tests.sh …`) runs on the iPhone 17e only. One failing device or shard does not
+   stop the others.
 3. **Collect** (`ubuntu-latest`): runs after the nine app jobs, even if one failed, and merges their screenshots
    (the shards of a device into one folder).
 4. **Result** (`ubuntu-latest`): the run is green only if Core, all nine app jobs and Collect succeeded.
@@ -188,6 +189,7 @@ attached twice in one attempt gets no canonical file (`-dup<k>` copies), so the 
 | `en-09-completion`, `en-19-history`, `en-04-custom-classic` | English under `-AppleLanguages (nl-NL)` (an unsupported language falls back to English; the hidden probe `uitest_lang_probe` must first report `received=nl-NL shown=en`): victory screen of `classic-almost`, 「记录」 with seeded games, the custom sheet (iPhone 17e only, light) |
 | `zh-Hant-22-explain`, `zh-Hant-01-home`, `zh-Hant-25-lesson` | 繁體中文 (APP-7; iPhone 17 only, light): the `classic-progress` explain card for the first digit, r2c2 (after the mistake card named 「第 5 列第 2 行」), home, 最後一個數 card 1 (`test31_LanguageTraditional`) |
 | `de-01-home`, `de-04-custom-classic`, `de-09-completion`, `de-13-more`, `de-23-explain-killer`, `de-24-learn`, `de-25-lesson`, `de-41-share-card`, `de-46-mine-board`, `de-48-mine-explain` | German (i18n S4; iPhone 17e only, light): the screens of the same numbers (`test34_LanguageGerman`, `-AppleLanguages (de)`) |
+| `fr-01-home`, `fr-04-custom-classic`, `fr-09-completion`, `fr-13-more`, `fr-23-explain-killer`, `fr-24-learn`, `fr-25-lesson`, `fr-41-share-card`, `fr-46-mine-board`, `fr-48-mine-explain` | French (i18n S5; iPhone 17e only, light): the screens of the same numbers (`test35_LanguageFrench`, `-AppleLanguages (fr)`) |
 
 Logs are per device and shard in `logs-app-<device>-s<shard>` (the unit-test log is in `logs-app-iPhone-17-s1`). The
 result bundle of any failing device and shard is uploaded too (`xcresult-<device>-s<shard>`, and `xcresult-unit` for

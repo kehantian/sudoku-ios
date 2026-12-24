@@ -73,10 +73,25 @@ several arguments, the sentence comes first and names the part that changes; kee
 ## Grammar
 
 **French**
-- `la ligne`, `la colonne`, `la région`: all feminine, and the fragment carries its own article.
-- Do not put `à` or `de` before a plural fragment (it would have to become `aux` / `des`).
-- `list.or.*` uses `ni`.
-- A no-break space (U+00A0) goes before `:` `;` `!` `?`.
+- `la ligne`, `la colonne`, `la région`: all feminine, and the fragment carries its own article; several:
+  `les lignes 1 et 2`, a range `les lignes 1 à 3`.
+- Do not put `à` or `de` before a plural fragment (it would have to become `aux` / `des`), nor before
+  `mine.explain.clue`, which is masculine (`le 2 en ligne 3, colonne 3`): make it the subject (`… demande encore`).
+- A cell has no article: `ligne 3, colonne 5`. It goes after `en`, `Case`, `la case` or a colon, or in parentheses.
+- `list.or.*` uses `ni` once: `Aucun n’a 1 ni 3`, `4, 8 ni 9`; it also fits a single digit.
+- A no-break space (U+00A0) goes before `:` `;` `!` `?` `%` and inside `« »`, and between a number and `milliards`.
+  Digits are grouped with U+202F, as the system does for `%lld`. The apostrophe is `’`.
+- 0 and 1 take the singular (`0 carte`, `1 carte`). No `que` or `de` that would need an elision before a number:
+  `il y a seulement %lld façon`, not `il n’y a que …`.
+- Digits go `dans les 3 cases`, never `des 3 cases`: `éliminez 4 des 3 cases` reads as a number of cells. No number
+  after a comma that follows a unit or a number: `Dans la ligne 3, les chiffres 2 et 5`, `8 cases dans la colonne 1,
+  une en dehors`.
+- A digit is masculine: `le 7`, `placez-le ici`. A sum of digits is `8 en chiffres placés`, not `8 déjà placés`.
+- `vous` and the imperative (`Éliminez …`, `Touchez …`); buttons are infinitives (`Partager`, `Rejouer`).
+- Words: 提示 (hint) `indice`, 提示数 / 已知数 (givens) `chiffres donnés`, 线索数 (minefield) `cases chiffrées`, 划掉
+  `éliminer`, 填 `placer`, 候选 `candidat`, 棋盘 and 题 `grille`, 一局 `partie`, 关卡 `niveau`, 连胜 `série`, 未定
+  `indéterminée`, 安全 `sûre`, 周围 `le voisinage`, 答案 (of a puzzle) `solution`, 存储 (image) `enregistrer`, 45 法则
+  `règle des 45` (`Règle 45 (…)` in the titles of its variants, 20 characters at most).
 
 **Spanish**
 - `la fila`, `la columna`, `la caja`: all feminine.
@@ -132,8 +147,9 @@ Large numbers are converted, not translated word by word. 1.2 万亿 (`lesson.co
 |---|---|---|---|---|
 | 1.2兆 | 1.2조 | 1,2 billones | 1 200 milliards | 1,2 Billionen |
 
-An English *billion* (10⁹) is `Milliarde` in German, `milliard` in French and `mil millones` in Spanish. de, es and fr
-write a decimal comma; never copy `1,296` from the English text, it would read as 1.296.
+An English *billion* (10⁹) is `Milliarde` in German, `milliard` in French and `mil millones` in Spanish. French stays
+with `milliards` above that too: 67 万亿亿 (6.7 × 10²¹) is `6 700 milliards de milliards`, because `trilliard` is hardly
+known. de, es and fr write a decimal comma; never copy `1,296` from the English text, it would read as 1.296.
 
 ## What the check enforces
 

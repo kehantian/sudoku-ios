@@ -98,6 +98,8 @@ enum UITestSupport {
             locale = "en_US"
         case "de":
             locale = "de_DE"
+        case "fr":
+            locale = "fr_FR"
         default:
             locale = language.replacingOccurrences(of: "-", with: "_")
         }
@@ -106,7 +108,7 @@ enum UITestSupport {
 
     /// Languages whose extra launches run on this device: `UITEST_LANGS` in the runner environment (CI matrix
     /// `langs`, exported by scripts/run-ui-tests.sh as `TEST_RUNNER_UITEST_LANGS`), separated by spaces or commas.
-    /// `en` and `zh-Hant`: test30, test31; the languages added since (`de`): `LanguageScreenshotTests`.
+    /// `en` and `zh-Hant`: test30, test31; the languages added since (`de`, `fr`): `LanguageScreenshotTests`.
     static var extraLanguages: [String] {
         let raw: String = ProcessInfo.processInfo.environment["UITEST_LANGS"] ?? ""
         let separators: CharacterSet = CharacterSet(charactersIn: " ,")

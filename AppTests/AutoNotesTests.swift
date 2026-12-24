@@ -188,7 +188,7 @@ final class AutoNotesTests: XCTestCase {
     @MainActor
     func testMenuTitle() {
         let rows: [(String, String)] = [("zh-Hans", "自动笔记"), ("zh-Hant", "自動筆記"), ("en", "Auto Notes"),
-                                        ("de", "Automatische Notizen")]
+                                        ("de", "Automatische Notizen"), ("fr", "Notes automatiques")]
         for (language, title) in rows {
             L10n.use(language: language)
             XCTAssertEqual(S.autoNotes, title, language)

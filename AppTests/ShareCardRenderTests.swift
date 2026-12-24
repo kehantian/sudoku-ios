@@ -563,6 +563,19 @@ final class ShareCardRenderTests: XCTestCase {
         XCTAssertEqual(got.mine, "Minen · Mittel · 1, Zeit: 12:34, 3 von 3 Sternen, Tipps: 0, Fehler: 0")
     }
 
+    /// The colons have a no-break space before them (`L10nFrenchTests.typeset`).
+    func testSpokenSummaryFrench() {
+        L10n.use(language: "fr")
+        let got = sentences()
+        XCTAssertEqual(got.classic, L10nFrenchTests.typeset(
+            "Classique · Facile · 3, Temps : 12:34, 2 étoiles sur 3, Indices : 1, Erreurs : 0"))
+        XCTAssertEqual(got.killer, L10nFrenchTests.typeset(
+            "Killer · Expert · ∞, Temps : 12:34, Nouveau record, 3 étoiles sur 3, Indices : 0, Erreurs : 0, "
+            + "Série : 4, Meilleure série"))
+        XCTAssertEqual(got.mine, L10nFrenchTests.typeset(
+            "Mines · Moyen · 1, Temps : 12:34, 3 étoiles sur 3, Indices : 0, Erreurs : 0"))
+    }
+
     /// A streak that is not a new best has no 「最佳连胜」; a level game has no streak part at all.
     func testSpokenSummaryStreakParts() {
         L10n.use(language: "zh-Hans")

@@ -36,7 +36,8 @@
 # light-48-mine-explain-landscape (test27_MinefieldHintVictory, the panel beside the board) on iPad: iPad 107. Polish
 # P10 adds the six light-ax-* shots at an accessibility text size (test32_LargeText) on iPhone-17e: iPhone 17e 110. i18n
 # S4 adds the ten light-de-* shots (LanguageScreenshotTests test34_LanguageGerman, shard 3) on iPhone-17e: iPhone 17e
-# 120. A new snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
+# 120. i18n S5 adds the ten light-fr-* shots (test35_LanguageFrench, shard 3) on iPhone-17e: iPhone 17e 130. A new
+# snap() in the UI tests needs a line here, a removed one needs its line removed, or the collect job fails.
 
 dark-01-home all
 light-01-home all
@@ -174,6 +175,16 @@ light-en-23-explain-killer iPhone-17e
 light-en-24-learn iPhone-17e
 light-en-25-lesson iPhone-17e
 light-en-41-share-card iPhone-17e
+light-fr-01-home iPhone-17e
+light-fr-04-custom-classic iPhone-17e
+light-fr-09-completion iPhone-17e
+light-fr-13-more iPhone-17e
+light-fr-23-explain-killer iPhone-17e
+light-fr-24-learn iPhone-17e
+light-fr-25-lesson iPhone-17e
+light-fr-41-share-card iPhone-17e
+light-fr-46-mine-board iPhone-17e
+light-fr-48-mine-explain iPhone-17e
 light-zh-Hant-01-home iPhone-17
 light-zh-Hant-22-explain iPhone-17
 light-zh-Hant-25-lesson iPhone-17
