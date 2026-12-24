@@ -319,7 +319,7 @@ final class MineAutoSafeTests: XCTestCase {
     @MainActor
     func testMenuTitle() {
         let rows: [(String, String)] = [("zh-Hans", "自动标安全"), ("zh-Hant", "自動標安全"), ("en", "Auto-Mark Safe"),
-                                        ("de", "Sichere Zellen markieren")]
+                                        ("de", "Sichere Zellen automatisch markieren")]
         for (language, title) in rows {
             L10n.use(language: language)
             XCTAssertEqual(S.mineAutoSafe, title, language)

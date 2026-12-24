@@ -1388,7 +1388,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$llder-Käfig, Summe %2$lld, darin schon %3$@: %#@left@ %5$lld. "
+            "value" : "%1$llder-Käfig (Summe %2$lld), schon %3$@: Rest %5$lld in %#@left@. "
           },
           "substitutions" : {
             "left" : {
@@ -1399,13 +1399,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "needs_review",
-                      "value" : "letzte Zelle"
+                      "value" : "%arg Zelle"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "needs_review",
-                      "value" : "Rest"
+                      "value" : "%arg Zellen"
                     }
                   }
                 }
@@ -2228,7 +2228,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$llder-Käfig, Summe %2$lld, darin schon %3$@. %4$lld Zellen, alle in %8$@, ergeben %5$lld: nur %6$@, immer mit %7$lld. Also streiche die %7$lld in %#@cells@ von %8$@."
+            "value" : "%1$llder-Käfig (Summe %2$lld), schon %3$@: Rest %5$lld in %#@left@, nur %6$@, immer mit %7$lld. Im Käfig passt die %7$lld nur in %8$@: Streiche sie dort in %#@cells@."
           },
           "substitutions" : {
             "cells" : {
@@ -2246,6 +2246,26 @@
                     "stringUnit" : {
                       "state" : "needs_review",
                       "value" : "%arg weiteren Zellen"
+                    }
+                  }
+                }
+              }
+            },
+            "left" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg Zelle"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg Zellen"
                     }
                   }
                 }
@@ -2280,7 +2300,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$llder-Käfig, Summe %2$lld, darin schon %3$@. %4$lld Zellen, alle in %8$@, ergeben %5$lld: nur die %6$lld Kombinationen unten, immer mit %7$lld. Also streiche die %7$lld in %#@cells@ von %8$@."
+            "value" : "%1$llder-Käfig (Summe %2$lld), schon %3$@: Rest %5$lld in %#@left@, nur die %6$lld Kombinationen unten, immer mit %7$lld. Im Käfig passt die %7$lld nur in %8$@: Streiche sie dort in %#@cells@."
           },
           "substitutions" : {
             "cells" : {
@@ -2298,6 +2318,26 @@
                     "stringUnit" : {
                       "state" : "needs_review",
                       "value" : "%arg weiteren Zellen"
+                    }
+                  }
+                }
+              }
+            },
+            "left" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg Zelle"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg Zellen"
                     }
                   }
                 }
@@ -2332,7 +2372,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$llder-Käfig, Summe %2$lld, darin schon %3$@. %4$lld Zellen, alle in %8$@, ergeben %5$lld: nur %6$@, zwingend mit %7$lld. Also streiche die %7$lld in %#@cells@ von %8$@."
+            "value" : "%1$llder-Käfig (Summe %2$lld), schon %3$@: Rest %5$lld in %#@left@, nur %6$@, zwingend mit %7$lld. Im Käfig passt die %7$lld nur in %8$@: Streiche sie dort in %#@cells@."
           },
           "substitutions" : {
             "cells" : {
@@ -2350,6 +2390,26 @@
                     "stringUnit" : {
                       "state" : "needs_review",
                       "value" : "%arg weiteren Zellen"
+                    }
+                  }
+                }
+              }
+            },
+            "left" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg Zelle"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "needs_review",
+                      "value" : "%arg Zellen"
                     }
                   }
                 }
@@ -2924,7 +2984,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@Mit der %3$lld in %2$@ kommen die anderen %4$lld Zellen nicht auf %5$lld, also streiche dort die %3$lld."
+            "value" : "%1$@Streiche die %3$lld in %2$@: Mit der %3$lld müssten die anderen %4$lld Zellen %5$lld ergeben. Das geht nicht."
           }
         },
         "en" : {
@@ -2954,7 +3014,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@Mit der %3$lld in %2$@ müsste %#@rest@ %5$lld sein. Das geht nicht, also streiche dort die %3$lld."
+            "value" : "%1$@Streiche die %3$lld in %2$@: Mit der %3$lld müsste %#@rest@ %5$lld sein. Das geht nicht."
           },
           "substitutions" : {
             "rest" : {
@@ -2965,7 +3025,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "needs_review",
-                      "value" : "die letzte Zelle"
+                      "value" : "die andere Zelle"
                     }
                   },
                   "other" : {
@@ -3126,7 +3186,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "In %1$@ passt die %2$lld nur in %5$@: Sie steht schon in %3$@ und sperrt so die übrigen Zellen %4$@."
+            "value" : "In %1$@ passt die %2$lld nur in %5$@: Sie steht schon in %3$@ und sperrt die übrigen leeren Zellen %4$@."
           }
         },
         "en" : {
@@ -3156,7 +3216,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "In %1$@ passt die %2$lld nur in %5$@: Sie steht schon in %3$@; frühere Schritte schließen %4$@ aus."
+            "value" : "In %1$@ passt die %2$lld nur in %5$@: Sie steht schon in %3$@. Frühere Schritte strichen sie hier: %4$@."
           }
         },
         "en" : {
@@ -3186,7 +3246,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "In %1$@ passt die %2$lld nur in %4$@: Frühere Schritte schließen %3$@ aus."
+            "value" : "In %1$@ passt die %2$lld nur in %4$@. Frühere Schritte strichen sie hier: %3$@."
           }
         },
         "en" : {
@@ -4174,7 +4234,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ belegen %3$lld Zellen von %2$@ und 1 außerhalb, genau %4$lld: Die äußere hat denselben Wert wie die übrige. %#@cands@."
+            "value" : "%1$@: %3$lld Zellen in %2$@, 1 außerhalb. Die Summe ist %4$lld: Die äußere Zelle hat denselben Wert wie die fehlende innere. %#@cands@."
           },
           "substitutions" : {
             "cands" : {
@@ -4226,7 +4286,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ belegen %3$lld Zellen von %2$@ und 1 außerhalb, %5$lld weniger als %4$lld: Die äußere ist um %5$lld kleiner als die übrige. %#@cands@."
+            "value" : "%1$@: %3$lld Zellen in %2$@, 1 außerhalb. Die Summe ist %4$lld − %5$lld: Die äußere Zelle ist um %5$lld kleiner als die fehlende innere. %#@cands@."
           },
           "substitutions" : {
             "cands" : {
@@ -4278,7 +4338,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ belegen %3$lld Zellen von %2$@ und 1 außerhalb, %5$lld mehr als %4$lld: Die äußere ist um %5$lld größer als die übrige. %#@cands@."
+            "value" : "%1$@: %3$lld Zellen in %2$@, 1 außerhalb. Die Summe ist %4$lld + %5$lld: Die äußere Zelle ist um %5$lld größer als die fehlende innere. %#@cands@."
           },
           "substitutions" : {
             "cands" : {
@@ -5852,7 +5912,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Käfige %1$@ (Summe %2$lld)"
+            "value" : "Käfigsummen %1$@ (gesamt %2$lld)"
           }
         },
         "en" : {
@@ -8646,7 +8706,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Lösen ist wie Landkarten färben: 9 Zahlen sind 9 Farben, verbundene Punkte nie gleich. Vorgaben sind schon gefärbt."
+            "value" : "Lösen ist wie Landkarten färben: 9 Zahlen sind 9 Farben. Verbundene Punkte dürfen nie dieselbe haben. Vorgaben sind schon gefärbte Punkte."
           }
         },
         "en" : {
@@ -9156,7 +9216,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "1 bis 100: eine Reihe vorwärts, darunter eine rückwärts. Jede der 100 Spalten ergibt 101. Die Hälfte davon ist 5.050."
+            "value" : "1 bis 100: eine Reihe vorwärts, darunter eine rückwärts. Jede der 100 Spalten ergibt 101. Die Hälfte von 100 × 101 ist 5.050."
           }
         },
         "en" : {
@@ -9666,7 +9726,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Schalter und Formeln"
+            "value" : "Schalter & Gleichung"
           }
         },
         "en" : {
@@ -9816,7 +9876,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Von 1 bis 9 sind 5 Zahlen ungerade. Ungerade viele ungerade Zahlen ergeben eine ungerade Summe, daher ist 45 ungerade."
+            "value" : "Von 1 bis 9 sind 5 Zahlen ungerade. Ungerade viele ungerade Zahlen ergeben eine ungerade Summe, daher ist die 45 jeder Zeile ungerade."
           }
         },
         "en" : {
@@ -9846,7 +9906,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Zahlen im Killer"
+            "value" : "Killer-Sudoku-Zahlen"
           }
         },
         "en" : {
@@ -10026,7 +10086,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Lateinische Quadrate"
+            "value" : "36-Offiziere-Quadrat"
           }
         },
         "en" : {
@@ -11000,7 +11060,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mindestens 17 Zahlen"
+            "value" : "Minimal 17 Vorgaben"
           }
         },
         "en" : {
@@ -11390,7 +11450,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Zeilen tauschen heißt: mit einer Matrix malnehmen, je Zeile und Spalte eine 1, sonst 0. Spiegeln tauscht Zeilen mit Spalten."
+            "value" : "Zwei Zeilen tauschen heißt: das Gitter mit einer Matrix multiplizieren, je Zeile und Spalte eine 1, sonst 0. Spiegeln vertauscht Zeilen mit Spalten."
           }
         },
         "en" : {
@@ -12770,7 +12830,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Nimmt man nur %1$@, lassen sich Minen in %2$@ auf nur %#@ways@ legen. Immer Mine: %4$@. Immer sicher: %5$@."
+            "value" : "Betrachtet man nur %1$@, gibt es für %2$@ nur %#@ways@, Minen zu verteilen. Immer Mine: %4$@. Immer sicher: %5$@."
           },
           "substitutions" : {
             "ways" : {
@@ -12844,7 +12904,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Nimmt man nur %1$@, lassen sich Minen in %2$@ auf nur %#@ways@ legen. Immer Mine: %4$@."
+            "value" : "Betrachtet man nur %1$@, gibt es für %2$@ nur %#@ways@, Minen zu verteilen. Immer Mine: %4$@."
           },
           "substitutions" : {
             "ways" : {
@@ -12918,7 +12978,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Nimmt man nur %1$@, lassen sich Minen in %2$@ auf nur %#@ways@ legen. Immer sicher: %4$@."
+            "value" : "Betrachtet man nur %1$@, gibt es für %2$@ nur %#@ways@, Minen zu verteilen. Immer sicher: %4$@."
           },
           "substitutions" : {
             "ways" : {
@@ -13330,7 +13390,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ und %2$@ teilen sich %3$@ mit genau %#@mines@. Rest: erste Gruppe sicher (%5$@), zweite Mine (%6$@)."
+            "value" : "A: %1$@. B: %2$@. Gemeinsam (genau %#@mines@): %3$@. Nur in A (sicher): %5$@. Nur in B (Mine): %6$@."
           },
           "substitutions" : {
             "mines" : {
@@ -13508,7 +13568,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ brauchen noch %#@mines@; %3$@ enthalten alle möglichen Plätze dafür und brauchen selbst nicht mehr. Der Rest dort ist also sicher: %4$@."
+            "value" : "%1$@ brauchen noch %#@mines@; %3$@ enthalten alle Plätze dafür und brauchen genau so viele. Die übrigen ungeklärten Zellen dort sind sicher: %4$@."
           },
           "substitutions" : {
             "mines" : {
@@ -13716,7 +13776,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ braucht noch %#@mines@; %3$@ enthält alle möglichen Plätze dafür und braucht selbst nicht mehr. Der Rest dort ist also sicher: %4$@."
+            "value" : "%1$@ braucht noch %#@mines@; %3$@ enthält alle Plätze dafür und braucht genau so viele. Die übrigen ungeklärten Zellen dort sind sicher: %4$@."
           },
           "substitutions" : {
             "mines" : {
@@ -14132,7 +14192,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mehrfachtippen"
+            "value" : "Direkt markieren"
           }
         },
         "en" : {
@@ -14282,7 +14342,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sichere Zellen markieren"
+            "value" : "Sichere Zellen automatisch markieren"
           }
         },
         "en" : {
@@ -15596,7 +15656,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sichern nicht möglich"
+            "value" : "Bild nicht gesichert"
           }
         },
         "en" : {
@@ -17156,7 +17216,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "45er-Regel (Paar)"
+            "value" : "45er-Regel: 2 Zellen"
           }
         },
         "en" : {

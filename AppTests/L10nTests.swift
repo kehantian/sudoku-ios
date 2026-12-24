@@ -99,7 +99,7 @@ final class L10nTests: XCTestCase {
     func testPhotoUsageTexts() {
         let texts: [(String, String)] = [("zh-Hans", "用于保存成绩图片。"), ("zh-Hant", "用於儲存成績圖片。"),
                                          ("en", "Used to save your result image."),
-                                         ("de", "Wird zum Sichern deines Ergebnisbilds verwendet.")]
+                                         ("de", "Damit du dein Ergebnisbild in „Fotos“ sichern kannst.")]
         for (language, text) in texts {
             guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
                   let bundle = Bundle(path: path) else {

@@ -158,7 +158,7 @@ final class ShareSheetTests: XCTestCase {
             ("zh-Hans", "分享", "存储图像", "已存储", "无法存储图像"),
             ("zh-Hant", "分享", "儲存影像", "已儲存", "無法儲存影像"),
             ("en", "Share", "Save Image", "Saved", "Can't Save Image"),
-            ("de", "Teilen", "Bild sichern", "Gesichert", "Sichern nicht möglich"),
+            ("de", "Teilen", "Bild sichern", "Gesichert", "Bild nicht gesichert"),
         ]
         for (language, share, save, done, failed) in rows {
             L10n.use(language: language)

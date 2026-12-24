@@ -81,12 +81,12 @@ final class L10nGermanTests: XCTestCase {
         return (first.isUppercase || first.isNumber) && last == "."
     }
 
-    /// The parts of a Killer sentence: cage and filled digits, the reason, the combinations, what goes. 「darin schon 7」
-    /// and not 「26, 7 …」, which reads as a decimal number.
+    /// The parts of a Killer sentence: cage and filled digits, the reason, the combinations, what goes. 「(Summe 26),
+    /// schon 7」 and not 「26, 7 …」, which reads as a decimal number.
     func testCageSentence() {
         XCTAssertEqual(S.explainSentence(L10nGoldens.cageStep, evidence: L10nGoldens.cageEvidence, cages: []),
-                       "4er-Käfig, Summe 26, darin schon 7: Rest 19. Möglich ist ohne 7 nur 5+6+8, 4+6+9 oder 2+8+9. "
-                       + "Nichts davon hat 1 oder 3: Streiche 1 und 3 in den 3 Zellen.")
+                       "4er-Käfig (Summe 26), schon 7: Rest 19 in 3 Zellen. Möglich ist ohne 7 nur 5+6+8, 4+6+9 oder "
+                       + "2+8+9. Nichts davon hat 1 oder 3: Streiche 1 und 3 in den 3 Zellen.")
     }
 
     // MARK: - Case and gender
@@ -120,11 +120,11 @@ final class L10nGermanTests: XCTestCase {
         let line: [Int] = [14, 9, 15]
         let regions: [([House], [Int], String)] = [
             ([House.row(3)], line, "Die 9 Zellen von Zeile 4 ergeben 45. Ganz in dieser Zeile: "
-             + "Käfige 14, 9 und 15 (Summe 38). Für Zeile 4, Spalte 7 bleibt 45 − 38 = 7."),
+             + "Käfigsummen 14, 9 und 15 (gesamt 38). Für Zeile 4, Spalte 7 bleibt 45 − 38 = 7."),
             ([House.column(6)], line, "Die 9 Zellen von Spalte 7 ergeben 45. Ganz in dieser Spalte: "
-             + "Käfige 14, 9 und 15 (Summe 38). Für Zeile 4, Spalte 7 bleibt 45 − 38 = 7."),
+             + "Käfigsummen 14, 9 und 15 (gesamt 38). Für Zeile 4, Spalte 7 bleibt 45 − 38 = 7."),
             ([House.box(5)], line, "Die 9 Zellen von Block 6 ergeben 45. Ganz in diesem Block: "
-             + "Käfige 14, 9 und 15 (Summe 38). Für Zeile 4, Spalte 7 bleibt 45 − 38 = 7."),
+             + "Käfigsummen 14, 9 und 15 (gesamt 38). Für Zeile 4, Spalte 7 bleibt 45 − 38 = 7."),
             ([House.row(2), House.row(3)], [21, 20, 19, 13, 10],
              "Die 18 Zellen von Zeilen 3–4 ergeben 90. Ganz in diesen zwei Zeilen: "
              + "5 Käfige (Summe 83). Für Zeile 4, Spalte 7 bleibt 90 − 83 = 7."),
@@ -155,11 +155,14 @@ final class L10nGermanTests: XCTestCase {
              "Die 2 in Zeile 3, Spalte 3 braucht noch 1 Mine und hat genau so viele ungeklärte Nachbarzellen (Zeile 4, "
              + "Spalte 2). Jede davon ist also eine Mine."),
             ("overlap both",
-             "Zeile 3 und die Umgebung von Zeile 2, Spalte 2 teilen sich Zeile 3, Spalten 1 und 2 mit genau 1 Mine. "
-             + "Rest: erste Gruppe sicher (Spalte 6), zweite Mine (Zeile 1, Spalte 2)."),
+             "A: Zeile 3. B: die Umgebung von Zeile 2, Spalte 2. Gemeinsam (genau 1 Mine): Zeile 3, Spalten 1 und 2. "
+             + "Nur in A (sicher): Spalte 6. Nur in B (Mine): Zeile 1, Spalte 2."),
             ("region band safe",
-             "Zeilen 1 und 2 brauchen noch 2 Minen; Blöcke 1 und 2 enthalten alle möglichen Plätze dafür und brauchen "
-             + "selbst nicht mehr. Der Rest dort ist also sicher: Zeile 3, Spalte 1."),
+             "Zeilen 1 und 2 brauchen noch 2 Minen; Blöcke 1 und 2 enthalten alle Plätze dafür und brauchen genau so "
+             + "viele. Die übrigen ungeklärten Zellen dort sind sicher: Zeile 3, Spalte 1."),
+            ("cases safe, one constraint",
+             "Betrachtet man nur die 2 in Zeile 5, Spalte 5, gibt es für diese 4 Zellen nur 3 Arten, Minen zu "
+             + "verteilen. Immer sicher: Zeile 6, Spalte 4."),
         ]
         for (name, text) in expected {
             XCTAssertEqual(try L10nGermanTests.mineSentence(name), text, name)
@@ -173,6 +176,120 @@ final class L10nGermanTests: XCTestCase {
         let sample = try XCTUnwrap(MineL10nTests.samples().first { (s: MineL10nTests.Sample) -> Bool in s.name == name },
                                    name)
         return S.mineExplainSentence(sample.step)
+    }
+
+    // MARK: - Which cell, how many (S4 review)
+
+    /// 笼内枚举 of one candidate names the cell that loses it (an unnamed 「dort」 pointed at the other cells), the
+    /// filled cage says how many cells are left, one or several.
+    func testCageEnumerationNamesTheCell() {
+        XCTAssertEqual(L10nGermanTests.enumeration(filled: [2], empty: [20, 29, 30, 38], left: 21, removed: [8]),
+                       "5er-Käfig (Summe 23), schon 2: Rest 21 in 4 Zellen. Streiche die 8 in Zeile 3, Spalte 3: "
+                       + "Mit der 8 müssten die anderen 3 Zellen 13 ergeben. Das geht nicht.")
+        XCTAssertEqual(L10nGermanTests.enumeration(filled: [], empty: [20, 29], left: 14, removed: [7]),
+                       "2er-Käfig, Summe 14. Streiche die 7 in Zeile 3, Spalte 3: "
+                       + "Mit der 7 müsste die andere Zelle 7 sein. Das geht nicht.")
+        XCTAssertEqual(L10nGermanTests.enumeration(filled: [2, 5], empty: [20], left: 9, removed: [7, 8]),
+                       "3er-Käfig (Summe 16), schon 2 und 5: Rest 9 in 1 Zelle. "
+                       + "Keine Kombination mit einer roten Zahl ergibt 9, also entfallen 2 Kandidaten.")
+    }
+
+    /// A cage with `filled` digits and `empty` cells that make `left`; the first empty cell loses `removed`.
+    private static func enumeration(filled: [UInt8], empty: [Int], left: Int, removed: [UInt8]) -> String {
+        let placed: Int = filled.reduce(0) { (sum: Int, d: UInt8) -> Int in sum + Int(d) }
+        let facts = CageFacts(cage: 0, cellCount: filled.count + empty.count, total: placed + left, filled: filled,
+                              emptyCells: empty, remaining: left, candidates: 0x1FF, allowed: [],
+                              excludedByFilled: [], excludedByCandidates: [])
+        let step = SolveStep(technique: Technique.cageEnumeration, variant: StepVariant.plain, placements: [],
+                             eliminations: removed.map { (d: UInt8) -> CellDigit in CellDigit(cell: empty[0], digit: d) },
+                             cells: empty, digits: 0, houses: [], cages: [0])
+        let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                    changed: [empty[0]], cage: facts, region: nil)
+        return S.explainSentence(step, evidence: evidence, cages: [])
+    }
+
+    /// 笼子必有数 of a partly filled cage: only the cells that can hold the digit are in the unit, not all the cells
+    /// that are left.
+    func testCageLockOfAFilledCage() {
+        let mask: ([Int]) -> UInt16 = L10nGoldens.mask
+        let samples: [([UInt16], String)] = [
+            ([mask([1, 2, 6])], "nur 1+2+6, zwingend mit 1. "),
+            ([mask([1, 3, 5]), mask([1, 2, 6])], "nur 1+3+5 oder 1+2+6, immer mit 1. "),
+            ([mask([1, 3, 5]), mask([1, 2, 6]), mask([1, 8])], "nur die 3 Kombinationen unten, immer mit 1. "),
+        ]
+        for (combos, words) in samples {
+            let cage = CageFacts(cage: 0, cellCount: 5, total: 22, filled: [4, 9], emptyCells: [70, 78, 79], remaining: 9,
+                                 candidates: 0x1FF, allowed: combos, excludedByFilled: [], excludedByCandidates: [])
+            let lock = CageLockFacts(cage: cage, digit: 1, holders: [78, 79], unit: House.row(8))
+            let step = SolveStep(technique: Technique.cageLock, variant: StepVariant.plain, placements: [],
+                                 eliminations: [CellDigit(cell: 72, digit: 1), CellDigit(cell: 73, digit: 1)],
+                                 cells: [78, 79], digits: mask([1]), houses: [House.row(8)], cages: [0])
+            let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                        changed: [72, 73], cage: cage, region: nil, cageLock: lock)
+            XCTAssertEqual(S.explainSentence(step, evidence: evidence, cages: []),
+                           "5er-Käfig (Summe 22), schon 4 und 9: Rest 9 in 3 Zellen, " + words
+                           + "Im Käfig passt die 1 nur in Zeile 9: Streiche sie dort in 2 weiteren Zellen.")
+        }
+    }
+
+    /// 45 法则（两格）, difference forms: the cells are counted in one sentence, the sums compared in the next.
+    func testPairOf45Difference() {
+        let samples: [(Int, String)] = [
+            (2, "Die Summe ist 45 + 2: Die äußere Zelle ist um 2 größer als die fehlende innere. "),
+            (-3, "Die Summe ist 45 − 3: Die äußere Zelle ist um 3 kleiner als die fehlende innere. "),
+            (0, "Die Summe ist 45: Die äußere Zelle hat denselben Wert wie die fehlende innere. "),
+        ]
+        for (value, words) in samples {
+            let sums: [Int] = [14, 9, 22 + value]
+            let cages: [Cage] = sums.enumerated().map { (k: Int, sum: Int) -> Cage in Cage(cells: [k], sum: sum) }
+            let facts = Pair45Facts(houses: [House.row(3)], total: 45, size: 9, insideCages: [], insideSum: 0,
+                                    filledLoose: 0, pair: [31, 44], sharesHouse: false, allowed: [],
+                                    usedCages: [0, 1, 2], usedSum: 45 + value, covered: 8, innie: 31, outie: 44,
+                                    value: value)
+            let step = SolveStep(technique: Technique.ruleOf45Pair, variant: StepVariant.outie, placements: [],
+                                 eliminations: [CellDigit(cell: 31, digit: 1)], cells: [31, 44], digits: 0,
+                                 houses: [House.row(3)])
+            let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: [], blockedEarlier: [],
+                                        changed: [31], cage: nil, region: nil, pair45: facts)
+            XCTAssertEqual(S.explainSentence(step, evidence: evidence, cages: cages),
+                           "Käfigsummen 14, 9 und \(22 + value) (gesamt \(45 + value)): 8 Zellen in Zeile 4, 1 außerhalb. "
+                           + words + "1 Kandidat ohne Partner entfällt.")
+        }
+        // Not 「Paar」, the name of another technique.
+        XCTAssertEqual(S.techniqueName(Technique.ruleOf45Pair, houses: []), "45er-Regel: 2 Zellen")
+    }
+
+    /// 排除: the blocked cells are the empty ones; earlier steps removed the digit from cells, not the cells.
+    func testHiddenSingleNamesWhatWentAway() {
+        let block: [HouseDigits] = [HouseDigits(house: House.box(2), digits: [5])]
+        let samples: [([HouseDigits], [Int], String)] = [
+            (block, [], ": Sie steht schon in Block 3 und sperrt die übrigen leeren Zellen in dieser Zeile."),
+            (block, [18, 19], ": Sie steht schon in Block 3. Frühere Schritte strichen sie hier: "
+             + "Zeile 3, Spalten 1 und 2."),
+            ([], [18, 19], ". Frühere Schritte strichen sie hier: Zeile 3, Spalten 1 und 2."),
+        ]
+        for (blockers, earlier, words) in samples {
+            let step = SolveStep(technique: Technique.hiddenSingle, variant: StepVariant.plain,
+                                 placements: [CellDigit(cell: 22, digit: 5)], eliminations: [], cells: [22],
+                                 digits: L10nGoldens.mask([5]), houses: [House.row(2)])
+            let evidence = StepEvidence(seen: [], cageSeen: [], earlierRemoved: [], blockers: blockers,
+                                        blockedEarlier: earlier, changed: [22], cage: nil, region: nil)
+            XCTAssertEqual(S.explainSentence(step, evidence: evidence, cages: []),
+                           "In Zeile 3 passt die 5 nur in Zeile 3, Spalte 5" + words)
+        }
+    }
+
+    /// 「diese 4 Zellen」 and 「die Umgebung von …」 have no dative: no minefield sentence puts them after 「in」 or
+    /// another preposition that needs it here (S4 review: 「Minen in diese 4 Zellen」).
+    func testMinefieldGroupsAreNeverInTheWrongCase() {
+        var groups: Int = 0
+        for sample in MineL10nTests.samples() {
+            let text: String = S.mineExplainSentence(sample.step)
+            groups += text.contains("diese 4 Zellen") ? 1 : 0
+            XCTAssertNil(text.range(of: "\\b(in|an|auf|aus|bei|mit|von|zu) (diese [0-9]|die )",
+                                    options: String.CompareOptions.regularExpression), sample.name + ": " + text)
+        }
+        XCTAssertGreaterThan(groups, 0, "no sample has a cell group")
     }
 
     // MARK: - Verb position
